@@ -647,6 +647,128 @@ object YpFormIcons {
         outline("M 14.4 14.8 h 2.8")
     }
 
+    /** Ball / piece · كرة / قطعة - code `ball`. */
+    val FormBall: ImageVector = form("FormBall") {
+        wash("M 6.4 12.4 a 5.6 5.6 0 1 0 11.2 0 a 5.6 5.6 0 1 0 -11.2 0 Z")
+        outline("M 6.4 12.4 a 5.6 5.6 0 1 0 11.2 0 a 5.6 5.6 0 1 0 -11.2 0 Z")
+        outline("M 8.8 9.8 a 4.2 4.2 0 0 1 3 -1.4")
+        outline("M 7 19.6 c 2.6 1.4 7.4 1.4 10 0")
+    }
+
+    /** Gummy / candy · جيلي / حلوى - code `gummy`. */
+    val FormGummy: ImageVector = form("FormGummy") {
+        wash("M 9 8.4 h 6 a 3.6 3.6 0 0 1 0 7.2 h -6 a 3.6 3.6 0 0 1 0 -7.2 Z")
+        outline("M 9 8.4 h 6 a 3.6 3.6 0 0 1 0 7.2 h -6 a 3.6 3.6 0 0 1 0 -7.2 Z")
+        outline("M 9 8.4 L 5.4 6.6 V 17.4 L 9 15.6")
+        outline("M 15 8.4 L 18.6 6.6 V 17.4 L 15 15.6")
+        mark("M 10.6 11 h 2.8")
+    }
+
+    /** Oral film · فيلم فموي - code `oral film`. */
+    val FormOralFilm: ImageVector = form("FormOralFilm") {
+        wash("M 5.4 9.4 h 9 a 1.2 1.2 0 0 1 1.2 1.2 v 3.6 a 1.2 1.2 0 0 1 -1.2 1.2 h -9 a 1.2 1.2 0 0 1 -1.2 -1.2 v -3.6 a 1.2 1.2 0 0 1 1.2 -1.2 Z")
+        outline("M 5.4 9.4 h 9 a 1.2 1.2 0 0 1 1.2 1.2 v 3.6 a 1.2 1.2 0 0 1 -1.2 1.2 h -9 a 1.2 1.2 0 0 1 -1.2 -1.2 v -3.6 a 1.2 1.2 0 0 1 1.2 -1.2 Z")
+        outline("M 15.6 12.4 c 2.2 -0.6 3.4 -1.8 3.4 -3.6 v 4.2 a 1.8 1.8 0 0 1 -1.8 1.8 h -1.4")
+        mark("M 7.4 11.8 h 3.6")
+    }
+
+    /** Elixir · إكسير - code `elixir`. */
+    val FormElixir: ImageVector = form("FormElixir") {
+        wash("M 8.6 10.6 h 6.8 v 7.4 a 2.4 2.4 0 0 1 -2.4 2.4 h -2 a 2.4 2.4 0 0 1 -2.4 -2.4 Z")
+        outline("M 8.6 10.6 h 6.8 v 7.4 a 2.4 2.4 0 0 1 -2.4 2.4 h -2 a 2.4 2.4 0 0 1 -2.4 -2.4 Z")
+        outline("M 10.6 10.6 v -2.6 h 2.8 v 2.6")
+        outline("M 9.8 6.2 h 4.4 a 1.2 1.2 0 0 1 1.2 1.2 v 0.6 h -6.8 v -0.6 a 1.2 1.2 0 0 1 1.2 -1.2 Z")
+        mark("M 12 14.2 l 0.55 1.35 1.35 0.55 -1.35 0.55 -0.55 1.35 -0.55 -1.35 -1.35 -0.55 1.35 -0.55 Z")
+    }
+
+    /** Vaginal ring · حلقة مهبلية - code `vaginal ring`. */
+    val FormVaginalRing: ImageVector = form("FormVaginalRing") {
+        wash("M 6 12 a 6 6 0 1 0 12 0 a 6 6 0 1 0 -12 0 Z")
+        outline("M 6 12 a 6 6 0 1 0 12 0 a 6 6 0 1 0 -12 0 Z")
+        outline("M 9.4 12 a 2.6 2.6 0 1 1 5.2 0 a 2.6 2.6 0 1 1 -5.2 0 Z")
+        outline("M 7.4 9.2 a 5.2 5.2 0 0 1 2.4 -1.6")
+    }
+
+    /** Intrauterine device · جهاز داخل الرحم - code `intrauterine device`. */
+    val FormIntrauterineDevice: ImageVector = form("FormIntrauterineDevice") {
+        outline("M 7 6.4 H 17")
+        outline("M 12 6.4 V 14.2")
+        outline("M 12 14.2 c 0 2.6 -2 2.6 -2 4.4")
+        outline("M 12 14.2 c 0 2.6 2 2.6 2 4.4")
+        mark("M 10.8 5.2 h 2.4 v 2.4 h -2.4 Z")
+    }
+
+    /** Medicated nail lacquer · طلاء أظافر طبي - code `nail lacquer`. */
+    val FormNailLacquer: ImageVector = form("FormNailLacquer") {
+        wash("M 7.4 13.4 h 9.2 a 1.4 1.4 0 0 1 1.4 1.4 v 3 a 2.4 2.4 0 0 1 -2.4 2.4 h -7.2 a 2.4 2.4 0 0 1 -2.4 -2.4 v -3 a 1.4 1.4 0 0 1 1.4 -1.4 Z")
+        outline("M 7.4 13.4 h 9.2 a 1.4 1.4 0 0 1 1.4 1.4 v 3 a 2.4 2.4 0 0 1 -2.4 2.4 h -7.2 a 2.4 2.4 0 0 1 -2.4 -2.4 v -3 a 1.4 1.4 0 0 1 1.4 -1.4 Z")
+        outline("M 10.4 13.4 v -1.6 h 3.2 v 1.6")
+        outline("M 9.8 4.2 h 4.4 a 1 1 0 0 1 1 1 v 6.6 h -6.4 v -6.6 a 1 1 0 0 1 1 -1 Z")
+        mark("M 9.4 17.2 c 1.4 -1 2.8 -1 4.2 0")
+    }
+
+    /** Implant · غرسة - code `implant`. */
+    val FormImplant: ImageVector = form("FormImplant") {
+        wash("M 12 3.4 a 1.9 1.9 0 0 1 1.9 1.9 v 13.4 a 1.9 1.9 0 0 1 -3.8 0 V 5.3 A 1.9 1.9 0 0 1 12 3.4 Z")
+        outline("M 12 3.4 a 1.9 1.9 0 0 1 1.9 1.9 v 13.4 a 1.9 1.9 0 0 1 -3.8 0 V 5.3 A 1.9 1.9 0 0 1 12 3.4 Z")
+        outline("M 10.1 7.6 h 3.8")
+        outline("M 10.1 15.4 h 3.8")
+        mark("M 10.1 11.5 h 3.8")
+    }
+
+    /** Enema · حقنة شرجية - code `enema`. */
+    val FormEnema: ImageVector = form("FormEnema") {
+        wash("M 7.6 16 a 4.4 4.4 0 1 1 8.8 0 a 4.4 4.4 0 1 1 -8.8 0 Z")
+        outline("M 7.6 16 a 4.4 4.4 0 1 1 8.8 0 a 4.4 4.4 0 1 1 -8.8 0 Z")
+        outline("M 12 11.6 V 7.4 a 1.6 1.6 0 0 1 1.6 -1.6 h 1.2")
+        mark("M 12 15 c -0.9 1.2 -1.4 1.9 -1.4 2.4 a 1.4 1.4 0 0 0 2.8 0 c 0 -0.5 -0.5 -1.2 -1.4 -2.4 Z")
+    }
+
+    /** Paint · دهان - code `paint`. */
+    val FormPaint: ImageVector = form("FormPaint") {
+        wash("M 6.6 14.6 h 10.8 v 3.4 a 2.4 2.4 0 0 1 -2.4 2.4 h -6 a 2.4 2.4 0 0 1 -2.4 -2.4 Z")
+        outline("M 6.6 14.6 h 10.8 v 3.4 a 2.4 2.4 0 0 1 -2.4 2.4 h -6 a 2.4 2.4 0 0 1 -2.4 -2.4 Z")
+        outline("M 12 14.6 V 9.4")
+        outline("M 10.6 9.4 h 2.8 v -2.2 h -2.8 Z")
+        mark("M 10.2 4.2 h 3.6 a 1.4 1.4 0 0 1 1.4 1.4 v 1.6 h -6.4 v -1.6 a 1.4 1.4 0 0 1 1.4 -1.4 Z")
+    }
+
+    /** Vaginal douche · غسول مهبلي - code `douche`. */
+    val FormDouche: ImageVector = form("FormDouche") {
+        wash("M 5.4 16.8 a 4.2 4.2 0 1 1 8.4 0 a 4.2 4.2 0 1 1 -8.4 0 Z")
+        outline("M 5.4 16.8 a 4.2 4.2 0 1 1 8.4 0 a 4.2 4.2 0 1 1 -8.4 0 Z")
+        outline("M 9.6 12.8 V 8.2 a 1.4 1.4 0 0 1 1.4 -1.4 h 0.6 a 1.4 1.4 0 0 1 1.4 1.4 v 4.6")
+        mark("M 16.4 9.4 h 2.6")
+        mark("M 16.8 6.6 h 3.2")
+        mark("M 16.4 12.2 h 2.6")
+    }
+
+    /** Peel-off mask · ماسك - code `mask`. */
+    val FormMask: ImageVector = form("FormMask") {
+        wash("M 7.4 5.4 h 9.2 a 2.2 2.2 0 0 1 2.2 2.2 v 5.6 a 2.2 2.2 0 0 1 -2.2 2.2 h -9.2 a 2.2 2.2 0 0 1 -2.2 -2.2 v -5.6 a 2.2 2.2 0 0 1 2.2 -2.2 Z")
+        outline("M 7.4 5.4 h 9.2 a 2.2 2.2 0 0 1 2.2 2.2 v 5.6 a 2.2 2.2 0 0 1 -2.2 2.2 h -9.2 a 2.2 2.2 0 0 1 -2.2 -2.2 v -5.6 a 2.2 2.2 0 0 1 2.2 -2.2 Z")
+        outline("M 12.2 15.4 c 0 2.4 0.6 3.4 2.4 3.4 h 2.6 a 2.2 2.2 0 0 0 2.2 -2.2 v -1.2")
+        mark("M 8.4 9.6 a 1 1 0 1 0 2 0 a 1 1 0 1 0 -2 0 Z")
+        mark("M 13.6 9.6 a 1 1 0 1 0 2 0 a 1 1 0 1 0 -2 0 Z")
+    }
+
+    /** Nutritional drink · مشروب / تغذية أنبوبية - code `nutritional drink`. */
+    val FormNutritionalDrink: ImageVector = form("FormNutritionalDrink") {
+        wash("M 6.4 7.6 h 11.2 l -1.3 11.4 a 1.8 1.8 0 0 1 -1.8 1.6 h -5 a 1.8 1.8 0 0 1 -1.8 -1.6 Z")
+        outline("M 6.4 7.6 h 11.2 l -1.3 11.4 a 1.8 1.8 0 0 1 -1.8 1.6 h -5 a 1.8 1.8 0 0 1 -1.8 -1.6 Z")
+        outline("M 7.1 12.4 h 9.8")
+        outline("M 13.6 7.6 L 16.2 2.8")
+    }
+
+    /** Liniment · مرهم سائل - code `liniment`. */
+    val FormLiniment: ImageVector = form("FormLiniment") {
+        wash("M 9.2 11.6 h 5.6 v 6.8 a 2.4 2.4 0 0 1 -2.4 2.4 h -0.8 a 2.4 2.4 0 0 1 -2.4 -2.4 Z")
+        outline("M 9.2 11.6 h 5.6 v 6.8 a 2.4 2.4 0 0 1 -2.4 2.4 h -0.8 a 2.4 2.4 0 0 1 -2.4 -2.4 Z")
+        outline("M 10.4 11.6 v -2.4 h 3.2 v 2.4")
+        outline("M 9.8 7.2 h 4.4 a 1 1 0 0 1 1 1 v 1 h -6.4 v -1 a 1 1 0 0 1 1 -1 Z")
+        mark("M 2.8 12.8 c 1.6 -1.8 3.2 -1.8 4.8 0")
+        mark("M 2.8 17.2 c 1.6 -1.8 3.2 -1.8 4.8 0")
+    }
     /** Every glyph keyed by the canonical form code the pack stores, so a row can draw its own. */
     val byCode: Map<String, ImageVector> = mapOf(
         "cream" to FormCream,
@@ -702,6 +824,20 @@ object YpFormIcons {
         "oral suspension" to FormOralSuspension,
         "ophthalmic" to FormOphthalmic,
         "solid" to FormSolid,
+        "ball" to FormBall,
+        "gummy" to FormGummy,
+        "oral film" to FormOralFilm,
+        "elixir" to FormElixir,
+        "vaginal ring" to FormVaginalRing,
+        "intrauterine device" to FormIntrauterineDevice,
+        "nail lacquer" to FormNailLacquer,
+        "implant" to FormImplant,
+        "enema" to FormEnema,
+        "paint" to FormPaint,
+        "douche" to FormDouche,
+        "mask" to FormMask,
+        "nutritional drink" to FormNutritionalDrink,
+        "liniment" to FormLiniment,
     )
 }
 
