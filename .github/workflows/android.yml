@@ -163,6 +163,7 @@ jobs:
         if: inputs.version_code != ''
         env:
           VC: ${{ inputs.version_code }}
+          VN: ${{ inputs.version_name }}
           USERS_URL: ${{ secrets.AUTH_URL }}
           USERS_KEY: ${{ secrets.AUTH_PUBLISHABLE_KEY }}
           PRIMARY_URL: ${{ secrets.SUPABASE_PRIMARY_URL }}
@@ -196,12 +197,21 @@ jobs:
               fi
             done
           done
-          # The published APK for this code must not exist yet: that file is what the app downloads, so
-          # finding it means this code is already out, whatever the database says.
-          published=$(curl -sS -o /dev/null --max-time 30 -w '%{http_code}' "https://ypharma.kineticegypt.com/releases/ypharma-${VC}.apk" || true)
-          echo "releases/ypharma-${VC}.apk -> HTTP $published"
+          # The published APK for this build must not exist yet: that file is what the app downloads, so
+          # finding it means this build is already out, whatever the database says.
+          #
+          # Two things made this guard blind until 18 Dec 2026. It asked the cPanel host, which answers
+          # 404 for every release because the files live in R2 behind the Worker, and it asked for
+          # ypharma-<version_code>.apk while the publish step uploads ypharma-<version_name>.apk. So the
+          # host is the Worker that serves the file and the name is the version name, defaulted the way
+          # the build defaults it (1.0.<run number>). A guard that cannot see an existing file is not a
+          # guard, and a duplicate version code is worse than a late release.
+          VN_EFFECTIVE="${VN:-1.0.${GITHUB_RUN_NUMBER}}"
+          APK_URL="https://ypharma-leaflet.moatazyounes96.workers.dev/releases/ypharma-${VN_EFFECTIVE}.apk"
+          published=$(curl -sS -o /dev/null --max-time 30 -w '%{http_code}' "$APK_URL" || true)
+          echo "$APK_URL -> HTTP $published"
           if [ "$published" = "200" ]; then
-            echo "::error::releases/ypharma-${VC}.apk is already published, so version_code $VC is not new"
+            echo "::error::$APK_URL is already published, so this build is not new"
             exit 1
           fi
           if [ "$answered" -eq 0 ]; then
