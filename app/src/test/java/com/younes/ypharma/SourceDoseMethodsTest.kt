@@ -5,6 +5,8 @@ import com.younes.ypharma.data.sourceDoseFigure
 import com.younes.ypharma.data.sourceDoseDailyTotal
 import com.younes.ypharma.data.sourceDoseElementalLine
 import com.younes.ypharma.data.sourceDoseIndication
+import com.younes.ypharma.data.sourceDoseFrequency
+import com.younes.ypharma.data.sourceDoseRoute
 import com.younes.ypharma.data.sourceDoseMethod
 import com.younes.ypharma.data.sourceDosesByMethod
 import org.junit.Assert.assertEquals
@@ -55,5 +57,18 @@ class SourceDoseMethodsTest {
         val withArabic = r.copy(indicationAr = "فقر الدم المصاحب للفشل الكلوي المزمن")
         assertEquals(withArabic.indicationAr, sourceDoseIndication(withArabic, true))
         assertEquals(r.indication, sourceDoseIndication(withArabic, false))
+    }
+    @Test fun arabicFrequencyAndRouteAreOptionalAndNeverChangeTheSourceQuote() {
+        val r = SourceDoseMethodFixtures.product(false).rules.first { it.doseId == "YP-DOSE-02443" }
+        assertEquals("1 to 3 times daily", sourceDoseFrequency(r, true))
+        assertEquals("oral", sourceDoseRoute(r, true))
+        val localized = r.copy(frequencyAr = "من مرة إلى 3 مرات يوميًا", routeAr = "عن طريق الفم")
+        assertEquals(localized.frequencyAr, sourceDoseFrequency(localized, true))
+        assertEquals(localized.routeAr, sourceDoseRoute(localized, true))
+        assertEquals(r.frequencyText, sourceDoseFrequency(localized, false))
+        assertEquals(r.routeForm, sourceDoseRoute(localized, false))
+        assertEquals(r.frequencyText, sourceDoseFrequency(localized.copy(frequencyAr = " "), true))
+        assertEquals(r.routeForm, sourceDoseRoute(localized.copy(routeAr = " "), true))
+        assertEquals(r.doseText, localized.doseText)
     }
 }
