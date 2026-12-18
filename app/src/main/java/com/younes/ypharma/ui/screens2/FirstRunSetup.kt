@@ -44,7 +44,7 @@ import java.util.Locale
  * The three parts are the medicine data, the interactions and doses file, and the company logos.
  * A part that is not served yet has no size and is left out rather than shown as zero.
  */
-private enum class FirstRunState { Before, Downloading, Paused, Lost }
+private enum class FirstRunState { Before, Downloading, Paused, Lost, NotStarted }
 
 @Composable
 internal fun FirstRunSetupScreen(
@@ -90,6 +90,11 @@ internal fun FirstRunSetupScreen(
     val totalBytes = served.sumOf { sizes[it] ?: 0L }
     val state = when {
         running -> FirstRunState.Downloading
+        // A failure before a single byte was written is its own state. It used to fall through to
+        // Before, so the screen redrew exactly as it was: the person tapped Start, nothing changed,
+        // and nothing said why (main, 18 Dec 2026). It does not claim a cause - no network, a 4xx
+        // and a bad host look the same from here - it says the download did not start.
+        DbRun.stage == DbStage.Failed && received <= 0L -> FirstRunState.NotStarted
         DbRun.stage == DbStage.Failed && received > 0L -> FirstRunState.Lost
         received > 0L && totalBytes > 0L && received < totalBytes -> FirstRunState.Paused
         else -> FirstRunState.Before
@@ -116,6 +121,9 @@ internal fun FirstRunSetupScreen(
                     DbRun.start(ctx, served.ifEmpty { rows })
                 }
                 FirstRunState.Lost -> LostBody(arabic, tokens, rows, sizes, received, totalBytes) {
+                    DbRun.start(ctx, served.ifEmpty { rows })
+                }
+                FirstRunState.NotStarted -> NotStartedBody(arabic, tokens) {
                     DbRun.start(ctx, served.ifEmpty { rows })
                 }
             }
@@ -291,6 +299,56 @@ private fun PausedBody(
         onClick = onResume,
         modifier = Modifier.fillMaxWidth(),
     )
+}
+
+/**
+ * The download never started: the attempt failed before a single byte was written.
+ *
+ * The screen used to redraw as the untouched "Start the download" card in this case, so a tap did
+ * nothing visible and said nothing. It cannot tell a dead connection from a server that refused the
+ * request, so it does not claim one; it says the download did not start and offers the retry.
+ */
+@Composable
+private fun NotStartedBody(arabic: Boolean, tokens: DdTokens, onRetry: () -> Unit) {
+    Box(
+        Modifier
+            .size(44.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(amber(tokens).copy(alpha = 0.16f)),
+        contentAlignment = Alignment.Center,
+    ) {
+        YpIcon(YpIcons.Info, null, tint = amber(tokens), size = 22.dp)
+    }
+    Spacer(Modifier.height(10.dp))
+    Text(
+        if (arabic) "لم يبدأ التنزيل" else "The download did not start",
+        style = ddSt(15f, FontWeight.ExtraBold, tokens.textPrimary),
+    )
+    Spacer(Modifier.height(4.dp))
+    Text(
+        if (arabic) {
+            "لم يُكتب أي جزء من الملف. قد يكون السبب الاتصال أو الخادم، ولا يمكن تحديده من هنا. أعد المحاولة، وإن تكرر فتحقّق من اتصالك."
+        } else {
+            "No part of the file was written. The cause could be the connection or the server, and it cannot be told apart from here. Try again, and if it happens twice check your connection."
+        },
+        style = ddSt(12f, FontWeight.Medium, tokens.textSecondary),
+    )
+    Spacer(Modifier.height(12.dp))
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(44.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(tokens.brand)
+            .clickable(onClick = onRetry),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            if (arabic) "إعادة المحاولة" else "Try again",
+            style = ddSt(13f, FontWeight.ExtraBold, androidx.compose.ui.graphics.Color.White),
+        )
+    }
 }
 
 @Composable
