@@ -1,0 +1,14 @@
+{
+  "download": {
+    "found": true,
+    "seconds": 1200.8,
+    "sizes": {},
+    "missing": [
+      "medicines.v1.db",
+      "doses.v1.db",
+      "interactions.v1.db",
+      "prices.v1.db",
+      "leaflets.v1.db"
+    ]
+  }
+}
