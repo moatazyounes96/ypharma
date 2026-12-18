@@ -105,6 +105,8 @@ internal fun DoseHeroCard(
     modifier: Modifier = Modifier,
     /** A source passage used instead of a standalone figure, shown without clipping. */
     figureText: String? = null,
+    /** Source cells are full recorded phrases, not compact formatted calculation results. */
+    sourceCells: Boolean = false,
 ) {
     val shape = RoundedCornerShape(24.dp)
     val cardBrush = Brush.linearGradient(
@@ -280,7 +282,7 @@ internal fun DoseHeroCard(
                             maxLines = 2,
                         )
                         Spacer(Modifier.height(2.dp))
-                        if (figureText != null || figure == null && chip != null) {
+                        if (sourceCells || figureText != null) {
                             Text(cellValue ?: "—", style = ddSt(12f, FontWeight.ExtraBold, Color.White)
                                 .copy(textDirection = androidx.compose.ui.text.style.TextDirection.Content))
                         } else HeroRun(
