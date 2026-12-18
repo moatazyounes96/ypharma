@@ -2,6 +2,9 @@ package com.younes.ypharma
 
 import com.younes.ypharma.data.DoseValue
 import com.younes.ypharma.data.sourceDoseFigure
+import com.younes.ypharma.data.sourceDoseDailyTotal
+import com.younes.ypharma.data.sourceDoseElementalLine
+import com.younes.ypharma.data.sourceDoseIndication
 import com.younes.ypharma.data.sourceDoseMethod
 import com.younes.ypharma.data.sourceDosesByMethod
 import org.junit.Assert.assertEquals
@@ -33,5 +36,24 @@ class SourceDoseMethodsTest {
         assertNull(sourceDoseFigure(r.copy(doseText = "9 to 18 mg", doseValue = DoseValue.Single("18", "mg"))))
         assertEquals("18 mg", sourceDoseFigure(r.copy(doseText = "18 mg", doseValue = DoseValue.Single("18", "mg"))))
         assertNull(sourceDoseMethod(r.copy(calcMethod = "bsa")))
+    }
+    @Test fun structuredDailyTotalAndElementalAmountDoNotInventAMaximum() {
+        val r = SourceDoseMethodFixtures.product(false).rules.first { it.doseId == "YP-DOSE-02443" }
+        assertEquals("600 mg", sourceDoseDailyTotal(r) { it })
+        assertEquals("600–900 mg", sourceDoseDailyTotal(r.copy(totalDailyHigh = "900.0")) { it })
+        assertNull(sourceDoseDailyTotal(r.copy(totalDailyUnit = null)) { it })
+        assertNull(sourceDoseDailyTotal(r.copy(totalDailyHigh = "500.0")) { it })
+        assertNull(r.maxDailyText)
+        assertEquals("Equals 200 mg elemental iron", sourceDoseElementalLine(r, false) { it })
+        assertEquals("يعادل 200 مجم حديد عنصري", sourceDoseElementalLine(r, true) { "مجم" })
+        assertNull(sourceDoseElementalLine(r.copy(elementalUnit = null), false) { it })
+    }
+
+    @Test fun arabicIndicationUsesCuratedColumnWithEnglishFallbackOnOlderPack() {
+        val r = SourceDoseMethodFixtures.product(false).rules.first { it.doseId == "YP-DOSE-02443" }
+        assertEquals(r.indication, sourceDoseIndication(r, true))
+        val withArabic = r.copy(indicationAr = "فقر الدم المصاحب للفشل الكلوي المزمن")
+        assertEquals(withArabic.indicationAr, sourceDoseIndication(withArabic, true))
+        assertEquals(r.indication, sourceDoseIndication(withArabic, false))
     }
 }
