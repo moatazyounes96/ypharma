@@ -132,6 +132,20 @@ internal object LocalDoseGeneric {
         return read(medicines, doses, legacyRow)
     }
 
+    /** The product's own id, as the product page carries it, resolved to the row the pack links by. */
+    fun lookupByProductUuid(ctx: Context, productId: String): GenericDoseLookup {
+        val medicines = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: DeviceDb.open(ctx, DeviceDb.Part.Static)
+            ?: return GenericDoseLookup.NotInstalled
+        val doses = DeviceDb.dosesDb(ctx) ?: return GenericDoseLookup.NotInstalled
+        val ypMed = try {
+            medicines.rawQuery("SELECT yp_med FROM product WHERE product_id = ? LIMIT 1", arrayOf(productId))
+                .use { c -> if (c.moveToFirst() && !c.isNull(0)) c.getString(0)?.takeIf { it.isNotBlank() } else null }
+        } catch (_: Exception) {
+            null
+        } ?: return GenericDoseLookup.NotCovered
+        return readMed(medicines, doses, ypMed)
+    }
+
     fun lookupByMed(ctx: Context, ypMed: String): GenericDoseLookup {
         val medicines = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: DeviceDb.open(ctx, DeviceDb.Part.Static)
             ?: return GenericDoseLookup.NotInstalled
@@ -334,6 +348,44 @@ internal object LocalDoseGeneric {
         doseValue = doseValueFrom(c),
         fromCombination = true,
     )
+
+    /**
+     * Which calculation methods each listed medicine actually has, from the pack's own link table.
+     *
+     * `product_dose_link` carries the counts the build recorded per medicine: how many of its rules
+     * are per weight, per age and fixed. A medicine with a zero count for a method does not offer
+     * it, so the list a person reads is the pack's statement, not a guess from the name. Read-only,
+     * one open of the two files for the whole list, and a row that is not in the link table simply
+     * has no methods to show.
+     */
+    internal fun methodKeysByRow(ctx: Context, legacyRows: List<Long>): Map<Long, List<String>> {
+        if (legacyRows.isEmpty()) return emptyMap()
+        val medicines = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: DeviceDb.open(ctx, DeviceDb.Part.Static)
+            ?: return emptyMap()
+        val doses = DeviceDb.dosesDb(ctx) ?: return emptyMap()
+        val out = HashMap<Long, List<String>>()
+        for (row in legacyRows.distinct()) {
+            val ypMed = ypMedForRow(medicines, row) ?: continue
+            try {
+                doses.rawQuery(
+                    "SELECT weight_rule_count, age_rule_count, fixed_rule_count" +
+                        " FROM product_dose_link WHERE yp_med = ? LIMIT 1",
+                    arrayOf(ypMed),
+                ).use { c ->
+                    if (c.moveToFirst()) {
+                        val keys = ArrayList<String>(3)
+                        if (!c.isNull(0) && c.getInt(0) > 0) keys.add("weight")
+                        if (!c.isNull(1) && c.getInt(1) > 0) keys.add("age")
+                        if (!c.isNull(2) && c.getInt(2) > 0) keys.add("fixed")
+                        out[row] = keys
+                    }
+                }
+            } catch (_: Exception) {
+                // A pack without the link table has no methods to state; the card shows none.
+            }
+        }
+        return out
+    }
 
     /**
      * The pack's own value columns, in whatever names it ships them: the six that were agreed, or
