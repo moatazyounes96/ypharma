@@ -11,29 +11,44 @@ import org.junit.Test
 class ResultMetaLineTest {
 
     @Test
-    fun allThreeKnownReadInOneLine() {
+    fun allFourKnownReadInOneLine() {
+        // The route sits between the form and the pack, because the line is drawn on one line and
+        // truncates from its end: form and route are the two that must always survive.
+        assertEquals(
+            "Lotion · Oral · 110 ml · Laboratoires Gilbert",
+            resultMetaLine("Lotion", "Oral", "110 ml", "Laboratoires Gilbert"),
+        )
+    }
+
+    @Test
+    fun aRowWithoutARouteReadsAsBefore() {
         assertEquals(
             "Lotion · 110 ml · Laboratoires Gilbert",
-            resultMetaLine("Lotion", "110 ml", "Laboratoires Gilbert"),
+            resultMetaLine("Lotion", null, "110 ml", "Laboratoires Gilbert"),
         )
+    }
+
+    @Test
+    fun theRouteIsKeptWhenThePackIsDroppedFirst() {
+        assertEquals("Lotion · Oral", resultMetaLine("Lotion", "Oral", null, null))
     }
 
     @Test
     fun aMissingFormLeavesNoGap() {
         // The defect: an empty form used to leave "· 110 ml · Gilbert" with a leading separator.
-        assertEquals("110 ml · Gilbert", resultMetaLine("", "110 ml", "Gilbert"))
-        assertEquals("110 ml · Gilbert", resultMetaLine(null, "110 ml", "Gilbert"))
+        assertEquals("110 ml · Gilbert", resultMetaLine("", null, "110 ml", "Gilbert"))
+        assertEquals("110 ml · Gilbert", resultMetaLine(null, null, "110 ml", "Gilbert"))
     }
 
     @Test
     fun theCompanyAloneIsStillPrinted() {
-        assertEquals("GSK", resultMetaLine(null, " ", "GSK"))
+        assertEquals("GSK", resultMetaLine(null, " ", " ", "GSK"))
     }
 
     @Test
     fun nothingKnownMeansNoLineAtAll() {
-        assertEquals("", resultMetaLine(null, null, null))
-        assertEquals("", resultMetaLine("", "", ""))
-        assertEquals("", resultMetaLine("—", "-", "null"))
+        assertEquals("", resultMetaLine(null, null, null, null))
+        assertEquals("", resultMetaLine("", "", "", ""))
+        assertEquals("", resultMetaLine("—", "-", "null", "null"))
     }
 }
