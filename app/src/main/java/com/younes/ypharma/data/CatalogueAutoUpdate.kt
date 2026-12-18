@@ -117,6 +117,28 @@ object CatalogueAutoUpdate {
      * Called once after the first screen is up. [skipWhile] is the caller's way of saying a transfer
      * is already running, in which case this check waits for the next launch rather than competing.
      */
+    /**
+     * Puts one row in the app's own inbox for an update that is available.
+     *
+     * The kind is "data_update", which NotifClassifier already routes to the Updates tab and which
+     * NotifUpdateClear already answers against the database version on the phone - so the row needs
+     * no new handling anywhere else. The message id carries the version, so one version is one row
+     * however many times the check runs, on any day: a second check must not add a second row.
+     */
+    internal fun recordUpdateOffer(
+        ctx: Context,
+        version: Long,
+        sizeText: String,
+        arabic: Boolean,
+    ): Boolean = com.younes.ypharma.data.LocalPushInbox.record(
+        ctx = ctx,
+        messageId = "data_update_$version",
+        title = if (arabic) "تحديث بيانات جديد" else "New data update",
+        body = (if (arabic) "التفاعلات والجرعات · " else "Interactions and doses · ") + sizeText +
+            (if (arabic) " · افتح التطبيق للتنزيل" else " · open the app to download"),
+        kind = "data_update",
+    )
+
     suspend fun checkAtStart(
         ctx: Context,
         skipWhile: () -> Boolean = { false },
@@ -154,6 +176,12 @@ object CatalogueAutoUpdate {
             val arabic = com.younes.ypharma.AppSettings.language == com.younes.ypharma.AppLanguage.ARABIC
             val sizeText = String.format(java.util.Locale.US, "%.1f", next.bytes / 1048576.0) +
                 (if (arabic) " ميجابايت" else " MB")
+            // The Notifications screen cannot see system notifications, so the same offer is also
+            // written into the app's own inbox - the row the Updates tab counts. It is written
+            // BEFORE the notification, so the two can never disagree about what was offered, and it
+            // is written only here, where an update is known to be available: a failed or partial
+            // check never reaches this line, because it needs `next` to exist.
+            recordUpdateOffer(app, next.newest, sizeText, arabic)
             com.younes.ypharma.reminders.notification.NotificationHelper.showDataUpdateNotification(
                 app, next.newest, sizeText, arabic,
             )
