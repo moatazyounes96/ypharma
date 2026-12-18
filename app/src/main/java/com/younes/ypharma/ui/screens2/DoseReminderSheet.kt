@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -30,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -165,19 +167,31 @@ internal fun DoseReminderSheetBody(
             style = ddSt(11f, FontWeight.Bold, emerald),
         )
         Spacer(Modifier.height(5.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        // Each pill keeps its size; the row is 48dp tall so the target meets the platform minimum,
+        // and the pill is centred inside it.
+        Row(Modifier.fillMaxWidth().height(48.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             MealInstruction.entries.forEach { m ->
                 val on = meal == m
-                Text(
-                    m.label(ctx),
-                    style = ddSt(10.5f, FontWeight.Bold, if (on) androidx.compose.ui.graphics.Color.White else tokens.textSecondary),
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(if (on) tokens.brand else tokens.recessed)
-                        .border(1.dp, if (on) tokens.brand else tokens.recessedBorder, RoundedCornerShape(50))
-                        .clickable { meal = m }
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                )
+                Box(
+                    // Height is the target, width stays the pill's own so a long label is never
+                    // squeezed: four equal columns truncated "في أي وقت / لا يهم" to "في أي وقت /".
+                    Modifier
+                        .height(48.dp)
+                        .testTag("meal-chip-${m.raw}")
+                        .clickable { meal = m },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        m.label(ctx),
+                        style = ddSt(10.5f, FontWeight.Bold, if (on) androidx.compose.ui.graphics.Color.White else tokens.textSecondary),
+                        maxLines = 1,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(if (on) tokens.brand else tokens.recessed)
+                            .border(1.dp, if (on) tokens.brand else tokens.recessedBorder, RoundedCornerShape(50))
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                    )
+                }
             }
         }
 
