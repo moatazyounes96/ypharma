@@ -972,7 +972,7 @@ private fun HeroCard(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             DonutRing(counts = counts, total = total, tokens = tokens, arabic = arabic)
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
                 Row(
                     Modifier
@@ -985,7 +985,7 @@ private fun HeroCard(
                     Spacer(Modifier.width(6.dp))
                     Text(
                         verdictLine(counts, total, arabic, profile.partners),
-                        style = ddSt(10.5f, FontWeight.ExtraBold, verdictTint),
+                        style = ddSt(11f, FontWeight.ExtraBold, verdictTint),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -1000,7 +1000,7 @@ private fun HeroCard(
                     Text(
                         if (arabic) "$criticalCount حرج/عالٍ · $modCount متوسط · $minorPlusUnknown خفيف/غير محدد"
                         else "$criticalCount critical/major · $modCount moderate · $minorPlusUnknown minor/ungraded",
-                        style = ddSt(10.5f, FontWeight.SemiBold, tokens.textSecondary, lh = 15f),
+                        style = ddSt(11f, FontWeight.SemiBold, tokens.textSecondary, lh = 15f),
                     )
                 }
             }
@@ -1022,7 +1022,7 @@ private fun HeroCard(
                 Spacer(Modifier.width(8.dp))
                 Text(
                     (if (arabic) "الأخطر: " else "Highest risk: ") + partnerName(worst, arabic),
-                    style = ddSt(11.5f, FontWeight.ExtraBold, worstLevel.tint()),
+                    style = ddSt(11f, FontWeight.ExtraBold, worstLevel.tint()),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
@@ -1038,44 +1038,52 @@ private fun HeroCard(
     }
 }
 
-/** The ring: one arc per grade, and the count in the middle. Drawn, not an image. */
+/**
+ * The ring: one arc per grade, and the count in the middle. Drawn, not an image.
+ *
+ * Geometry taken from the mockup's own SVG, not from a screenshot: an 88-unit box, r=34, stroke
+ * 8.5, each arc shortened by 2.2 units of circumference (never shorter than 2) and started at the
+ * accumulated fraction, the whole ring turned -90 degrees so the first arc begins at the top.
+ */
 @Composable
 private fun DonutRing(counts: Map<InteractionLevel, Int>, total: Int, tokens: DdTokens, arabic: Boolean) {
     val order = InteractionLevel.main + InteractionLevel.UNKNOWN
-    // The ring is a fixed 88dp in the spec, but its centre carries a number: at 200% font a
+    // The ring is a fixed 88dp in the mockup, but its centre carries a number: at 200% font a
     // fixed ring cuts the label, so the ring grows with the text (up to 1.6x) and never shrinks.
     val ringSize = 88.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.6f)
     Box(Modifier.size(ringSize), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
-            val stroke = 8.5.dp.toPx()
-            val inset = stroke / 2
-            val arcSize = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke)
-            val topLeft = Offset(inset, inset)
+            val unit = size.width / 88f
+            val stroke = 8.5f * unit
+            val radius = 34f * unit
+            val circumference = 2f * Math.PI.toFloat() * radius
+            val center = Offset(size.width / 2f, size.height / 2f)
+            val topLeft = Offset(center.x - radius, center.y - radius)
+            val arcSize = androidx.compose.ui.geometry.Size(radius * 2f, radius * 2f)
             drawArc(
                 color = tokens.recessed,
                 startAngle = 0f, sweepAngle = 360f, useCenter = false,
                 topLeft = topLeft, size = arcSize,
-                style = Stroke(width = stroke, cap = StrokeCap.Round),
+                style = Stroke(width = stroke),
             )
             if (total > 0) {
-                val activeCount = order.count { (counts[it] ?: 0) > 0 }
-                val gap = if (activeCount > 1) 8f else 0f
-                var start = -90f
+                var offset = 0f
                 for (level in order) {
                     val n = counts[level] ?: 0
                     if (n <= 0) continue
-                    val rawSweep = 360f * n.toFloat() / total.toFloat()
-                    val drawSweep = if (activeCount == 1) 359.5f else (rawSweep - gap).coerceAtLeast(3f)
+                    val frac = n.toFloat() / total.toFloat()
+                    val dash = (frac * circumference - 2.2f * unit).coerceAtLeast(2f * unit)
+                    val startAngle = -90f + (offset / circumference) * 360f
                     drawArc(
                         color = level.tint(),
-                        startAngle = start + gap / 2f,
-                        sweepAngle = drawSweep,
+                        startAngle = startAngle,
+                        sweepAngle = (dash / circumference) * 360f,
                         useCenter = false,
                         topLeft = topLeft,
                         size = arcSize,
                         style = Stroke(width = stroke, cap = StrokeCap.Round),
                     )
-                    start += rawSweep
+                    offset += frac * circumference
                 }
             }
         }
@@ -1083,18 +1091,18 @@ private fun DonutRing(counts: Map<InteractionLevel, Int>, total: Int, tokens: Dd
             DdLtr {
                 Text(
                     total.toString(),
-                    style = ddSt(20f, FontWeight.ExtraBold, tokens.textPrimary),
+                    style = ddSt(24f, FontWeight.Black, tokens.textPrimary),
                 )
             }
             Text(
                 if (arabic) "تداخل" else "entries",
-                style = ddSt(9f, FontWeight.Bold, tokens.textSecondary),
+                style = ddSt(10f, FontWeight.Bold, tokens.textSecondary),
             )
         }
     }
 }
 
-/** The 2x2 grid of grades, and the fifth grade as its own full-width row. */
+/** The 2x2 grid of grades under its own heading, and the fifth grade as its own full-width row. */
 @Composable
 private fun LevelGrid(
     tokens: DdTokens,
@@ -1105,9 +1113,32 @@ private fun LevelGrid(
     onFilter: (InteractionLevel?) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // The mockup puts the heading and its one-line hint above the grid, not below it.
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                if (arabic) "توزيع درجات الخطورة" else "Severity distribution",
+                style = ddSt(12f, FontWeight.ExtraBold, tokens.textPrimary),
+                modifier = Modifier.weight(1f),
+            )
+            if (selected != null) {
+                Text(
+                    (if (arabic) "إظهار الكل (" else "Show all (") + total.toString() + ")",
+                    style = ddSt(11f, FontWeight.ExtraBold, tokens.brand),
+                    modifier = Modifier.clickable { onFilter(null) },
+                )
+            } else {
+                Text(
+                    if (arabic) "اختر درجة للتصفية" else "Pick a grade to filter",
+                    style = ddSt(10f, FontWeight.Bold, tokens.textSecondary),
+                )
+            }
+        }
         val main = InteractionLevel.main
         for (pair in main.chunked(2)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                 for (level in pair) {
                     LevelCard(
                         tokens = tokens,
@@ -1139,7 +1170,7 @@ private fun LevelGrid(
                     RoundedCornerShape(16.dp),
                 )
                 .clickable { onFilter(if (selected == InteractionLevel.UNKNOWN) null else InteractionLevel.UNKNOWN) }
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
@@ -1157,11 +1188,13 @@ private fun LevelGrid(
                 )
                 Text(
                     if (arabic) "تداخل مسجّل دون تصنيف شدة في المصدر، وليس آمنًا." else "Recorded without a grade in the source. That is not the same as safe.",
-                    style = ddSt(9.5f, FontWeight.Medium, tokens.textSecondary, lh = 14f),
+                    style = ddSt(10f, FontWeight.SemiBold, tokens.textSecondary, lh = 14f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             Spacer(Modifier.width(8.dp))
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 DdLtr {
                     Text("$unknownPct%", style = ddSt(10f, FontWeight.Bold, tokens.textSecondary))
                 }
@@ -1169,27 +1202,12 @@ private fun LevelGrid(
                     Modifier
                         .clip(RoundedCornerShape(8.dp))
                         .background(InteractionLevel.UNKNOWN.tint().copy(alpha = 0.12f))
-                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                        .padding(horizontal = 8.dp, vertical = 2.dp),
                 ) {
                     DdLtr {
-                        Text(unknown.toString(), style = ddSt(13f, FontWeight.ExtraBold, InteractionLevel.UNKNOWN.tint()))
+                        Text(unknown.toString(), style = ddSt(14f, FontWeight.Black, InteractionLevel.UNKNOWN.tint()))
                     }
                 }
-            }
-        }
-        if (selected != null) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    if (arabic) "القائمة مصفّاة على درجة واحدة." else "The list is filtered to one grade.",
-                    style = ddSt(10f, FontWeight.Medium, tokens.textSecondary),
-                )
-                Spacer(Modifier.weight(1f))
-                DdQuietButton(
-                    (if (arabic) "إظهار الكل (" else "Show all (") + total.toString() + ")",
-                    tokens,
-                    onClick = { onFilter(null) },
-                    ink = tokens.brand,
-                )
             }
         }
     }
@@ -1207,15 +1225,33 @@ private fun LevelCard(
     modifier: Modifier = Modifier,
 ) {
     val pct = percentOf(count, total)
+    val shape = RoundedCornerShape(22.dp)
     Column(
         modifier
             .alpha(if (count == 0) 0.50f else 1f)
-            .clip(RoundedCornerShape(22.dp))
+            // The mockup's selected tile carries a 3px ring of the grade's soft colour outside a
+            // 1.5px edge. A Compose border is drawn inside the shape, so the ring is drawn behind
+            // the tile, inflated by 3dp, before the clip.
+            .then(
+                if (selected) Modifier.drawBehind {
+                    drawRoundRect(
+                        color = level.tint().copy(alpha = 0.18f),
+                        topLeft = Offset(-3.dp.toPx(), -3.dp.toPx()),
+                        size = androidx.compose.ui.geometry.Size(
+                            size.width + 6.dp.toPx(),
+                            size.height + 6.dp.toPx(),
+                        ),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(25.dp.toPx(), 25.dp.toPx()),
+                        style = Stroke(width = 3.dp.toPx()),
+                    )
+                } else Modifier,
+            )
+            .clip(shape)
             .background(if (selected) level.tint().copy(alpha = 0.10f) else tokens.panel)
             .border(
                 if (selected) 1.5.dp else 1.dp,
                 if (selected) level.tint().copy(alpha = 0.50f) else tokens.cardBorder,
-                RoundedCornerShape(22.dp),
+                shape,
             )
             .clickable(onClick = onClick)
             .padding(12.dp),
@@ -1227,14 +1263,7 @@ private fun LevelCard(
         ) {
             Box(
                 Modifier.size(48.dp).clip(RoundedCornerShape(16.dp))
-                    .background(Brush.linearGradient(level.gradient()))
-                    .drawBehind {
-                        drawCircle(
-                            color = level.tint().copy(alpha = 0.24f),
-                            radius = size.maxDimension * 0.62f,
-                            center = Offset(size.width / 2f, size.height / 2f),
-                        )
-                    },
+                    .background(Brush.linearGradient(level.gradient())),
                 contentAlignment = Alignment.Center,
             ) {
                 YpIcon(
@@ -1254,18 +1283,19 @@ private fun LevelCard(
                 DdLtr {
                     Text(
                         count.toString(),
-                        style = ddSt(24f, FontWeight.ExtraBold, if (count > 0) level.tint() else tokens.textSecondary),
+                        style = ddSt(24f, FontWeight.Black, if (count > 0) level.tint() else tokens.textSecondary),
                     )
                 }
+                Spacer(Modifier.height(4.dp))
                 DdLtr {
                     Text(pct.toString() + "%", style = ddSt(10f, FontWeight.Bold, tokens.textSecondary))
                 }
             }
         }
-        Spacer(Modifier.height(8.dp))
-        Text(level.title(arabic), style = ddSt(12f, FontWeight.ExtraBold, tokens.textPrimary), maxLines = 1)
-        Text(level.hint(arabic), style = ddSt(9.5f, FontWeight.Medium, tokens.textSecondary), maxLines = 1)
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(10.dp))
+        Text(level.title(arabic), style = ddSt(12.5f, FontWeight.ExtraBold, tokens.textPrimary), maxLines = 1)
+        Text(level.hint(arabic), style = ddSt(10f, FontWeight.SemiBold, tokens.textSecondary), maxLines = 1)
+        Spacer(Modifier.height(6.dp))
         Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(tokens.recessed)) {
             if (pct > 0) {
                 Box(
@@ -1277,7 +1307,7 @@ private fun LevelCard(
     }
 }
 
-/** The combobox: one card, one search field, hairline rows, and the reason before the tap. */
+/** The combobox: one card, one search header, hairline rows, and the reason before the tap. */
 @Composable
 private fun PartnerList(
     tokens: DdTokens,
