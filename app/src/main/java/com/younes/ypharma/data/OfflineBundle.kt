@@ -229,6 +229,24 @@ internal object OfflineBundle {
             if (DeviceDb.hasSearchPacks()) PRICE_COLS else "NULL, NULL, NULL",
         )
 
+    /**
+     * The projection, for a test that runs it against a schema. Test-only: the app reads it through
+     * [catalogueSql] and never calls this. It exists because the defect it guards against - a
+     * projection that names a column the pack does not have - cannot be seen without running the
+     * statement against a schema.
+     */
+    internal fun catalogueSqlForTest(): String = catalogueSql()
+
+    /**
+     * Whether an empty result means "the catalogue could not be read" rather than "nothing matched".
+     *
+     * A query that throws and a query that finds nothing both come back as zero rows, and the screen
+     * draws the second one as "No matches for <query>" - a statement about the catalogue that nobody
+     * made. When every tier that ran failed, the honest answer is that we do not know.
+     */
+    internal fun searchIsUnreadable(rowCount: Int, failedTiers: Int): Boolean =
+        rowCount == 0 && failedTiers > 0
+
     private fun readAll(db: DeviceDb.DbHandle): List<Row> {
         val out = ArrayList<Row>(90_000)
         db.rawQuery(catalogueSql().replace("/*WHERE*/", "").replace("/*LIMIT*/", ""), null).use { c ->
@@ -319,6 +337,8 @@ internal object OfflineBundle {
         val out = ArrayList<Pair<Int, Row>>(limit * 2)
         val seen = HashSet<String>(limit * 4)
         var tier = 0
+        var failedTiers = 0
+        var firstFailure: String? = null
         fun run(where: String, args: List<String>, cap: Int) {
             val thisTier = tier++
             if (out.count { it.second.priceEgp != null } >= limit) return
@@ -332,8 +352,14 @@ internal object OfflineBundle {
                         if (seen.add(r.productId ?: r.rowNo.toString())) out.add(thisTier to r)
                     }
                 }
-            } catch (_: Exception) {
-                // A tier that fails must not take the tiers after it with it.
+            } catch (e: Exception) {
+                // A tier that fails must not take the tiers after it with it - but it must not be
+                // silent either: a query that throws used to leave an empty list, and an empty list
+                // is what the screen draws as "No matches for ..." (IMG_2662, 18 Dec 2026, where the
+                // interactions picker said no to "para" while the catalogue plainly held it).
+                failedTiers++
+                if (firstFailure == null) firstFailure = e.message ?: e::class.java.simpleName
+                android.util.Log.w("YpPackRead", "catalogue search tier $thisTier failed: $firstFailure")
             }
         }
         // 0: the name is the query
@@ -353,6 +379,10 @@ internal object OfflineBundle {
         // 4: the name contains it
         run("(p.name_key LIKE ? ESCAPE '\\' OR p.name_key_ar LIKE ? ESCAPE '\\')",
             listOf("%$like%", "%$like%"), limit * 4)
+        // No rows and at least one broken tier is "the catalogue could not be read", not "nothing
+        // matched". Null sends the caller down its fallback path, which ends in a message that says
+        // the answer never arrived - the truth - instead of a confident "No matches".
+        if (searchIsUnreadable(out.size, failedTiers)) return null
         return out
             .sortedWith(compareBy({ if (it.second.priceEgp == null) 1 else 0 }, { it.first }))
             .map { (_, r) -> r }
@@ -393,7 +423,10 @@ internal object OfflineBundle {
                  ORDER BY pk.price_egp ASC LIMIT 1)"""
 
     private const val CATALOGUE_SQL = """
-        SELECT p.yp_med, CAST(p.legacy_row_id AS INTEGER), d.code, p.trade_name_en, p.trade_name_ar, p.strength_display,
+        SELECT p.yp_med,
+               (SELECT CAST(pi2.value AS INTEGER) FROM product_identifier pi2
+                 WHERE pi2.scheme = 'legacy_row_id' AND pi2.product_id = p.product_id LIMIT 1),
+               d.code, p.trade_name_en, p.trade_name_ar, p.strength_display,
                coalesce(p.dosage_form_std_en, df.name_en),
                coalesce(p.dosage_form_std_ar, df.name_ar),
                p.company_id, p.atc_code,
