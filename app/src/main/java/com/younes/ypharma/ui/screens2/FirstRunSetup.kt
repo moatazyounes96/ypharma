@@ -112,7 +112,21 @@ internal fun FirstRunSetupScreen(
         ) {
             when (state) {
                 FirstRunState.Before -> BeforeBody(arabic, tokens, sizes, rows, totalBytes) {
-                    DbRun.start(ctx, served.ifEmpty { rows })
+                    // 18 Dec: on the device sweep this button was tapped, the node was enabled and
+                    // the tap landed inside its bounds, and DbRun.start never ran - with no line in
+                    // the app's log saying whether the tap had arrived at all. This is that line, and
+                    // it is the first thing in the handler on purpose: no state read, no early
+                    // return, nothing that could swallow the handler before it is written.
+                    //
+                    // If it appears, the tap reached the composable and the defect is between here
+                    // and DbRun.start. If it does not, the tap never reached the clickable, and the
+                    // hunt belongs in the pointer path and in whatever sits above the card.
+                    val parts = served.ifEmpty { rows }
+                    android.util.Log.i(
+                        "YpDbRun",
+                        "first-run start tapped: served=${served.size} rows=${rows.size} toStart=${parts.size}",
+                    )
+                    DbRun.start(ctx, parts)
                 }
                 FirstRunState.Downloading -> DownloadingBody(arabic, tokens, rows, sizes, received, totalBytes) {
                     DbRun.stop()
