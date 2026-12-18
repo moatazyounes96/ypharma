@@ -39,8 +39,8 @@ import com.younes.pharmadex.ui.theme.PdFont
  * - Deep Plum #1A1033 - the primary surface: headers, hero bands, the launcher icon's background.
  * - Dex Blue #2663EA - the primary accent on light surfaces, and the "dex" half of the wordmark.
  * - Dex Blue Light #6A92FD - the same accent lifted for dark surfaces, where #2663EA sinks into black.
- * - Mint Emerald #00C897 - the mark's dot and the positive/confirm accent.
- * - Amber Spark #F49E0C - the first colour the dot cycles through.
+ * - Mint Emerald #00C897 - the positive/confirm accent.
+ * - Amber Spark #F49E0C - the warning/attention accent.
  */
 object PdBrandColors {
     val DeepPlum = Color(0xFF1A1033)
@@ -49,41 +49,15 @@ object PdBrandColors {
     val MintEmerald = Color(0xFF00C897)
     val AmberSpark = Color(0xFFF49E0C)
 
-    /** The four colours the wordmark's dot moves through, in this order, without a visible jump. */
-    val DotCycle = listOf(AmberSpark, MintEmerald, DexBlueLight, Color(0xFF8B5CF6))
-}
-
-/**
- * One full turn through [PdBrandColors.DotCycle], then round again.
- *
- * A single float drives it: `t` walks 0..1 over the whole loop, and the colour is the lerp between
- * the two neighbouring stops, so the change is continuous instead of four hard switches.
- */
-@Composable
-private fun rememberDotColor(): Color {
-    val transition = rememberInfiniteTransition(label = "wordmark-dot")
-    val t by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 7200, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "wordmark-dot-position",
-    )
-    val stops = PdBrandColors.DotCycle
-    val scaled = t * stops.size
-    val index = scaled.toInt().coerceIn(0, stops.size - 1)
-    val fraction = scaled - index
-    return lerp(stops[index], stops[(index + 1) % stops.size], fraction)
 }
 
 /**
  * The pharmadex wordmark, drawn in code.
  *
  * "pharma" takes the surface's ink (white on a dark or plum surface, Deep Plum on a light one) and
- * "dex" takes the accent (Dex Blue Light on dark, Dex Blue on light), followed by the brand dot,
- * which cycles through the four brand colours. Drawn rather than shipped as artwork: there is one
+ * "dex." takes the accent (Dex Blue Light on dark, Dex Blue on light) - the letters and the full
+ * stop are one colour, by his decision on 19 Dec 2026, so the dot no longer cycles. Drawn rather
+ * than shipped as artwork: there is one
  * definition of the mark, so the header, the splash, the login hero and the PDF report cannot drift
  * apart, and nothing of the previous identity survives in `res/`.
  *
@@ -102,7 +76,6 @@ fun PdWordmark(
     val dark = onNavy || onDark || theme.isDark
     val ink = if (dark) Color.White else PdBrandColors.DeepPlum
     val accent = if (dark) PdBrandColors.DexBlueLight else PdBrandColors.DexBlue
-    val dot = rememberDotColor()
 
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         Text(
@@ -120,7 +93,7 @@ fun PdWordmark(
             Modifier
                 .size((sizeSp * 0.17f).dp)
                 .clip(CircleShape)
-                .background(dot)
+                .background(accent)
         )
     }
 }

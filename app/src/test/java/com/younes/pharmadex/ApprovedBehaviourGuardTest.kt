@@ -73,7 +73,16 @@ class ApprovedBehaviourGuardTest {
             "the wordmark no longer draws the two halves of the name",
             mark.contains("append(\"pharma\")") && mark.contains("append(\"dex\")"),
         )
-        assertTrue("the brand dot no longer cycles the brand colours", mark.contains("DotCycle"))
+        // His decision on 19 Dec 2026: "dex." is one colour, so the dot carries the accent and the
+        // cycling colour is gone. This keeps the mark from drifting back to a second colour.
+        assertTrue(
+            "the wordmark's dot is not the accent colour",
+            mark.contains(".background(accent)"),
+        )
+        assertFalse(
+            "the brand dot is cycling colours again",
+            mark.contains("DotCycle") || mark.contains("rememberDotColor"),
+        )
 
         val drawables = File(root, "app/src/main/res/drawable")
         val brandArt = drawables.listFiles().orEmpty()
