@@ -18,6 +18,22 @@ import org.json.JSONObject
 internal object LocalDose {
 
     /**
+     * The pack on this phone does not have the shape this build reads.
+     *
+     * A missing column used to be swallowed by the same catch that handles "no row", so a pack that
+     * did not fit the build looked exactly like a product with no dose: the screen said "no reviewed
+     * rule" for every medicine and nothing anywhere said why (main, 18 Dec 2026). It is thrown out
+     * of the read and lands on the screen as a defect instead.
+     */
+    internal class SchemaDefect(message: String) : Exception(message)
+
+    /** True for the SQLite errors that mean the file's shape is wrong, not that a row is absent. */
+    private fun isSchemaError(e: Exception): Boolean {
+        val m = e.message ?: return false
+        return m.contains("no such column", true) || m.contains("no such table", true)
+    }
+
+    /**
      * The lookup for one product, or null when the catalogue files are not on the phone at all and
      * the caller should fall back to what it did before.
      */
@@ -30,7 +46,23 @@ internal object LocalDose {
     /** Offline dose lookup directly by catalogue product_id UUID (works even when legacy_row_id is absent). */
     fun lookupByProductId(ctx: Context, productId: String): DoseLookup? {
         val changing = DeviceDb.dosesDb(ctx) ?: return null
-        val profile = profile(changing, productId) ?: return DoseLookup.NotCovered
+        return try {
+            readProfile(ctx, changing, productId)
+        } catch (e: SchemaDefect) {
+            // A pack that does not fit the build is a defect on the screen, never an absence of data.
+            DoseLookup.Failed(e.message ?: "the dose pack on this phone does not match this build")
+        }
+    }
+
+    internal fun readProfile(ctx: Context, changing: DeviceDb.DbHandle, productId: String): DoseLookup {
+        // The profile table is keyed by the product's YP code. A caller can hand either that code
+        // (the picker resolves a row number to a code first) or the catalogue's product_id UUID
+        // (a row that carries one), and asking the table for the UUID answered "no reviewed rule"
+        // for a product that has one. Resolve here, once, so every caller is right without being
+        // changed: the code is only looked up when the value as given finds no profile.
+        val profile = profile(changing, productId)
+            ?: catalogueCode(ctx, productId)?.let { profile(changing, it) }
+            ?: return DoseLookup.NotCovered
 
         val key = profile.optString("rule_key").trim()
         if (key.isEmpty()) return DoseLookup.NotCovered
@@ -105,6 +137,17 @@ internal object LocalDose {
 
     // ---------------------------------------------------------------- the keys
 
+    /** The catalogue's YP code for a product_id, when the caller handed the UUID instead. */
+    private fun catalogueCode(ctx: Context, productId: String): String? = try {
+        DeviceDb.catalogueDb(ctx)?.rawQuery(
+            "SELECT yp_med FROM product WHERE product_id = ? LIMIT 1",
+            arrayOf(productId),
+        )?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+    } catch (e: Exception) {
+        android.util.Log.w("YpPackRead", "catalogue code for $productId: ${e.message}")
+        null
+    }
+
     /** The catalogue's own product id for a legacy row number, through the identifier table. */
     private fun productUuid(static: DeviceDb.DbHandle, legacyRow: Long): String? {
         val viaLegacy = try {
@@ -112,7 +155,8 @@ internal object LocalDose {
                 "SELECT yp_med FROM product_identifier WHERE scheme = 'legacy_row_id' AND value = ? LIMIT 1",
                 arrayOf(legacyRow.toString())
             ).use { c -> if (c.moveToFirst()) c.getString(0) else null }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            android.util.Log.w("YpPackRead", "product_identifier for row $legacyRow: ${e.message}")
             null
         }
         if (!viaLegacy.isNullOrBlank()) return viaLegacy
@@ -121,7 +165,8 @@ internal object LocalDose {
                 "SELECT yp_med FROM product WHERE CAST(legacy_row_id AS TEXT) = ? LIMIT 1",
                 arrayOf(legacyRow.toString())
             ).use { c -> if (c.moveToFirst()) c.getString(0) else null }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            android.util.Log.w("YpPackRead", "product row for legacy row $legacyRow: ${e.message}")
             null
         }
     }
@@ -131,7 +176,11 @@ internal object LocalDose {
             "SELECT * FROM product_dose_profile WHERE yp_med = ? LIMIT 1",
             arrayOf(productId)
         ).use { c -> if (c.moveToFirst()) row(c) else null }
-    } catch (_: Exception) {
+    } catch (e: Exception) {
+        if (isSchemaError(e)) {
+            throw SchemaDefect("product_dose_profile does not match this build: ${e.message}")
+        }
+        android.util.Log.w("YpPackRead", "product_dose_profile for $productId: ${e.message}")
         null
     }
 
@@ -155,66 +204,63 @@ internal object LocalDose {
                     o.put("source_publisher", src.optString("publisher"))
                     o.put("source_url", src.optString("url"))
                     o.put("source_section", src.optString("section"))
-                    o.put("source_quote", src.optString("quote"))
+                    o.put("source_quote", src.optString("dose_summary"))
                 }
                 out.add(ClinicalReference.parseRule(o))
             }
             out
         }
-    } catch (_: Exception) {
+    } catch (e: Exception) {
+        android.util.Log.w("YpPackRead", "dose_rule for $ingredientKey: ${e.message}")
         emptyList()
     }
 
-    /** The label sentence behind one rule, when the data build recorded one. */
+    /**
+     * The label sentence behind one rule, when the data build recorded one.
+     *
+     * The citation's text is dose_rule_source.dose_summary; there is no "quote" column, and the
+     * query that asked for one threw, so every rule came back without its source sentence.
+     */
     private fun source(changing: DeviceDb.DbHandle, ruleId: Long): JSONObject? = try {
         changing.rawQuery(
-            "SELECT publisher, product_title, url, section, quote FROM dose_rule_source WHERE rule_id = ? LIMIT 1",
+            "SELECT publisher, product_title, url, section, dose_summary FROM dose_rule_source WHERE rule_id = ? LIMIT 1",
             arrayOf(ruleId.toString())
         ).use { c -> if (c.moveToFirst()) row(c) else null }
-    } catch (_: Exception) {
+    } catch (e: Exception) {
+        android.util.Log.w("YpPackRead", "dose_rule_source for rule $ruleId: ${e.message}")
         null
     }
 
     /**
      * The per-ingredient approval the network used to fetch, counted from the rules themselves.
-     * An ingredient is approved only when every rule it has is approved and names its reviewer,
-     * which is the same condition [IngredientApproval.isApproved] applies to the served counts.
+     *
+     * The doses pack names no reviewer and records no review date: dose_rule has no reviewed_by,
+     * reviewed_at or rules_version column, and no table in the pack carries one. The three reads
+     * that asked for them threw on every lookup and were swallowed, so the answer looked the same
+     * as a pack that simply had no review yet. There is nothing to read, so this stops asking:
+     * approvedBy and approvedAt stay null, which is the truth about the file, and the one version
+     * the pack does publish - db_meta.schema_version - is what the screen shows.
      */
     private fun approval(changing: DeviceDb.DbHandle, ingredientKey: String, rules: List<DoseRule>): IngredientApproval? {
         if (rules.isEmpty()) return null
         val approved = rules.count { it.isApproved }
-        val reviewer = try {
-            changing.rawQuery(
-                "SELECT reviewed_by FROM dose_rule WHERE ingredient_key = ? AND reviewed_by IS NOT NULL LIMIT 1",
-                arrayOf(ingredientKey)
-            ).use { c -> if (c.moveToFirst()) c.getString(0) else null }
-        } catch (_: Exception) {
-            null
-        }
-        val at = try {
-            changing.rawQuery(
-                "SELECT reviewed_at FROM dose_rule WHERE ingredient_key = ? AND reviewed_at IS NOT NULL LIMIT 1",
-                arrayOf(ingredientKey)
-            ).use { c -> if (c.moveToFirst()) c.getString(0) else null }
-        } catch (_: Exception) {
-            null
-        }
-        val version = try {
-            changing.rawQuery(
-                "SELECT rules_version FROM dose_rule WHERE ingredient_key = ? AND rules_version IS NOT NULL LIMIT 1",
-                arrayOf(ingredientKey)
-            ).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
-        } catch (_: Exception) {
-            0
-        }
         return IngredientApproval(
             ingredientKey = ingredientKey,
-            approvedBy = reviewer?.takeIf { it.isNotBlank() },
-            approvedAt = at?.takeIf { it.isNotBlank() },
-            rulesVersion = version,
+            approvedBy = null,
+            approvedAt = null,
+            rulesVersion = packVersion(changing),
             approvedCount = approved,
             ruleCount = rules.size,
         )
+    }
+
+    /** The pack's own schema version from db_meta, or 0 when the pack does not carry the row. */
+    private fun packVersion(changing: DeviceDb.DbHandle): Int = try {
+        changing.rawQuery("SELECT schema_version FROM db_meta LIMIT 1", null)
+            .use { c -> if (c.moveToFirst() && !c.isNull(0)) c.getInt(0) else 0 }
+    } catch (e: Exception) {
+        android.util.Log.w("YpPackRead", "db_meta.schema_version: ${e.message}")
+        0
     }
 
     // ---------------------------------------------------------------- cursor to JSON
