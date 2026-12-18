@@ -452,7 +452,7 @@ internal fun localizeDose(d: String): String {
     r = Regex("(?i)\\s*per\\s+lit(?:re|er)\\b").replace(r, "/لتر")
     val units = listOf(
         "mcg" to "ميكروجرام", "µg" to "ميكروجرام", "mg" to "مجم", "ml" to "مل",
-        "iu" to "وحدة دولية", "g" to "جم", "l" to "لتر"
+        "kg" to "كجم", "iu" to "وحدة دولية", "g" to "جم", "l" to "لتر"
     )
     for ((en, arU) in units) {
         r = Regex("(?<=[0-9.,\\s/])" + Regex.escape(en) + "(?![A-Za-z])", RegexOption.IGNORE_CASE).replace(r, arU)
