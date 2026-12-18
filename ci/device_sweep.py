@@ -14,6 +14,7 @@ Rules this follows:
 
 Usage: python3 ci/device_sweep.py <outdir>
 """
+import json
 import os
 import re
 import subprocess
@@ -354,6 +355,13 @@ def main():
         return any("\u0600" <= ch <= "\u06FF" for ch in xml)
 
     print("== launch")
+    # A cold launch, measured on purpose. The walk used to call am start -W without stopping the
+    # app first, so on any run where the app was already up - the pack sweep leaves it running - the
+    # platform answered "Activity not started, intent has been delivered to currently running
+    # top-most instance" and TotalTime: 0. Run 50217550128 recorded exactly that, which is a number
+    # that measures nothing. Stopping first costs two seconds and makes the figure real.
+    adb("shell", "am", "force-stop", PKG)
+    time.sleep(2)
     # -W makes the platform report its own launch numbers: WaitTime is until the activity is
     # visible, TotalTime is until it has drawn its first frame. Both are milliseconds.
     launch = adb("shell", "am", "start", "-W", "-n", PKG + "/com.younes.ypharma.MainActivity")
@@ -363,6 +371,17 @@ def main():
     time.sleep(9)
     check_alive("launch")
     xml = shot("launch")
+    # A phone with no packs opens on the first-run download page, and every step after that then
+    # photographs the same page: run 50217550128 produced 13 frames and four of them were
+    # "missing-" placeholders for screens the walk never reached. "Download later" is the app's own
+    # way to reach home without the data, so the walk takes it and reports the no-database states
+    # honestly instead of pretending the app has no tools.
+    if find(xml, ["Start the download", "بدء التنزيل", "Download later", "التنزيل لاحقًا"]):
+        print("== the first-run download page is in front; taking Download later")
+        if tap(["Download later", "التنزيل لاحقًا"], "Download later", tries=6):
+            time.sleep(4)
+            check_alive("Download later")
+            xml = shot("launch-after-download-later")
     if os.environ.get("YP_LOCALE", "").startswith("ar") and not is_arabic(xml):
         print("  still English; pressing the header language button")
         tap(["ع"], "the language button")
@@ -511,6 +530,30 @@ def main():
     with open(os.path.join(OUT, "perf-marks.txt"), "w") as f:
         f.write(marks)
     print(marks.strip() or "  no YpPerf lines")
+    # A number per span that can be compared between two runs without reading a text file. The
+    # suggest-rank regression on 1295 (worst 1112 ms against 586 ms on 1293) was only visible by
+    # eyeballing perf-marks.txt; a distribution per span makes it a fact or a non-fact next run.
+    stats = {}
+    for name, ms in re.findall(r"span (\S+) ([0-9.]+)ms", marks):
+        stats.setdefault(name, []).append(float(ms))
+    summary = {}
+    for name, vals in stats.items():
+        vals.sort()
+        n = len(vals)
+        summary[name] = {
+            "n": n,
+            "min": round(vals[0], 1),
+            "median": round(vals[n // 2] if n % 2 else (vals[n // 2 - 1] + vals[n // 2]) / 2, 1),
+            "p90": round(vals[min(n - 1, int(0.9 * n))], 1),
+            "max": round(vals[-1], 1),
+        }
+    with open(os.path.join(OUT, "perf-summary.json"), "w") as f:
+        json.dump(summary, f, indent=2, sort_keys=True)
+    for name in ("suggest-rank", "search-dispatch", "search-wait"):
+        if name in summary:
+            s = summary[name]
+            print("  PERF %s n=%d median=%s p90=%s max=%s" % (name, s["n"], s["median"],
+                                                               s["p90"], s["max"]))
     # The three intervals the owner judges the app by, taken at the tap: the app logs a pair's
     # duration as "span <name> <ms>ms". The last value for a name is the one to quote; earlier ones
     # are the same interval earlier in the same walk.
