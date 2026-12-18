@@ -43,15 +43,40 @@ internal object LocalLeaflet {
     fun load(ctx: Context, productId: String, lang: String): List<LeafletSection>? {
         if (productId.isBlank()) return null
         val db = DeviceDb.leafletsDb(ctx) ?: return null
-        val blob = try {
-            db.rawQuery(
-                "SELECT blob FROM leaflet WHERE product_id = ? LIMIT 1",
-                arrayOf(productId.trim()),
-            ).use { c -> if (c.moveToFirst()) c.getBlob(0) else null }
-        } catch (_: Exception) {
-            null
-        } ?: return null
+        val key = productId.trim()
+        // Two pack shapes carry the same rows under different column names: the five-pack leaflets
+        // file keys them by yp_med (schema 2, the file shipped since 17 Dec 2026), the older single
+        // leaflet file by product_id. Asking the old name against the new pack throws "no such
+        // column", and the catch below turned that into null - which the page reads as "no leaflet
+        // text", so a verified 227 MB pack drew nothing at all. Ask the current shape first, then
+        // the older one; the key value is the same product UUID in both.
+        // Three shapes, in the order they cost: the key as given (a code-keyed pack, or a caller
+        // that already resolved the code), the older single-file pack keyed by product_id, and the
+        // case this was missing - a caller holding the product UUID while the pack is keyed by the
+        // YP code. The third step reads the code off the catalogue's product row, which is the same
+        // dual read the ingredient queries use.
+        val blob = readBlob(db, "SELECT blob FROM leaflet WHERE yp_med = ? LIMIT 1", key)
+            ?: readBlob(db, "SELECT blob FROM leaflet WHERE product_id = ? LIMIT 1", key)
+            ?: catalogueCode(ctx, key)?.let { readBlob(db, "SELECT blob FROM leaflet WHERE yp_med = ? LIMIT 1", it) }
+            ?: return null
         return parseBlob(blob, lang)
+    }
+
+    /** The product's own YP code, from the catalogue row the caller's product id points at. */
+    private fun catalogueCode(ctx: Context, productId: String): String? = try {
+        DeviceDb.catalogueDb(ctx)?.rawQuery(
+            "SELECT yp_med FROM product WHERE product_id = ? LIMIT 1",
+            arrayOf(productId),
+        )?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+    } catch (_: Exception) {
+        null
+    }
+
+    /** One keyed blob read; null when the pack has no such column or no such row. */
+    private fun readBlob(db: DeviceDb.DbHandle, sql: String, key: String): ByteArray? = try {
+        db.rawQuery(sql, arrayOf(key)).use { c -> if (c.moveToFirst()) c.getBlob(0) else null }
+    } catch (_: Exception) {
+        null
     }
 
     /** Pure decoder for unit testing without SQLite. */
