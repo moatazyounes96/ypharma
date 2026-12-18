@@ -472,6 +472,10 @@ object YpCatalog {
             // so both spellings are accepted. Null leaves the route tile hidden rather than invented.
             routeStd = prod.text("route_std") ?: prod.text("route_std_en"),
             routeStdAr = prod.text("route_std_ar"),
+            // The product row's own pack size, when the payload carries it. Null leaves the detail
+            // chip to the parsed prices-pack description, and nothing is invented.
+            packSizeEn = prod.text("pack_size_en"),
+            packSizeAr = prod.text("pack_size_ar"),
             // "form | manufacturer" is one row, so it only exists when there is a form to put first.
             // Built from the manufacturer alone it printed the company as the dosage form on every
             // product opened without a remembered search row.
