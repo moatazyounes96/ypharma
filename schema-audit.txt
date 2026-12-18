@@ -1,0 +1,21 @@
+CHECK com/younes/ypharma/data/LocalDetail.kt:122 tables=product_ingredient column-belongs-elsewhere=product_id
+     SELECT p.product_id FROM product_ingredient pi
+CHECK com/younes/ypharma/data/LocalDetail.kt:213 tables=product_ingredient column-belongs-elsewhere=inn_name,inn_name_ar
+     SELECT i.inn_name, i.inn_name_ar FROM product_ingredient pi
+CHECK com/younes/ypharma/data/LocalDoseGeneric.kt:166 tables=product_identifier column-belongs-elsewhere=product_id
+     SELECT product_id FROM product_identifier WHERE scheme = 'legacy_row_id' AND value = ? LIMIT 1
+CHECK com/younes/ypharma/data/LocalInteractions.kt:62 tables=product_identifier column-belongs-elsewhere=yp_ing
+     SELECT DISTINCT pi2.yp_ing FROM product_identifier pi
+CHECK com/younes/ypharma/data/LocalInteractionsFivePack.kt:62 tables=product_identifier column-belongs-elsewhere=product_id
+     SELECT product_id FROM product_identifier WHERE scheme = 'legacy_row_id' AND value = ? LIMIT 1
+CHECK com/younes/ypharma/data/LocalInteractionsFivePack.kt:118 tables=product_ingredient column-belongs-elsewhere=inn_name,inn_name_ar
+     SELECT i.yp_ing, i.inn_name, i.inn_name_ar FROM product_ingredient pi
+CHECK com/younes/ypharma/data/LocalInteractionsFivePack.kt:121 tables=product_ingredient column-belongs-elsewhere=inn_name,inn_name_ar
+     SELECT i.yp_ing, i.inn_name, i.inn_name_ar FROM product_ingredient pi
+CHECK com/younes/ypharma/data/StaticCatalog.kt:211 tables=ingredient column-belongs-elsewhere=product_id,product_ingredient
+     SELECT $COLUMNS $FROM JOIN product_ingredient pi ON pi.product_id = p.product_id JOIN ingredient i ON i.ingredient_id = pi.ingredient_id WHERE (i.name_key LIKE 
+MISS com/younes/ypharma/data/OfflineBundle.kt:375 tables=product,department,dosage_form,company,product_ingredient,ingredient unknown=is_current,pack_description_ar,pack_description_en,price_egp,price_from_egp,product_pack_price,product_price_summary
+     SELECT p.product_id, CAST(p.legacy_row_id AS INTEGER), d.code, p.trade_name_en, p.trade_name_ar, p.strength_display, coalesce(p.dosage_form_std_en, df.name_en),
+MISS com/younes/ypharma/data/StaticCatalog.kt:113 tables=product,company unknown=is_current,pack_description_ar,pack_description_en,product_pack_price
+     SELECT c.name_en, c.name_ar, pk.pack_description_en, pk.pack_description_ar, p.dosage_form_std_en, p.dosage_form_std_ar FROM product p LEFT JOIN company c ON c.
+44 queries checked against 26 tables; 2 misses, 8 to check
