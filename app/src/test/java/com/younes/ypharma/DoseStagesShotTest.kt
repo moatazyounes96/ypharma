@@ -358,6 +358,8 @@ private fun aug193Rule(formFilter: String = "oral_liquid", unitStrengthMg: Doubl
             ageMonthsText = "24",
             form = "Oral suspension",
             stage = 4,
+            method = "fixed",
+            sourceDoseId = "D1",
         )
         rule.setContent {
             YpharmaTheme {
