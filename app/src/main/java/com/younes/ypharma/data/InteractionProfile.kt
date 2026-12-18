@@ -39,16 +39,10 @@ data class InteractionPartner(
     /** Present on a small minority of rows; null is the normal case and the screen says nothing then. */
     val sourceUrl: String?,
     val evidenceLevel: String?,
-    /** 'class_template' when the grade and wording came from a class template, not the drug's own source. */
-    val provenance: String?,
     val lowEvidence: Boolean,
-    /** Class-level warnings the file attaches to this interaction's own text row. */
-    val classWarnings: List<String>,
     /** True when the partner is another ingredient of the same product (a fixed combination). */
     val withinProduct: Boolean,
-) {
-    val isClassTemplate: Boolean get() = provenance == "class_template"
-}
+)
 
 /**
  * True when a pair's partner is one of the product's own ingredients.
