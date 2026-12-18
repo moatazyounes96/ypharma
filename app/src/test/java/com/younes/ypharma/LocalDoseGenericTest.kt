@@ -182,4 +182,38 @@ class LocalDoseGenericTest {
         set("single", "\u0667\u0665\u0660", "mg")
         assertEquals("750 mg", rule().heroFigure)
     }
+    @Test
+    fun optionalSourceFieldsAreReadPerTableAndDoNotHideCombinationRows() {
+        val d = dosesDb()
+        for (column in listOf(
+            "indication_ar TEXT", "total_daily_low REAL", "total_daily_high REAL", "total_daily_unit TEXT",
+            "elemental_amount REAL", "elemental_unit TEXT",
+        )) d.execSQL("ALTER TABLE dose_rule_generic ADD COLUMN $column")
+        d.execSQL("UPDATE dose_rule_generic SET indication_ar='التهاب المفاصل الروماتويدي'," +
+            " total_daily_low=600.0, total_daily_unit='mg', elemental_amount=200.0, elemental_unit='mg'" +
+            " WHERE dose_id='YP-DOSE-1'")
+        d.execSQL("UPDATE product_dose_link SET set_key='combination' WHERE yp_med='YP-MED-00001'")
+        d.execSQL("CREATE TABLE combination_dose_rule (cdose_id TEXT, set_key TEXT, ingredient_codes TEXT," +
+            " name_ar TEXT, name_en TEXT, population TEXT, population_ar TEXT, indication TEXT, calc_method TEXT," +
+            " calc_method_ar TEXT, age_min REAL, age_max REAL, age_unit TEXT, weight_min_kg REAL, weight_max_kg REAL," +
+            " dose_text TEXT, dose_per_kg TEXT, frequency_text TEXT, max_single_text TEXT, max_daily_text TEXT," +
+            " route_form TEXT, source_name TEXT, source_url TEXT, note TEXT, is_dose_text_usable INTEGER, status TEXT)")
+        d.execSQL("INSERT INTO combination_dose_rule (cdose_id, set_key, is_dose_text_usable, status)" +
+            " VALUES ('YP-CDOSE-1','combination',0,'no_source')")
+        val got = LocalDoseGeneric.read(DeviceDb.DbHandle.wrap(medicinesDb()), DeviceDb.DbHandle.wrap(d), 77L)
+        check(got is GenericDoseLookup.Loaded) { "Expected a loaded answer, got $got" }
+        val regular = got.product.rules.first { it.doseId == "YP-DOSE-1" }
+        assertEquals("التهاب المفاصل الروماتويدي", regular.indicationAr)
+        assertEquals(600.0, regular.totalDailyLow?.toDouble())
+        assertNull(regular.totalDailyHigh)
+        assertEquals("mg", regular.totalDailyUnit)
+        assertEquals(200.0, regular.elementalAmount?.toDouble())
+        assertEquals("mg", regular.elementalUnit)
+        assertNull(regular.maxDailyText)
+        val combination = got.product.rules.single { it.fromCombination }
+        assertEquals("YP-CDOSE-1", combination.doseId)
+        assertNull(combination.indicationAr)
+        assertNull(combination.totalDailyLow)
+        assertNull(combination.elementalAmount)
+    }
 }
