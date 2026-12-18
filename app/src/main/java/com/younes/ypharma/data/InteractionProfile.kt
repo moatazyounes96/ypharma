@@ -50,6 +50,26 @@ data class InteractionPartner(
     val isClassTemplate: Boolean get() = provenance == "class_template"
 }
 
+/**
+ * True when a pair's partner is one of the product's own ingredients.
+ *
+ * The pair file is keyed by ingredient, so a fixed combination's two substances are recorded as a
+ * pair with each other, and a product that carries both would be warned against itself. The screen
+ * must never show that (owner, 18 Dec 2026: 72 such pairs among the newly reachable products, and
+ * 399 in a 5,000-product sample of the older catalogue). Matched by the file's substance code first,
+ * then by name, because rows the build has not coded yet carry no code.
+ */
+internal fun isOwnIngredientPair(
+    partnerCode: String?,
+    partnerNameEn: String?,
+    own: List<InteractionSubstance>,
+): Boolean {
+    val code = partnerCode?.trim().orEmpty()
+    if (code.isNotEmpty() && own.any { it.code?.trim() == code }) return true
+    val name = partnerNameEn?.trim()?.lowercase().orEmpty()
+    return name.isNotEmpty() && own.any { it.nameEn.trim().lowercase() == name }
+}
+
 data class InteractionProfile(
     val productId: Long,
     val productName: String,
