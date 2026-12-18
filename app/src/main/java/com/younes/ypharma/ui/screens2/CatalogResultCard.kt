@@ -639,7 +639,11 @@ internal fun CatalogResultCard(
         ?.trim()
         ?.takeIf { it.isNotEmpty() }
         ?.let { if (isArabicView && !hasArabicLetters(it)) ltrRun(it) else it }
-    val metaLine = listOfNotNull(form, pack, company).joinToString(" · ")
+    // Only what exists, and nothing where a field is missing: a form the catalogue does not carry
+    // used to leave an empty string in the list, so the line read "· 110 ml · Gilbert" with a gap
+    // where the form should be, or a lone "—" where nothing was known at all (IMG_2651, 18 Dec
+    // 2026). Blank, and the placeholder dashes some rows carry, are dropped rather than printed.
+    val metaLine = resultMetaLine(form, pack, company)
 
     val rawIng = (if (isArabicView) item.ingredientAr?.takeIf { hasArabicLetters(it) } ?: item.ingredientEn else item.ingredientEn)
         ?.trim()
@@ -933,3 +937,16 @@ internal fun isRealStrength(value: String): Boolean = STRENGTH_RE.containsMatchI
 /** Dosage-form icon for the card's icon box, from the row's form text, in the sheet's artwork. */
 private fun formIcon(form: String?): ImageVector =
     DosageForms.kindOf(form)?.icon ?: YpIcons.Package
+
+/**
+ * The card's second line: the form, the pack and the company, in that order, separated by the same
+ * dot - and only the parts the catalogue actually carries.
+ *
+ * A missing field must leave no trace: not an empty slot between two separators, and not a dash
+ * standing in for something nobody knows. All three missing means no line at all, which the caller
+ * gets back as an empty string and does not draw.
+ */
+internal fun resultMetaLine(form: String?, pack: String?, company: String?): String {
+    fun clean(v: String?): String? = v?.trim()?.takeIf { it.isNotEmpty() && it != "—" && it != "-" && it != "null" }
+    return listOfNotNull(clean(form), clean(pack), clean(company)).joinToString(" · ")
+}
