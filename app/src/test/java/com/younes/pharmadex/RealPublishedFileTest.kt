@@ -25,9 +25,13 @@ class RealPublishedFileTest {
     // pointed at them 404s before it asserts anything.
     private val url = "https://cdn.pharmadex.workers.dev/pd_medicines.db.xz.pdenc"
 
-    // The file key the build pins, so this reads the release exactly as the app does.
-    private val key = java.util.Base64.getDecoder()
-        .decode("eZ+oY8eoNoDMcyaMYzO0gNC3xEpP4UaLF2Tk7H1HH5M=")
+    // The file key the build pins, so this reads the release exactly as the app does. Read from
+    // DeviceDb instead of repeated here: a copy of the key in the test is exactly how this file ended
+    // up sealed with a key the build never carried, and the whole network step went red (InvalidTag
+    // on chunk 0) while the app itself read the published file correctly.
+    private val key = requireNotNull(com.younes.pharmadex.data.DeviceDb.catalogueFileKey()) {
+        "this build carries no file key"
+    }
 
     @Test
     fun readsPastTheFirstChunkOfThePublishedFile() {
