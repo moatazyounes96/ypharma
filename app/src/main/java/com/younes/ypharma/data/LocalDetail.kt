@@ -229,6 +229,24 @@ internal object LocalDetail {
         } catch (_: Exception) {
         }
 
+        // The product row's own pack size, filled on 14,500 of 96,929 products. Its own statement and
+        // its own try/catch: a pack built before those columns existed answers null and the screen
+        // falls back to the prices-pack description, which is parsed rather than printed.
+        var packSizeEn: String? = null
+        var packSizeAr: String? = null
+        try {
+            db.rawQuery(
+                "SELECT pack_size_en, pack_size_ar FROM product WHERE yp_med = ? LIMIT 1",
+                arrayOf(productId),
+            ).use { c ->
+                if (c.moveToFirst()) {
+                    packSizeEn = if (c.isNull(0)) null else c.getString(0)
+                    packSizeAr = if (c.isNull(1)) null else c.getString(1)
+                }
+            }
+        } catch (_: Exception) {
+        }
+
         val ingredients = ArrayList<Pair<String?, String?>>()
         try {
             db.rawQuery(
@@ -305,6 +323,8 @@ internal object LocalDetail {
             priceEgp = displayPack?.priceEgp,
             displayPackDescriptionEn = displayPack?.descriptionEn,
             displayPackDescriptionAr = displayPack?.descriptionAr,
+            packSizeEn = packSizeEn,
+            packSizeAr = packSizeAr,
         )
     }
 
