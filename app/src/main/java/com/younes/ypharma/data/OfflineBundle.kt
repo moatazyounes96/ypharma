@@ -425,7 +425,7 @@ internal object OfflineBundle {
     private const val CATALOGUE_SQL = """
         SELECT p.yp_med,
                (SELECT CAST(pi2.value AS INTEGER) FROM product_identifier pi2
-                 WHERE pi2.scheme = 'legacy_row_id' AND pi2.product_id = p.product_id LIMIT 1),
+                 WHERE pi2.scheme = 'legacy_row_id' AND pi2.yp_med = p.yp_med LIMIT 1),
                d.code, p.trade_name_en, p.trade_name_ar, p.strength_display,
                coalesce(p.dosage_form_std_en, df.name_en),
                coalesce(p.dosage_form_std_ar, df.name_ar),
