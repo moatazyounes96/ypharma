@@ -77,6 +77,9 @@ fun AlternativesScreen(
     var picked by remember { mutableStateOf(AlternativesPickedOverride) }
     var peers by remember { mutableStateOf<List<CloudCatalogRepository.AltRow>>(emptyList()) }
     var peersFailed by remember { mutableStateOf(false) }
+    // True when this product carries neither an ATC code nor an ingredient: there is nothing to
+    // compare it on, which is neither a failed read nor an answer of none.
+    var peersNoBasis by remember { mutableStateOf(false) }
     var peersLoading by remember { mutableStateOf(false) }
     var peersLoaded by remember { mutableStateOf(false) }
     var atc by remember { mutableStateOf<CloudCatalogRepository.AtcAlternatives?>(null) }
@@ -121,11 +124,17 @@ fun AlternativesScreen(
             peers = pov; peersLoading = false; peersLoaded = true
         } else {
             peersLoading = true; peersLoaded = false
-            val fetched = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                pid?.let { com.younes.ypharma.data.LocalDetail.altRows(ctx, it, detail.category) }
+            val outcome = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                if (pid == null) {
+                    Triple(null, false, false)
+                } else {
+                    val rows = com.younes.ypharma.data.LocalDetail.altRows(ctx, pid, detail.category)
+                    Triple(rows, rows == null, com.younes.ypharma.data.LocalDetail.hasAlternativeBasis(ctx, pid))
+                }
             }
-            peersFailed = fetched == null
-            peers = fetched ?: emptyList()
+            peersFailed = outcome.second
+            peersNoBasis = outcome.third
+            peers = outcome.first ?: emptyList()
             peersLoading = false; peersLoaded = true
         }
         val aov = AlternativesAtcOverride
@@ -294,7 +303,17 @@ fun AlternativesScreen(
                     )
                 }
             }
-            if (peersLoaded && peers.isEmpty() && !peersFailed) {
+            if (peersLoaded && !peersFailed && peersNoBasis) {
+                // Nothing was compared, so nothing may be claimed: this is not "no alternatives".
+                DdCard(tokens = tokens, radius = 24.dp) {
+                    Text(
+                        if (arabic) "المنتج ده مش مسجل له مادة فعالة ولا كود تصنيف، فمفيش أساس نقارن بيه ونقول إن مفيش بدائل."
+                        else "This product has no active ingredient or classification code recorded, so there is nothing to compare it on and no basis for saying there are no alternatives.",
+                        style = ddSt(13f, FontWeight.Bold, tokens.textPrimary),
+                    )
+                }
+            }
+            if (peersLoaded && peers.isEmpty() && !peersFailed && !peersNoBasis) {
                 DdCard(tokens = tokens, radius = 24.dp) {
                     Text(
                         if (arabic) "مفيش منتجات تانية بنفس المادة الفعالة من شركة تانية في الكتالوج."
