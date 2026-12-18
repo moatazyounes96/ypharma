@@ -36,9 +36,18 @@ internal fun sourceDoseRtlLabel(text: String, arabic: Boolean): String {
 internal fun sourceDoseMetadata(fields: List<String>, arabic: Boolean): String =
     fields.filter { it.isNotBlank() }.joinToString(" · ") { sourceDoseRtlLabel(it, arabic) }
 
-// Keep a unit like mg/kg/day together; do not bind whole sentences or unrelated slash punctuation.
-private val slashDoseUnit = Regex("(?i)(?<![A-Za-z])(?:mcg|µg|μg|mg|kg|g|ml|l|mmol|meq|iu|units?)(?:/\u2060?[A-Za-zµμ0-9²]+)+(?![A-Za-z])")
+// A quantity and its Latin slash unit are one visual token, not two tokens.
+private const val sourceDoseNumber = "[0-9]+(?:[.,][0-9]+)?"
+private val slashDoseUnit = Regex(
+    "(?i)(?<![A-Za-z0-9])(?:($sourceDoseNumber(?:[–−-]$sourceDoseNumber)?)([ \u00A0]+))?" +
+        "((?:mcg|µg|μg|mg|kg|g|ml|l|mmol|meq|iu|units?)(?:/[A-Za-zµμ0-9²]+)+)(?![A-Za-z])",
+)
 internal fun sourceDoseUnbrokenUnits(text: String): String = slashDoseUnit.replace(text) { match ->
-    // WORD JOINER prohibits a soft break on either side of the slash. Only display text is changed.
-    match.value.replace("/", "\u2060/\u2060")
+    val (amount, separator, unit) = match.destructured
+    val unbrokenUnit = unit.replace("/", "\u2060/\u2060")
+    amount + separator.replace(' ', '\u00A0') + unbrokenUnit
 }
+
+/** Apply the isolate before adding no-wrap characters so the quantity stays in the same run. */
+internal fun sourceDoseCellDisplay(text: String, arabic: Boolean): String =
+    sourceDoseUnbrokenUnits(sourceDoseRtlLabel(text, arabic))
