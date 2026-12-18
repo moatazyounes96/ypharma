@@ -774,62 +774,50 @@ fun DetailScreen(
                     // on it made two different products share one slot (one medicine's prices under
                     // another) while firing the legacy RPCs with rowNo 0.
                     val stateKey: Any = productId ?: "$category:$rowNo"
-                    // Cosmetics: one worker call gives the product image, its description and the per-shop prices,
-                    // so the card and the price sheet both fill from it. It is cached 24h server-side.
-                    var cos by remember(stateKey) { mutableStateOf<CloudCatalogRepository.CosPrices?>(null) }
-                    var cosLoading by remember(stateKey) { mutableStateOf(false) }
-                    var cosFailed by remember(stateKey) { mutableStateOf(false) }
-                    var cosTick by remember(stateKey) { mutableStateOf(0) }
-                    // Cosmetics prices came from a server that priced a name against shop pages. The
-                    // catalogue file carries no cosmetics prices, and the rule is that nothing is asked
-                    // of a server for a screen, so the cosmetics card draws without a price block
-                    // rather than failing quietly. Named to main as a behaviour change.
-                    LaunchedEffect(stateKey, cosTick) {
-                        if (isCos) { cosLoading = false; cosFailed = false }
-                    }
-
-                    // ===== SUMMARY CARD (Moa's medicine-card design, screenshots 43949030 / 43951293) =====
-                    // The shop rows load for every product; the card shows the shop's own photo when one exists,
-                    // so an antiseptic reads as the product it is and the form icon stays only where no shop has one.
-                    var sheet by remember(stateKey) { mutableStateOf(0) } // 1 alternatives, 2 price sheet
+                    // Both departments use the same hero, with different facts.
+                    var sheet by remember(stateKey) { mutableStateOf(0) }
                     var ddConcSel by remember(stateKey) { mutableStateOf(0) }
                     var pharm by remember(stateKey) { mutableStateOf<List<CloudCatalogRepository.PharmacyPrice>?>(null) }
-                    val shopPhoto = pharm?.sortedBy { if (it.inStock == false) 1 else 0 }?.firstOrNull { !it.imageUrl.isNullOrBlank() }?.imageUrl
-                    if (isCos) CosmeticSummaryCard(p, cos, ar) else Column(Modifier.pullUp(56.dp).padding(horizontal = YpSpace.ScreenPadding)) {
-                        val nameAr = p.tradeNameAr?.trim()?.takeIf { it.isNotEmpty() } ?: arabicTradeName(p.nameStrengthAr)
+                    Column(Modifier.pullUp(56.dp).padding(horizontal = YpSpace.ScreenPadding)) {
+                        val nameAr = p.tradeNameAr?.trim()?.takeIf { it.isNotEmpty() }
+                            ?: if (isCos) null else arabicTradeName(p.nameStrengthAr)
                         val nameEn = p.tradeNameEn.trim().takeIf { it.isNotBlank() }
                         val ddName = cleanTradeName((if (ar) nameAr ?: nameEn else nameEn ?: nameAr) ?: "—")
-                        val okClass = { v: String? -> v?.trim()?.takeIf { it.isNotBlank() && !com.younes.ypharma.data.LeafletText.isStubClass(it) } }
-                        val classText = if (ar) (okClass(p.atcGroupAr) ?: okClass(p.atcGroupEn)) else (okClass(p.atcGroupEn) ?: okClass(p.atcGroupAr))
-                        val classTags = classText?.split('،', ';', ',', '؛')?.map { it.trim() }?.filter { it.isNotEmpty() } ?: emptyList()
-                        // Moa, 2026-12-11: one number system on the Arabic screen. The strength rows now
-                        // take the same Arabic-Indic digits the rest of the card uses.
-                        val ddRows = ingredientRows(p, ar)
-                        // Same rule as the ingredient rows: the unit is worded for the screen.
-                        val ddConc = strengthParts(p).mapIndexed { i, t ->
-                            if (ar) localizeDose(arabicStrengthToken(t, ddRows.getOrNull(i)?.first)) else t
+                        if (isCos) {
+                            CosmeticSummaryCard(p, ddName, ar, dd)
+                        } else {
+                            val okClass = { v: String? -> v?.trim()?.takeIf { it.isNotBlank() && !com.younes.ypharma.data.LeafletText.isStubClass(it) } }
+                            val classText = if (ar) (okClass(p.atcGroupAr) ?: okClass(p.atcGroupEn)) else (okClass(p.atcGroupEn) ?: okClass(p.atcGroupAr))
+                            val classTags = classText?.split('،', ';', ',', '؛')?.map { it.trim() }?.filter { it.isNotEmpty() } ?: emptyList()
+                            // Moa, 2026-12-11: one number system on the Arabic screen. The strength rows now
+                            // take the same Arabic-Indic digits the rest of the card uses.
+                            val ddRows = ingredientRows(p, ar)
+                            // Same rule as the ingredient rows: the unit is worded for the screen.
+                            val ddConc = strengthParts(p).mapIndexed { i, t ->
+                                if (ar) localizeDose(arabicStrengthToken(t, ddRows.getOrNull(i)?.first)) else t
+                            }
+                            DdHeroCard(
+                                model = DdHeroModel(
+                                    name = ddName,
+                                    priceNumber = ArNum.digitsOrNull(p.finalPrice?.let { priceDisplay(it.toString()) ?: it.toString() } ?: f.priceNum?.let { priceDisplay(it) ?: it }, ar),
+                                    priceCurrency = if (ar) "ج.م" else "EGP",
+                                    currencyLeads = ar,
+                                    concentrations = ddConc,
+                                    selectedConcentration = ddConcSel.coerceIn(0, maxOf(0, ddConc.size - 1)),
+                                    classes = classTags,
+                                    ingredientLabel = if (ddRows.size > 1) (if (ar) "المواد الفعالة" else "Active ingredients") else (if (ar) "المادة الفعالة" else "Active ingredient"),
+                                    ingredients = ddRows,
+                                    unpairedStrength = unpairedStrengthLine(p, ar),
+                                    routeLabel = if (ar) "طريقة التناول" else "Route",
+                                    route = f.route,
+                                    formLabel = if (ar) "الشكل الدوائي" else "Dosage form",
+                                    form = f.form,
+                                ),
+                                formIcon = formStyleFor(p, f.form).icon,
+                                tokens = dd,
+                                onSelectConcentration = { ddConcSel = it },
+                            )
                         }
-                        DdHeroCard(
-                            model = DdHeroModel(
-                                name = ddName,
-                                priceNumber = ArNum.digitsOrNull(p.finalPrice?.let { priceDisplay(it.toString()) ?: it.toString() } ?: f.priceNum?.let { priceDisplay(it) ?: it }, ar),
-                                priceCurrency = if (ar) "ج.م" else "EGP",
-                                currencyLeads = ar,
-                                concentrations = ddConc,
-                                selectedConcentration = ddConcSel.coerceIn(0, maxOf(0, ddConc.size - 1)),
-                                classes = classTags,
-                                ingredientLabel = if (ddRows.size > 1) (if (ar) "المواد الفعالة" else "Active ingredients") else (if (ar) "المادة الفعالة" else "Active ingredient"),
-                                ingredients = ddRows,
-                                unpairedStrength = unpairedStrengthLine(p, ar),
-                                routeLabel = if (ar) "طريقة التناول" else "Route",
-                                route = f.route,
-                                formLabel = if (ar) "الشكل الدوائي" else "Dosage form",
-                                form = f.form,
-                            ),
-                            formIcon = formStyleFor(p, f.form).icon,
-                            tokens = dd,
-                            onSelectConcentration = { ddConcSel = it },
-                        )
                     }
 
                     // ===== ACTION TILES (1044: Alternatives / Availability / Price; Dosage + Safety live under "More") =====
@@ -1026,7 +1014,15 @@ fun DetailScreen(
 
                     // ===== LEAFLET ACCORDIONS (all collapsed until tapped) =====
                     // Sections that only repeat the card facts (form, route, manufacturer, ingredients, strength, price) are hidden (Moa, msg 43861003).
-                    val sections = remember(p, ar) { p.buildClinicalSections().filter { it.key != "product_id" && it.key != "eda_registration" && it.hasContent && sectionBeyondHeader(it, ar, f, p) } }
+                    val sections = remember(p, ar) {
+                        p.buildClinicalSections().filter {
+                            it.key != "product_id" && it.key != "eda_registration" && it.hasContent &&
+                                // The cosmetic hero already shows the recorded ingredients. The clinical
+                                // composition builder could otherwise label a pack size as strength.
+                                (!isCos || (it.key != "composition" && it.key != "active_ingredients")) &&
+                                sectionBeyondHeader(it, ar, f, p)
+                        }
+                    }
                     if (sections.isNotEmpty()) {
                         Column(Modifier.padding(horizontal = YpSpace.ScreenPadding, vertical = 16.dp)) {
                             DdSectionTitle(if (ar) "النشرة الدوائية" else "Drug Leaflet", dd)
@@ -1275,7 +1271,8 @@ private fun sectionBeyondHeader(sec: DetailSectionItem, ar: Boolean, f: DrugFact
     // Word-level compare, tolerant of an English plural s ("Tablets" vs "Tablet").
     fun stem(s: String?) = norm(s).split(' ').filter { it.isNotBlank() }
         .joinToString(" ") { if (it.length > 3 && it.endsWith("s") && it[0] in 'a'..'z') it.dropLast(1) else it }
-    val cardRows = ingredientRows(p, ar)
+    val cardRows = if (isCosCategory(p.category)) cosmeticHeroFields(p, ar).ingredients.map { it to null }
+        else ingredientRows(p, ar)
     val headerFacts = stem(listOfNotNull(
         f.form, f.route, f.manufacturer, f.origin, p.tradeNameEn, p.tradeNameAr,
         f.priceNum, priceDisplay(f.priceNum), packLineText(p, ar),
@@ -1835,109 +1832,54 @@ internal fun keepLastGoodCos(prev: CloudCatalogRepository.CosPrices?, next: Clou
     return next.copy(sources = rows, avgCount = same.size, avgPrice = avg, avgSize = if (same.isEmpty()) null else size)
 }
 
-/**
- * Cosmetics summary card: the shop's own product image when there is one, the full catalog name (wrapped, never
- * cut mid-word), the pack size, the set price, and the source description. Where the data has nothing, the card
- * says so in words instead of showing a dash or a placeholder icon pretending to be data.
- */
+/** Cosmetic data shares the medicine hero layout without treating a pack as a strength. */
 @Composable
-private fun CosmeticSummaryCard(p: PackageDetail, cos: CloudCatalogRepository.CosPrices?, ar: Boolean) {
-    val ctx = androidx.compose.ui.platform.LocalContext.current
-    val imgUrl = cos?.image
-    val bmp by produceState<android.graphics.Bitmap?>(null, imgUrl) {
-        value = if (imgUrl == null) null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            com.younes.ypharma.data.CompanyLogoStore.forUrl(ctx, imgUrl)
-        }
-    }
-    // The Arabic name, the same choice the medicine page makes. This card ignored `ar` entirely and
-    // printed the English name on an Arabic screen, which for cosmetics meant two thirds of the
-    // catalogue reading as a mixed-language page (frame screens-ar/17-state-long-name-detail, 14 Dec).
-    val cosNameAr = p.tradeNameAr?.trim()?.takeIf { it.isNotEmpty() } ?: arabicTradeName(p.nameStrengthAr)
-    val name = cleanTradeName(
-        (if (ar) cosNameAr?.takeIf { it.isNotBlank() } else null) ?: p.tradeNameEn.trim().ifBlank { "—" }
+private fun CosmeticSummaryCard(p: PackageDetail, name: String, ar: Boolean, dd: DdTokens) {
+    val fields = cosmeticHeroFields(p, ar)
+    val form = DosageForms.display(p.dosageFormShortEn, p.dosageFormShortAr, ar)
+    DdHeroCard(
+        model = DdHeroModel(
+            name = name,
+            priceNumber = ArNum.digitsOrNull(fields.priceNumber, ar),
+            priceCurrency = if (ar) "ج.م" else "EGP",
+            currencyLeads = ar,
+            concentrations = emptyList(),
+            selectedConcentration = 0,
+            classes = emptyList(),
+            ingredientLabel = if (ar) "المكونات" else "Ingredients",
+            ingredients = fields.ingredients.map { it to null },
+            unpairedStrength = null,
+            routeLabel = "",
+            route = null,
+            formLabel = if (ar) "الشكل الدوائي" else "Dosage form",
+            form = form,
+            packLabel = fields.packDescription?.let { (if (ar) "العبوة: " else "Pack: ") + it },
+            missingIngredients = if (fields.ingredients.isEmpty()) {
+                if (ar) "الملف لا يذكر مكونات لهذا المستحضر." else "The file lists no ingredients for this product."
+            } else null,
+        ),
+        formIcon = formStyleFor(p, form).icon,
+        tokens = dd,
+        onSelectConcentration = {},
+        leadingVisual = {
+            // No local product photo source. Keep the department glyph in the real no-photo state.
+            ProductImageTile(bitmap = null, size = 40.dp, corner = 16.dp, tileColor = dd.brandInk.copy(alpha = 0.13f)) {
+                YpIcon(YpIcons.Cosmetics, null, dd.brandInk, size = 22.dp)
+            }
+        },
     )
-    val pack = cosPackSize(p.tradeNameEn)
-    val setPrice = p.priceEgp?.let { java.math.BigDecimal.valueOf(it).stripTrailingZeros().toPlainString() }
-    val desc = cos?.desc?.trim()
-    Box(Modifier.pullUp(52.dp).padding(horizontal = YpSpace.ScreenPadding).fillMaxWidth()) {
-        Column(
-            Modifier.fillMaxWidth()
-                .shadow(14.dp, RoundedCornerShape(28.dp), ambientColor = DC.Navy.copy(alpha = 0.14f), spotColor = DC.Navy.copy(alpha = 0.14f))
-                .clip(RoundedCornerShape(28.dp)).background(DC.Card).padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            if (setPrice != null) Spacer(Modifier.height(18.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.Top) {
-                com.younes.ypharma.ui.components.ProductImageTile(
-                    bitmap = bmp, size = 84.dp, corner = 20.dp, tileColor = DC.PanelMint
-                ) { YpIcon(YpIcons.Cosmetics, null, DC.MintDark, size = 38.dp) }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(name, style = st(17f, FontWeight.ExtraBold, DC.Ink).copy(fontFamily = YpFont.Unbounded), maxLines = 4, overflow = TextOverflow.Ellipsis)
-                    if (pack != null) {
-                        Box(Modifier.clip(RoundedCornerShape(10.dp)).background(DC.ChipMint).padding(horizontal = 10.dp, vertical = 4.dp)) {
-                            Text((if (ar) "العبوة: " else "Pack: ") + pack, style = st(12f, FontWeight.Bold, DC.Green))
-                        }
-                    }
-                }
-            }
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(DC.PanelMint).padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                // Same column, same heading as the description card on a medicine page: one column, one
-                // word per language (main, 2026-12-09 19:49). The Arabic used to read عن المنتج here.
-                Text(if (ar) "نبذة" else "About", style = st(13f, FontWeight.Bold, DC.Green))
-                Text(
-                    if (!desc.isNullOrBlank()) desc
-                    else if (ar) "لا يوجد وصف لهذا المستحضر في الكتالوج بعد. نعرض ما تجده الصيدليات ومنتجات نفس الماركة."
-                    else "The catalog has no description for this cosmetic yet. We show what the pharmacies carry and other products from the same brand.",
-                    style = st(13f, FontWeight.Normal, DC.Ink), maxLines = 10, overflow = TextOverflow.Ellipsis)
-            }
-        }
-        // The set price sits in the same gold block as the medicine card's, same size, same place
-        // over the card's top edge (Moa, 2026-12-05: it used to print as green text inside the card).
-        if (setPrice != null) {
-            Box(Modifier.align(Alignment.TopEnd).offset(x = (-6).dp, y = (-17).dp)) {
-                PriceBadge(ArNum.digits(setPrice, ar), if (ar) "ج.م" else "EGP")
-            }
-        }
+    Spacer(Modifier.height(14.dp))
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(DC.PanelMint).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(if (ar) "نبذة" else "About", style = st(13f, FontWeight.Bold, DC.Green))
+        Text(
+            if (ar) "لا يوجد وصف لهذا المستحضر في الكتالوج بعد. نعرض ما تجده الصيدليات ومنتجات نفس الماركة."
+            else "The catalog has no description for this cosmetic yet. We show what the pharmacies carry and other products from the same brand.",
+            style = st(13f, FontWeight.Normal, DC.Ink), maxLines = 10, overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
 private fun normPackSize(s: String?): String = s.orEmpty().lowercase().replace(" ", "")
-
-/** Pack size out of a cosmetic name ("15ml" from "ACM Depiwhite Eye Contour Gel 15ml"). Null when the name states none. */
-internal fun cosPackSize(name: String?): String? {
-    val m = Regex("(\\d+(?:[.,]\\d+)?)\\s*(ml|gm|gr|g|kg|l|pcs|pc|pieces|piece|wipes|sachets|patches|tablets|capsules)\\b", RegexOption.IGNORE_CASE)
-        .findAll(name.orEmpty()).lastOrNull() ?: return null
-    var n = m.groupValues[1].replace(',', '.').toDoubleOrNull() ?: return null
-    var u = m.groupValues[2].lowercase()
-    if (u == "l") { n *= 1000; u = "ml" } else if (u == "kg") { n *= 1000; u = "g" }
-    else if (u == "gm" || u == "gr") u = "g" else if (u == "pc" || u == "piece" || u == "pieces") u = "pcs"
-    val num = if (n == n.toLong().toDouble()) n.toLong().toString() else n.toString()
-    return num + u
-}
-
-/** Pack size out of a cosmetic name ("15ml" from "ACM Depiwhite Eye Contour Gel 15ml"). Null when the name states none. */
-
-/**
- * The price block that straddles the card's top edge: light gold with the gold accent bar peeking
- * below, the number in the display face and the currency beside it. One definition, so the medicine
- * card and the cosmetics card cannot drift apart (Moa, 2026-12-05).
- */
-@Composable
-private fun PriceBadge(amount: String, currency: String) {
-    Box {
-        Box(Modifier.matchParentSize().offset(y = 5.dp).clip(RoundedCornerShape(18.dp)).background(DC.GoldIcon))
-        Row(
-            Modifier.clip(RoundedCornerShape(18.dp)).background(DC.Cream)
-                .border(1.5.dp, DC.GoldIcon.copy(alpha = 0.55f), RoundedCornerShape(18.dp))
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Text(amount,
-                style = st(26f, FontWeight.ExtraBold, DC.Ink, 0f, 26f).copy(fontFamily = YpFont.Unbounded, textDirection = TextDirection.Ltr),
-                modifier = Modifier.alignByBaseline(), maxLines = 1, softWrap = false)
-            Text(currency, style = st(13f, FontWeight.Bold, DC.GoldIcon).copy(textDirection = TextDirection.Ltr),
-                modifier = Modifier.alignByBaseline(), maxLines = 1)
-        }
-    }
-}
