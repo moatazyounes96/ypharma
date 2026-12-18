@@ -201,7 +201,47 @@ internal object LocalDetail {
             ).use { c ->
                 if (c.moveToFirst()) {
                     formEn = if (c.isNull(0)) null else c.getString(0)
-                    formAr = if (c.isNull(1)) null else c.getString(1)
+                    // The Arabic column is empty on 13% of rows. Carrying the English form into the
+                    // Arabic slot lets the screen map it to its Arabic name through the form kind,
+                    // instead of dropping the field; a Latin form is still never printed as-is.
+                    formAr = if (c.isNull(1)) formEn else c.getString(1)
+                }
+            }
+        } catch (_: Exception) {
+        }
+
+        // The standardised route, which the pack keeps on the product row (product.route_std_en /
+        // route_std_ar, 27.6% / 27.3% filled in medicines 2026121832). product.route_id is empty on
+        // every row and there is no product_form_route or route table in the pack, so neither is
+        // read here. Its own try/catch keeps a pack without those columns from costing the form.
+        var routeEn: String? = null
+        var routeAr: String? = null
+        try {
+            db.rawQuery(
+                "SELECT route_std_en, route_std_ar FROM product WHERE yp_med = ? LIMIT 1",
+                arrayOf(productId),
+            ).use { c ->
+                if (c.moveToFirst()) {
+                    routeEn = if (c.isNull(0)) null else c.getString(0)
+                    routeAr = if (c.isNull(1)) null else c.getString(1)
+                }
+            }
+        } catch (_: Exception) {
+        }
+
+        // The product row's own pack size, filled on 14,500 of 96,929 products. Its own statement and
+        // its own try/catch: a pack built before those columns existed answers null and the screen
+        // falls back to the prices-pack description, which is parsed rather than printed.
+        var packSizeEn: String? = null
+        var packSizeAr: String? = null
+        try {
+            db.rawQuery(
+                "SELECT pack_size_en, pack_size_ar FROM product WHERE yp_med = ? LIMIT 1",
+                arrayOf(productId),
+            ).use { c ->
+                if (c.moveToFirst()) {
+                    packSizeEn = if (c.isNull(0)) null else c.getString(0)
+                    packSizeAr = if (c.isNull(1)) null else c.getString(1)
                 }
             }
         } catch (_: Exception) {
@@ -271,12 +311,20 @@ internal object LocalDetail {
             ingredientsSummaryAr = ingAr,
             dosageFormShortEn = formEn,
             dosageFormShortAr = formAr,
+            // The same two columns are the standardised form the hero prefers, so it is set here too
+            // rather than left null for the screen to rediscover from the short form.
+            dosageFormStd = formEn,
+            dosageFormStdAr = formAr,
+            routeStd = routeEn,
+            routeStdAr = routeAr,
             formCode = formCode,
             manufacturerEn = companyEn,
             manufacturerAr = companyAr,
             priceEgp = displayPack?.priceEgp,
             displayPackDescriptionEn = displayPack?.descriptionEn,
             displayPackDescriptionAr = displayPack?.descriptionAr,
+            packSizeEn = packSizeEn,
+            packSizeAr = packSizeAr,
         )
     }
 
