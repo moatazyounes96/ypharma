@@ -134,6 +134,7 @@ class DoseAugmentinLoopShotTest {
         DosePreviewOverride = DoseFrameOverride(
             pending = false,
             releaseUnknown = false,
+            stage = 2,
             lookup = DoseLookup.Rules(
                 ingredientKey = "amoxicillin_clavulanate",
                 ingredientLabel = "Amoxicillin + Clavulanic acid",
@@ -163,13 +164,26 @@ class DoseAugmentinLoopShotTest {
 
         // Target each field by what it is, not by where it sits: the screen has a product search
         // box as well, and composition order is not a contract.
+        // Stage 2 is a method choice: no field exists until the weight method is picked.
+        rule.onNodeWithTag("method:weight").performClick()
+        rule.waitForIdle()
         rule.typeInto("dose-field:weight", "20")
+        // The age field belongs to the age method, so the test picks it the way a person would.
+        rule.onNodeWithTag("method:age").performClick()
+        rule.waitForIdle()
         // Gradle does not forward a test's stdout, so the tree goes to a file the run uploads.
         java.io.File("build/semantics-before-age.txt").apply {
             parentFile?.mkdirs()
             writeText(rule.onRoot().printToString(maxDepth = 40))
         }
         rule.typeInto("dose-field:age-months", "24")
+
+        // The mockup's flow is four stages, so the answer is reached through the review: the patient
+        // stage hands over to the review, and the review's own button calculates.
+        rule.onNodeWithText("مراجعة الجرعة").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("احسب الجرعة الآن").performClick()
+        rule.waitForIdle()
 
         // One rule means one indication, and the screen selects it itself; there is no chip to tap.
 
