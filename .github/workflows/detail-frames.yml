@@ -22,7 +22,7 @@ on:
         default: '1'
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   frames:
@@ -266,6 +266,20 @@ jobs:
             frames.log
             app/build/reports/tests/
             app/build/test-results/
+
+      - name: Commit the frames to the branch
+        if: always()
+        run: |
+          set -euo pipefail
+          mkdir -p ci/frames/source-dose-bidi
+          find app -name '*.png' -print0 | xargs -0 -r cp -t ci/frames/source-dose-bidi/ || true
+          ls -l ci/frames/source-dose-bidi | head -20 || true
+          git config user.name frames-bot
+          git config user.email frames-bot@users.noreply.github.com
+          git add -f ci/frames/source-dose-bidi
+          if git diff --cached --quiet; then echo no-new-frames; exit 0; fi
+          git commit -m 'source dose bidi frames [skip ci]'
+          git push origin HEAD:review/1309-source-dose-bidi
 
   arabic-count:
     # Read-only: sizes the Arabic-name gap on the catalogue the app ships on. Counts only.
