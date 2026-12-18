@@ -368,4 +368,32 @@ class DeviceDbTest {
             2026121401L, DeviceDb.storedMeta(ctx)?.version,
         )
     }
+
+    /**
+     * A migration that could not finish leaves the plaintext database under the backup name.
+     *
+     * The app has to read it there. The pack is downloadable again, but only with a network and at
+     * the user's expense, and what he sees in the meantime is an empty search screen. A phone that
+     * keeps an unencrypted copy is a problem worth fixing; a phone that loses the database it already
+     * has is the failure this whole path exists to prevent.
+     */
+    @Test
+    fun `an interrupted migration leaves the plaintext copy readable`() {
+        medicinesFile().delete()
+        val backup = File(ctx.filesDir, DeviceDb.Part.Medicines.dbName + DeviceDb.PLAIN_BACKUP_SUFFIX)
+        backup.delete()
+        backup.writeBytes(ourDatabase())
+
+        assertTrue(
+            "hasDatabase has to see the copy that open() reads",
+            DeviceDb.hasDatabase(ctx, DeviceDb.Part.Medicines),
+        )
+        val handle = DeviceDb.open(ctx, DeviceDb.Part.Medicines)
+        assertTrue("open() returned null for a readable plaintext copy", handle != null)
+        assertTrue(
+            "missingCoreParts should not ask for a download: " + DeviceDb.missingCoreParts(ctx),
+            DeviceDb.missingCoreParts(ctx).isEmpty(),
+        )
+        handle?.close()
+    }
 }
