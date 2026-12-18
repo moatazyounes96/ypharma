@@ -2124,6 +2124,10 @@ private fun RuleCard(
 ) {
     val tokens = ddTokens()
     val emerald = tokens.emerald
+    // The reminder sheet is drafted from what this card already drew, so opening it can never
+    // state a dose the card does not state.
+    var reminderDraft by remember { mutableStateOf<DoseReminderDraft?>(null) }
+    var reminderSaved by remember { mutableStateOf(false) }
     val perDose = rule.amountPerDose(weightKg, dosesPerDay)
     val unit = unitLabel(rule.doseUnit, perDose?.second ?: 1.0, arabic)
 
@@ -2156,16 +2160,19 @@ private fun RuleCard(
                 // computed its own millilitres from that concentration alone, so a tablet product with a
                 // non-null concentration drew "2.8 - 5.1 مل" - the shape the database guard cannot see,
                 // because the arithmetic happens here. DoseVolumeTest catches it.
-                val volume = if ((singleIngredient || concentrationComponent != null) && rule.doseUnit == "mg" && !rule.formFilter.contains("solid", true) &&
-                    concentrationMgPerMl != null && concentrationMgPerMl > 0)
-                    (perDose.first / concentrationMgPerMl) to (perDose.second / concentrationMgPerMl) else null
+                val administeredNow = administeredOf(
+                    rule = rule,
+                    perDose = perDose,
+                    singleIngredient = singleIngredient,
+                    concentrationComponent = concentrationComponent,
+                    concentrationMgPerMl = concentrationMgPerMl,
+                    arabic = arabic,
+                )
+                val volume = administeredNow.volume
                 // The administered amount, from this product's own strength: millilitres for a
                 // liquid, tablets for a solid. Nothing is assumed about the strength; when the
                 // catalogue states none, the card stays in milligrams and says why.
-                val isSolid = rule.formFilter.contains("solid", true)
-                val perTablet = rule.unitStrengthMg?.takeIf { it > 0 }
-                val tablets = if (isSolid && perTablet != null && volume == null)
-                    (perDose.first / perTablet) to (perDose.second / perTablet) else null
+                val tablets = administeredNow.tablets
                 fun tenth(v: Double): String = fmt(Math.round(v * 10.0) / 10.0)
                 // With the hero above, the figure here is the same number stated once more, so it
                 // steps down to a supporting line instead of competing with the answer.
@@ -2476,7 +2483,27 @@ private fun RuleCard(
                             freq,
                         ).joinToString(" · ")
                         clipboard.setText(androidx.compose.ui.text.AnnotatedString(summary))
-                        onOpenReminders()
+                        val prefill = administeredOf(
+                            rule = rule,
+                            perDose = perDose,
+                            singleIngredient = singleIngredient,
+                            concentrationComponent = concentrationComponent,
+                            concentrationMgPerMl = concentrationMgPerMl,
+                            arabic = arabic,
+                        )
+                        val range = Math.abs(perDose.second - perDose.first) >= 0.001
+                        reminderDraft = DoseReminderDraft(
+                            name = med,
+                            amount = prefill.amountText,
+                            unit = prefill.unitText,
+                            form = prefill.form,
+                            dosesPerDay = dosesPerDay,
+                            // The source states a range; a plan holds one number. Say which end.
+                            rangeNote = if (!range) null else if (arabic)
+                                "المصدر يعطي مدى للجرعة، والتذكير يبدأ بالحد الأدنى - تقدر تعدّله."
+                            else
+                                "The source gives a range and a reminder holds one number, so it starts at the low end - you can change it.",
+                        )
                     }
                     .padding(vertical = 10.dp, horizontal = 12.dp),
                 horizontalArrangement = Arrangement.Center,
@@ -2485,15 +2512,94 @@ private fun RuleCard(
                 YpIcon(YpIcons.DoseClock, null, Color.White, size = 16.dp)
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    if (arabic) "إضافة الجرعة إلى التنبيهات" else "Add dose to Reminders",
+                    when {
+                        reminderSaved -> if (arabic) "أُضيفت إلى التذكيرات" else "Added to Reminders"
+                        arabic -> "إضافة الجرعة إلى التذكيرات"
+                        else -> "Add dose to Reminders"
+                    },
                     style = ddSt(12f, FontWeight.ExtraBold, Color.White),
                     maxLines = 1,
                 )
             }
         }
         }
+        reminderDraft?.let { draft ->
+            DoseReminderSheet(
+                arabic = arabic,
+                initialName = draft.name,
+                initialAmount = draft.amount,
+                initialUnit = draft.unit,
+                form = draft.form,
+                dosesPerDay = draft.dosesPerDay,
+                rangeNote = draft.rangeNote,
+                onDismiss = { reminderDraft = null },
+                onSaved = {
+                    reminderSaved = true
+                    reminderDraft = null
+                },
+            )
+        }
     }
 }
+
+/**
+ * The amount a person actually takes, from this product's own strength, and the same numbers the
+ * reminder sheet opens with: millilitres for a liquid, tablets for a solid, and the card's own
+ * milligram figure when the catalogue states no strength. One place decides it, so the card and the
+ * reminder cannot disagree.
+ */
+private data class Administered(
+    val volume: Pair<Double, Double>?,
+    val tablets: Pair<Double, Double>?,
+    val amountText: String,
+    val unitText: String,
+    val form: com.younes.ypharma.reminders.data.DosageForm,
+)
+
+private fun administeredOf(
+    rule: DoseRule,
+    perDose: Pair<Double, Double>,
+    singleIngredient: Boolean,
+    concentrationComponent: String?,
+    concentrationMgPerMl: Double?,
+    arabic: Boolean,
+): Administered {
+    val volume = if ((singleIngredient || concentrationComponent != null) && rule.doseUnit == "mg" &&
+        !rule.formFilter.contains("solid", true) &&
+        concentrationMgPerMl != null && concentrationMgPerMl > 0)
+        (perDose.first / concentrationMgPerMl) to (perDose.second / concentrationMgPerMl) else null
+    val isSolid = rule.formFilter.contains("solid", true)
+    val perTablet = rule.unitStrengthMg?.takeIf { it > 0 }
+    val tablets = if (isSolid && perTablet != null && volume == null)
+        (perDose.first / perTablet) to (perDose.second / perTablet) else null
+    fun tenth(v: Double): String = fmt(Math.round(v * 10.0) / 10.0)
+    val amountText = when {
+        volume != null -> tenth(volume.first)
+        tablets != null -> tenth(tablets.first)
+        else -> fmt(perDose.first)
+    }
+    val unitText = when {
+        volume != null -> if (arabic) "مل" else "ml"
+        tablets != null -> if (arabic) "قرص" else "tablet"
+        else -> unitLabel(rule.doseUnit, perDose.second, arabic)
+    }
+    val form = when {
+        volume != null -> com.younes.ypharma.reminders.data.DosageForm.SYRUP
+        tablets != null -> com.younes.ypharma.reminders.data.DosageForm.TABLET
+        else -> com.younes.ypharma.reminders.data.DosageForm.OTHER
+    }
+    return Administered(volume, tablets, amountText, unitText, form)
+}
+
+/** What the reminder sheet opens with: the card's own numbers, never a re-reading of the rule. */
+private data class DoseReminderDraft(
+    val name: String,
+    val amount: String,
+    val unit: String,
+    val form: com.younes.ypharma.reminders.data.DosageForm,
+    val dosesPerDay: Int,
+    val rangeNote: String?,
+)
 
 private data class LabelBlock(val text: String, val brand: String, val source: String)
 
