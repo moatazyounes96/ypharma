@@ -50,6 +50,12 @@ data class GenericDoseRule(
     val doseValue: DoseValue = DoseValue.None,
     /** True when the row came from the combination table rather than the per-substance one. */
     val fromCombination: Boolean = false,
+    val indicationAr: String? = null,
+    val totalDailyLow: String? = null,
+    val totalDailyHigh: String? = null,
+    val totalDailyUnit: String? = null,
+    val elementalAmount: String? = null,
+    val elementalUnit: String? = null,
 )
 
 /**
@@ -242,7 +248,7 @@ internal object LocalDoseGeneric {
                         " indication, calc_method, calc_method_ar, age_min, age_max, age_unit, weight_min_kg," +
                         " weight_max_kg, dose_text, dose_per_kg, frequency_text, max_single_text, max_daily_text," +
                         " route_form, source_name, source_url, note, is_dose_text_usable, status" +
-                        valueSelect(doses) +
+                        valueSelect(doses, "dose_rule_generic") +
                         " FROM dose_rule_generic WHERE yp_ing = ?" +
                         " ORDER BY population, indication, age_min, weight_min_kg",
                     arrayOf(doseKey),
@@ -257,7 +263,7 @@ internal object LocalDoseGeneric {
                             " indication, calc_method, calc_method_ar, age_min, age_max, age_unit, weight_min_kg," +
                             " weight_max_kg, dose_text, dose_per_kg, frequency_text, max_single_text, max_daily_text," +
                             " route_form, source_name, source_url, note, is_dose_text_usable, status" +
-                            valueSelect(doses) +
+                            valueSelect(doses, "combination_dose_rule") +
                             " FROM combination_dose_rule WHERE set_key = ?" +
                             " ORDER BY population, indication, age_min, weight_min_kg",
                         arrayOf(setKey),
@@ -317,6 +323,12 @@ internal object LocalDoseGeneric {
         status = str(c, 24),
         doseValue = doseValueFrom(c),
         fromCombination = false,
+        indicationAr = str(c, 33),
+        totalDailyLow = str(c, 34),
+        totalDailyHigh = str(c, 35),
+        totalDailyUnit = str(c, 36),
+        elementalAmount = str(c, 37),
+        elementalUnit = str(c, 38),
     )
 
     private fun combinationRow(c: android.database.Cursor): GenericDoseRule = GenericDoseRule(
@@ -347,6 +359,12 @@ internal object LocalDoseGeneric {
         status = str(c, 24),
         doseValue = doseValueFrom(c),
         fromCombination = true,
+        indicationAr = str(c, 33),
+        totalDailyLow = str(c, 34),
+        totalDailyHigh = str(c, 35),
+        totalDailyUnit = str(c, 36),
+        elementalAmount = str(c, 37),
+        elementalUnit = str(c, 38),
     )
 
     /**
@@ -392,26 +410,25 @@ internal object LocalDoseGeneric {
      * the older pack that has none. Each column is chosen by name, so an installed pack that
      * predates them reads as "no figure" instead of failing the whole query.
      */
-    private fun valueSelect(doses: DeviceDb.DbHandle): String {
-        val cols = columnsOf(doses)
+    private fun valueSelect(doses: DeviceDb.DbHandle, table: String): String {
+        val cols = columnsOf(doses, table)
         fun pick(vararg names: String): String? = names.firstOrNull { cols.contains(it) }
         val kind = pick("dose_value_kind", "value_kind")
         // The pinned names first, then the shapes an older or half-written pack may carry.
         val fields = listOf("amount", "unit", "low", "high", "per_kg", "per_kg_unit", "basis").map { f ->
             pick("dose_value_$f", "dose_$f", f)
         }
-        val parts = listOf(kind) + fields
+        val sourceFields = listOf(
+            "indication_ar", "total_daily_low", "total_daily_high", "total_daily_unit", "elemental_amount", "elemental_unit",
+        ).map { pick(it) }
+        val parts = listOf(kind) + fields + sourceFields
         return parts.joinToString("") { if (it == null) ", NULL" else ", $it" }
     }
 
-    private fun columnsOf(doses: DeviceDb.DbHandle): Set<String> = try {
-        val out = HashSet<String>()
-        for (table in listOf("dose_rule_generic", "combination_dose_rule")) {
-            doses.rawQuery("PRAGMA table_info($table)", null).use { c ->
-                while (c.moveToNext()) out.add(c.getString(1) ?: "")
-            }
+    private fun columnsOf(doses: DeviceDb.DbHandle, table: String): Set<String> = try {
+        doses.rawQuery("PRAGMA table_info($table)", null).use { c ->
+            buildSet { while (c.moveToNext()) c.getString(1)?.let { add(it) } }
         }
-        out
     } catch (_: Exception) {
         emptySet()
     }
