@@ -32,6 +32,8 @@ internal object SourceDoseMethodFixtures {
                 maxSingleText = s("max_single_text"), maxDailyText = s("max_daily_text"), routeForm = s("route_form"),
                 sourceName = s("source_name"), sourceUrl = s("source_url"), note = null, usable = s("is_dose_text_usable") == "1",
                 status = s("status"), doseValue = value ?: DoseValue.None, fromCombination = row.getBoolean("from_combination"),
+                indicationAr = s("indication_ar"), totalDailyLow = s("total_daily_low"), totalDailyHigh = s("total_daily_high"),
+                totalDailyUnit = s("total_daily_unit"), elementalAmount = s("elemental_amount"), elementalUnit = s("elemental_unit"),
             )
         }
         return ProductDose(
