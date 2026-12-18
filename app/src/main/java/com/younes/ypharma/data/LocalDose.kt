@@ -109,7 +109,7 @@ internal object LocalDose {
     private fun productUuid(static: DeviceDb.DbHandle, legacyRow: Long): String? {
         val viaLegacy = try {
             static.rawQuery(
-                "SELECT product_id FROM product_identifier WHERE scheme = 'legacy_row_id' AND value = ? LIMIT 1",
+                "SELECT yp_med FROM product_identifier WHERE scheme = 'legacy_row_id' AND value = ? LIMIT 1",
                 arrayOf(legacyRow.toString())
             ).use { c -> if (c.moveToFirst()) c.getString(0) else null }
         } catch (_: Exception) {
@@ -118,7 +118,7 @@ internal object LocalDose {
         if (!viaLegacy.isNullOrBlank()) return viaLegacy
         return try {
             static.rawQuery(
-                "SELECT product_id FROM product WHERE rowid = ? LIMIT 1",
+                "SELECT yp_med FROM product WHERE CAST(legacy_row_id AS TEXT) = ? LIMIT 1",
                 arrayOf(legacyRow.toString())
             ).use { c -> if (c.moveToFirst()) c.getString(0) else null }
         } catch (_: Exception) {
@@ -128,7 +128,7 @@ internal object LocalDose {
 
     private fun profile(changing: DeviceDb.DbHandle, productId: String): JSONObject? = try {
         changing.rawQuery(
-            "SELECT * FROM product_dose_profile WHERE product_id = ? LIMIT 1",
+            "SELECT * FROM product_dose_profile WHERE yp_med = ? LIMIT 1",
             arrayOf(productId)
         ).use { c -> if (c.moveToFirst()) row(c) else null }
     } catch (_: Exception) {
