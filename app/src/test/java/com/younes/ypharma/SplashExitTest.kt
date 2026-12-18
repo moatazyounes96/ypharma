@@ -3,55 +3,67 @@ package com.younes.ypharma
 import com.younes.ypharma.ui.screens2.SplashExit
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The splash leaves when the app is ready. These run the real wait loop on a fake clock, so the
- * shape is proven without a device: floor, then readiness, then the cap.
+ * The splash is displayed for four seconds because the screen carries information and the owner set
+ * its time. These run the real wait loop on a fake clock: readiness never cuts the time short, and a
+ * slow load never extends it.
  */
 class SplashExitTest {
 
-    /** Fake clock + readiness, driven by the wait loop's own delays. */
     private class Fake(val readyAtMs: Long?) {
         var now = 0L
-        fun ready(): Boolean = readyAtMs != null && now >= readyAtMsMs
-        private val readyAtMsMs: Long get() = readyAtMs ?: Long.MAX_VALUE
-        suspend fun delay(ms: Long) { now += ms }
+        fun ready(): Boolean = readyAtMs != null && now >= readyAtMs
     }
 
-    private fun run(readyAtMs: Long?): Long = runBlocking {
+    private data class Result(val displayedMs: Long, val appReadyAtMs: Long?)
+
+    private fun run(readyAtMs: Long?): Result = runBlocking {
         val f = Fake(readyAtMs)
-        SplashExit.waitForApp(ready = { f.ready() }, elapsed = { f.now }, delayMs = { f.delay(it) })
+        var appReadyAt: Long? = null
+        val displayed = SplashExit.waitForApp(
+            ready = { f.ready() },
+            elapsed = { f.now },
+            delayMs = { f.now += it },
+            onAppReady = { appReadyAt = it },
+        )
+        Result(displayed, appReadyAt)
     }
 
     @Test
-    fun anAppReadyBeforeTheFloorWaitsOnlyTheFloor() {
-        // The measured case: composed and ready at ~0.9 s, so the splash owes the brand floor only.
-        val stay = run(readyAtMs = 100)
-        assertTrue("stay=$stay", stay >= SplashExit.BRAND_FLOOR_MS)
-        assertTrue("stay=$stay", stay < SplashExit.BRAND_FLOOR_MS + 2 * SplashExit.TICK_MS)
+    fun theSplashIsDisplayedForFourSeconds() {
+        val r = run(readyAtMs = 900)
+        assertTrue("displayed=${r.displayedMs}", r.displayedMs >= SplashExit.DISPLAY_MS)
+        assertTrue("displayed=${r.displayedMs}", r.displayedMs < SplashExit.DISPLAY_MS + 2 * SplashExit.TICK_MS)
+        assertEquals(4_000L, SplashExit.DISPLAY_MS)
     }
 
     @Test
-    fun aSlowAppIsNotHeldAfterItBecomesReady() {
-        val readyAt = 2_000L
-        val stay = run(readyAtMs = readyAt)
-        assertTrue("stay=$stay", stay >= readyAt)
-        assertTrue("stay=$stay", stay < readyAt + 2 * SplashExit.TICK_MS)
-        assertTrue("stay=$stay", stay < SplashExit.CAP_MS)
+    fun anAppReadyInUnderASecondDoesNotCutTheTimeShort() {
+        // The measured case: composed and ready at ~0.9 s. The splash still shows for the full four.
+        val r = run(readyAtMs = 900)
+        assertTrue("displayed=${r.displayedMs}", r.displayedMs >= 4_000L)
+        assertTrue("the readiness is logged inside the window", r.appReadyAtMs != null)
+        assertTrue("ready at ${r.appReadyAtMs}", r.appReadyAtMs!! <= 900L + SplashExit.TICK_MS)
     }
 
     @Test
-    fun aLoadThatNeverFinishesStopsAtTheCap() {
-        val stay = run(readyAtMs = null)
-        assertEquals(SplashExit.CAP_MS.toDouble(), stay.toDouble(), 2.0 * SplashExit.TICK_MS)
+    fun aSlowLoadDoesNotExtendTheSplashPastFourSeconds() {
+        // Ready only at 6.5 s: the splash still ends at four and reports no readiness inside it.
+        val r = run(readyAtMs = 6_500)
+        assertTrue("displayed=${r.displayedMs}", r.displayedMs >= 4_000L)
+        assertTrue("displayed=${r.displayedMs}", r.displayedMs < 4_000L + 2 * SplashExit.TICK_MS)
+        assertNull("nothing to report inside the window", r.appReadyAtMs)
     }
 
     @Test
-    fun theFloorIsShorterThanTheOldFixedBrandTime() {
-        // 2.4 s brand time + 600 ms hold was the old shape; the floor must not reproduce it.
-        assertTrue(SplashExit.BRAND_FLOOR_MS < 2_400L)
-        assertTrue(SplashExit.CAP_MS <= 3_000L)
+    fun aLoadThatNeverFinishesStillEndsAtFourSeconds() {
+        val r = run(readyAtMs = null)
+        assertTrue("displayed=${r.displayedMs}", r.displayedMs >= 4_000L)
+        assertTrue("displayed=${r.displayedMs}", r.displayedMs < 4_000L + 2 * SplashExit.TICK_MS)
+        assertNull(r.appReadyAtMs)
     }
 }
