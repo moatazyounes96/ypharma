@@ -22,7 +22,7 @@ on:
         default: '1'
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   frames:
@@ -266,6 +266,20 @@ jobs:
             frames.log
             app/build/reports/tests/
             app/build/test-results/
+
+      - name: Commit the frames to the branch
+        if: always()
+        run: |
+          set -euo pipefail
+          mkdir -p ci/frames/route-fields
+          find app -name '*.png' -print0 | xargs -0 -r cp -t ci/frames/route-fields/ || true
+          ls -l ci/frames/route-fields | head -20 || true
+          git config user.name frames-bot
+          git config user.email frames-bot@users.noreply.github.com
+          git add -f ci/frames/route-fields
+          if git diff --cached --quiet; then echo no-new-frames; exit 0; fi
+          git commit -m 'route fields frames [skip ci]'
+          git push origin HEAD:review/1311-route-fields
 
   arabic-count:
     # Read-only: sizes the Arabic-name gap on the catalogue the app ships on. Counts only.
