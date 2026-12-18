@@ -245,5 +245,49 @@ internal object StaticCatalog {
 
     /** How many products the file holds, for the updates page and for a sanity check. */
     fun productCount(ctx: Context): Long = DeviceDb.productCount(ctx)
+    /**
+     * What the prices pack records about availability, for the detail screen's tile.
+     *
+     * Read from `prices.product_price_summary`, which is the only place the answer lives: the columns
+     * are availability_status (a rare override - set on 135 of 37,035 rows), availability_pct,
+     * places_found and places_searched. All four null means never checked, which is not the same as
+     * unavailable and must never be shown as such.
+     */
+    class Availability(
+        val status: String?,
+        val pct: Double?,
+        val found: Int?,
+        val searched: Int?,
+    ) {
+        /** Nothing recorded at all: the tile says so rather than guessing. */
+        val unrecorded: Boolean get() = status.isNullOrBlank() && pct == null && found == null && searched == null
+    }
+
+    fun availabilityFor(ctx: Context, productId: String): Availability? {
+        if (productId.isBlank()) return null
+        val db: DeviceDb.DbHandle = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: return null
+        try {
+            db.rawQuery(
+                """SELECT ps.availability_status, ps.availability_pct, ps.places_found, ps.places_searched
+                   FROM product p
+                   JOIN prices.product_price_summary ps ON ps.yp_med = p.yp_med
+                   WHERE p.product_id = ? LIMIT 1""".trimIndent(),
+                arrayOf(productId)
+            ).use { c ->
+                if (!c.moveToNext()) return null
+                return Availability(
+                    status = if (c.isNull(0)) null else c.getString(0),
+                    pct = if (c.isNull(1)) null else c.getDouble(1),
+                    found = if (c.isNull(2)) null else c.getInt(2),
+                    searched = if (c.isNull(3)) null else c.getInt(3),
+                )
+            }
+        } catch (_: Exception) {
+            return null
+        } finally {
+            db.close()
+        }
+    }
+
 
 }
