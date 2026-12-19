@@ -110,6 +110,13 @@ object AppUpdater {
         data class Ready(val file: File) : Download()
         object HashMismatch : Download()
         object WrongSignature : Download()
+        /**
+         * The downloaded archive could not be read at all, which is not the same answer as "its
+         * signature is someone else's": the first says the phone could not open the file, the second
+         * says it opened it and the key differs. The check used to fold both into WrongSignature, and
+         * on 19 Dec 2026 that told him his correctly signed 1.0.4 was signed with another key.
+         */
+        object UnreadableArchive : Download()
         object Failed : Download()
     }
 
@@ -207,8 +214,11 @@ object AppUpdater {
             } finally { conn.disconnect() }
             val hex = md.digest().joinToString("") { "%02x".format(java.util.Locale.US, it) }
             if (hex != u.sha256.lowercase(java.util.Locale.US)) { out.delete(); return Download.HashMismatch }
-            if (!sameSigner(ctx, out)) { out.delete(); return Download.WrongSignature }
-            Download.Ready(out)
+            when (signerCheck(ctx, out)) {
+                SignerCheck.MATCH -> Download.Ready(out)
+                SignerCheck.MISMATCH -> { out.delete(); Download.WrongSignature }
+                SignerCheck.UNREADABLE -> { out.delete(); Download.UnreadableArchive }
+            }
         } catch (_: Exception) { out.delete(); Download.Failed }
     }
 
@@ -216,6 +226,132 @@ object AppUpdater {
      * Fail-closed signer check: verifies the downloaded APK shares a SHA-256 signing certificate
      * with the currently installed app on all supported API levels (26+).
      */
+    internal enum class SignerCheck { MATCH, MISMATCH, UNREADABLE }
+
+    /**
+     * The three answers the signer check can give, and they are three different things to say.
+     *
+     * The installed app's own certificates come from PackageManager, which always answers for the
+     * running package. The downloaded APK's certificates are read out of its own APK Signing Block
+     * here, in this process, instead of asking PackageManager to parse a file that sits in this app's
+     * private cache: on Android 10+ the package parser runs in the system server and can come back
+     * with nothing for a path it cannot open, and that "nothing" was reported as a signature
+     * mismatch on a file that was signed with the same key as the app (main, 19 Dec 2026).
+     */
+    internal fun signerCheck(ctx: Context, apk: File): SignerCheck {
+        val mine = installedSignerDigests(ctx) ?: return SignerCheck.UNREADABLE
+        val theirs = apkSignerDigests(apk) ?: return SignerCheck.UNREADABLE
+        if (mine.isEmpty() || theirs.isEmpty()) return SignerCheck.UNREADABLE
+        return if (mine.any { m -> theirs.any { t -> m.contentEquals(t) } }) SignerCheck.MATCH
+        else SignerCheck.MISMATCH
+    }
+
+    @Suppress("DEPRECATION")
+    private fun installedSignerDigests(ctx: Context): List<ByteArray>? = try {
+        val pm = ctx.packageManager
+        val flag = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES
+                   else PackageManager.GET_SIGNATURES
+        val sigs = if (Build.VERSION.SDK_INT >= 28)
+            pm.getPackageInfo(ctx.packageName, flag).signingInfo?.apkContentsSigners
+        else pm.getPackageInfo(ctx.packageName, flag).signatures
+        sigs?.map { MessageDigest.getInstance("SHA-256").digest(it.toByteArray()) }
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun le32(b: ByteArray, o: Int): Int =
+        (b[o].toInt() and 0xFF) or ((b[o + 1].toInt() and 0xFF) shl 8) or
+            ((b[o + 2].toInt() and 0xFF) shl 16) or ((b[o + 3].toInt() and 0xFF) shl 24)
+
+    private fun le64(b: ByteArray, o: Int): Long {
+        var v = 0L
+        for (i in 7 downTo 0) v = (v shl 8) or (b[o + i].toLong() and 0xFF)
+        return v
+    }
+
+    /**
+     * The SHA-256 of every certificate in the APK's v2/v3 signing block, or null when the file
+     * carries no block this reader understands. The block sits immediately before the central
+     * directory; its entries are length-prefixed pairs and the two ids below are the v2 and v3
+     * signature schemes, which are what Android verifies on the API levels this app supports.
+     */
+    internal fun apkSignerDigests(apk: File): List<ByteArray>? {
+        return try {
+            java.io.RandomAccessFile(apk, "r").use { raf ->
+                val len = raf.length()
+                if (len < 32) return null
+                val tailLen = minOf(len, 65_536L).toInt()
+                val tail = ByteArray(tailLen)
+                raf.seek(len - tailLen)
+                raf.readFully(tail)
+                var eocd = -1
+                for (i in tailLen - 22 downTo 0) {
+                    if (tail[i] == 'P'.code.toByte() && tail[i + 1] == 'K'.code.toByte() &&
+                        tail[i + 2] == 5.toByte() && tail[i + 3] == 6.toByte()
+                    ) { eocd = i; break }
+                }
+                if (eocd < 0) return null
+                val cdOffset = le32(tail, eocd + 16).toLong() and 0xFFFFFFFFL
+                if (cdOffset < 32 || cdOffset > len) return null
+                val footer = ByteArray(24)
+                raf.seek(cdOffset - 24)
+                raf.readFully(footer)
+                val magic = String(footer, 8, 16, Charsets.US_ASCII)
+                if (magic != "APK Sig Block 42") return null
+                val blockSize = le64(footer, 0)
+                val start = cdOffset - blockSize - 8
+                if (start < 0 || blockSize > 8L * 1024 * 1024) return null
+                val block = ByteArray((blockSize + 8).toInt())
+                raf.seek(start)
+                raf.readFully(block)
+                val out = ArrayList<ByteArray>()
+                var off = 8
+                val end = block.size - 24
+                while (off + 12 <= end) {
+                    val pairLen = le64(block, off)
+                    if (pairLen < 4 || off + 8 + pairLen > block.size) break
+                    val id = le32(block, off + 8)
+                    val value = block.copyOfRange(off + 12, (off + 8 + pairLen).toInt())
+                    if (id == 0x7109871a || id == 0xf05368c0) {
+                        out.addAll(certsInSigningBlockValue(value))
+                    }
+                    off += (8 + pairLen).toInt()
+                }
+                out.ifEmpty { null }
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /** signers -> signer -> signed data -> (digests, certificates); certificates is what we want. */
+    private fun certsInSigningBlockValue(value: ByteArray): List<ByteArray> {
+        fun readLenPrefixed(b: ByteArray, off: Int): Pair<ByteArray, Int> {
+            if (off + 4 > b.size) return ByteArray(0) to b.size
+            val n = le32(b, off)
+            if (n < 0 || off + 4 + n > b.size) return ByteArray(0) to b.size
+            return b.copyOfRange(off + 4, off + 4 + n) to (off + 4 + n)
+        }
+        return try {
+            val (signers, _) = readLenPrefixed(value, 0)
+            val (signer, _) = readLenPrefixed(signers, 0)
+            val (signedData, _) = readLenPrefixed(signer, 0)
+            val (_, afterDigests) = readLenPrefixed(signedData, 0)
+            val (certSeq, _) = readLenPrefixed(signedData, afterDigests)
+            val out = ArrayList<ByteArray>()
+            var p = 0
+            while (p < certSeq.size) {
+                val (cert, next) = readLenPrefixed(certSeq, p)
+                if (cert.isEmpty() || next <= p) break
+                out.add(MessageDigest.getInstance("SHA-256").digest(cert))
+                p = next
+            }
+            out
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
     @Suppress("DEPRECATION")
     internal fun sameSigner(ctx: Context, apk: File): Boolean = try {
         val pm = ctx.packageManager

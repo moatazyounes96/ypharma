@@ -80,6 +80,7 @@ internal fun UpdateSectionCard(arabic: Boolean, tokens: DdTokens?, onOpenUpdates
                 is AppUpdater.Download.Ready -> { file = r.file; stage = UpdStage.Ready }
                 AppUpdater.Download.HashMismatch -> stage = UpdStage.HashBad
                 AppUpdater.Download.WrongSignature -> stage = UpdStage.SigBad
+                AppUpdater.Download.UnreadableArchive -> stage = UpdStage.DlFailed
                 AppUpdater.Download.Failed -> stage = UpdStage.DlFailed
             }
         }

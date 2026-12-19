@@ -195,6 +195,7 @@ fun UpdatesScreen(
                     is AppUpdater.Download.Ready -> { file = r.file; message = if (arabic) "تم التحميل والتحقق. اضغط تثبيت." else "Downloaded and verified. Tap install." }
                     AppUpdater.Download.HashMismatch -> message = if (arabic) "فشل التحقق من الملف. لم يتم التثبيت." else "File check failed. Nothing was installed."
                     AppUpdater.Download.WrongSignature -> message = if (arabic) "توقيع الملف لا يطابق التطبيق. لم يتم التثبيت." else "Signature does not match. Nothing was installed."
+                    AppUpdater.Download.UnreadableArchive -> message = if (arabic) "الملف نزل لكن التطبيق مش قادر يقرأه. جرّب تنزيله تاني، أو نزّله من اللينك في المتصفح." else "The file downloaded but this app could not read it. Try the download again, or open the link in the browser."
                     AppUpdater.Download.Failed -> message = if (arabic) "فشل التحميل. حاول مرة أخرى." else "Download failed. Try again."
                 }
             } finally {

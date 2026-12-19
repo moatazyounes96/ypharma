@@ -101,11 +101,8 @@ fun SplashScreen(
                 .fillMaxWidth(0.75f),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            androidx.compose.foundation.Image(
-                painter = androidx.compose.ui.res.painterResource(com.younes.pharmadex.R.drawable.ic_brand_mark),
-                contentDescription = "pharmadex",
-                modifier = Modifier.size(120.dp).padding(12.dp),
-            )
+            // The wordmark alone (main, 19 Dec 2026): the icon above it said the same thing twice and
+            // the splash is the one place the name has the screen to itself.
             com.younes.pharmadex.ui.components.PdWordmark(sizeSp = 40f, onDark = true)
         }
         Column(
