@@ -336,6 +336,11 @@ fun DoseScreen(
     var liverRisk by remember { mutableStateOf(false) }
     // Deterministic single-rule DoseEngine v3 state (weight / age / bsa / renal / fixed)
     var engineCoverage by remember { mutableStateOf<DoseCoverageProfile?>(null) }
+    // Which input the reader said they have, and therefore which methods are listed under it:
+    // "weight" (weight, weight+renal, fixed, bsa) or "age" (the age methods only). Main's
+    // decision (ب), 19 Dec 2026: the input comes before the methods, and a method outside the
+    // chosen input is not drawn at all.
+    var engineInputMode by remember { mutableStateOf("weight") }
     var engineMethodCounts by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
     var engineIndications by remember { mutableStateOf<List<String>>(emptyList()) }
     var heightCmText by remember { mutableStateOf("") }
@@ -454,6 +459,10 @@ fun DoseScreen(
                 engineMethodCounts = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     DoseEngine.ruleCountsByMethod(ctx, cov)
                 }
+                // The input the reader is offered first is the one this medicine can actually
+                // serve: a product with only age methods opens on "بالسن" rather than on a weight
+                // mode that has nothing under it.
+                engineInputMode = if (cov.availableMethods.any { it != "age" }) "weight" else "age"
                 if (chosenMethod == null && cov.availableMethods.size == 1) {
                     chosenMethod = cov.availableMethods.first()
                 }
@@ -504,6 +513,10 @@ fun DoseScreen(
                 engineMethodCounts = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     DoseEngine.ruleCountsByMethod(ctx, cov)
                 }
+                // The input the reader is offered first is the one this medicine can actually
+                // serve: a product with only age methods opens on "بالسن" rather than on a weight
+                // mode that has nothing under it.
+                engineInputMode = if (cov.availableMethods.any { it != "age" }) "weight" else "age"
                 if (chosenMethod == null && cov.availableMethods.size == 1) {
                     chosenMethod = cov.availableMethods.first()
                 }
@@ -606,8 +619,13 @@ fun DoseScreen(
     // engine cards, not by an empty list (main, 19 Dec 2026).
     val engineAgeReady = ageMonths != null
     val engineWeightReady = weight != null
+    // The methods the chosen input can serve. One list drives the header count, the chips and the
+    // cards, so the number in the header can never disagree with the list under it.
+    val engineModeMethods = engineCoverage?.availableMethods.orEmpty().filter { key ->
+        if (engineInputMode == "age") key == "age" else key != "age"
+    }
     val methodCounts = if (engineActive) {
-        engineCoverage!!.availableMethods.associateWith { m -> engineMethodCounts[m] ?: 1 }
+        engineModeMethods.associateWith { m -> engineMethodCounts[m] ?: 1 }
     } else if (sourceOnly) {
         sourceMethods.mapValues { (_, rows) -> rows.size }
     } else buildMap {
@@ -999,6 +1017,45 @@ fun DoseScreen(
                 }
             }
 
+            if (stage == 2 && engineActive) {
+                // The input first, then only the methods it can serve (main, 19 Dec 2026).
+                EngineInputPicker(
+                    mode = engineInputMode,
+                    onModeChange = { mode ->
+                        if (mode != engineInputMode) {
+                            engineInputMode = mode
+                            val served = engineCoverage!!.availableMethods.filter { key ->
+                                if (mode == "age") key == "age" else key != "age"
+                            }
+                            if (chosenMethod != null && chosenMethod !in served) chosenMethod = null
+                            engineEdge = null
+                        }
+                    },
+                    showFields = selectedMethod == null,
+                    weightOffered = engineCoverage!!.availableMethods.any { it != "age" },
+                    ageOffered = engineCoverage!!.availableMethods.contains("age"),
+                    weightText = weightText,
+                    onWeightChange = { weightText = it; engineEdge = null },
+                    ageYearsText = ageYearsText,
+                    onAgeYearsChange = { t ->
+                        ageYearsText = t
+                        val parsed = normalizeDigits(t.trim()).replace('٫', '.').replace('،', '.').replace(',', '.').toDoubleOrNull()
+                        ageMonthsText = parsed?.let { fmt(it * 12.0) } ?: ""
+                        engineEdge = null
+                    },
+                    ageMonthsText = ageMonthsText,
+                    onAgeMonthsChange = { t ->
+                        ageMonthsText = t
+                        val parsed = normalizeDigits(t.trim()).replace('٫', '.').replace('،', '.').replace(',', '.').toDoubleOrNull()
+                        ageYearsText = parsed?.let { fmt(it / 12.0) } ?: ""
+                        engineEdge = null
+                    },
+                    arabic = arabic,
+                    tokens = tokens,
+                    accent = brand,
+                )
+                Spacer(Modifier.height(12.dp))
+            }
             if (stage == 2) {
                 // The mockup's stage 2 opens with the methods this medicine has, then the patient.
                 DoseMethodSection(
@@ -1019,12 +1076,18 @@ fun DoseScreen(
                 Spacer(Modifier.height(12.dp))
             }
             if (stage == 2 && engineActive && methodChoices.isEmpty()) {
-                EngineNeedInputCard(
-                    ageMissing = !engineAgeReady,
-                    weightMissing = engineAgeReady && !engineWeightReady,
-                    medicineName = selectedName,
+                // No method for the input that was chosen: one short line and the one way out.
+                EngineNoMethodForInputCard(
+                    mode = engineInputMode,
                     arabic = arabic,
                     tokens = tokens,
+                    accent = brand,
+                    onSwitch = {
+                        val other = if (engineInputMode == "age") "weight" else "age"
+                        engineInputMode = other
+                        chosenMethod = null
+                        engineEdge = null
+                    },
                 )
                 Spacer(Modifier.height(12.dp))
             }

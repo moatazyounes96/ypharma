@@ -970,3 +970,175 @@ internal fun EngineDoseResultSection(
         else -> Unit
     }
 }
+
+/**
+ * Main's decision (ب), 19 Dec 2026: the input comes before the methods.
+ *
+ * The reader says what they have - a weight, or an age - and types it here, in the first thing the
+ * screen shows. The method list under this card is then filtered to the methods that input can
+ * serve, so a by-age method is never offered to someone who typed a weight, and nothing that does
+ * not belong to the chosen input is drawn at all.
+ *
+ * The fields are the same state the patient section writes, so choosing a method afterwards never
+ * loses what was typed here. They are hidden once a method is chosen (that section draws them),
+ * but the two segments stay, so the input can always be changed.
+ */
+@Composable
+internal fun EngineInputPicker(
+    mode: String,
+    onModeChange: (String) -> Unit,
+    showFields: Boolean,
+    weightOffered: Boolean,
+    ageOffered: Boolean,
+    weightText: String,
+    onWeightChange: (String) -> Unit,
+    ageYearsText: String,
+    onAgeYearsChange: (String) -> Unit,
+    ageMonthsText: String,
+    onAgeMonthsChange: (String) -> Unit,
+    arabic: Boolean,
+    tokens: DdTokens,
+    accent: Color,
+) {
+    DdCard(tokens = tokens, radius = 24.dp) {
+        if (showFields) {
+            DdCardTitle(if (arabic) "ابدأ بالمدخل" else "Start with the input", tokens)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                if (arabic) "اختار اللي عندك: وزن المريض أو عمره. الطرق اللي تحت بتتفلتر على اختيارك."
+                else "Pick what you have: the patient's weight, or their age. The methods below follow your choice.",
+                style = ddSt(10f, FontWeight.Medium, tokens.textSecondary, lh = 14f),
+            )
+            Spacer(Modifier.height(10.dp))
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(
+                "weight" to (if (arabic) "بالوزن" else "By weight"),
+                "age" to (if (arabic) "بالسن" else "By age"),
+            ).forEach { (key, label) ->
+                val offered = if (key == "weight") weightOffered else ageOffered
+                if (offered) {
+                    val sel = mode == key
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(if (sel) accent.copy(alpha = 0.14f) else tokens.recessed)
+                            .border(
+                                if (sel) 1.5.dp else 1.dp,
+                                if (sel) accent else tokens.recessedBorder,
+                                RoundedCornerShape(14.dp),
+                            )
+                            .clickable { onModeChange(key) }
+                            .testTag("engine-mode-$key")
+                            .padding(vertical = 11.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            label,
+                            style = ddSt(12f, FontWeight.ExtraBold, if (sel) accent else tokens.textSecondary),
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
+        if (!showFields) return@DdCard
+        Spacer(Modifier.height(10.dp))
+        if (mode == "age") {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                EngInputField(
+                    label = if (arabic) "بالسنين *" else "Years *",
+                    value = ageYearsText,
+                    onValue = onAgeYearsChange,
+                    unitSuffix = if (arabic) "سنة" else "yr",
+                    tokens = tokens,
+                    modifier = Modifier.weight(1f),
+                    tag = "age-years",
+                )
+                EngInputField(
+                    label = if (arabic) "بالشهور" else "Months",
+                    value = ageMonthsText,
+                    onValue = onAgeMonthsChange,
+                    unitSuffix = if (arabic) "شهر" else "mo",
+                    tokens = tokens,
+                    modifier = Modifier.weight(1f),
+                    tag = "age-months",
+                )
+            }
+        } else {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                EngInputField(
+                    label = if (arabic) "الوزن *" else "Weight *",
+                    value = weightText,
+                    onValue = onWeightChange,
+                    unitSuffix = if (arabic) "كجم" else "kg",
+                    tokens = tokens,
+                    modifier = Modifier.weight(1f),
+                    tag = "weight",
+                )
+                EngInputField(
+                    label = if (arabic) "العمر (سنوات) *" else "Age (yrs) *",
+                    value = ageYearsText,
+                    onValue = onAgeYearsChange,
+                    unitSuffix = if (arabic) "سنة" else "yr",
+                    tokens = tokens,
+                    modifier = Modifier.weight(1f),
+                    tag = "age-years",
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            EngInputField(
+                label = if (arabic) "أو العمر بالشهور (للرضع)" else "Or age in months (infants)",
+                value = ageMonthsText,
+                onValue = onAgeMonthsChange,
+                unitSuffix = if (arabic) "شهر" else "mo",
+                tokens = tokens,
+                modifier = Modifier.fillMaxWidth(),
+                tag = "age-months",
+            )
+        }
+    }
+}
+
+/**
+ * One short line when the chosen input has no method for this medicine, with the one way out: switch
+ * to the other input. Not an empty list and not a disabled chip (main, 19 Dec 2026).
+ */
+@Composable
+internal fun EngineNoMethodForInputCard(
+    mode: String,
+    arabic: Boolean,
+    tokens: DdTokens,
+    accent: Color,
+    onSwitch: () -> Unit,
+) {
+    DdCard(tokens = tokens, radius = 24.dp) {
+        Text(
+            if (mode == "age") {
+                if (arabic) "مفيش طريقة حساب بالسن للدواء ده." else "This medicine has no by-age method."
+            } else {
+                if (arabic) "مفيش طريقة حساب بالوزن للدواء ده." else "This medicine has no by-weight method."
+            },
+            style = ddSt(12f, FontWeight.Bold, tokens.textPrimary, lh = 17f),
+        )
+        Spacer(Modifier.height(8.dp))
+        Box(
+            Modifier
+                .clip(RoundedCornerShape(12.dp))
+                .background(accent.copy(alpha = 0.12f))
+                .clickable(onClick = onSwitch)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+        ) {
+            Text(
+                if (mode == "age") {
+                    if (arabic) "حوّل إلى الوزن" else "Switch to weight"
+                } else {
+                    if (arabic) "حوّل إلى السن" else "Switch to age"
+                },
+                style = ddSt(11f, FontWeight.ExtraBold, accent),
+                maxLines = 1,
+            )
+        }
+    }
+}
