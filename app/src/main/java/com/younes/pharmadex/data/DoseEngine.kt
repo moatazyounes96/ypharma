@@ -145,10 +145,14 @@ internal object DoseEngine {
                 // Fall through to product_dose_link
             }
         }
-        if (keyCode.isNullOrBlank()) {
+        if (keyCode.isNullOrBlank() && profileCols.isNotEmpty()) {
+            // The same profile table again, not the retired product_dose_link: this pack carries
+            // product_calc_profile and nothing else, so the old fallback threw and took the whole
+            // coverage read down with it.
+            val medCol = if ("pd_med" in profileCols) "pd_med" else "yp_med"
             try {
                 doses.rawQuery(
-                    "SELECT COALESCE(NULLIF(dose_key,''), set_key) FROM product_dose_link WHERE pd_med = ? LIMIT 1",
+                    "SELECT COALESCE(NULLIF(key_code,''), set_key) FROM product_calc_profile WHERE $medCol = ? LIMIT 1",
                     arrayOf(pdMed),
                 ).use { c ->
                     if (c.moveToFirst()) keyCode = c.getString(0)

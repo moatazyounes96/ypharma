@@ -200,9 +200,21 @@ object CommunityApi {
 
     suspend fun notifDeleteAll() = rpc("notif_action", JSONObject().put("p_action", "delete_all"))
 
-    /** Saves this device's FCM registration token so the panel can push private notifications. */
+    /**
+     * Saves this device's FCM registration token so the panel can push private notifications.
+     *
+     * The package name travels with the token: the pre-rebrand app and this one register into the
+     * same table, and without it the server cannot tell which app a token belongs to, so every
+     * version notice was also delivered to the old app (19 Dec 2026).
+     */
     suspend fun savePushToken(token: String) =
-        rpc("save_push_token", JSONObject().put("p_token", token).put("p_platform", "android"))
+        rpc(
+            "save_push_token",
+            JSONObject()
+                .put("p_token", token)
+                .put("p_platform", "android")
+                .put("p_app_package", BuildConfig.APPLICATION_ID),
+        )
 
     suspend fun requestVerification(paths: List<String>, note: String): ApiResult {
         val docs = JSONArray(); paths.forEach { docs.put(JSONObject().put("path", it)) }

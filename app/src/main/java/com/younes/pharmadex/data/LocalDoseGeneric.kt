@@ -194,7 +194,21 @@ internal object LocalDoseGeneric {
         return readMed(medicines, doses, pdMed)
     }
 
+    /** True when this pack carries [table]. The engine pack carries none of the legacy tables. */
+    private fun hasTable(doses: DeviceDb.DbHandle, table: String): Boolean = try {
+        doses.rawQuery(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ? LIMIT 1",
+            arrayOf(table),
+        ).use { it.moveToFirst() }
+    } catch (_: Exception) {
+        false
+    }
+
     internal fun readMed(medicines: DeviceDb.DbHandle, doses: DeviceDb.DbHandle, pdMed: String): GenericDoseLookup {
+        // A pack without the link table is the engine pack: it covers doses through
+        // product_calc_profile and dose_rule_engine, so this reader has nothing to answer with and
+        // must not report a failure (main, 19 Dec 2026).
+        if (!hasTable(doses, "product_dose_link")) return GenericDoseLookup.NotCovered
         return try {
             var tradeAr: String? = null
             var tradeEn: String? = null

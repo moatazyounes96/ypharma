@@ -27,6 +27,20 @@ internal object LocalDose {
      */
     internal class SchemaDefect(message: String) : Exception(message)
 
+    /**
+     * The pack on this phone does not carry the legacy dose tables at all.
+     *
+     * The engine pack ships db_meta, dose_coverage_cache, dose_rule_engine and product_calc_profile
+     * and nothing else, so a read of product_dose_profile does not find a table. That is a different
+     * pack, not a broken one: it is thrown out of the read and the caller moves on to the engine
+     * path instead of drawing an error card (main, 19 Dec 2026).
+     */
+    private class LegacyPackAbsent : Exception()
+
+    /** True for the SQLite error that means the table is not in this pack at all. */
+    private fun isMissingTable(e: Exception): Boolean =
+        (e.message ?: "").contains("no such table", true)
+
     /** True for the SQLite errors that mean the file's shape is wrong, not that a row is absent. */
     private fun isSchemaError(e: Exception): Boolean {
         val m = e.message ?: return false
@@ -48,6 +62,10 @@ internal object LocalDose {
         val changing = DeviceDb.dosesDb(ctx) ?: return null
         return try {
             readProfile(ctx, changing, productId)
+        } catch (_: LegacyPackAbsent) {
+            // The engine pack carries none of the legacy tables. Null hands the caller on to the
+            // engine path; it is not an absence of data and it is not a defect to report.
+            null
         } catch (e: SchemaDefect) {
             // A pack that does not fit the build is a defect on the screen, never an absence of data.
             DoseLookup.Failed(e.message ?: "the dose pack on this phone does not match this build")
@@ -140,6 +158,14 @@ internal object LocalDose {
     fun status(ctx: Context): String? {
         val changing = DeviceDb.dosesDb(ctx) ?: return null
         return try {
+            // The engine pack has no dose_calc_status table, and asking for one threw on every
+            // screen open. The table is checked first, so a pack without it answers "no row" the
+            // same way a pack with an empty table does.
+            val present = changing.rawQuery(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'dose_calc_status' LIMIT 1",
+                null,
+            ).use { it.moveToFirst() }
+            if (!present) return null
             changing.rawQuery("SELECT status FROM dose_calc_status LIMIT 1", null).use { c ->
                 if (c.moveToFirst()) c.getString(0)?.trim()?.takeIf { it.isNotEmpty() } else null
             }
@@ -190,6 +216,8 @@ internal object LocalDose {
             arrayOf(productId)
         ).use { c -> if (c.moveToFirst()) row(c) else null }
     } catch (e: Exception) {
+        // A table that is not in this pack is the engine pack, not a defect: the caller moves on.
+        if (isMissingTable(e)) throw LegacyPackAbsent()
         if (isSchemaError(e)) {
             throw SchemaDefect("product_dose_profile does not match this build: ${e.message}")
         }

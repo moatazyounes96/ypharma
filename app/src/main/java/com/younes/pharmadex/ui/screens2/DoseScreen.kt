@@ -580,8 +580,9 @@ fun DoseScreen(
     val four = com.younes.pharmadex.ui.theme.rememberFourThemeTokens()
     val doseStep = stage
     // Stage 2: the methods this product's own rules actually offer, derived from the rules rather
-    // than a fixed list. A product with no per-kg rule never shows a weight chip.
-    val methodLabels = buildList {
+    // than a fixed list. A product with no per-kg rule never shows a weight chip. This is the
+    // legacy rule pool's list; the engine's own list is built below from the card's method keys.
+    val legacyMethodLabels = buildList {
         if (rulePool.any { it.mgPerKgLow != null || it.mgPerKgHigh != null }) add(if (arabic) "بالوزن" else "By weight")
         if (rulePool.any { it.ageMinMonths != null || it.ageMaxMonths != null }) add(if (arabic) "بالسن" else "By age")
         if (rulePool.any { it.fixedMgLow != null || it.fixedMgHigh != null }) add(if (arabic) "جرعة ثابتة" else "Fixed dose")
@@ -608,6 +609,10 @@ fun DoseScreen(
         rulePool.count { it.fixedMgLow != null || it.fixedMgHigh != null }.takeIf { it > 0 }?.let { put("fixed", it) }
     }
     val methodChoices = methodCounts.keys.toList()
+    // One list for the header and the card. The header used to count the legacy rule pool while the
+    // card counted the engine's coverage, so a product the engine covers read "0 calculation
+    // methods" above a card that listed three (reported from the phone, 19 Dec 2026).
+    val methodLabels = if (engineActive) methodChoices.mapNotNull { methodLabel(it, arabic) } else legacyMethodLabels
     val selectedMethod = chosenMethod?.takeIf { it in methodCounts }
     LaunchedEffect(engineCoverage, selectedMethod, ageMonths) {
         val cov = engineCoverage ?: return@LaunchedEffect
