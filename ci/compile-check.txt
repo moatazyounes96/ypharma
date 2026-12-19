@@ -44,3 +44,4 @@ gate 59fa7b8 2026-12-17T23:55:35Z
 1.0.6 interactions provenance line at 2026-12-19T12:53Z
 1.0.6 slider clamp at 2026-12-19T13:11Z
 1.0.6 push token error report at 2026-12-19T13:30Z
+1.0.7 sign-in state at 2026-12-19T14:47Z

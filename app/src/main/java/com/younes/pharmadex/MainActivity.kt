@@ -456,7 +456,21 @@ private fun AppNavHost(
     }
 
     // Report this device, language, notifications and FCM token on start, sign-in, or language switch.
-    val signedInId = com.younes.pharmadex.data.AuthStore.signedInId
+    //
+    // signedInId is a plain getter on a store the app opens off the main thread, so reading it once
+    // here left the block below with a null for the whole session: the device row, the unread count
+    // and the FCM token were never sent, and nothing anywhere said so (19 Dec 2026 - the token
+    // never reached the database on a phone that was signed in). It is Compose state now, filled as
+    // soon as the session exists, so the block runs when it can.
+    var signedInId by remember { mutableStateOf(com.younes.pharmadex.data.AuthStore.signedInId) }
+    LaunchedEffect(Unit) {
+        var waited = 0
+        while (signedInId == null && waited < 40) {
+            kotlinx.coroutines.delay(250)
+            signedInId = com.younes.pharmadex.data.AuthStore.signedInId
+            waited++
+        }
+    }
     val appCtx = androidx.compose.ui.platform.LocalContext.current.applicationContext
     LaunchedEffect(signedInId, lang) {
         if (signedInId != null) {
