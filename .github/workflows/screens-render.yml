@@ -149,13 +149,14 @@ jobs:
           set -uo pipefail
           n=$(find /tmp/rendered -name '*.png' 2>/dev/null | wc -l | tr -d ' ')
           echo "count=$n" >> "$GITHUB_OUTPUT"
-          if [ "$n" -ge 20 ]; then echo "ok=true" >> "$GITHUB_OUTPUT"; else echo "ok=false" >> "$GITHUB_OUTPUT"; fi
+          # The intro pass renders 17 frames (9 English + 8 Arabic), so the gate is 10 for it.
+          if [ "$n" -ge 10 ]; then echo "ok=true" >> "$GITHUB_OUTPUT"; else echo "ok=false" >> "$GITHUB_OUTPUT"; fi
           echo "frames produced: $n"
           # A compile failure produces render.log and nothing else. Publishing that would force-push an
           # empty frames directory over the last good set, which is what happened on 14 Dec 2026 (run
           # 49344480432): every frame on ci/rendered-frames became a 404 while the log looked normal.
           # The branch is reviewed against, so a red run must leave it exactly as it was.
-          if [ "$n" -lt 20 ]; then
+          if [ "$n" -lt 10 ]; then
             echo "::warning::only $n frames produced; ci/rendered-frames is left untouched so the last good set survives"
           fi
 
