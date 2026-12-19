@@ -68,20 +68,24 @@ fun SplashScreen(
             )
         )
 
-        // The wordmark sits alone at the top centre: 40sp, 94dp under the status bar, with a soft
-        // shadow so a lit leaf behind it never eats the letters.
-        Box(
+        // The intro mark: `pharma` over `dex`, both on the same start line, sized from the screen
+        // width (Moa, 19 Dec 2026: about 125-130px on a 1170px screen, a little larger than the
+        // mockup). It sits 94dp under the status bar with a soft shadow so a lit leaf behind it
+        // never eats the letters.
+        BoxWithConstraints(
             Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
                 .then(
                     statusInset?.let { Modifier.padding(top = it) } ?: Modifier.statusBarsPadding()
                 )
-                .padding(top = 94.dp)
+                .padding(top = 94.dp, start = 24.dp, end = 24.dp)
         ) {
+            val markSp = (maxWidth.value * 0.109f).coerceIn(40f, 64f)
             ApothWordmark(
-                sizeSp = 40f,
-                modifier = Modifier.align(Alignment.Center),
+                sizeSp = markSp,
+                twoLines = true,
+                modifier = Modifier.align(Alignment.TopStart),
                 shadow = Shadow(
                     color = Color.Black.copy(alpha = 0.6f),
                     offset = Offset(0f, 2f),

@@ -530,8 +530,10 @@ fun LoginScreen(
                             .align(Alignment.CenterEnd)
                             .size(36.dp)
                             .clip(CircleShape)
-                            .background(Apoth.Sand10)
-                            .border(1.dp, Apoth.Sand22, CircleShape)
+                            // A solid forest disc, not a 10% tint: over a bright leaf the tinted
+                            // circle vanished and the switch looked half-drawn (Moa, 19 Dec 2026).
+                            .background(Apoth.Bg.copy(alpha = 0.72f))
+                            .border(1.dp, Apoth.Sand.copy(alpha = 0.45f), CircleShape)
                             .clickable { onToggleLanguage() },
                         contentAlignment = Alignment.Center
                     ) {

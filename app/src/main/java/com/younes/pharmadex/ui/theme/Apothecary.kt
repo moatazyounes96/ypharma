@@ -1,5 +1,6 @@
 package com.younes.pharmadex.ui.theme
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -94,21 +95,26 @@ val CormorantApoth = FontFamily(
 fun ApothWordmark(
     sizeSp: Float,
     modifier: Modifier = Modifier,
-    ink: Color = Apoth.TextMain,
-    accent: Color = Apoth.Mint,
+    ink: Color? = null,
+    accent: Color? = null,
     shadow: androidx.compose.ui.graphics.Shadow? = null,
+    twoLines: Boolean = false,
 ) {
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+    // The colours follow the app theme unless a caller names them: warm ivory on the forest dark,
+    // plum on the ivory sheet, and the same sage mint for `dex` in both (Moa, 19 Dec 2026).
+    val dark = LocalAppTheme.current.isDark
+    val inkColor = ink ?: if (dark) Apoth.TextMain else PdBrandColors.DeepPlum
+    val dexColor = accent ?: Apoth.Mint
+
+    @Composable
+    fun line(text: String, color: Color) {
         Text(
-            text = buildAnnotatedString {
-                withStyle(SpanStyle(color = ink)) { append("pharma") }
-                withStyle(SpanStyle(color = accent)) { append("dex") }
-            },
+            text = text,
             style = TextStyle(
                 fontFamily = QuicksandApoth,
                 fontWeight = FontWeight.Bold,
                 fontSize = sizeSp.sp,
-                lineHeight = sizeSp.sp,
+                lineHeight = (sizeSp * 1.02f).sp,
                 letterSpacing = (-0.03).em,
                 platformStyle = PlatformTextStyle(includeFontPadding = false),
                 textDirection = TextDirection.Ltr,
@@ -116,8 +122,38 @@ fun ApothWordmark(
             ),
             maxLines = 1,
             softWrap = false,
-            modifier = modifier,
+            color = color,
         )
+    }
+
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        if (twoLines) {
+            // The intro mark: `pharma` over `dex`, both on the same start line.
+            Column(modifier, horizontalAlignment = androidx.compose.ui.Alignment.Start) {
+                line("pharma", inkColor)
+                line("dex", dexColor)
+            }
+        } else {
+            Text(
+                text = buildAnnotatedString {
+                    withStyle(SpanStyle(color = inkColor)) { append("pharma") }
+                    withStyle(SpanStyle(color = dexColor)) { append("dex") }
+                },
+                style = TextStyle(
+                    fontFamily = QuicksandApoth,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = sizeSp.sp,
+                    lineHeight = sizeSp.sp,
+                    letterSpacing = (-0.03).em,
+                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                    textDirection = TextDirection.Ltr,
+                    shadow = shadow,
+                ),
+                maxLines = 1,
+                softWrap = false,
+                modifier = modifier,
+            )
+        }
     }
 }
 
