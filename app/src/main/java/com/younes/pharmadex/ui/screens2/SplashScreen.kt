@@ -3,7 +3,6 @@ package com.younes.pharmadex.ui.screens2
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -12,45 +11,31 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
-import com.younes.pharmadex.R
-import com.younes.pharmadex.ui.theme.PdFont
-
-private val SplashNavy = Color(0xFF071332)
-private val SplashMint = Color(0xFFA8FFCD)
-private val SplashGold = Color(0xFFE8B83C)
-
-// English splash only: Parisienne (script) for the plant name line, Crimson Text (classic serif) for
-// the description. Both are SIL OFL 1.1, see /licenses. Arabic keeps Cairo.
-private val SplashScript = FontFamily(Font(R.font.parisienne_regular, FontWeight.Normal))
-private val SplashArScript = FontFamily(Font(R.font.arefruqaa_regular, FontWeight.Normal))
-private val SplashArSerif = FontFamily(Font(R.font.amiri_regular, FontWeight.Normal))
-private val SplashSerif = FontFamily(Font(R.font.crimsontext_regular, FontWeight.Normal))
-private val SplashSignature = FontFamily(
-    Font(R.font.quicksand_medium, FontWeight.Normal),
-    Font(R.font.quicksand_bold, FontWeight.W700),
-)
+import com.younes.pharmadex.ui.components.PdTestStatusBarInset
+import com.younes.pharmadex.ui.theme.Apoth
+import com.younes.pharmadex.ui.theme.ApothSignature
+import com.younes.pharmadex.ui.theme.ApothWordmark
+import com.younes.pharmadex.ui.theme.CairoApoth
+import com.younes.pharmadex.ui.theme.CormorantApoth
+import com.younes.pharmadex.ui.theme.HeaderStatusBarColor
+import com.younes.pharmadex.ui.theme.QuicksandApoth
+import com.younes.pharmadex.ui.theme.RuqaaApoth
 
 /**
- * Splash: full-bleed medicinal-plant photo (rotates each launch), the pharmadex logo, the plant's
- * name and a one-line fact, a progress bar and the "from younes" signature.
+ * Splash, Editorial Apothecary: one full-bleed plant photo, a soft forest scrim over it and the
+ * text set straight on the photo. No card, no glass panel behind the text (main, 19 Dec 2026).
  * [progressOverride] is only for screenshot tests.
  */
 @Composable
@@ -63,195 +48,181 @@ fun SplashScreen(
     val plant = SplashPlants.all[plantIndex.mod(SplashPlants.all.size)]
     val anim = remember { Animatable(0f) }
     LaunchedEffect(Unit) { anim.animateTo(1f, tween(durationMs, easing = LinearOutSlowInEasing)) }
-    val progress = progressOverride ?: anim.value
+    val progress = (progressOverride ?: anim.value).coerceIn(0f, 1f)
+    val statusInset = PdTestStatusBarInset.current
 
-    com.younes.pharmadex.ui.theme.HeaderStatusBarColor(SplashNavy)
-    Box(Modifier.fillMaxSize().background(SplashNavy)) {
+    HeaderStatusBarColor(Apoth.Bg)
+    Box(Modifier.fillMaxSize().background(Apoth.Bg)) {
         PlantPhoto(plant)
-        // dark navy fade: top and bottom, photo shows through the middle
+
+        // The scrim from the spec: 72% -> 10% -> 6% -> 74% -> 97% of #0B1210, top to bottom.
         Box(
             Modifier.fillMaxSize().background(
                 Brush.verticalGradient(
-                    0.00f to SplashNavy.copy(alpha = 0.93f),
-                    0.36f to Color.Transparent,
-                    0.64f to Color.Transparent,
-                    0.84f to SplashNavy.copy(alpha = 0.94f),
-                    1.00f to SplashNavy.copy(alpha = 0.94f)
+                    0.00f to Apoth.Bg.copy(alpha = 0.72f),
+                    0.26f to Apoth.Bg.copy(alpha = 0.10f),
+                    0.46f to Apoth.Bg.copy(alpha = 0.06f),
+                    0.72f to Apoth.Bg.copy(alpha = 0.74f),
+                    1.00f to Apoth.Bg.copy(alpha = 0.97f),
                 )
             )
         )
-        // soft glow behind the logo so flowers never cut through the letters
+
+        // The wordmark sits alone at the top centre: 40sp, 94dp under the status bar, with a soft
+        // shadow so a lit leaf behind it never eats the letters.
         Box(
-            Modifier.fillMaxSize().drawBehind {
-                drawRect(
-                    Brush.radialGradient(
-                        0f to SplashNavy.copy(alpha = 0.85f), 1f to Color.Transparent,
-                        center = Offset(size.width / 2f, size.height * 0.435f),
-                        radius = size.width * 0.62f
-                    )
-                )
-            }
-        )
-        // The official mark above the name: the master's blue ellipse and the "dex" letters at the
-        // same 0.76 of its box the launcher uses, with the wordmark underneath, so the splash keeps
-        // saying the app's name (main, 19 Dec 2026).
-        Column(
             Modifier
-                .align(BiasAlignment(0f, -0.13f))
-                .fillMaxWidth(0.75f),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .then(
+                    statusInset?.let { Modifier.padding(top = it) } ?: Modifier.statusBarsPadding()
+                )
+                .padding(top = 94.dp)
         ) {
-            // The wordmark alone (main, 19 Dec 2026): the icon above it said the same thing twice and
-            // the splash is the one place the name has the screen to itself.
-            com.younes.pharmadex.ui.components.PdWordmark(sizeSp = 40f, onDark = true)
+            ApothWordmark(
+                sizeSp = 40f,
+                modifier = Modifier.align(Alignment.Center),
+                shadow = Shadow(
+                    color = Color.Black.copy(alpha = 0.6f),
+                    offset = Offset(0f, 2f),
+                    blurRadius = 12f,
+                ),
+            )
         }
+
+        // Everything below is set on the photo itself, aligned to the start of the line.
         Column(
             Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .padding(horizontal = 43.dp)
-                .padding(bottom = 22.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 24.dp),
+            horizontalAlignment = Alignment.Start
         ) {
-            // 1058 (Moa msg 49354645): flower name big on its own line, descriptor small under it (caption is "Name — descriptor").
-            val capFull = if (arabic) plant.titleAr else plant.titleEn
-            val capName = capFull.substringBefore(" — ").trim()
-            val capDesc = if (capFull.contains(" — ")) capFull.substringAfter(" — ").trim() else ""
-            OneLineFit(
-                capName,
-                color = Color.White,
-                maxSize = if (arabic) 46f else 50f,
-                minSize = 16f,
-                // 0.1.49: two families only — Cairo for Arabic, Quicksand for Latin.
-                fontFamily = if (arabic) SplashArScript else SplashScript,
-                fontWeight = FontWeight.Normal
-            )
-            if (capDesc.isNotEmpty()) {
-                Spacer(Modifier.height(2.dp))
-                WrapFit(
-                    capDesc,
-                    color = Color(0xFFE6EDF3),
-                    size = if (arabic) 16f else 17f,
-                    minSize = 12f,
-                    maxLines = 2,
-                    fontFamily = if (arabic) SplashArScript else SplashScript,
-                    fontWeight = FontWeight.Normal
+            // 1. Kicker: mint dot, the plant's category, a separator, the Latin name.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier
+                        .size(6.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(Apoth.Mint)
                 )
-            }
-            Spacer(Modifier.height(10.dp))
-            // The plant line is a full sentence and the data already breaks it in two. It used to be
-            // drawn on one shrunk line, so everything after the first break was cut off at the edge.
-            WrapFit(
-                if (arabic) plant.bodyAr else plant.bodyEn,
-                color = Color(0xFFD7E0E8),
-                size = if (arabic) 19f else 18f,
-                minSize = 13f,
-                maxLines = 3,
-                fontFamily = if (arabic) SplashArSerif else SplashSerif,
-                fontWeight = FontWeight.Normal
-            )
-            Spacer(Modifier.height(26.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Spacer(Modifier.width(8.dp))
                 Text(
-                    if (arabic) "جارٍ تجهيز التذكيرات والإعدادات..." else "Preparing reminders and settings...",
-                    color = SplashMint, fontSize = 13.sp
+                    text = if (arabic) plant.catAr else plant.catEn,
+                    color = Apoth.Sand,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = if (arabic) CairoApoth else QuicksandApoth,
                 )
-                Text("${(progress * 100).toInt()}%", color = SplashMint, fontSize = 13.sp, fontWeight = FontWeight.W700)
+                Spacer(Modifier.width(7.dp))
+                Text(
+                    text = "·",
+                    color = Apoth.Sand.copy(alpha = 0.65f),
+                    fontSize = 11.sp,
+                    fontFamily = QuicksandApoth,
+                )
+                Spacer(Modifier.width(7.dp))
+                Text(
+                    text = plant.latin,
+                    color = Apoth.Sand.copy(alpha = 0.65f),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.W600,
+                    fontFamily = QuicksandApoth,
+                    maxLines = 1,
+                    softWrap = false,
+                    style = TextStyle(textDirection = TextDirection.Ltr),
+                )
             }
+
             Spacer(Modifier.height(10.dp))
-            Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.2f))) {
-                Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(SplashMint))
-            }
-            Spacer(Modifier.height(30.dp))
+
+            // 2. The plant's name: Aref Ruqaa Bold in Arabic, Cormorant SemiBold Italic in English.
             Text(
-                buildAnnotatedString {
-                    withStyle(SpanStyle(color = Color(0xFFC8D0DE), fontSize = 13.sp)) { append("from ") }
-                    withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.W700, fontSize = 18.sp)) { append("you") }
-                    withStyle(SpanStyle(color = SplashGold, fontWeight = FontWeight.W700, fontSize = 18.sp)) { append("nes") }
-                },
-                fontFamily = SplashSignature
-            )
-        }
-    }
-}
-
-
-/**
- * A caption that wraps: centred, at a fixed size, on up to [maxLines] lines, shrinking only when the
- * block would not fit even then and never below [minSize]. Used for the plant sentence and its
- * descriptor, which are full phrases and were being clipped to one shrunk line.
- */
-@Composable
-private fun WrapFit(
-    text: String, color: Color, size: Float, minSize: Float, maxLines: Int,
-    fontFamily: FontFamily?, fontWeight: FontWeight
-) {
-    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val maxW = (constraints.maxWidth * 0.92f).toInt()
-        var s = size
-        while (s > minSize) {
-            val laid = measurer.measure(
-                text,
-                androidx.compose.ui.text.TextStyle(
-                    fontSize = s.sp,
-                    fontFamily = fontFamily,
-                    fontWeight = fontWeight,
-                    lineHeight = (s * 1.32f).sp,
+                text = if (arabic) plant.titleAr else plant.titleEn,
+                color = Apoth.TextMain,
+                fontSize = if (arabic) 40.sp else 38.sp,
+                lineHeight = if (arabic) 56.sp else 42.sp,
+                fontWeight = if (arabic) FontWeight.W700 else FontWeight.W600,
+                fontStyle = if (arabic) FontStyle.Normal else FontStyle.Italic,
+                fontFamily = if (arabic) RuqaaApoth else CormorantApoth,
+                style = TextStyle(
+                    shadow = Shadow(
+                        color = Color.Black.copy(alpha = 0.55f),
+                        offset = Offset(0f, 2f),
+                        blurRadius = 14f,
+                    )
                 ),
-                maxLines = maxLines,
-                softWrap = true,
-                constraints = androidx.compose.ui.unit.Constraints(maxWidth = maxW),
             )
-            if (!laid.hasVisualOverflow) break
-            s -= 0.5f
-        }
-        Text(
-            text,
-            color = color,
-            fontSize = s.sp,
-            fontFamily = fontFamily,
-            fontWeight = fontWeight,
-            fontStyle = FontStyle.Normal,
-            textAlign = TextAlign.Center,
-            lineHeight = (s * 1.32f).sp,
-            maxLines = maxLines,
-            softWrap = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
-}
 
-/** Single line that shrinks (down to minSize) until it fits the available width; never wraps. */
-@Composable
-private fun OneLineFit(
-    text: String, color: Color, maxSize: Float, minSize: Float,
-    fontFamily: FontFamily?, fontWeight: FontWeight
-) {
-    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val maxW = (constraints.maxWidth * 0.92f).toInt() // margin: script swashes overhang the measured width
-        var s = maxSize
-        while (s > minSize) {
-            val w = measurer.measure(
-                text,
-                androidx.compose.ui.text.TextStyle(fontSize = s.sp, fontFamily = fontFamily, fontWeight = fontWeight),
-                maxLines = 1, softWrap = false
-            ).size.width
-            if (w <= maxW) break
-            s -= 0.5f
+            Spacer(Modifier.height(6.dp))
+
+            // 3. One or two lines of description, never wider than 290dp.
+            Text(
+                text = if (arabic) plant.bodyAr else plant.bodyEn,
+                color = Apoth.TextMain.copy(alpha = 0.88f),
+                fontSize = if (arabic) 18.sp else 17.sp,
+                lineHeight = if (arabic) 28.sp else 24.sp,
+                fontWeight = FontWeight.W400,
+                fontStyle = if (arabic) FontStyle.Normal else FontStyle.Italic,
+                fontFamily = if (arabic) RuqaaApoth else CormorantApoth,
+                maxLines = 2,
+                modifier = Modifier.widthIn(max = 290.dp),
+            )
+
+            Spacer(Modifier.height(18.dp))
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Apoth.Sand14))
+            Spacer(Modifier.height(14.dp))
+
+            // 5. Progress: the status line and bar on one side, the percentage on the other.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = if (arabic) "جارٍ تجهيز التذكيرات والإعدادات…" else "Preparing reminders and settings…",
+                        color = Apoth.TextMain.copy(alpha = 0.66f),
+                        fontSize = 11.sp,
+                        fontFamily = if (arabic) CairoApoth else QuicksandApoth,
+                        maxLines = 1,
+                    )
+                    Spacer(Modifier.height(7.dp))
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(3.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(Apoth.Sand16)
+                    ) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth(progress)
+                                .fillMaxHeight()
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(Apoth.Mint)
+                        )
+                    }
+                }
+                Spacer(Modifier.width(14.dp))
+                Text(
+                    text = "${(progress * 100).toInt()}%",
+                    color = Apoth.Sand,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = QuicksandApoth,
+                    maxLines = 1,
+                    softWrap = false,
+                    style = TextStyle(textDirection = TextDirection.Ltr),
+                )
+            }
+
+            Spacer(Modifier.height(22.dp))
+
+            // 6. The signature.
+            Box(Modifier.fillMaxWidth()) {
+                ApothSignature(
+                    sizeSp = 11.5f,
+                    modifier = Modifier.align(Alignment.Center)
+                )
+            }
         }
-        Text(
-            text,
-            color = color,
-            fontSize = s.sp,
-            fontFamily = fontFamily,
-            fontWeight = fontWeight,
-            fontStyle = FontStyle.Normal,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            softWrap = false,
-            modifier = Modifier.fillMaxWidth()
-        )
     }
 }

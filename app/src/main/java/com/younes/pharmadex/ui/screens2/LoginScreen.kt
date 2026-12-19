@@ -47,6 +47,19 @@ import com.younes.pharmadex.ui.theme.photoPanelFill
 import com.younes.pharmadex.ui.theme.GlassDarkPalette
 import com.younes.pharmadex.ui.theme.PdColor
 import com.younes.pharmadex.ui.theme.PdFont
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
+import com.younes.pharmadex.ui.theme.Apoth
+import com.younes.pharmadex.ui.theme.ApothWordmark
+import com.younes.pharmadex.ui.theme.CairoApoth
+import com.younes.pharmadex.ui.theme.QuicksandApoth
 
 enum class UserPersona(val labelAr: String, val labelEn: String, val icon: androidx.compose.ui.graphics.vector.ImageVector) {
     PATIENT("مستخدم", "User", PdIcons.User),
@@ -471,355 +484,506 @@ fun LoginScreen(
             // back to the form it came from (sign-up or sign-in), so the email can be corrected
             onBack = { otpEmail = null; otpRecovery = false }
         )
-    } else
-    CompositionLocalProvider(LocalAppTheme provides photoTheme, androidx.compose.material3.LocalContentColor provides Color.White) {
-    val formScroll = rememberScrollState()
-    Box(modifier = Modifier.fillMaxSize().background(Color(0xFF071332))) {
-        PlantPhoto(SplashPlants.all[SplashPlants.current.mod(SplashPlants.all.size)])
-        Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(
-            0.0f to Color(0xFF071332).copy(alpha = 0.78f),
-            0.5f to Color(0xFF071332).copy(alpha = 0.58f),
-            1.0f to Color(0xFF071332).copy(alpha = 0.90f))))
-        // TOP LANGUAGE SWITCHER PILL (hidden once the form scrolls, so it never covers an input)
-        if (formScroll.value < 60) Box(
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .zIndex(10f)
-                .padding(top = 40.dp, end = 20.dp)
-                .clip(RoundedCornerShape(20.dp))
-                .background(theme.bgCard)
-                .border(1.dp, theme.borderCard, RoundedCornerShape(20.dp))
-                .clickable { onToggleLanguage() }
-                .padding(horizontal = 14.dp, vertical = 6.dp)
-        ) {
-            Text(
-                text = if (arabic) "EN" else "ع",
-                color = theme.accent,
-                fontWeight = FontWeight.Bold,
-                fontSize = 12.sp,
-                fontFamily = if (arabic) PdFont.Quicksand else PdFont.Cairo
-            )
-        }
+    } else {
+        // Editorial Apothecary: a botanical hero banner and a full-width curved sheet. No floating
+        // card in the middle of the screen (main, 19 Dec 2026).
+        val plant = SplashPlants.all[SplashPlants.current.mod(SplashPlants.all.size)]
+        val rtl = arabic
+        val formScroll = rememberScrollState()
+        val statusInset = com.younes.pharmadex.ui.components.PdTestStatusBarInset.current
+        val sheetShape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)
 
-        cropSrc?.let { srcBmp ->
-            Box(modifier = Modifier.zIndex(30f)) {
-                SignupCropScreen(
-                    arabic = arabic, src = srcBmp,
-                    onCancel = { cropSrc = null },
-                    onDone = { bytes, bmp -> avatarPhotoBytes = bytes; avatarPhotoBmp = bmp; cropSrc = null; message = null }
+        BoxWithConstraints(Modifier.fillMaxSize().background(Apoth.Bg)) {
+            val heroH = maxHeight * 0.34f
+
+            // 1. Botanical hero: the plant photo at 34%, under a forest gradient.
+            Box(Modifier.fillMaxWidth().height(heroH)) {
+                PlantPhoto(plant, Modifier.fillMaxSize().alpha(0.34f))
+                Box(
+                    Modifier.fillMaxSize().background(
+                        androidx.compose.ui.graphics.Brush.verticalGradient(
+                            0.0f to Apoth.Bg.copy(alpha = 0.55f),
+                            1.0f to Apoth.Bg.copy(alpha = 0.88f),
+                        )
+                    )
                 )
             }
-        }
 
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(formScroll)
-                .padding(horizontal = 24.dp)
-                .padding(top = 56.dp, bottom = 32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            // HERO BRAND LOGO (y Logo + pharmadex wordmark)
-            PdHeroLogo(
-                onDark = theme.isDark,
-                arabic = arabic
-            )
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            // Role selection only when creating an account; sign-in is unified.
-            if (selectedAuthMode == 1) {
-            // 1. PERSONA ROLE SELECTOR (Patient / Pharmacist / Doctor)
-            Text(
-                text = if (arabic) "اختر صفتك للدخول:" else "Select your role:",
-                color = theme.textMuted,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                fontFamily = if (arabic) PdFont.Cairo else PdFont.Quicksand
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Row(
-                modifier = Modifier
+            Column(
+                Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(theme.bgSurface)
-                    .border(1.dp, theme.borderCard, RoundedCornerShape(14.dp))
-                    .padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    .height(heroH)
+                    .then(statusInset?.let { Modifier.padding(top = it) } ?: Modifier.statusBarsPadding())
+                    .padding(start = 22.dp, end = 22.dp, top = 14.dp, bottom = 16.dp)
             ) {
-                UserPersona.values().forEach { persona ->
-                    val isSelected = selectedPersona == persona
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    ApothWordmark(sizeSp = if (selectedAuthMode == 1) 22f else 24f)
+                    Spacer(Modifier.weight(1f))
+                    // Language switch: flips the app's language and direction on the spot.
                     Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(if (isSelected) theme.accent else Color.Transparent)
-                            .clickable { selectedPersona = persona }
-                            .padding(vertical = 8.dp),
+                        Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(Apoth.Sand10)
+                            .border(1.dp, Apoth.Sand22, CircleShape)
+                            .clickable { onToggleLanguage() },
                         contentAlignment = Alignment.Center
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            PdIcon(
-                                icon = persona.icon,
-                                contentDescription = null,
-                                tint = if (isSelected) Color(0xFF06281F) else theme.textMuted,
-                                size = 16.dp
-                            )
-                            Spacer(modifier = Modifier.width(5.dp))
-                            Text(
-                                text = if (arabic) persona.labelAr else persona.labelEn,
-                                color = if (isSelected) Color(0xFF06281F) else theme.textMain,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                fontSize = 12.sp,
-                                maxLines = 1,
-                                softWrap = false,
-                                fontFamily = if (arabic) PdFont.Cairo else PdFont.Quicksand
-                            )
-                        }
+                        Text(
+                            text = if (arabic) "EN" else "ع",
+                            color = Apoth.Sand,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = if (arabic) QuicksandApoth else CairoApoth,
+                        )
                     }
+                }
+                Spacer(Modifier.weight(1f))
+                Text(
+                    text = when {
+                        selectedAuthMode == 1 -> if (arabic) "إنشاء حساب جديد" else "Create Account"
+                        else -> if (arabic) "أهلاً بيك من جديد" else "Welcome back"
+                    },
+                    color = Apoth.TextMain,
+                    fontSize = if (selectedAuthMode == 1) 19.sp else 22.sp,
+                    lineHeight = if (selectedAuthMode == 1) 27.sp else 30.sp,
+                    fontWeight = FontWeight.W800,
+                    fontFamily = if (arabic) CairoApoth else QuicksandApoth,
+                )
+                if (selectedAuthMode == 0) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = if (arabic) "أدويتك وتنبيهاتك في مكان واحد" else "Your medicines and reminders in one place",
+                        color = Apoth.TextMain.copy(alpha = 0.72f),
+                        fontSize = 12.sp,
+                        fontFamily = if (arabic) CairoApoth else QuicksandApoth,
+                    )
                 }
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
-            }
-
-            // AUTH CARD
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = theme.bgCard),
-                border = CardDefaults.outlinedCardBorder().copy(brush = androidx.compose.ui.graphics.SolidColor(theme.borderCard)),
-                elevation = CardDefaults.cardElevation(defaultElevation = if (theme.isGlass) 0.dp else 4.dp)
+            // 2. The curved sheet, full width, lifted 10dp over the hero.
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .padding(top = heroH - 10.dp)
+                    .clip(sheetShape)
+                    .background(Apoth.Sheet)
+                    .border(1.dp, Apoth.Hair18, sheetShape)
             ) {
-                Column(modifier = Modifier.padding(22.dp)) {
-                    // TAB SELECTOR (Sign in / Register)
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .verticalScroll(formScroll)
+                        .padding(horizontal = 20.dp)
+                        .padding(top = 18.dp, bottom = 26.dp)
+                ) {
+                    // Pill switcher
                     Row(
-                        modifier = Modifier
+                        Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(theme.bgSurface)
+                            .clip(CircleShape)
+                            .background(Apoth.Field)
                             .padding(4.dp)
                     ) {
                         listOf(
-                            (if (arabic) "تسجيل الدخول" else "Sign In"),
-                            (if (arabic) "إنشاء حساب جديد" else "Create Account")
-                        ).forEachIndexed { index, title ->
-                            val isActive = selectedAuthMode == index
+                            if (arabic) "دخول" else "Sign In",
+                            if (arabic) "حساب جديد" else "Sign Up",
+                        ).forEachIndexed { i, title ->
+                            val active = selectedAuthMode == i
                             Box(
-                                modifier = Modifier
+                                Modifier
                                     .weight(1f)
-                                    .clip(RoundedCornerShape(9.dp))
-                                    .background(if (isActive) theme.accent else Color.Transparent)
-                                    .clickable { selectedAuthMode = index; message = null }
-                                    .padding(vertical = 8.dp),
+                                    .clip(CircleShape)
+                                    .background(if (active) Apoth.Sand else Color.Transparent)
+                                    .clickable { selectedAuthMode = i; message = null }
+                                    .padding(vertical = 9.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
                                     text = title,
-                                    color = if (isActive) Color(0xFF06281F) else theme.textMuted,
-                                    fontWeight = if (isActive) FontWeight.Bold else FontWeight.SemiBold,
-                                    fontSize = 12.sp,
-                                    fontFamily = if (arabic) PdFont.Cairo else PdFont.Quicksand
+                                    color = if (active) Apoth.OnMint else Apoth.TextSub,
+                                    fontSize = 13.sp,
+                                    fontWeight = if (active) FontWeight.Bold else FontWeight.W600,
+                                    fontFamily = if (arabic) CairoApoth else QuicksandApoth,
                                 )
                             }
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(18.dp))
+                    Spacer(Modifier.height(18.dp))
 
-                    // INPUT 1: Dynamic by Persona
-                    val idLabel = when (selectedPersona) {
-                        UserPersona.PATIENT -> if (arabic) "البريد الإلكتروني" else "Email"
-                        UserPersona.PHARMACIST -> if (arabic) "البريد الإلكتروني" else "Email"
-                        UserPersona.DOCTOR -> if (arabic) "البريد الإلكتروني" else "Email"
-                    }
-                    val idPlaceholder = when (selectedPersona) {
-                        UserPersona.PATIENT -> "name@example.com"
-                        UserPersona.PHARMACIST -> "name@example.com"
-                        UserPersona.DOCTOR -> "name@example.com"
+                    // Persona: only when creating an account.
+                    if (selectedAuthMode == 1) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            UserPersona.values().forEach { persona ->
+                                val on = selectedPersona == persona
+                                Box(
+                                    Modifier
+                                        .weight(1f)
+                                        .height(36.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(if (on) Apoth.Mint13 else Apoth.Field)
+                                        .border(1.dp, if (on) Apoth.Mint else Apoth.Hair10, RoundedCornerShape(12.dp))
+                                        .clickable { selectedPersona = persona }
+                                        .padding(horizontal = 4.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = if (arabic) persona.labelAr else persona.labelEn,
+                                        color = if (on) Apoth.Mint else Apoth.TextSub,
+                                        fontSize = 12.sp,
+                                        fontWeight = if (on) FontWeight.Bold else FontWeight.W600,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        fontFamily = if (arabic) CairoApoth else QuicksandApoth,
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(12.dp))
+
+                        // Optional profile photo: the picked file opens the crop screen.
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Apoth.Field)
+                                .clickable { signupAvatarPicker.launch(arrayOf("image/jpeg", "image/png", "image/webp")) }
+                                .padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .background(Apoth.Bg)
+                                    .border(1.dp, if (avatarPhotoBmp != null) Apoth.Mint else Apoth.Hair18, CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                val pb = avatarPhotoBmp
+                                if (pb != null) {
+                                    Image(pb.asImageBitmap(), null, Modifier.fillMaxSize().clip(CircleShape), contentScale = ContentScale.Crop)
+                                } else {
+                                    PdIcon(icon = PdIcons.User, contentDescription = null, tint = Apoth.TextSub, size = 20.dp)
+                                }
+                            }
+                            Spacer(Modifier.width(11.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    text = if (arabic) "صورتك الشخصية" else "Profile Photo",
+                                    color = Apoth.TextMain,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.W600,
+                                    fontFamily = if (arabic) CairoApoth else QuicksandApoth,
+                                )
+                                Text(
+                                    text = if (arabic) "اختر صورة واضبط مقاسها" else "Upload and crop your picture",
+                                    color = Apoth.TextSub,
+                                    fontSize = 11.sp,
+                                    fontFamily = if (arabic) CairoApoth else QuicksandApoth,
+                                )
+                            }
+                            Box(
+                                Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(Apoth.Sand10)
+                                    .padding(horizontal = 8.dp, vertical = 3.dp)
+                            ) {
+                                Text(
+                                    text = if (arabic) "اختياري" else "Optional",
+                                    color = Apoth.Sand,
+                                    fontSize = 10.sp,
+                                    fontFamily = if (arabic) CairoApoth else QuicksandApoth,
+                                )
+                            }
+                        }
+                        if (avatarPhotoBmp != null) {
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                text = if (arabic) "إزالة الصورة" else "Remove photo",
+                                color = Apoth.Mint,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = if (arabic) CairoApoth else QuicksandApoth,
+                                modifier = Modifier.clickable { avatarPhotoBytes = null; avatarPhotoBmp = null },
+                            )
+                        }
+                        Spacer(Modifier.height(16.dp))
+                        ApothSection(if (arabic) "الحساب" else "Account", arabic)
+                        Spacer(Modifier.height(10.dp))
                     }
 
-                    Text(
-                        text = idLabel,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp,
-                        color = theme.textMain,
-                        fontFamily = if (arabic) PdFont.Cairo else PdFont.Quicksand
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    OutlinedTextField(
+                    // Email
+                    ApothFieldLabel(if (arabic) "البريد الإلكتروني" else "Email Address", arabic)
+                    Spacer(Modifier.height(6.dp))
+                    ApothField(
                         value = identifier,
                         onValueChange = { identifier = it },
-                        placeholder = {
-                            Text(
-                                text = idPlaceholder,
-                                fontSize = 12.sp,
-                                color = theme.textSoft
-                            )
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = theme.accent,
-                            unfocusedBorderColor = theme.borderCard,
-                            focusedTextColor = theme.textMain,
-                            unfocusedTextColor = theme.textMain
-                        ),
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = androidx.compose.ui.text.input.ImeAction.Next)
+                        placeholder = "name@example.com",
+                        arabic = arabic,
+                        ltr = true,
+                        keyboardType = KeyboardType.Email,
                     )
 
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(Modifier.height(12.dp))
 
-                    // INPUT 2: Password
-                    Text(
-                        text = if (arabic) "كلمة المرور" else "Password",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp,
-                        color = theme.textMain,
-                        fontFamily = if (arabic) PdFont.Cairo else PdFont.Quicksand
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    OutlinedTextField(
-                        value = password,
-                        onValueChange = { password = it },
-                        placeholder = {
-                            Text(
-                                text = if (arabic) "أدخل كلمة المرور" else "Enter your password",
-                                fontSize = 12.sp,
-                                color = theme.textSoft
-                            )
-                        },
-                        trailingIcon = {
-                            IconButton(onClick = { passwordVisible = !passwordVisible }) {
-                                com.younes.pharmadex.ui.components.PdGlyph(if (passwordVisible) com.younes.pharmadex.ui.components.PdIcons.EyeOff else com.younes.pharmadex.ui.components.PdIcons.Eye, 20.dp, androidx.compose.ui.graphics.Color(0xFF5A6F68))
+                    if (selectedAuthMode == 0) {
+                        ApothFieldLabel(if (arabic) "كلمة المرور" else "Password", arabic)
+                        Spacer(Modifier.height(6.dp))
+                        ApothField(
+                            value = password,
+                            onValueChange = { password = it },
+                            placeholder = if (arabic) "أدخل كلمة المرور" else "Enter your password",
+                            arabic = arabic,
+                            ltr = true,
+                            password = true,
+                            visible = passwordVisible,
+                            keyboardType = KeyboardType.Password,
+                            trailing = {
+                                IconButton(onClick = { passwordVisible = !passwordVisible }, modifier = Modifier.size(34.dp)) {
+                                    com.younes.pharmadex.ui.components.PdGlyph(
+                                        if (passwordVisible) com.younes.pharmadex.ui.components.PdIcons.EyeOff else com.younes.pharmadex.ui.components.PdIcons.Eye,
+                                        18.dp, Apoth.TextSub,
+                                    )
+                                }
+                            },
+                        )
+                    } else {
+                        Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                            Column(Modifier.weight(1f)) {
+                                ApothFieldLabel(if (arabic) "كلمة المرور" else "Password", arabic)
+                                Spacer(Modifier.height(6.dp))
+                                ApothField(
+                                    value = password,
+                                    onValueChange = { password = it },
+                                    placeholder = "••••••••",
+                                    arabic = arabic,
+                                    ltr = true,
+                                    password = true,
+                                    visible = passwordVisible,
+                                    keyboardType = KeyboardType.Password,
+                                )
                             }
-                        },
-                        visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = theme.accent,
-                            unfocusedBorderColor = theme.borderCard,
-                            focusedTextColor = theme.textMain,
-                            unfocusedTextColor = theme.textMain
-                        ),
-                        singleLine = true
-                    )
-
-                    Spacer(modifier = Modifier.height(14.dp))
+                            Column(Modifier.weight(1f)) {
+                                ApothFieldLabel(if (arabic) "تأكيد كلمة المرور" else "Confirm password", arabic)
+                                Spacer(Modifier.height(6.dp))
+                                ApothField(
+                                    value = confirmPassword,
+                                    onValueChange = { confirmPassword = it },
+                                    placeholder = "••••••••",
+                                    arabic = arabic,
+                                    ltr = true,
+                                    password = true,
+                                    visible = passwordVisible,
+                                    keyboardType = KeyboardType.Password,
+                                )
+                            }
+                        }
+                    }
 
                     if (selectedAuthMode == 1) {
-                        Spacer(modifier = Modifier.height(14.dp))
-                        Text(
-                            text = if (arabic) "تأكيد كلمة المرور" else "Confirm password",
-                            fontWeight = FontWeight.Bold, fontSize = 12.sp, color = theme.textMain,
-                            fontFamily = if (arabic) PdFont.Cairo else PdFont.Quicksand
+                        Spacer(Modifier.height(18.dp))
+                        ApothSection(if (arabic) "بياناتك" else "Personal Details", arabic)
+                        Spacer(Modifier.height(10.dp))
+
+                        ApothFieldLabel(if (arabic) "الاسم بالعربي" else "Name in Arabic", arabic)
+                        Spacer(Modifier.height(6.dp))
+                        ApothField(
+                            value = nameAr,
+                            onValueChange = { nameAr = NameTitle.strip(it).take(60) },
+                            placeholder = if (arabic) "الاسم الكامل" else "Full name",
+                            arabic = arabic,
+                            prefix = if (selectedPersona != UserPersona.PATIENT) {
+                                { ApothPrefix(NameTitle.AR, arabic = true) }
+                            } else null,
                         )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        OutlinedTextField(
-                            value = confirmPassword,
-                            onValueChange = { confirmPassword = it },
-                            visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = theme.accent, unfocusedBorderColor = theme.borderCard,
-                                focusedTextColor = theme.textMain, unfocusedTextColor = theme.textMain
-                            ),
-                            singleLine = true
+                        Spacer(Modifier.height(12.dp))
+
+                        ApothFieldLabel(if (arabic) "الاسم بالإنجليزي" else "Name in English", arabic)
+                        Spacer(Modifier.height(6.dp))
+                        ApothField(
+                            value = nameEn,
+                            onValueChange = { nameEn = NameTitle.strip(it).take(60) },
+                            placeholder = "Full name",
+                            arabic = arabic,
+                            ltr = true,
+                            prefix = if (selectedPersona != UserPersona.PATIENT) {
+                                { ApothPrefix(NameTitle.EN, arabic = false) }
+                            } else null,
                         )
-                        if (selectedAuthMode == 1) {
-                            val ff0 = if (arabic) PdFont.Cairo else PdFont.Quicksand
-                            val fc0 = OutlinedTextFieldDefaults.colors(focusedBorderColor = theme.accent, unfocusedBorderColor = theme.borderCard, focusedTextColor = theme.textMain, unfocusedTextColor = theme.textMain)
-                            Spacer(modifier = Modifier.height(14.dp))
-                            Text(if (arabic) "الاسم بالعربي" else "Name in Arabic", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = theme.textMain, fontFamily = ff0)
-                            Spacer(modifier = Modifier.height(6.dp))
-                            CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl) { OutlinedTextField(value = nameAr, onValueChange = { nameAr = NameTitle.strip(it).take(60) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = fc0, singleLine = true, leadingIcon = if (selectedPersona != UserPersona.PATIENT) ({ Text("\u2067" + NameTitle.AR + "\u2069", color = theme.accent, fontWeight = FontWeight.Bold, fontFamily = PdFont.Cairo, maxLines = 1, softWrap = false, modifier = Modifier.padding(horizontal = 4.dp)) }) else null) }
-                            Spacer(modifier = Modifier.height(14.dp))
-                            Text(if (arabic) "الاسم بالإنجليزي" else "Name in English", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = theme.textMain, fontFamily = ff0)
-                            Spacer(modifier = Modifier.height(6.dp))
-                            CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) { OutlinedTextField(value = nameEn, onValueChange = { nameEn = NameTitle.strip(it).take(60) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = fc0, singleLine = true, leadingIcon = if (selectedPersona != UserPersona.PATIENT) ({ Text("\u2066" + NameTitle.EN + "\u2069", color = theme.accent, fontWeight = FontWeight.Bold, fontFamily = PdFont.Quicksand, maxLines = 1, softWrap = false, modifier = Modifier.padding(horizontal = 4.dp)) }) else null) }
-                            // Phone: country picker (dial code applies by default, changeable) + number, checked against the country's length.
-                            Spacer(modifier = Modifier.height(14.dp))
-                            Text(if (arabic) "رقم الهاتف" else "Phone number", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = theme.textMain, fontFamily = ff0)
-                            Spacer(modifier = Modifier.height(6.dp))
-                            var countryMenu by remember { mutableStateOf(false) }
-                            CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Box {
-                                    Box(Modifier.height(56.dp).clip(RoundedCornerShape(12.dp)).border(1.dp, theme.borderCard, RoundedCornerShape(12.dp)).clickable { countryMenu = true }.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
-                                        Text("+${country.dial} ▾", color = theme.textMain, fontWeight = FontWeight.Bold, fontSize = 14.sp, fontFamily = PdFont.Quicksand)
+                        Spacer(Modifier.height(12.dp))
+
+                        ApothFieldLabel(if (arabic) "رقم الهاتف" else "Phone number", arabic)
+                        Spacer(Modifier.height(6.dp))
+                        var countryMenu by remember { mutableStateOf(false) }
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(46.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Apoth.Field),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box {
+                                Row(
+                                    Modifier
+                                        .fillMaxHeight()
+                                        .clickable { countryMenu = true }
+                                        .padding(horizontal = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "+${country.dial}",
+                                        color = Apoth.TextMain,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.W600,
+                                        fontFamily = QuicksandApoth,
+                                        style = TextStyle(textDirection = TextDirection.Ltr),
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("▾", color = Apoth.TextSub, fontSize = 11.sp)
+                                }
+                                DropdownMenu(expanded = countryMenu, onDismissRequest = { countryMenu = false }) {
+                                    Countries.all.forEach { c ->
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    (if (arabic) c.nameAr else c.nameEn) + "  +" + c.dial,
+                                                    fontFamily = if (arabic) CairoApoth else QuicksandApoth,
+                                                )
+                                            },
+                                            onClick = { country = c; countryMenu = false }
+                                        )
                                     }
-                                    DropdownMenu(expanded = countryMenu, onDismissRequest = { countryMenu = false }) {
-                                        Countries.all.forEach { c ->
-                                            DropdownMenuItem(
-                                                text = { Text((if (arabic) c.nameAr else c.nameEn) + "  +" + c.dial, fontFamily = ff0) },
-                                                onClick = { country = c; countryMenu = false }
+                                }
+                            }
+                            Box(Modifier.width(1.dp).height(22.dp).background(Apoth.Hair18))
+                            CompositionLocalProvider(
+                                androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr
+                            ) {
+                                BasicTextField(
+                                    value = phone,
+                                    onValueChange = { phone = com.younes.pharmadex.Digits.digitsOnly(it).take(15) },
+                                    singleLine = true,
+                                    textStyle = TextStyle(
+                                        color = Apoth.TextMain,
+                                        fontSize = 14.sp,
+                                        fontFamily = QuicksandApoth,
+                                        textDirection = TextDirection.Ltr,
+                                    ),
+                                    cursorBrush = SolidColor(Apoth.Mint),
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                                    modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
+                                    decorationBox = { inner ->
+                                        Box(contentAlignment = Alignment.CenterStart) {
+                                            if (phone.isEmpty()) {
+                                                Text(
+                                                    text = if (arabic) "بدون كود الدولة" else "without country code",
+                                                    color = Apoth.TextFaint,
+                                                    fontSize = 13.sp,
+                                                    fontFamily = if (arabic) CairoApoth else QuicksandApoth,
+                                                )
+                                            }
+                                            inner()
+                                        }
+                                    },
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(5.dp))
+                        Text(
+                            text = if (arabic) "اكتب الرقم بدون صفر البداية أو كود الدولة"
+                            else "Enter the number without the leading zero or country code",
+                            color = Apoth.TextFaint,
+                            fontSize = 10.5.sp,
+                            fontFamily = if (arabic) CairoApoth else QuicksandApoth,
+                        )
+                        Spacer(Modifier.height(12.dp))
+
+                        ApothFieldLabel(if (arabic) "اسم المستخدم" else "Username", arabic)
+                        Spacer(Modifier.height(6.dp))
+                        ApothField(
+                            value = handle,
+                            onValueChange = { v ->
+                                handle = v.lowercase().filter { ch -> (ch in 'a'..'z') || (ch in '0'..'9') || ch == '_' || ch == '.' }
+                                    .take(com.younes.pharmadex.data.Username.MAX)
+                            },
+                            placeholder = "ahmed.pharm",
+                            arabic = arabic,
+                            ltr = true,
+                        )
+
+                        // Verification: pharmacists and doctors only, sliding in and out.
+                        AnimatedVisibility(visible = selectedPersona != UserPersona.PATIENT) {
+                            Column {
+                                Spacer(Modifier.height(18.dp))
+                                ApothSection(if (arabic) "التوثيق" else "Verification", arabic)
+                                Spacer(Modifier.height(10.dp))
+                                ApothFieldLabel(if (arabic) "رقم القيد بالنقابة" else "Syndicate or License ID", arabic)
+                                Spacer(Modifier.height(6.dp))
+                                ApothField(
+                                    value = syndicateNo,
+                                    onValueChange = { syndicateNo = it.take(30) },
+                                    placeholder = if (arabic) "رقم القيد" else "License ID",
+                                    arabic = arabic,
+                                    ltr = true,
+                                )
+                                Spacer(Modifier.height(12.dp))
+                                ApothFieldLabel(if (arabic) "الحالة" else "Status", arabic)
+                                Spacer(Modifier.height(6.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    listOf(
+                                        if (arabic) "ممارس" else "Practicing",
+                                        if (arabic) "طالب" else "Student",
+                                        if (arabic) "متقاعد" else "Retired",
+                                    ).forEachIndexed { i, t ->
+                                        val on = practiceStatus == i
+                                        Box(
+                                            Modifier
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(if (on) Apoth.Sand else Apoth.Field)
+                                                .border(1.dp, if (on) Apoth.Sand else Apoth.Hair10, RoundedCornerShape(12.dp))
+                                                .clickable { practiceStatus = i }
+                                                .padding(horizontal = 14.dp, vertical = 8.dp)
+                                        ) {
+                                            Text(
+                                                text = t,
+                                                color = if (on) Apoth.OnMint else Apoth.TextSub,
+                                                fontSize = 11.5.sp,
+                                                fontWeight = if (on) FontWeight.Bold else FontWeight.W600,
+                                                fontFamily = if (arabic) CairoApoth else QuicksandApoth,
                                             )
                                         }
                                     }
                                 }
-                                OutlinedTextField(value = phone, onValueChange = { phone = com.younes.pharmadex.Digits.digitsOnly(it).take(15) }, modifier = Modifier.weight(1f).height(56.dp), shape = RoundedCornerShape(12.dp), colors = fc0, singleLine = true, textStyle = androidx.compose.ui.text.TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Ltr, fontSize = 15.sp, color = theme.textMain), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
-                            }
-                            }
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                (if (arabic) country.nameAr else country.nameEn) + (if (arabic) " · " else " · ") + (if (arabic) "${Countries.lengthHint(country)} أرقام بدون رمز الدولة" else "${Countries.lengthHint(country)} digits after +${country.dial}"),
-                                color = theme.textSoft, fontSize = 11.sp, fontFamily = ff0,
-                                modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Start
-                            )
-                        }
-                        if (selectedAuthMode == 1) {
-                            val ffh = if (arabic) PdFont.Cairo else PdFont.Quicksand
-                            val fch = OutlinedTextFieldDefaults.colors(focusedBorderColor = theme.accent, unfocusedBorderColor = theme.borderCard, focusedTextColor = theme.textMain, unfocusedTextColor = theme.textMain)
-                            Spacer(modifier = Modifier.height(14.dp))
-                            Text(if (arabic) "اسم المستخدم" else "Handle", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = theme.textMain, fontFamily = ffh)
-                            Spacer(modifier = Modifier.height(6.dp))
-                            OutlinedTextField(
-                                value = handle,
-                                onValueChange = { v -> handle = v.lowercase().filter { ch -> (ch in 'a'..'z') || (ch in '0'..'9') || ch == '_' || ch == '.' }.take(com.younes.pharmadex.data.Username.MAX) },
-                                modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = fch, singleLine = true,
-                                placeholder = { Text(if (arabic) "مثال: ahmed.pharm" else "e.g. ahmed.pharm", fontSize = 13.sp, color = theme.textSoft) }
-                            )
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Text(if (arabic) "يظهر في بروفايلك ولا يمكن تكراره." else "Shown on your profile and must be unique.", color = theme.textSoft, fontSize = 11.sp, fontFamily = ffh)
-                        }
-                        if (selectedAuthMode == 1 && selectedPersona != UserPersona.PATIENT) {
-                            val ff = if (arabic) PdFont.Cairo else PdFont.Quicksand
-                            val fc = OutlinedTextFieldDefaults.colors(focusedBorderColor = theme.accent, unfocusedBorderColor = theme.borderCard, focusedTextColor = theme.textMain, unfocusedTextColor = theme.textMain)
-                            Spacer(modifier = Modifier.height(14.dp))
-                            Text(if (arabic) "رقم القيد بالنقابة" else "Syndicate registration number", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = theme.textMain, fontFamily = ff)
-                            Spacer(modifier = Modifier.height(6.dp))
-                            OutlinedTextField(value = syndicateNo, onValueChange = { syndicateNo = it.take(30) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = fc, singleLine = true)
-                            Spacer(modifier = Modifier.height(14.dp))
-                            Text(if (arabic) "الحالة" else "Status", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = theme.textMain, fontFamily = ff)
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                listOf(if (arabic) "ممارس" else "Practicing", if (arabic) "طالب" else "Student", if (arabic) "متقاعد" else "Retired").forEachIndexed { i, t ->
-                                    Box(Modifier.clip(RoundedCornerShape(20.dp)).background(if (practiceStatus == i) theme.accent else theme.bgCard).border(1.dp, theme.borderCard, RoundedCornerShape(20.dp)).clickable { practiceStatus = i }.padding(horizontal = 14.dp, vertical = 8.dp)) {
-                                        Text(t, fontSize = 12.sp, fontFamily = ff, fontWeight = FontWeight.Bold, color = if (practiceStatus == i) (if (0.2126f * theme.accent.red + 0.7152f * theme.accent.green + 0.0722f * theme.accent.blue > 0.48f) Color(0xFF06281F) else Color.White) else theme.textMain)
-                                    }
+                                Spacer(Modifier.height(12.dp))
+                                Row(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .height(IntrinsicSize.Min)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(Apoth.Sand10)
+                                ) {
+                                    Box(Modifier.width(2.5.dp).fillMaxHeight().background(Apoth.Sand))
+                                    Text(
+                                        text = if (arabic) "يبدأ حسابك كمستخدم فورًا، وتتفعّل صفتك المهنية بعد مراجعة رقم القيد."
+                                        else "Your account starts as a user right away. Your professional role is activated after the license ID is reviewed.",
+                                        color = Apoth.Sand,
+                                        fontSize = 11.sp,
+                                        lineHeight = 18.sp,
+                                        fontFamily = if (arabic) CairoApoth else QuicksandApoth,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+                                    )
                                 }
                             }
                         }
-                        if (selectedAuthMode == 1 && selectedPersona != UserPersona.PATIENT) {
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Text(
-                                text = if (arabic) "حسابات الأطباء والصيادلة تُفعّل كحساب مستخدم أولًا، ثم تُوثّق صفتك المهنية بعد مراجعة الإدارة لرقم القيد أو الترخيص."
-                                else "Doctor and pharmacist accounts start as a standard account. Your professional role is activated after the admin team verifies your license or syndicate ID.",
-                                color = theme.textMuted, fontSize = 11.sp,
-                                fontFamily = if (arabic) PdFont.Cairo else PdFont.Quicksand
-                            )
-                        }
                     }
 
-                    // REMEMBER ME & FORGOT PASSWORD ROW
+                    Spacer(Modifier.height(16.dp))
+
+                    // Remember me, and the way back to the password.
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -827,211 +991,326 @@ fun LoginScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.clickable { rememberMe = !rememberMe }
                         ) {
-                            Checkbox(
-                                checked = rememberMe,
-                                onCheckedChange = { rememberMe = it },
-                                colors = CheckboxDefaults.colors(
-                                    checkedColor = theme.accent
-                                )
-                            )
-                            Text(
-                                text = if (arabic) "تذكر الحساب" else "Remember me",
-                                fontSize = 12.sp,
-                                color = theme.textMuted,
-                                fontFamily = if (arabic) PdFont.Cairo else PdFont.Quicksand
-                            )
-                        }
-
-                        if (selectedAuthMode == 0) Text(
-                            text = if (arabic) "نسيت كلمة المرور؟" else "Forgot password?",
-                            fontSize = 12.sp,
-                            color = theme.accent,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.clickable { resetPassword() },
-                            fontFamily = if (arabic) PdFont.Cairo else PdFont.Quicksand
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(18.dp))
-
-                    // One avatar for everyone, his own drawable. The only choice left at sign-up is a
-                    // photo, right above the create-account button.
-                    if (selectedAuthMode == 1) {
-                        Text(
-                            text = if (arabic) "ارفع صورة:" else "Upload a photo:",
-                            color = theme.textMuted,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            fontFamily = if (arabic) PdFont.Cairo else PdFont.Quicksand
-                        )
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                            val photoPicked = avatarPhotoBmp != null
                             Box(
-                                modifier = Modifier
-                                    .size(60.dp)
-                                    .clip(CircleShape)
-                                    .background(if (photoPicked) theme.accent.copy(alpha = 0.18f) else theme.bgSurface)
-                                    .border(if (photoPicked) 3.dp else 1.dp, if (photoPicked) theme.accent else theme.borderCard, CircleShape)
-                                    .clickable { signupAvatarPicker.launch(arrayOf("image/jpeg", "image/png", "image/webp")) }
-                                    .padding(3.dp),
+                                Modifier
+                                    .size(18.dp)
+                                    .clip(RoundedCornerShape(5.dp))
+                                    .background(if (rememberMe) Apoth.Mint else Color.Transparent)
+                                    .border(1.5.dp, if (rememberMe) Apoth.Mint else Apoth.Hair18, RoundedCornerShape(5.dp)),
                                 contentAlignment = Alignment.Center
                             ) {
-                                val pb = avatarPhotoBmp
-                                if (pb != null) Image(pb.asImageBitmap(), null, Modifier.fillMaxSize().clip(CircleShape), contentScale = ContentScale.Crop)
-                                else PdIcon(icon = PdIcons.User, contentDescription = null, tint = theme.textMuted, size = 24.dp)
+                                if (rememberMe) Text("✓", color = Apoth.OnMint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             }
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column {
-                                Text(
-                                    text = if (photoPicked) (if (arabic) "صورتك جاهزة، اضغط الدائرة لتغييرها." else "Your photo is set. Tap the circle to change it.")
-                                           else (if (arabic) "ارفع صورة من جهازك وحدّد قصّها بنفسك." else "Upload a photo from your device. You set the square crop."),
-                                    color = theme.textMuted,
-                                    fontSize = 12.sp,
-                                    fontFamily = if (arabic) PdFont.Cairo else PdFont.Quicksand
-                                )
-                                if (photoPicked) Text(
-                                    text = if (arabic) "إزالة الصورة" else "Remove photo",
-                                    color = theme.accent,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    fontFamily = if (arabic) PdFont.Cairo else PdFont.Quicksand,
-                                    modifier = Modifier.clickable { avatarPhotoBytes = null; avatarPhotoBmp = null }
-                                )
-                            }
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = if (arabic) "إبقاء تسجيل الدخول" else "Keep me signed in",
+                                color = Apoth.TextSub,
+                                fontSize = 11.5.sp,
+                                fontFamily = if (arabic) CairoApoth else QuicksandApoth,
+                            )
+                        }
+                        if (selectedAuthMode == 0) {
+                            Text(
+                                text = if (arabic) "نسيت كلمة المرور؟" else "Forgot password?",
+                                color = Apoth.Mint,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.W600,
+                                fontFamily = if (arabic) CairoApoth else QuicksandApoth,
+                                modifier = Modifier.clickable { resetPassword() },
+                            )
                         }
                     }
 
-                    // PRIMARY SIGN IN BUTTON
                     if (message != null) {
+                        Spacer(Modifier.height(12.dp))
                         Text(
                             text = message!!,
-                            color = if (messageIsError) Color(0xFFFF9B9B) else theme.textMuted,
-                            fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-                            fontFamily = if (arabic) PdFont.Cairo else PdFont.Quicksand
+                            color = if (messageIsError) Color(0xFFFF9B9B) else Apoth.Mint,
+                            fontSize = 12.sp,
+                            lineHeight = 18.sp,
+                            fontWeight = FontWeight.W600,
+                            fontFamily = if (arabic) CairoApoth else QuicksandApoth,
                         )
-                        Spacer(modifier = Modifier.height(10.dp))
                     }
-                    Button(
-                        onClick = { submit() },
-                        enabled = !busy,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(50.dp),
-                        shape = com.younes.pharmadex.ui.theme.PdShape.button,
-                        colors = ButtonDefaults.buttonColors(containerColor = theme.accent)
-                    ) {
-                        Text(
-                            text = if (selectedAuthMode == 0) {
-                                if (arabic) "دخول لمنصة pharmadex" else "Sign In to pharmadex"
+
+                    Spacer(Modifier.height(16.dp))
+
+                    // Main action, with the fingerprint button beside it on sign-in.
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .clip(CircleShape)
+                                .background(Apoth.Mint)
+                                .clickable(enabled = !busy) { submit() },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (busy) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(20.dp),
+                                    color = Apoth.OnMint,
+                                    strokeWidth = 2.dp,
+                                )
                             } else {
-                                if (arabic) "إنشاء وتفعيل الحساب" else "Create Account"
-                            },
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp,
-                            color = (if (0.2126f * theme.accent.red + 0.7152f * theme.accent.green + 0.0722f * theme.accent.blue > 0.48f) Color(0xFF06281F) else Color.White),
-                            fontFamily = if (arabic) PdFont.Cairo else PdFont.Quicksand
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    if (selectedAuthMode == 1) {
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                            Text(if (arabic) "لديك حساب بالفعل؟" else "Already have an account?", color = theme.textMuted, fontSize = 12.sp, fontFamily = if (arabic) PdFont.Cairo else PdFont.Quicksand)
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(if (arabic) "سجّل الدخول" else "Sign in", color = theme.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                                fontFamily = if (arabic) PdFont.Cairo else PdFont.Quicksand,
-                                modifier = Modifier.clickable { selectedAuthMode = 0; message = null })
+                                Text(
+                                    text = when {
+                                        selectedAuthMode == 0 -> if (arabic) "تسجيل الدخول" else "Sign In"
+                                        else -> if (arabic) "إنشاء الحساب" else "Create Account"
+                                    },
+                                    color = Apoth.OnMint,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.W800,
+                                    fontFamily = if (arabic) CairoApoth else QuicksandApoth,
+                                )
+                            }
+                        }
+                        if (selectedAuthMode == 0) {
+                            Spacer(Modifier.width(8.dp))
+                            Box(
+                                Modifier
+                                    .size(48.dp)
+                                    .clip(CircleShape)
+                                    .background(Apoth.Field)
+                                    .border(1.5.dp, Apoth.Hair18, CircleShape)
+                                    .clickable(enabled = !busy) {
+                                        messageIsError = true
+                                        val act = ctx as? android.app.Activity
+                                        if (act == null || !com.younes.pharmadex.data.BiometricVault.supported) {
+                                            message = if (arabic) "جهازك لا يدعم الدخول بالبصمة." else "This device doesn't support biometric sign-in."
+                                        } else if (!com.younes.pharmadex.data.BiometricVault.isEnabled(act)) {
+                                            message = if (arabic) "سجّل الدخول بكلمة المرور مرة واحدة وفعّل البصمة، وبعدها تدخل بها." else "Sign in once with your password and enable biometrics. After that you can use your fingerprint."
+                                        } else {
+                                            com.younes.pharmadex.data.BiometricVault.unlock(act,
+                                                if (arabic) "الدخول بالبصمة" else "Biometric sign-in",
+                                                if (arabic) "إلغاء" else "Cancel") { cred ->
+                                                if (cred == null) {
+                                                    message = if (arabic) "تعذر التحقق بالبصمة. استخدم كلمة المرور." else "Biometric check failed. Use your password."
+                                                } else {
+                                                    busy = true
+                                                    scope.launch {
+                                                        val r = AuthStore.loginWithRefresh(cred.first, cred.second)
+                                                        busy = false
+                                                        if (r == AuthStore.Result.OK) {
+                                                            AuthStore.refreshToken?.let { com.younes.pharmadex.data.BiometricVault.update(act, cred.first, it) }
+                                                            onLoginSuccess()
+                                                        } else if (r == AuthStore.Result.NETWORK) {
+                                                            message = if (arabic) "تعذر الاتصال بالخادم. تأكد من الإنترنت وحاول مرة أخرى." else "Couldn't reach the server. Check your connection and try again."
+                                                        } else {
+                                                            com.younes.pharmadex.data.BiometricVault.disable(act)
+                                                            message = if (arabic) "انتهت الجلسة. سجّل الدخول بكلمة المرور مرة أخرى." else "Session expired. Sign in with your password again."
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                PdIcon(PdIcons.Fingerprint, contentDescription = if (arabic) "الدخول بالبصمة" else "Biometric sign-in", tint = Apoth.Mint, size = 22.dp)
+                            }
                         }
                     }
 
-                    // BIOMETRIC QUICK LOGIN BUTTON WITH SVG ICON
-                    if (selectedAuthMode == 0) OutlinedButton(
-                        enabled = !busy,
-                        onClick = {
-                            messageIsError = true
-                            val act = ctx as? android.app.Activity
-                            if (act == null || !com.younes.pharmadex.data.BiometricVault.supported) {
-                                message = if (arabic) "جهازك لا يدعم الدخول بالبصمة." else "This device doesn't support biometric sign-in."
-                            } else if (!com.younes.pharmadex.data.BiometricVault.isEnabled(act)) {
-                                message = if (arabic) "سجّل الدخول بكلمة المرور مرة واحدة وفعّل البصمة، وبعدها تدخل بها." else "Sign in once with your password and enable biometrics. After that you can use your fingerprint."
-                            } else {
-                                com.younes.pharmadex.data.BiometricVault.unlock(act,
-                                    if (arabic) "الدخول بالبصمة" else "Biometric sign-in",
-                                    if (arabic) "إلغاء" else "Cancel") { cred ->
-                                    if (cred == null) {
-                                        message = if (arabic) "تعذر التحقق بالبصمة. استخدم كلمة المرور." else "Biometric check failed. Use your password."
-                                    } else {
-                                        busy = true
-                                        scope.launch {
-                                            val r = AuthStore.loginWithRefresh(cred.first, cred.second)
-                                            busy = false
-                                            if (r == AuthStore.Result.OK) {
-                                                AuthStore.refreshToken?.let { com.younes.pharmadex.data.BiometricVault.update(act, cred.first, it) }
-                                                onLoginSuccess()
-                                            } else if (r == AuthStore.Result.NETWORK) {
-                                                message = if (arabic) "تعذر الاتصال بالخادم. تأكد من الإنترنت وحاول مرة أخرى." else "Couldn't reach the server. Check your connection and try again."
-                                            } else {
-                                                com.younes.pharmadex.data.BiometricVault.disable(act)
-                                                message = if (arabic) "انتهت الجلسة. سجّل الدخول بكلمة المرور مرة أخرى." else "Session expired. Sign in with your password again."
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        },
-                        modifier = Modifier
+                    Spacer(Modifier.height(14.dp))
+
+                    // Guest: the arrow follows the reading direction.
+                    Row(
+                        Modifier
                             .fillMaxWidth()
-                            .height(48.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = theme.textMain)
+                            .clip(CircleShape)
+                            .clickable { onContinueAsGuest() }
+                            .padding(vertical = 8.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        PdIcon(PdIcons.Fingerprint, contentDescription = null, tint = theme.accent, size = 18.dp)
-                        Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = if (arabic) "دخول سريع بالبصمة الحيوية" else "Biometric Quick Sign In",
-                            fontWeight = FontWeight.SemiBold,
+                            text = if (arabic) "الدخول كضيف" else "Continue as Guest",
+                            color = Apoth.Mint,
                             fontSize = 13.sp,
-                            fontFamily = if (arabic) PdFont.Cairo else PdFont.Quicksand
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = if (arabic) CairoApoth else QuicksandApoth,
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        PdIcon(
+                            if (rtl) PdIcons.ChevronLeft else PdIcons.ChevronRight,
+                            contentDescription = null, tint = Apoth.Mint, size = 16.dp
                         )
                     }
+
+                    if (selectedAuthMode == 1) {
+                        Spacer(Modifier.height(6.dp))
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = if (arabic) "عندك حساب؟" else "Already have an account?",
+                                color = Apoth.TextSub,
+                                fontSize = 11.5.sp,
+                                fontFamily = if (arabic) CairoApoth else QuicksandApoth,
+                            )
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                text = if (arabic) "ادخل من هنا" else "Sign in",
+                                color = Apoth.Mint,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = if (arabic) CairoApoth else QuicksandApoth,
+                                modifier = Modifier.clickable { selectedAuthMode = 0; message = null },
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(18.dp))
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(Apoth.Hair10))
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        text = if (arabic) "للمعرفة والتذكير فقط — لا يغني عن استشارة طبيبك أو الصيدلي."
+                        else "For reference and reminders only — not a substitute for medical advice.",
+                        color = Apoth.TextFaint,
+                        fontSize = 10.5.sp,
+                        lineHeight = 16.sp,
+                        textAlign = TextAlign.Center,
+                        fontFamily = if (arabic) CairoApoth else QuicksandApoth,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
             }
 
-            Spacer(modifier = Modifier.height(18.dp))
-
-            // CONTINUE AS GUEST BUTTON
-            TextButton(
-                onClick = onContinueAsGuest,
-                modifier = Modifier.padding(vertical = 4.dp)
-            ) {
-                Text(
-                    text = if (arabic) "تصفح كضيف بدون تسجيل دخول ←" else "Continue as Guest / Offline Browse →",
-                    color = theme.accent,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
-                    fontFamily = if (arabic) PdFont.Cairo else PdFont.Quicksand
-                )
-            }
-
-            Spacer(modifier = Modifier.height(20.dp))
-
-            // DISCLAIMER
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text(
-                    text = if (arabic) "التطبيق للتذكير فقط ولا يغني عن استشارة الطبيب أو الصيدلي"
-                    else "For medication reminder only. Consult your physician or pharmacist.",
-                    color = theme.textSoft,
-                    fontSize = 11.sp,
-                    fontFamily = if (arabic) PdFont.Cairo else PdFont.Quicksand
-                )
+            // The crop screen covers everything while a photo is being positioned.
+            cropSrc?.let { srcBmp ->
+                Box(modifier = Modifier.fillMaxSize().zIndex(30f)) {
+                    SignupCropScreen(
+                        arabic = arabic, src = srcBmp,
+                        onCancel = { cropSrc = null },
+                        onDone = { bytes, bmp -> avatarPhotoBytes = bytes; avatarPhotoBmp = bmp; cropSrc = null; message = null }
+                    )
+                }
             }
         }
     }
+}
+
+/** A soft-filled field label. */
+@Composable
+private fun ApothFieldLabel(text: String, arabic: Boolean) {
+    Text(
+        text = text,
+        color = Apoth.TextSub,
+        fontSize = 11.sp,
+        fontWeight = FontWeight.W600,
+        fontFamily = if (arabic) CairoApoth else QuicksandApoth,
+    )
+}
+
+/** A section heading: the name, then a hairline running to the edge of the sheet. */
+@Composable
+private fun ApothSection(text: String, arabic: Boolean) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = text,
+            color = Apoth.Sand,
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.Bold,
+            fontFamily = if (arabic) CairoApoth else QuicksandApoth,
+        )
+        Spacer(Modifier.width(10.dp))
+        Box(Modifier.weight(1f).height(1.dp).background(Apoth.Hair10))
+    }
+}
+
+/** `د.` / `Dr.` in front of a professional's name. */
+@Composable
+private fun ApothPrefix(text: String, arabic: Boolean) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = text,
+            color = Apoth.Mint,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+            fontFamily = if (arabic) CairoApoth else QuicksandApoth,
+            maxLines = 1,
+            softWrap = false,
+        )
+        Spacer(Modifier.width(6.dp))
+    }
+}
+
+/**
+ * One soft-filled input: 46dp tall, 14dp corners, no border until it is focused, then a 1.5dp mint
+ * edge. Latin-only values (email, phone, handle, IDs) are laid out LTR even inside an Arabic screen.
+ */
+@Composable
+private fun ApothField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    arabic: Boolean,
+    modifier: Modifier = Modifier,
+    ltr: Boolean = false,
+    password: Boolean = false,
+    visible: Boolean = false,
+    keyboardType: KeyboardType = KeyboardType.Text,
+    prefix: (@Composable () -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    val focus = remember { MutableInteractionSource() }
+    val focused by focus.collectIsFocusedAsState()
+    val dir = if (ltr) androidx.compose.ui.unit.LayoutDirection.Ltr
+    else androidx.compose.ui.platform.LocalLayoutDirection.current
+
+    CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides dir) {
+        Row(
+            modifier
+                .fillMaxWidth()
+                .height(46.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(Apoth.Field)
+                .border(
+                    1.5.dp,
+                    if (focused) Apoth.Mint else Color.Transparent,
+                    RoundedCornerShape(14.dp)
+                )
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            prefix?.invoke()
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = true,
+                textStyle = TextStyle(
+                    color = Apoth.TextMain,
+                    fontSize = 14.sp,
+                    fontFamily = if (ltr) QuicksandApoth else CairoApoth,
+                    textDirection = if (ltr) TextDirection.Ltr else TextDirection.ContentOrRtl,
+                ),
+                cursorBrush = SolidColor(Apoth.Mint),
+                visualTransformation = if (password && !visible) PasswordVisualTransformation() else VisualTransformation.None,
+                keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+                interactionSource = focus,
+                modifier = Modifier.weight(1f),
+                decorationBox = { inner ->
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+                        if (value.isEmpty()) {
+                            Text(
+                                text = placeholder,
+                                color = Apoth.TextFaint,
+                                fontSize = 13.sp,
+                                fontFamily = if (ltr) QuicksandApoth else CairoApoth,
+                                style = TextStyle(
+                                    textDirection = if (ltr) TextDirection.Ltr else TextDirection.ContentOrRtl
+                                ),
+                                maxLines = 1,
+                            )
+                        }
+                        inner()
+                    }
+                },
+            )
+            trailing?.invoke()
+        }
     }
 }
