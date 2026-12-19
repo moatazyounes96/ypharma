@@ -522,16 +522,25 @@ private fun AppNavHost(
                 if (localUnread > 0) com.younes.pharmadex.ui.components.NotifBadge.count = localUnread
             }
             // Save the current FCM token too; PushService.onNewToken covers rotations.
+            //
+            // Every way this can fail is reported (main, 19 Dec 2026). The call itself returns an
+            // ApiResult instead of throwing, so an unchecked result and a saved token looked the
+            // same; and a token request that never completes had no failure listener at all, which
+            // is why a phone that reached the server for everything else never registered one.
             try {
                 com.google.firebase.messaging.FirebaseMessaging.getInstance().token
                     .addOnSuccessListener { t ->
                         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
                             try {
-                                com.younes.pharmadex.data.CommunityApi.savePushToken(t)
+                                val saved = com.younes.pharmadex.data.CommunityApi.savePushToken(t)
+                                if (!saved.ok) {
+                                    com.younes.pharmadex.ErrorReporter.enqueue(
+                                        appCtx, "startup", "",
+                                        "save_push_token returned " + saved.status + " " + (saved.error ?: ""),
+                                        "auto-error",
+                                    )
+                                }
                             } catch (e: Throwable) {
-                                // The call used to fail into an empty catch, so a rejected token
-                                // looked exactly like a saved one (main, 19 Dec 2026: the token was
-                                // never saved and nothing said why). It is reported now.
                                 com.younes.pharmadex.ErrorReporter.enqueue(
                                     appCtx, "startup", "",
                                     "save_push_token: " + (e.message ?: e.javaClass.simpleName),
@@ -540,7 +549,20 @@ private fun AppNavHost(
                             }
                         }
                     }
-            } catch (_: Throwable) { }
+                    .addOnFailureListener { e ->
+                        com.younes.pharmadex.ErrorReporter.enqueue(
+                            appCtx, "startup", "",
+                            "firebase token: " + (e.message ?: e.javaClass.simpleName),
+                            "auto-error",
+                        )
+                    }
+            } catch (e: Throwable) {
+                com.younes.pharmadex.ErrorReporter.enqueue(
+                    appCtx, "startup", "",
+                    "firebase token threw: " + (e.message ?: e.javaClass.simpleName),
+                    "auto-error",
+                )
+            }
         } else {
             val localUnread = com.younes.pharmadex.data.LocalPushInbox.unreadCount(appCtx)
             com.younes.pharmadex.ui.components.NotifBadge.count = if (localUnread > 0) localUnread else null

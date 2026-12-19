@@ -43,7 +43,14 @@ class PushService : FirebaseMessagingService() {
         if (AuthStore.signedInId != null) {
             serviceScope.launch {
                 try {
-                    CommunityApi.savePushToken(token)
+                    val saved = CommunityApi.savePushToken(token)
+                    if (!saved.ok) {
+                        com.younes.pharmadex.ErrorReporter.enqueue(
+                            applicationContext, "push", "",
+                            "save_push_token(rotate) returned " + saved.status + " " + (saved.error ?: ""),
+                            "auto-error",
+                        )
+                    }
                 } catch (e: Throwable) {
                     // A rotated token that fails to save leaves the server pushing to a dead
                     // address, so the failure is reported rather than dropped (main, 19 Dec 2026).
