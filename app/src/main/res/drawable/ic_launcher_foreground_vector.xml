@@ -43,9 +43,6 @@
                 </gradient>
             </aapt:attr>
                 />
-                <path
-                    android:pathData="M1852,-62 A68,68 0 1,0 1716,-62 A68,68 0 1,0 1852,-62 Z"
-                    android:fillColor="#FFFFFF"/>
     </group>
     </group>
 </vector>
