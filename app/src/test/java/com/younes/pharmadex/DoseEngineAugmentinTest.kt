@@ -182,7 +182,9 @@ class DoseEngineAugmentinTest {
         val atFiveYears = com.younes.pharmadex.ui.screens2.engineRangeFor(bands, "weight", 60.0)
         assertEquals(0.0, atFiveYears?.weightMinKg ?: -1.0, 0.001)
         assertEquals(40.0, atFiveYears?.weightMaxKg ?: -1.0, 0.001)
-        assertEquals(3.0, atFiveYears?.ageMinMonths ?: -1.0, 0.001)
+        // The age band is the union of the method's own bands, which is what the field shows before
+        // an age is typed: the infant rule starts at one month, the other two at three.
+        assertEquals(1.0, atFiveYears?.ageMinMonths ?: -1.0, 0.001)
         assertEquals(144.0, atFiveYears?.ageMaxMonths ?: -1.0, 0.001)
     }
 }
