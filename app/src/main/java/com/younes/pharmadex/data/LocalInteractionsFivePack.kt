@@ -174,6 +174,11 @@ internal object LocalInteractionsFivePack {
         val description: String?,
         val recommendation: String?,
         val source: String?,
+        /** The row's own language: the pack stores one text row per pair, in one language. */
+        val textLang: String? = null,
+        /** The Arabic mechanism and management, filled for the rows that carry both languages. */
+        val descriptionAr: String? = null,
+        val recommendationAr: String? = null,
     )
 
     /**
@@ -188,14 +193,16 @@ internal object LocalInteractionsFivePack {
     private fun pairs(db: DeviceDb.DbHandle, medCode: String): List<PairRow> {
         val out = LinkedHashMap<String, PairRow>()
         val sql =
-            "SELECT p.pd_ing_b AS code, t.severity_code, t.display_grade, t.mechanism, t.management, s.source_name " +
+            "SELECT p.pd_ing_b AS code, t.severity_code, t.display_grade, t.mechanism, t.management, s.source_name, " +
+                "t.text_lang, t.mechanism_ar, t.management_ar " +
                 "FROM medicine_ingredients mi " +
                 "JOIN interaction_pair p ON p.pd_ing_a = mi.ing_code " +
                 "LEFT JOIN interaction_text t ON t.text_id = p.text_id " +
                 "LEFT JOIN interaction_source s ON s.source_id = t.source_id " +
                 "WHERE mi.med_code = ? " +
                 "UNION " +
-                "SELECT p.pd_ing_a, t.severity_code, t.display_grade, t.mechanism, t.management, s.source_name " +
+                "SELECT p.pd_ing_a, t.severity_code, t.display_grade, t.mechanism, t.management, s.source_name, " +
+                "t.text_lang, t.mechanism_ar, t.management_ar " +
                 "FROM medicine_ingredients mi " +
                 "JOIN interaction_pair p ON p.pd_ing_b = mi.ing_code " +
                 "LEFT JOIN interaction_text t ON t.text_id = p.text_id " +
@@ -214,13 +221,58 @@ internal object LocalInteractionsFivePack {
                         description = if (c.isNull(3)) null else c.getString(3),
                         recommendation = if (c.isNull(4)) null else c.getString(4),
                         source = if (c.isNull(5)) null else c.getString(5),
+                        textLang = if (c.isNull(6)) null else c.getString(6),
+                        descriptionAr = if (c.isNull(7)) null else c.getString(7),
+                        recommendationAr = if (c.isNull(8)) null else c.getString(8),
                     )
                 }
             }
         } catch (_: Exception) {
-            return emptyList()
+            // An older pack without text_lang / mechanism_ar answers nothing to this statement; the
+            // screen still needs its pairs, so it is asked the six-column question instead of being
+            // left with an empty list.
+            return legacyPairs(db, medCode)
         }
         return out.values.toList()
+    }
+
+    /** The same pairs, for a pack that predates the language columns. */
+    private fun legacyPairs(db: DeviceDb.DbHandle, medCode: String): List<PairRow> {
+        val out = LinkedHashMap<String, PairRow>()
+        val sql =
+            "SELECT p.pd_ing_b AS code, t.severity_code, t.display_grade, t.mechanism, t.management, s.source_name " +
+                "FROM medicine_ingredients mi " +
+                "JOIN interaction_pair p ON p.pd_ing_a = mi.ing_code " +
+                "LEFT JOIN interaction_text t ON t.text_id = p.text_id " +
+                "LEFT JOIN interaction_source s ON s.source_id = t.source_id " +
+                "WHERE mi.med_code = ? " +
+                "UNION " +
+                "SELECT p.pd_ing_a, t.severity_code, t.display_grade, t.mechanism, t.management, s.source_name " +
+                "FROM medicine_ingredients mi " +
+                "JOIN interaction_pair p ON p.pd_ing_b = mi.ing_code " +
+                "LEFT JOIN interaction_text t ON t.text_id = p.text_id " +
+                "LEFT JOIN interaction_source s ON s.source_id = t.source_id " +
+                "WHERE mi.med_code = ?"
+        return try {
+            db.rawQuery(sql, arrayOf(medCode, medCode)).use { c ->
+                while (c.moveToNext()) {
+                    val code = c.getString(0) ?: continue
+                    if (out.containsKey(code)) continue
+                    out[code] = PairRow(
+                        code = code,
+                        nameAr = null,
+                        severityStd = if (c.isNull(1)) null else c.getString(1),
+                        severityAr = if (c.isNull(2)) null else c.getString(2),
+                        description = if (c.isNull(3)) null else c.getString(3),
+                        recommendation = if (c.isNull(4)) null else c.getString(4),
+                        source = if (c.isNull(5)) null else c.getString(5),
+                    )
+                }
+            }
+            out.values.toList()
+        } catch (_: Exception) {
+            emptyList()
+        }
     }
 
     /** The partner substance's own names, which the pair table does not carry. */
@@ -264,6 +316,7 @@ internal object LocalInteractionsFivePack {
         val db = interactions(ctx) ?: return null
         val h = head(ctx, rowNo) ?: return ProfileLookup.Failed("row $rowNo is not a product in the catalogue")
 
+        val arabicUi = com.younes.pharmadex.AppSettings.language == com.younes.pharmadex.AppLanguage.ARABIC
         val own = ownIngredients(ctx, h.medCode)
         val allRows = pairs(db, h.medCode)
         val names = substanceNames(db, allRows.map { it.code })
@@ -287,8 +340,14 @@ internal object LocalInteractionsFivePack {
                 nameAr = p.nameAr ?: names[p.code]?.second,
                 code = p.code,
                 severity = p.severityAr?.takeIf { it.isNotBlank() } ?: p.severityStd ?: "",
-                mechanism = p.description,
-                management = p.recommendation,
+                // The language the reader chose decides which column is read, not which column comes
+                // first: an Arabic screen takes the Arabic wording when the row carries it, and an
+                // English screen keeps the row's own text. The pack holds one text row per pair -
+                // 350,876 of them Arabic and 106,706 English - so a pair with only Arabic text
+                // still shows Arabic on an English screen; that is the pack's coverage, not a
+                // column-order accident (main, 19 Dec 2026).
+                mechanism = if (arabicUi) p.descriptionAr ?: p.description else p.description,
+                management = if (arabicUi) p.recommendationAr ?: p.recommendation else p.recommendation,
                 citation = null,
                 sourceName = p.source ?: dataset,
                 sourceUrl = null,
