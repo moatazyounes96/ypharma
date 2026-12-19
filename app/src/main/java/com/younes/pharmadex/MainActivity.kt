@@ -217,6 +217,13 @@ class MainActivity : ComponentActivity() {
         }
 
         when {
+            // A pack notification: the page opens on that pack's own card, with the version on the
+            // phone, the offered build, its size and what it changes (main, 19 Dec 2026).
+            kind.trim().lowercase() in com.younes.pharmadex.ui.screens2.DATA_UPDATE_KINDS -> {
+                UpdateFocus.partKey.value = target.takeIf { !it.isNullOrBlank() }
+                UpdateFocus.version.value = versionCode?.toLong()?.takeIf { it > 0L }
+                PushRoutePending.value = "updates"
+            }
             open == "update" || kind == "update" -> UpdateIntent.pending.value = true
             route == "reminders" || open == "reminders" -> RemindersPending.value = true
             open == "dose_calc" || open == "interactions" || open == "alternatives" || open == "notifications" || open == "updates" ->
@@ -263,6 +270,23 @@ class MainActivity : ComponentActivity() {
 
 /** Set when a new-version push is tapped; UpdateSection consumes it and runs the update check. */
 object UpdateIntent { val pending = mutableStateOf(false) }
+
+/**
+ * What a tapped notification pointed at, so the updates page opens on that exact part instead of the
+ * top of the page. A pack notification names the pack and the build it announced; the page shows the
+ * pack's own card with the version on the phone, the offered build and its size (main, 19 Dec 2026).
+ */
+object UpdateFocus {
+    val partKey = mutableStateOf<String?>(null)
+    val version = mutableStateOf<Long?>(null)
+    fun take(): Pair<String?, Long?> {
+        val p = partKey.value
+        val v = version.value
+        partKey.value = null
+        version.value = null
+        return p to v
+    }
+}
 
 /**
  * Whether a pending update tap may move the app to the updates page from [route].

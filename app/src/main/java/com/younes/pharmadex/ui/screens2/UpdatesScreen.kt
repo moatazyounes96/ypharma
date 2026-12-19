@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.ui.draw.clip
@@ -205,6 +206,11 @@ fun UpdatesScreen(
     }
 
     val tokens = ddTokens()
+    // A tapped pack notification lands here on that pack's own card (main, 19 Dec 2026). Read once on
+    // entry and cleared, so the banner belongs to the tap that opened the page and not to every visit.
+    val focus = remember { com.younes.pharmadex.UpdateFocus.take() }
+    val focusPart = focus.first
+    val focusVersion = focus.second
 
     DdScreenFrame(
         tokens = tokens,
@@ -293,16 +299,24 @@ fun UpdatesScreen(
             DdDivider(tokens)
             Spacer(Modifier.height(10.dp))
             when {
-                checking -> Text(
-                    if (arabic) "جارٍ التحقق..." else "Checking...",
-                    style = ddSt(12f, FontWeight.Medium, tokens.textSecondary),
-                )
+                checking -> Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.width(14.dp).height(14.dp),
+                        strokeWidth = 2.dp,
+                        color = tokens.brand,
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        if (arabic) "بيفحص التحديثات…" else "Checking for updates…",
+                        style = ddSt(12f, FontWeight.Bold, tokens.textSecondary),
+                    )
+                }
                 failed -> Text(
                     if (arabic) "تعذر التحقق. تأكد من الإنترنت." else "Could not check. Check your connection.",
                     style = ddSt(12f, FontWeight.Medium, tokens.textSecondary),
                 )
                 upToDate -> Text(
-                    if (arabic) "أنت على أحدث إصدار." else "You are on the latest version.",
+                    if (arabic) "كل حاجة محدّثة." else "Everything is up to date.",
                     style = ddSt(12f, FontWeight.Bold, tokens.emerald),
                 )
                 u != null -> {
@@ -358,7 +372,13 @@ fun UpdatesScreen(
 
         // The database's own card, directly under the app's when opened normally (in dbSetupMode it is shown first above).
         if (!dbSetupMode) {
-            DbSectionCard(arabic = arabic, tokens = tokens)
+            DbSectionCard(
+                arabic = arabic,
+                tokens = tokens,
+                autoCheck = focusPart != null,
+                focusPartKey = focusPart,
+                focusVersion = focusVersion,
+            )
         }
 
         Text(

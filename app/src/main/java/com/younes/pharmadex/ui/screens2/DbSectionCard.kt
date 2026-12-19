@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -78,6 +79,9 @@ internal fun DbSectionCard(
     previewParts: Map<DeviceDb.Part, PartProgress>? = null,
     autoCheck: Boolean = false,
     onDatabaseChanged: () -> Unit = {},
+    /** The part a tapped notification named, and the build it announced. */
+    focusPartKey: String? = null,
+    focusVersion: Long? = null,
 ) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -210,7 +214,7 @@ internal fun DbSectionCard(
                     if (arabic) "الملفات الأساسية محدّثة (حزمة النشرات الاختيارية غير منشورة حاليًا)."
                     else "Core files are up to date (optional leaflet pack is not published yet)."
                 } else {
-                    if (arabic) "جميع قواعد البيانات على أحدث نسخة." else "All databases are up to date."
+                    if (arabic) "كل حاجة محدّثة." else "Everything is up to date."
                 }
             }
             if (thenDownload) {
@@ -236,6 +240,7 @@ internal fun DbSectionCard(
     val nothing = coreParts.none { onDiskMap[it] == true }
 
     val stateText = when {
+        checking -> if (arabic) "بيفحص التحديثات" else "Checking for updates"
         activePartsCount > 1 -> if (arabic) isolateNumbers("تحديث $activePartsCount قواعد") else "Updating $activePartsCount DBs"
         activePartsCount == 1 -> if (arabic) "جارٍ التحديث" else "Updating"
         newer.isNotEmpty() -> if (arabic) "تحديث متاح" else "Update available"
@@ -289,6 +294,14 @@ internal fun DbSectionCard(
                     }
                 }
             }
+            if (checking) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(14.dp),
+                    strokeWidth = 2.dp,
+                    color = tokens.brand,
+                )
+                Spacer(Modifier.width(6.dp))
+            }
             DdPill(
                 text = stateText,
                 background = when {
@@ -315,6 +328,64 @@ internal fun DbSectionCard(
         Spacer(Modifier.height(12.dp))
         DdDivider(tokens)
         Spacer(Modifier.height(10.dp))
+
+        // The part the tapped notification named, stated before the tiles: which pack, what the phone
+        // holds, what is offered, how big it is and what it changes. A tap used to land on the page
+        // with no sign of the pack it was about (main, 19 Dec 2026).
+        val focusPart = focusPartKey?.let { key ->
+            LIVE_PARTS.firstOrNull { it.key == key || it.partName == key || it.dbName == key }
+        }
+        if (focusPart != null) {
+            val held = metas[focusPart]?.version ?: DeviceDb.storedVersion(ctx, focusPart)
+            val offered = newer[focusPart]?.version ?: focusVersion
+            val size = newer[focusPart]?.bytes ?: 0L
+            val counts = newer[focusPart]
+            val stillOffered = offered != null && (held <= 0L || offered > held)
+            run {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(tokens.accentLookalike.copy(alpha = 0.08f))
+                        .padding(12.dp),
+                ) {
+                    Text(
+                        (if (arabic) "الإشعار اللي فتحته: " else "The notification you opened: ") +
+                            (if (arabic) focusPart.labelAr else focusPart.labelEn),
+                        style = ddSt(12f, FontWeight.ExtraBold, tokens.textPrimary),
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        (if (arabic) "المثبّت: " else "On the phone: ") +
+                            (if (held > 0L) "v" + held else (if (arabic) "مش منزّل" else "not installed")) +
+                            (if (offered != null) (if (arabic) " · الجديد: v" else " · new: v") + offered else ""),
+                        style = ddSt(11.5f, FontWeight.Bold, tokens.textSecondary),
+                    )
+                    if (size > 0L) {
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            (if (arabic) "الحجم: " else "Size: ") + focusSizeText(size),
+                            style = ddSt(11.5f, FontWeight.Medium, tokens.textSecondary),
+                        )
+                    }
+                    if (counts != null && (counts.products > 0L || counts.pairs > 0L || counts.doseRules > 0L)) {
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            (if (arabic) "اللي بيتغير: " else "What changes: ") + focusChangeText(counts, arabic),
+                            style = ddSt(11.5f, FontWeight.Medium, tokens.textSecondary),
+                        )
+                    }
+                    if (!stillOffered) {
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            if (arabic) "النسخة دي على الهاتف بالفعل." else "This build is already on the phone.",
+                            style = ddSt(11f, FontWeight.Bold, tokens.emerald),
+                        )
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+            }
+        }
 
         // Unified Per-Database Sub-Cards
         Column(
@@ -918,4 +989,18 @@ internal fun contentsLine(
     } else {
         "$p products · $interactionsText · $dosesText"
     }
+}
+
+/** A pack size as a person reads it, in decimal units like the store page. */
+private fun focusSizeText(bytes: Long): String =
+    if (bytes >= 1_000_000L) String.format(Locale.US, "%.1f MB", bytes / 1_000_000.0)
+    else String.format(Locale.US, "%.0f KB", bytes / 1_000.0)
+
+/** What a pack brings, in the terms its version file states. */
+private fun focusChangeText(meta: DeviceDb.Meta, arabic: Boolean): String {
+    val parts = ArrayList<String>()
+    if (meta.products > 0L) parts += (if (arabic) "أدوية " else "products ") + meta.products
+    if (meta.pairs > 0L) parts += (if (arabic) "تفاعلات " else "interactions ") + meta.pairs
+    if (meta.doseRules > 0L) parts += (if (arabic) "قواعد جرعة " else "dose rules ") + meta.doseRules
+    return parts.joinToString(" · ")
 }

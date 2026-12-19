@@ -95,6 +95,9 @@ internal object DbRun {
     var anyGeneration by mutableStateOf(0)
         private set
 
+    /** The context the current run was started with, for the notification clear after a pack lands. */
+    private var runCtx: Context? = null
+
     /** Every file transferring right now. Each one is its own job: one file never waits for another. */
     private val activeParts = java.util.concurrent.ConcurrentHashMap.newKeySet<DeviceDb.Part>()
     val running: Boolean get() = activeParts.isNotEmpty()
@@ -167,6 +170,7 @@ internal object DbRun {
                 "; starting " + todo.joinToString(",") { it.partName },
         )
         val app = ctx.applicationContext
+        runCtx = app
         todo.forEach { p ->
             stopRequested.remove(p)
             updatePart(p) { prev ->
@@ -343,6 +347,22 @@ internal object DbRun {
         part = null
         done = 0L
         total = 0L
+        val ctx = runCtx ?: return
+        if (stage != DbStage.Ready) return
+        // The notification for a pack goes away as soon as the pack is on the phone, not at the next
+        // launch (main, 19 Dec 2026). Read back from disk, so only a version that really landed is used.
+        val landed = parts.filterValues { it.stage == PartStage.Done }
+            .mapNotNull { (p, _) -> DeviceDb.storedVersion(ctx, p).takeIf { it > 0L } }
+        if (landed.isEmpty()) return
+        scope.launch {
+            for (v in landed) {
+                try {
+                    com.younes.pharmadex.data.clearPackNotificationsAfterApply(ctx, v)
+                } catch (t: Throwable) {
+                    android.util.Log.w("PdPackRead", "notification clear after apply failed: " + t.javaClass.name)
+                }
+            }
+        }
     }
 
     /** Stops only [p]; any other databases transferring concurrently keep going. */

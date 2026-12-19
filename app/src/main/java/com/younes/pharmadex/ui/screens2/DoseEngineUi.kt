@@ -69,6 +69,7 @@ private fun EngSliderRow(
     accent: Color,
     tag: String,
     onChange: (Float) -> Unit,
+    boundText: ((Double) -> String)? = null,
 ) {
     if (hi <= lo) return
     Column(Modifier.fillMaxWidth()) {
@@ -88,9 +89,15 @@ private fun EngSliderRow(
             modifier = Modifier.fillMaxWidth().testTag("slider-$tag"),
         )
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(engFmt(lo.toDouble()), style = ddSt(9f, FontWeight.Bold, tokens.textSecondary))
+            Text(
+                boundText?.invoke(lo.toDouble()) ?: engFmt(lo.toDouble()),
+                style = ddSt(9f, FontWeight.Bold, tokens.textSecondary),
+            )
             Spacer(Modifier.weight(1f))
-            Text(engFmt(hi.toDouble()), style = ddSt(9f, FontWeight.Bold, tokens.textSecondary))
+            Text(
+                boundText?.invoke(hi.toDouble()) ?: engFmt(hi.toDouble()),
+                style = ddSt(9f, FontWeight.Bold, tokens.textSecondary),
+            )
         }
     }
 }
@@ -183,10 +190,12 @@ internal fun EnginePatientSection(
         DdCardTitle(sectionTitle, tokens)
         EngineRangeHint(
             range = range,
-            ageMonths = ageM,
-            weightKg = wKg,
+            ageMonths = if (method == "age") ageM else null,
+            weightKg = if (method == "age") null else wKg,
             arabic = arabic,
             tokens = tokens,
+            showAge = method == "age",
+            showWeight = method != "age",
         )
         Spacer(Modifier.height(10.dp))
 
@@ -210,7 +219,7 @@ internal fun EnginePatientSection(
                 val aHi = (range?.ageMaxMonths ?: 216.0).toFloat()
                 Spacer(Modifier.height(6.dp))
                 EngSliderRow(
-                    label = if (arabic) "العمر (شهور)" else "Age (months)",
+                    label = if (arabic) "العمر" else "Age",
                     valueText = ageM?.let { m ->
                         if (m < 24.0) (if (arabic) engFmt(m) + " شهر" else engFmt(m) + " mo")
                         else (if (arabic) engFmt(m / 12.0) + " سنة" else engFmt(m / 12.0) + " yr")
@@ -223,6 +232,7 @@ internal fun EnginePatientSection(
                     accent = accent,
                     tag = "age-months-slider",
                     onChange = { onAgeMonthsChange(engFmt(it.toDouble())) },
+                    boundText = { m -> engAgeBoundText(m, arabic) },
                 )
                 Spacer(Modifier.height(10.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -310,7 +320,7 @@ internal fun EnginePatientSection(
                 val aLo2 = (range?.ageMinMonths ?: 1.0).toFloat()
                 val aHi2 = (range?.ageMaxMonths ?: 216.0).toFloat()
                 EngSliderRow(
-                    label = if (arabic) "العمر (شهور)" else "Age (months)",
+                    label = if (arabic) "العمر" else "Age",
                     valueText = ageM?.let { m ->
                         if (m < 24.0) (if (arabic) engFmt(m) + " شهر" else engFmt(m) + " mo")
                         else (if (arabic) engFmt(m / 12.0) + " سنة" else engFmt(m / 12.0) + " yr")
@@ -323,6 +333,7 @@ internal fun EnginePatientSection(
                     accent = accent,
                     tag = "age-months-slider",
                     onChange = { onAgeMonthsChange(engFmt(it.toDouble())) },
+                    boundText = { m -> engAgeBoundText(m, arabic) },
                 )
                 Spacer(Modifier.height(10.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1211,6 +1222,8 @@ internal fun EngineInputPicker(
             weightKg = if (mode == "age") null else engNum(weightText),
             arabic = arabic,
             tokens = tokens,
+            showAge = mode == "age",
+            showWeight = mode != "age",
         )
     }
 }
@@ -1312,18 +1325,18 @@ private fun engAgeBoundText(months: Double, arabic: Boolean): String {
     }
 }
 
-internal fun engRangeText(range: EngineRange?, arabic: Boolean): String? {
+internal fun engRangeText(range: EngineRange?, arabic: Boolean, showAge: Boolean = true, showWeight: Boolean = true): String? {
     if (range == null) return null
     val parts = ArrayList<String>()
     val wLo = range.weightMinKg
     val wHi = range.weightMaxKg
-    if (wLo != null && wHi != null && wHi > wLo) {
+    if (showWeight && wLo != null && wHi != null && wHi > wLo) {
         parts += (if (arabic) "الوزن " else "weight ") + engFmt(wLo) + "–" + engFmt(wHi) +
             (if (arabic) " كجم" else " kg")
     }
     val aLo = range.ageMinMonths
     val aHi = range.ageMaxMonths
-    if (aLo != null && aHi != null && aHi > aLo) {
+    if (showAge && aLo != null && aHi != null && aHi > aLo) {
         parts += (if (arabic) "العمر من " else "age ") + engAgeBoundText(aLo, arabic) +
             (if (arabic) " لـ " else " to ") + engAgeBoundText(aHi, arabic)
     }
@@ -1359,9 +1372,15 @@ internal fun EngineRangeHint(
     weightKg: Double?,
     arabic: Boolean,
     tokens: DdTokens,
+    showAge: Boolean = true,
+    showWeight: Boolean = true,
 ) {
-    val text = engRangeText(range, arabic) ?: return
-    val out = engOutOfRange(range, ageMonths, weightKg)
+    val text = engRangeText(range, arabic, showAge = showAge, showWeight = showWeight) ?: return
+    val out = engOutOfRange(
+        range,
+        ageMonths = if (showAge) ageMonths else null,
+        weightKg = if (showWeight) weightKg else null,
+    )
     Spacer(Modifier.height(8.dp))
     Text(
         (if (arabic) "المدى المسموح · " else "Allowed range · ") + text,
@@ -1382,8 +1401,10 @@ internal fun EngineRangeCard(
     range: EngineRange?,
     arabic: Boolean,
     tokens: DdTokens,
+    showAge: Boolean = true,
+    showWeight: Boolean = true,
 ) {
-    val text = engRangeText(range, arabic) ?: return
+    val text = engRangeText(range, arabic, showAge = showAge, showWeight = showWeight) ?: return
     DdCard(tokens = tokens, radius = 24.dp) {
         Text(
             if (arabic) "المدخل برا المدى اللي الدواء ده متسجل عليه."

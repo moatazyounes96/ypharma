@@ -1071,7 +1071,13 @@ fun DoseScreen(
             if (stage == 2 && engineActive && selectedMethod != null && engineEdge == "out_of_range") {
                 // One short line with the allowed range, and the fields stay on screen so the value
                 // can be corrected in place (main, 19 Dec 2026).
-                EngineRangeCard(range = engineRange, arabic = arabic, tokens = tokens)
+                EngineRangeCard(
+                    range = engineRange,
+                    arabic = arabic,
+                    tokens = tokens,
+                    showAge = selectedMethod == "age",
+                    showWeight = selectedMethod != "age",
+                )
                 Spacer(Modifier.height(12.dp))
             }
             if (stage == 2 && engineActive && selectedMethod != null) {
@@ -1192,7 +1198,12 @@ fun DoseScreen(
                                 val parsedW = normalizeDigits(weightText.trim()).replace('٫', '.').replace('،', '.').replace(',', '.').toDoubleOrNull()
                                 val parsedH = normalizeDigits(heightCmText.trim()).replace('٫', '.').replace('،', '.').replace(',', '.').toDoubleOrNull()
                                 val parsedScr = normalizeDigits(scrText.trim()).replace('٫', '.').replace('،', '.').replace(',', '.').toDoubleOrNull()
-                                if (engOutOfRange(engineRange, ageMonths, parsedW)) {
+                                if (engOutOfRange(
+                                        engineRange,
+                                        ageMonths = if (selectedMethod == "age") ageMonths else null,
+                                        weightKg = if (selectedMethod == "age") null else parsedW,
+                                    )
+                                ) {
                                     // Outside the pack's own bounds: the screen refuses to compute and
                                     // says the range, instead of drawing an empty result (main, 19 Dec 2026).
                                     engineEdge = "out_of_range"
