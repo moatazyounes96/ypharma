@@ -253,6 +253,53 @@ internal object DoseEngine {
         }
     }
 
+    /**
+     * One rule's own bounds, as the pack states them: the age band it applies to and the weight band
+     * it was written for. The screen turns these into the range it shows beside the input, so the
+     * limits come from dose_rule_engine and are never a number typed into the app (main, 19 Dec 2026).
+     */
+    data class MethodBand(
+        val method: String,
+        val ageMinMonths: Double?,
+        val ageMaxMonths: Double?,
+        val weightMinKg: Double?,
+        val weightMaxKg: Double?,
+    )
+
+    fun methodBands(ctx: Context, cov: DoseCoverageProfile): List<MethodBand> {
+        val doses = DeviceDb.dosesDb(ctx) ?: return emptyList()
+        if (!hasEngineTables(doses)) return emptyList()
+        return try {
+            doses.rawQuery(
+                """
+                SELECT calc_method_slot, eff_age_min_m, eff_age_max_m,
+                       eff_weight_min_kg, eff_weight_max_kg
+                FROM dose_rule_engine
+                WHERE key_code = ? AND route_norm = ? AND release_type = ?
+                  AND calc_method_slot IN ('weight', 'age', 'bsa', 'renal', 'fixed')
+                """.trimIndent(),
+                arrayOf(cov.keyCode, cov.routeNorm, cov.releaseType),
+            ).use { c ->
+                buildList {
+                    while (c.moveToNext()) {
+                        val slot = c.getString(0) ?: continue
+                        add(
+                            MethodBand(
+                                method = slot,
+                                ageMinMonths = if (c.isNull(1)) null else c.getDouble(1),
+                                ageMaxMonths = if (c.isNull(2)) null else c.getDouble(2),
+                                weightMinKg = if (c.isNull(3)) null else c.getDouble(3),
+                                weightMaxKg = if (c.isNull(4)) null else c.getDouble(4),
+                            )
+                        )
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
     fun availableIndications(ctx: Context, cov: DoseCoverageProfile, method: String, ageMonths: Double?): List<String> {
         val doses = DeviceDb.dosesDb(ctx) ?: return emptyList()
         if (!hasEngineTables(doses)) return emptyList()

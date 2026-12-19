@@ -119,6 +119,8 @@ internal fun EnginePatientSection(
     onRenalStatusChange: (Boolean?) -> Unit,
     hepaticStatus: Boolean?,
     onHepaticStatusChange: (Boolean?) -> Unit,
+    /** The pack's own bounds for this method, drawn beside its fields (main, 19 Dec 2026). */
+    range: EngineRange? = null,
 ) {
     val ageM = engNum(ageMonthsText) ?: engNum(ageYearsText)?.times(12.0)
     val wKg = engNum(weightText)
@@ -134,6 +136,13 @@ internal fun EnginePatientSection(
             else -> if (arabic) "اختر دواعي الاستعمال (التشخيص)" else "Select indication"
         }
         DdCardTitle(sectionTitle, tokens)
+        EngineRangeHint(
+            range = range,
+            ageMonths = ageM,
+            weightKg = wKg,
+            arabic = arabic,
+            tokens = tokens,
+        )
         Spacer(Modifier.height(10.dp))
 
         when (method) {
@@ -990,6 +999,8 @@ internal fun EngineInputPicker(
     showFields: Boolean,
     weightOffered: Boolean,
     ageOffered: Boolean,
+    /** The pack's own bounds for the method this input leads to, drawn beside the fields. */
+    range: EngineRange?,
     weightText: String,
     onWeightChange: (String) -> Unit,
     ageYearsText: String,
@@ -1098,6 +1109,13 @@ internal fun EngineInputPicker(
                 tag = "age-months",
             )
         }
+        EngineRangeHint(
+            range = range,
+            ageMonths = engNum(ageMonthsText) ?: engNum(ageYearsText)?.times(12.0),
+            weightKg = if (mode == "age") null else engNum(weightText),
+            arabic = arabic,
+            tokens = tokens,
+        )
     }
 }
 
@@ -1140,5 +1158,146 @@ internal fun EngineNoMethodForInputCard(
                 maxLines = 1,
             )
         }
+    }
+}
+
+
+/**
+ * The bounds the pack states for one method, as the screen shows them beside the input.
+ *
+ * The age band is the union of that method's own bands. The weight band is taken from the rules
+ * whose age band contains the age that was typed: a per-kg rule written for a 5-year-old and one
+ * written for an adult can carry different weight limits, and showing the wider one beside a
+ * child's field would invite a number no rule can answer. With no age typed, every rule of the
+ * method contributes.
+ */
+internal data class EngineRange(
+    val ageMinMonths: Double?,
+    val ageMaxMonths: Double?,
+    val weightMinKg: Double?,
+    val weightMaxKg: Double?,
+)
+
+internal fun engineRangeFor(
+    bands: List<DoseEngine.MethodBand>,
+    method: String,
+    ageMonths: Double?,
+): EngineRange? {
+    val mine = bands.filter { it.method == method }
+    if (mine.isEmpty()) return null
+    val ages = mine.mapNotNull { b ->
+        val lo = b.ageMinMonths
+        val hi = b.ageMaxMonths
+        if (lo != null && hi != null) lo to hi else null
+    }
+    val applicable = if (ageMonths == null) {
+        mine
+    } else {
+        mine.filter { b ->
+            val lo = b.ageMinMonths
+            val hi = b.ageMaxMonths
+            (lo == null || ageMonths >= lo - 0.01) && (hi == null || ageMonths <= hi + 0.01)
+        }.ifEmpty { mine }
+    }
+    return EngineRange(
+        ageMinMonths = ages.minOfOrNull { it.first },
+        ageMaxMonths = ages.maxOfOrNull { it.second },
+        weightMinKg = applicable.mapNotNull { it.weightMinKg }.minOrNull(),
+        weightMaxKg = applicable.mapNotNull { it.weightMaxKg }.maxOrNull(),
+    )
+}
+
+/** A bound in the unit a person reads: months below two years, years above it (12 months = 1 year). */
+private fun engAgeBoundText(months: Double, arabic: Boolean): String {
+    return if (months < 24.0) {
+        engFmt(months) + " " + (if (arabic) "شهر" else "mo")
+    } else {
+        engFmt(months / 12.0) + " " + (if (arabic) "سنة" else "yr")
+    }
+}
+
+internal fun engRangeText(range: EngineRange?, arabic: Boolean): String? {
+    if (range == null) return null
+    val parts = ArrayList<String>()
+    val wLo = range.weightMinKg
+    val wHi = range.weightMaxKg
+    if (wLo != null && wHi != null && wHi > wLo) {
+        parts += (if (arabic) "الوزن " else "weight ") + engFmt(wLo) + "–" + engFmt(wHi) +
+            (if (arabic) " كجم" else " kg")
+    }
+    val aLo = range.ageMinMonths
+    val aHi = range.ageMaxMonths
+    if (aLo != null && aHi != null && aHi > aLo) {
+        parts += (if (arabic) "العمر من " else "age ") + engAgeBoundText(aLo, arabic) +
+            (if (arabic) " لـ " else " to ") + engAgeBoundText(aHi, arabic)
+    }
+    if (parts.isEmpty()) return null
+    return parts.joinToString(" · ")
+}
+
+internal fun engOutOfRange(range: EngineRange?, ageMonths: Double?, weightKg: Double?): Boolean {
+    if (range == null) return false
+    if (ageMonths != null) {
+        val lo = range.ageMinMonths
+        val hi = range.ageMaxMonths
+        if (lo != null && ageMonths < lo - 0.01) return true
+        if (hi != null && ageMonths > hi + 0.01) return true
+    }
+    if (weightKg != null) {
+        val lo = range.weightMinKg
+        val hi = range.weightMaxKg
+        if (lo != null && weightKg < lo - 0.01) return true
+        if (hi != null && weightKg > hi + 0.01) return true
+    }
+    return false
+}
+
+/**
+ * The one short line that says the range, drawn beside the field it governs: never a number the
+ * screen refuses to explain (main, 19 Dec 2026).
+ */
+@Composable
+internal fun EngineRangeHint(
+    range: EngineRange?,
+    ageMonths: Double?,
+    weightKg: Double?,
+    arabic: Boolean,
+    tokens: DdTokens,
+) {
+    val text = engRangeText(range, arabic) ?: return
+    val out = engOutOfRange(range, ageMonths, weightKg)
+    Spacer(Modifier.height(8.dp))
+    Text(
+        (if (arabic) "المدى المسموح · " else "Allowed range · ") + text,
+        style = ddSt(9.5f, FontWeight.Bold, if (out) tokens.accentDanger else tokens.textSecondary, lh = 13f),
+    )
+    if (out) {
+        Text(
+            if (arabic) "الرقم اللي كتبته برا المدى المسموح للدواء ده."
+            else "What you typed is outside the range this medicine allows.",
+            style = ddSt(10f, FontWeight.Bold, tokens.accentDanger, lh = 14f),
+        )
+    }
+}
+
+/** The range, alone on its card, for the one case where the review button refuses to compute. */
+@Composable
+internal fun EngineRangeCard(
+    range: EngineRange?,
+    arabic: Boolean,
+    tokens: DdTokens,
+) {
+    val text = engRangeText(range, arabic) ?: return
+    DdCard(tokens = tokens, radius = 24.dp) {
+        Text(
+            if (arabic) "المدخل برا المدى اللي الدواء ده متسجل عليه."
+            else "The input is outside the range this medicine is recorded for.",
+            style = ddSt(12f, FontWeight.Bold, tokens.textPrimary, lh = 17f),
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            (if (arabic) "المدى المسموح · " else "Allowed range · ") + text,
+            style = ddSt(11f, FontWeight.ExtraBold, tokens.accentDanger, lh = 16f),
+        )
     }
 }

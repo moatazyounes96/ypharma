@@ -342,6 +342,9 @@ fun DoseScreen(
     // chosen input is not drawn at all.
     var engineInputMode by remember { mutableStateOf("weight") }
     var engineMethodCounts by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
+    // Every rule's own age and weight band for this medicine, straight from the pack: the
+    // screen's allowed range is computed from these, never typed in (main, 19 Dec 2026).
+    var engineMethodBands by remember { mutableStateOf<List<DoseEngine.MethodBand>>(emptyList()) }
     var engineIndications by remember { mutableStateOf<List<String>>(emptyList()) }
     var heightCmText by remember { mutableStateOf("") }
     var scrText by remember { mutableStateOf("") }
@@ -459,6 +462,9 @@ fun DoseScreen(
                 engineMethodCounts = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     DoseEngine.ruleCountsByMethod(ctx, cov)
                 }
+                engineMethodBands = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    DoseEngine.methodBands(ctx, cov)
+                }
                 // The input the reader is offered first is the one this medicine can actually
                 // serve: a product with only age methods opens on "بالسن" rather than on a weight
                 // mode that has nothing under it.
@@ -512,6 +518,9 @@ fun DoseScreen(
             if (cov != null) {
                 engineMethodCounts = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     DoseEngine.ruleCountsByMethod(ctx, cov)
+                }
+                engineMethodBands = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    DoseEngine.methodBands(ctx, cov)
                 }
                 // The input the reader is offered first is the one this medicine can actually
                 // serve: a product with only age methods opens on "بالسن" rather than on a weight
@@ -639,6 +648,15 @@ fun DoseScreen(
     // methods" above a card that listed three (reported from the phone, 19 Dec 2026).
     val methodLabels = if (engineActive) methodChoices.mapNotNull { methodLabel(it, arabic) } else legacyMethodLabels
     val selectedMethod = chosenMethod?.takeIf { it in methodCounts }
+    // The bounds the pack states for what is on screen: the chosen method's own bands, or, before a
+    // method is chosen, the bands of the method the chosen input leads to.
+    val enginePrimaryMethod = selectedMethod ?: if (engineInputMode == "age") {
+        "age"
+    } else {
+        listOf("weight", "bsa", "renal", "fixed").firstOrNull { it in engineModeMethods }
+            ?: engineModeMethods.firstOrNull().orEmpty()
+    }
+    val engineRange = engineRangeFor(engineMethodBands, enginePrimaryMethod, ageMonths)
     LaunchedEffect(engineCoverage, selectedMethod, ageMonths) {
         val cov = engineCoverage ?: return@LaunchedEffect
         val m = selectedMethod ?: return@LaunchedEffect
@@ -1034,6 +1052,7 @@ fun DoseScreen(
                     showFields = selectedMethod == null,
                     weightOffered = engineCoverage!!.availableMethods.any { it != "age" },
                     ageOffered = engineCoverage!!.availableMethods.contains("age"),
+                    range = engineRange,
                     weightText = weightText,
                     onWeightChange = { weightText = it; engineEdge = null },
                     ageYearsText = ageYearsText,
@@ -1089,6 +1108,12 @@ fun DoseScreen(
                         engineEdge = null
                     },
                 )
+                Spacer(Modifier.height(12.dp))
+            }
+            if (stage == 2 && engineActive && selectedMethod != null && engineEdge == "out_of_range") {
+                // One short line with the allowed range, and the fields stay on screen so the value
+                // can be corrected in place (main, 19 Dec 2026).
+                EngineRangeCard(range = engineRange, arabic = arabic, tokens = tokens)
                 Spacer(Modifier.height(12.dp))
             }
             if (stage == 2 && engineActive && selectedMethod != null) {
@@ -1186,6 +1211,7 @@ fun DoseScreen(
                             onRenalStatusChange = { renalStatus = it },
                             hepaticStatus = hepaticStatus,
                             onHepaticStatusChange = { hepaticStatus = it },
+                            range = engineRange,
                         )
                         if (engineEdge == "missing_height" || engineEdge == "missing_scr") {
                             Spacer(Modifier.height(8.dp))
@@ -1208,6 +1234,11 @@ fun DoseScreen(
                                 val parsedW = normalizeDigits(weightText.trim()).replace('٫', '.').replace('،', '.').replace(',', '.').toDoubleOrNull()
                                 val parsedH = normalizeDigits(heightCmText.trim()).replace('٫', '.').replace('،', '.').replace(',', '.').toDoubleOrNull()
                                 val parsedScr = normalizeDigits(scrText.trim()).replace('٫', '.').replace('،', '.').replace(',', '.').toDoubleOrNull()
+                                if (engOutOfRange(engineRange, ageMonths, parsedW)) {
+                                    // Outside the pack's own bounds: the screen refuses to compute and
+                                    // says the range, instead of drawing an empty result (main, 19 Dec 2026).
+                                    engineEdge = "out_of_range"
+                                } else {
                                 val res = DoseEngine.matchAndCalculate(
                                     ctx, cov,
                                     PatientCalcInput(
@@ -1234,6 +1265,7 @@ fun DoseScreen(
                                         engineResult = res
                                         stage = 3
                                     }
+                                }
                                 }
                             },
                             modifier = Modifier.fillMaxWidth(),
