@@ -708,6 +708,10 @@ object DeviceDb {
         // says the copy is stored without encryption, so this is never silent.
         var staged = plain
         var tSecure0 = 0L
+        // Which way the copy was secured, and the note beside it when it was not: reported with the
+        // stage timings after the install.
+        var route = "none"
+        var note: String? = null
         if (isSqlCipherAvailable()) {
             tSecure0 = System.currentTimeMillis()
             val pass = getOrCreateDbPassphrase(ctx)
@@ -724,8 +728,6 @@ object DeviceDb {
             val needForCipher = encBytes + CIPHER_HEADROOM_BYTES
             val copyFits = cipherSpaceShortfall(freeNow, encBytes) == null
             var secured: File? = null
-            var note: String? = null
-            var route = "none"
             // A rekey rewrites the file it is given: once it has run, the plaintext copy can no longer
             // be trusted, and the pack on disk is what a rebuild comes from.
             var rekeyRan = false
