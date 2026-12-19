@@ -48,3 +48,4 @@ gate 59fa7b8 2026-12-17T23:55:35Z
 1.0.8 no clamp at 2026-12-19T15:15Z
 1.0.8 fcm diagnostics at 2026-12-19T15:17Z
 compile check 2026-12-19T19:55:14Z f4121c5
+compile check 2026-12-19T19:56:28Z 57f9752
