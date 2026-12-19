@@ -1237,34 +1237,20 @@ private fun ApothSection(text: String, arabic: Boolean) {
 /** `د.` / `Dr.` in front of a professional's name. */
 @Composable
 private fun ApothPrefix(text: String, arabic: Boolean) {
-    // The Arabic prefix is laid out RTL on its own with room to spare: inside the LTR name field
-    // the lone glyph was measured against the wrong direction, came out a few sp small and was
-    // clipped on its left (main, 19 Dec 2026). The English one keeps its LTR line.
-    CompositionLocalProvider(
-        androidx.compose.ui.platform.LocalLayoutDirection provides
-            (if (arabic) androidx.compose.ui.unit.LayoutDirection.Rtl
-            else androidx.compose.ui.unit.LayoutDirection.Ltr)
-    ) {
-        Box(
-            Modifier.widthIn(min = if (arabic) 22.dp else 20.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = text,
-                color = Apoth.Mint,
-                fontSize = 13.sp,
-                lineHeight = 20.sp,
-                fontWeight = FontWeight.Bold,
-                fontFamily = if (arabic) CairoApoth else QuicksandApoth,
-                maxLines = 1,
-                softWrap = false,
-                style = TextStyle(
-                    textDirection = if (arabic) TextDirection.Rtl else TextDirection.Ltr
-                ),
-            )
-        }
-    }
-    Spacer(Modifier.width(6.dp))
+    // The Arabic prefix is wrapped in RTL embedding marks, the same way the Arabic screen has
+    // always drawn it: a lone Arabic glyph left to bidi inside an LTR field was measured small and
+    // clipped on its left (main, 20 Dec 2026).
+    Text(
+        text = if (arabic) "\u2067" + text + "\u2069" else text,
+        color = Apoth.Mint,
+        fontSize = 13.sp,
+        lineHeight = 18.sp,
+        fontWeight = FontWeight.Bold,
+        fontFamily = if (arabic) CairoApoth else QuicksandApoth,
+        maxLines = 1,
+        softWrap = false,
+        modifier = Modifier.padding(end = 6.dp),
+    )
 }
 
 /**
