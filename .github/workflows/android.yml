@@ -325,6 +325,7 @@ jobs:
               echo "artifact, but it becomes 267's first item and is reported the same day."
             } >> "$GITHUB_STEP_SUMMARY"
           fi
+          echo "TESTS_STARTED=$(date +%s)" >> "$GITHUB_ENV"
           ./gradlew testDebugUnitTest "${args[@]}" --stacktrace 2>&1 | tee gradle-build.log
 
       # A green test step can mean the task was UP-TO-DATE or restored from the Gradle cache, in
@@ -332,30 +333,78 @@ jobs:
       # that this file replaces had exactly that bug). Read the results the run actually produced.
       - name: Refuse a test run that executed nothing
         if: always()
+        env:
+          TESTS_STARTED: ${{ env.TESTS_STARTED }}
         run: |
           set -euo pipefail
-          shopt -s nullglob
-          files=(app/build/test-results/testDebugUnitTest/*.xml)
-          if [ ${#files[@]} -eq 0 ]; then
-            # Name the cause, not the bookkeeping. gradle-build.log is the run's own output and its
-            # first compiler or fetch error is what the reader needs in the annotation.
-            cause=""
-            if [ -f gradle-build.log ]; then
-              cause=$(grep -m1 -E '^e: |^error: |Unresolved reference|Could not (resolve|GET)|MavenArtifactFetcher|No tests found' gradle-build.log || true)
-            fi
-            if [ -n "$cause" ]; then
-              echo "::error::no test result XML was produced; the run's own first error was: $cause"
-            else
-              echo "::error::no test result XML was produced - the unit-test task did not run"
-            fi
-            exit 1
-          fi
-          n=$(grep -ho '<testcase ' "${files[@]}" | wc -l)
-          echo "testcases executed: $n in ${#files[@]} classes"
-          if [ "$n" -lt 100 ]; then
-            echo "::error::only $n testcases ran - the task was probably up to date or cached, so this run proves nothing"
-            exit 1
-          fi
+          # Two ways the evidence can be missing here: the task really did not run, or it ran and
+          # wrote its report somewhere this step was not looking. On 19 Dec 2026 the whole suite
+          # passed (579 tests, 0 failures, the HTML report proves it) and this step still refused the
+          # build because it only globbed one directory for XML. So: read every module's results,
+          # fall back to the run's own HTML report, and refuse exactly as before when neither shows
+          # a real run - a cached or up-to-date task still cannot pass this.
+          python3 - "${TESTS_STARTED:-0}" <<'PY'
+          import glob
+          import os
+          import re
+          import sys
+          import xml.etree.ElementTree as ET
+
+          started = int(sys.argv[1] or 0)
+          tests = failures = errors = 0
+          source = ""
+
+          xml_files = sorted(glob.glob('app/build/test-results/**/*.xml', recursive=True))
+          for f in xml_files:
+              try:
+                  root = ET.parse(f).getroot()
+              except Exception:
+                  continue
+              suites = [root] if root.tag == 'testsuite' else list(root.iter('testsuite'))
+              for suite in suites:
+                  tests += int(suite.get('tests') or 0)
+                  failures += int(suite.get('failures') or 0)
+                  errors += int(suite.get('errors') or 0)
+          if xml_files:
+              source = f'{len(xml_files)} XML result files'
+
+          if not xml_files:
+              for html in sorted(glob.glob('app/build/reports/tests/*/index.html'),
+                                 key=os.path.getmtime, reverse=True):
+                  # Only a report this run wrote counts. A cached one is older than the step start.
+                  if started and os.path.getmtime(html) < started:
+                      continue
+                  text = re.sub(r'<[^>]+>', ' ', open(html, encoding='utf-8', errors='ignore').read())
+                  m = re.search(r'(\d+)\s+tests\s+(\d+)\s+failures', re.sub(r'\s+', ' ', text))
+                  if m:
+                      tests, failures = int(m.group(1)), int(m.group(2))
+                      source = html
+                      break
+
+          if failures or errors:
+              print(f'::error::{failures} failed and {errors} errored test cases (from {source})')
+              sys.exit(1)
+
+          if tests < 100:
+              # Name the cause, not the bookkeeping: gradle-build.log is the run's own output and its
+              # first compiler or fetch error is what the reader needs in the annotation.
+              cause = ''
+              if os.path.exists('gradle-build.log'):
+                  for line in open('gradle-build.log', encoding='utf-8', errors='ignore'):
+                      if re.search(r'^e: |^error: |Unresolved reference|Could not (resolve|GET)|MavenArtifactFetcher|No tests found', line):
+                          cause = line.strip()
+                          break
+              if not source:
+                  if cause:
+                      print(f'::error::no test result was produced; the run\'s own first error was: {cause}')
+                  else:
+                      print('::error::no test result was produced - the unit-test task did not run')
+              else:
+                  print(f'::error::only {tests} testcases ran (from {source}) - the task was probably up to date or cached, so this run proves nothing')
+              sys.exit(1)
+
+          print(f'testcases executed: {tests} (from {source})')
+          PY
 
       # The failing test names were unreachable: the log viewer renders only the tail, the log API wants
       # admin, and the reports artifact cannot be downloaded from here. So the run writes what it found
@@ -364,10 +413,12 @@ jobs:
         if: always()
         run: |
           set -uo pipefail
+          # The commit this run tested, captured before any fetch can move HEAD under us.
+          TESTED=$(git rev-parse --short HEAD)
           {
             echo "test log"
             echo "run: ${GITHUB_RUN_ID}"
-            echo "commit: $(git rev-parse --short HEAD)"
+            echo "commit: ${TESTED}"
             echo "branch: ${GITHUB_REF_NAME}"
             echo "when: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
             echo ""
@@ -415,10 +466,29 @@ jobs:
           git config user.email "test-log@users.noreply.github.com"
           git add -f ci/test-log.txt
           # [skip ci]: this commit is a report about a run, never a reason to start another one.
-          git commit -m "Test log for $(git rev-parse --short HEAD) [skip ci]" || true
-          git pull --rebase --autostash || true
+          git commit -m "Test log for ${TESTED} [skip ci]" || true
+          # This file is a report, so it replaces whatever a previous run left instead of merging
+          # with it. A plain rebase used to leave the tree mid-rebase on a conflict in this very file
+          # and the push then failed, which is how ci/test-log.txt stayed a whole build behind
+          # (19 Dec: run 461 reported "the test log was committed but could not be pushed").
+          put_log_on_top() {
+            cp /tmp/test-log.txt ci/test-log.txt
+            git add -f ci/test-log.txt
+            git commit -m "Test log for ${TESTED} [skip ci]" || true
+          }
+          git fetch --quiet origin "${GITHUB_REF_NAME}" || true
+          if ! git rebase FETCH_HEAD; then
+            git rebase --abort || true
+            git reset --hard FETCH_HEAD
+            put_log_on_top
+          fi
           # A swallowed push is how the test log lagged a whole build behind: the run looked green and
           # the file still named the previous commit. Failing here makes that visible instead.
+          if ! git push; then
+            git fetch --quiet origin "${GITHUB_REF_NAME}" || true
+            git reset --hard FETCH_HEAD
+            put_log_on_top
+          fi
           if ! git push; then
             echo "::error::the test log was committed but could not be pushed; ci/test-log.txt on the branch is stale"
             exit 1
