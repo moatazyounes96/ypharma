@@ -94,6 +94,12 @@ sealed class SingleDoseResult {
     data class TextOnly(val rule: MatchedEngineRule) : SingleDoseResult()
     data class OutOfCoverage(val coverage: DoseCoverageProfile) : SingleDoseResult()
     data object MissingWeight : SingleDoseResult()
+    /**
+     * The age was never entered. It used to be replaced with 300 months, which made every
+     * age-banded rule fail its own band and the screen say "no verified dose for this age group"
+     * while the same card listed every age group as covered (reported from the phone, 19 Dec 2026).
+     */
+    data object MissingAge : SingleDoseResult()
     data object MissingHeight : SingleDoseResult()
     data object MissingCreatinine : SingleDoseResult()
     data object EngineNotInstalled : SingleDoseResult()
@@ -250,7 +256,9 @@ internal object DoseEngine {
     fun availableIndications(ctx: Context, cov: DoseCoverageProfile, method: String, ageMonths: Double?): List<String> {
         val doses = DeviceDb.dosesDb(ctx) ?: return emptyList()
         if (!hasEngineTables(doses)) return emptyList()
-        val age = ageMonths ?: 300.0
+        // No age, no list: an indication offered for an invented 25-year-old is a wrong choice on
+        // screen. The screen asks for the age first (19 Dec 2026).
+        val age = ageMonths ?: return emptyList()
         return try {
             doses.rawQuery(
                 """
@@ -313,7 +321,10 @@ internal object DoseEngine {
             return SingleDoseResult.MissingCreatinine
         }
 
-        val ageM = input.ageMonths ?: 300.0
+        // No invented patient. Every rule in the engine carries an age band, so a lookup without
+        // an age cannot answer: it returns MissingAge and the screen asks for the age instead of
+        // reporting the medicine as uncovered.
+        val ageM = input.ageMonths ?: return SingleDoseResult.MissingAge
         val wKg = input.weightKg ?: 70.0
         val bsa = if (input.method == "bsa") mostellerBsa(input.heightCm!!, wKg) else null
         val crcl = if (input.method == "renal") {

@@ -599,8 +599,21 @@ fun DoseScreen(
     val sourceUnclassified = remember(sourceProduct) {
         sourceProduct?.shownRules.orEmpty().filter { !it.isAnsweredWithoutDose && sourceDoseMethod(it) == null }
     }
+    // Which methods the engine can actually run on the values entered. Every rule carries an age
+    // band, so without an age nothing matches; a per-kilogram, BSA or renal method also needs the
+    // weight. The list, and every card under it, come from this one map, so a method can never be
+    // offered without the inputs its own rules demand (main, 19 Dec 2026).
+    val engineAgeReady = ageMonths != null
+    val engineWeightReady = weight != null
     val methodCounts = if (engineActive) {
-        engineCoverage!!.availableMethods.associateWith { m -> engineMethodCounts[m] ?: 1 }
+        if (!engineAgeReady) emptyMap() else engineCoverage!!.availableMethods
+            .filter { m ->
+                when (m) {
+                    "weight", "renal", "bsa" -> engineWeightReady
+                    else -> true
+                }
+            }
+            .associateWith { m -> engineMethodCounts[m] ?: 1 }
     } else if (sourceOnly) {
         sourceMethods.mapValues { (_, rows) -> rows.size }
     } else buildMap {
@@ -646,7 +659,10 @@ fun DoseScreen(
             val formLine = leaflet?.let { d ->
                 if (arabic) d.dosageFormShortAr ?: d.dosageFormShortEn else d.dosageFormShortEn ?: d.dosageFormShortAr
             }?.takeIf { it.isNotBlank() }
-            val methodCountLine = if (arabic) {
+            // No count when there is nothing to count: with no age entered the engine offers no
+            // method yet, and "0 calculation methods" above a card that says "enter the age" is the
+            // same contradiction in another place (main, 19 Dec 2026).
+            val methodCountLine: String? = if (methodLabels.isEmpty()) null else if (arabic) {
                 when (methodLabels.size) {
                     1 -> "طريقة حساب واحدة موثّقة"
                     else -> methodLabels.size.toString() + " طرق حساب متاحة"
@@ -1008,6 +1024,16 @@ fun DoseScreen(
                 )
                 Spacer(Modifier.height(12.dp))
             }
+            if (stage == 2 && engineActive && methodChoices.isEmpty()) {
+                EngineNeedInputCard(
+                    ageMissing = !engineAgeReady,
+                    weightMissing = engineAgeReady && !engineWeightReady,
+                    medicineName = selectedName,
+                    arabic = arabic,
+                    tokens = tokens,
+                )
+                Spacer(Modifier.height(12.dp))
+            }
             if (stage == 2 && engineActive && selectedMethod != null) {
                 val cov = engineCoverage!!
                 when (engineEdge) {
@@ -1019,6 +1045,13 @@ fun DoseScreen(
                         tokens = tokens,
                         onEditAge = { engineEdge = null },
                         onChangeMedicine = { engineEdge = null; stage = 1 },
+                    )
+                    "missing_age" -> EngineNeedInputCard(
+                        ageMissing = true,
+                        weightMissing = false,
+                        medicineName = selectedName,
+                        arabic = arabic,
+                        tokens = tokens,
                     )
                     "missing_weight" -> EngineMissingWeightCard(
                         coverage = cov,
@@ -1046,6 +1079,8 @@ fun DoseScreen(
                             )
                             if (res is SingleDoseResult.OutOfCoverage) {
                                 engineEdge = "no_rule"
+                            } else if (res is SingleDoseResult.MissingAge) {
+                                engineEdge = "missing_age"
                             } else {
                                 engineResult = res
                                 stage = 3
@@ -1133,6 +1168,7 @@ fun DoseScreen(
                                 )
                                 when (res) {
                                     is SingleDoseResult.MissingWeight -> engineEdge = "missing_weight"
+                                    is SingleDoseResult.MissingAge -> engineEdge = "missing_age"
                                     is SingleDoseResult.MissingHeight -> engineEdge = "missing_height"
                                     is SingleDoseResult.MissingCreatinine -> engineEdge = "missing_scr"
                                     is SingleDoseResult.OutOfCoverage -> engineEdge = "no_rule"
@@ -1426,8 +1462,12 @@ fun DoseScreen(
                 Spacer(Modifier.height(12.dp))
             }
 
+                // The legacy cards describe the retired reader's answer. With the engine driving the
+                // screen they contradicted it: "no dosing rule recorded for this product" sat above
+                // three methods and ten rules, because LocalDose now answers "not this pack" instead
+                // of a defect (main, 19 Dec 2026). Engine state is drawn by the engine cards only.
                 val state = lookup
-                when (state) {
+                if (!engineActive) when (state) {
                     null -> Card {
                         Text(if (arabic) "جاري تحميل القواعد…" else "Loading rules…",
                             style = if (arabic) PdType.Body.ar() else PdType.Body)

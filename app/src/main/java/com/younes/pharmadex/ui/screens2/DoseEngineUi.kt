@@ -547,6 +547,56 @@ private fun TriStateRow(
     }
 }
 
+/**
+ * One card for "the engine cannot start yet, and this is what it needs".
+ *
+ * With no age entered there is nothing to match: every rule in the engine carries an age band, and
+ * the old code answered for an invented 25-year-old, which read on screen as "no verified dose for
+ * this age group" beside a list saying every age group is covered (main, 19 Dec 2026). With an age
+ * but no weight, the weight-driven methods are the ones that cannot run, so the card asks for the
+ * weight instead.
+ */
+@Composable
+internal fun EngineNeedInputCard(
+    ageMissing: Boolean,
+    weightMissing: Boolean,
+    medicineName: String?,
+    arabic: Boolean,
+    tokens: DdTokens,
+) {
+    val title = when {
+        ageMissing -> if (arabic) "أدخل العمر" else "Enter the age"
+        weightMissing -> if (arabic) "أدخل الوزن" else "Enter the weight"
+        else -> if (arabic) "مفيش طريقة حساب متاحة" else "No calculation method is available"
+    }
+    val body = when {
+        ageMissing -> if (arabic) {
+            "كل قاعدة جرعة في هذا المستحضر مربوطة بفئة عمرية، فمن غير العمر مفيش طريقة تتطابق. اكتب العمر بالسنين أو الشهور وهتظهر الطرق المتاحة."
+        } else {
+            "Every dosing rule for this medicine is written for an age band, so nothing can be matched without the age. Enter the age in years or months and the available methods appear."
+        }
+        weightMissing -> if (arabic) {
+            "الطرق المتاحة لهذا المستحضر محتاجة الوزن (مجم/كجم). اكتب الوزن بالكيلوجرام."
+        } else {
+            "This medicine's methods are dosed per kilogram, so they need the weight. Enter the weight in kg."
+        }
+        else -> if (arabic) {
+            "ملف الجرعات مسجّل طرق لهذا المستحضر، لكن مفيش طريقة منها ينفع تشتغل بالمدخلات الحالية."
+        } else {
+            "The dosing file records methods for this medicine, but none of them can run on the values entered."
+        }
+    }
+    DdCard(tokens = tokens, radius = 24.dp) {
+        Text(title, style = ddSt(14f, FontWeight.Black, tokens.textPrimary))
+        Spacer(Modifier.height(6.dp))
+        Text(body, style = ddSt(11.5f, FontWeight.Normal, tokens.textSecondary, lh = 17f))
+        if (!medicineName.isNullOrBlank()) {
+            Spacer(Modifier.height(8.dp))
+            Text(medicineName, style = ddSt(11f, FontWeight.Bold, tokens.textSecondary))
+        }
+    }
+}
+
 @Composable
 internal fun EngineNoRuleCard(
     coverage: DoseCoverageProfile,
