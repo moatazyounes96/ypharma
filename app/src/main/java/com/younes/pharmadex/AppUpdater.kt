@@ -310,9 +310,9 @@ object AppUpdater {
                 while (off + 12 <= end) {
                     val pairLen = le64(block, off)
                     if (pairLen < 4L || off + 8 + pairLen > block.size.toLong()) break
-                    val id = le32(block, off + 8)
+                    val id = le32(block, off + 8).toLong()
                     val value = block.copyOfRange(off + 12, (off + 8 + pairLen).toInt())
-                    if (id == 0x7109871a || id == 0xf05368c0) {
+                    if (id == 0x7109871aL || id == 0xf05368c0L) {
                         out.addAll(certsInSigningBlockValue(value))
                     }
                     off += (8 + pairLen).toInt()
