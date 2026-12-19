@@ -1361,19 +1361,13 @@ internal fun EngineRangeHint(
     tokens: DdTokens,
 ) {
     val text = engRangeText(range, arabic) ?: return
-    val out = engOutOfRange(range, ageMonths, weightKg)
+    // The fields clamp to this range as they are typed, so the line only states the range; the
+    // "outside the range" sentence described a state the screen can no longer reach (main, 12:44).
     Spacer(Modifier.height(8.dp))
     Text(
         (if (arabic) "المدى المسموح · " else "Allowed range · ") + text,
-        style = ddSt(9.5f, FontWeight.Bold, if (out) tokens.accentDanger else tokens.textSecondary, lh = 13f),
+        style = ddSt(9.5f, FontWeight.Bold, tokens.textSecondary, lh = 13f),
     )
-    if (out) {
-        Text(
-            if (arabic) "الرقم اللي كتبته برا المدى المسموح للدواء ده."
-            else "What you typed is outside the range this medicine allows.",
-            style = ddSt(10f, FontWeight.Bold, tokens.accentDanger, lh = 14f),
-        )
-    }
 }
 
 /** The range, alone on its card, for the one case where the review button refuses to compute. */

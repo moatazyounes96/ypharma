@@ -42,3 +42,4 @@ gate 83940ac 2026-12-17T23:51:16Z
 gate 07869e2 2026-12-17T23:53:28Z
 gate 59fa7b8 2026-12-17T23:55:35Z
 1.0.6 interactions provenance line at 2026-12-19T12:53Z
+1.0.6 slider clamp at 2026-12-19T13:11Z

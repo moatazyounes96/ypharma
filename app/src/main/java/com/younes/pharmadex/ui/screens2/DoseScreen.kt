@@ -1139,18 +1139,27 @@ fun DoseScreen(
                             tokens = tokens,
                             accent = brand,
                             weightText = weightText,
-                            onWeightChange = { weightText = it; engineEdge = null },
+                            onWeightChange = {
+                                weightText = clampToRange(it, engineRange?.weightMinKg, engineRange?.weightMaxKg)
+                                engineEdge = null
+                            },
                             ageYearsText = ageYearsText,
                             ageMonthsText = ageMonthsText,
                             onAgeYearsChange = { t ->
-                                ageYearsText = t
-                                val parsed = normalizeDigits(t.trim()).replace('٫', '.').replace('،', '.').replace(',', '.').toDoubleOrNull()
+                                val years = clampToRange(
+                                    t,
+                                    engineRange?.ageMinMonths?.div(12.0),
+                                    engineRange?.ageMaxMonths?.div(12.0),
+                                )
+                                ageYearsText = years
+                                val parsed = normalizeDigits(years.trim()).replace('٫', '.').replace('،', '.').replace(',', '.').toDoubleOrNull()
                                 ageMonthsText = parsed?.let { fmt(it * 12.0) } ?: ""
                                 engineEdge = null
                             },
                             onAgeMonthsChange = { t ->
-                                ageMonthsText = t
-                                val parsed = normalizeDigits(t.trim()).replace('٫', '.').replace('،', '.').replace(',', '.').toDoubleOrNull()
+                                val months = clampToRange(t, engineRange?.ageMinMonths, engineRange?.ageMaxMonths)
+                                ageMonthsText = months
+                                val parsed = normalizeDigits(months.trim()).replace('٫', '.').replace('،', '.').replace(',', '.').toDoubleOrNull()
                                 ageYearsText = parsed?.let { fmt(it / 12.0) } ?: ""
                                 engineEdge = null
                             },
@@ -2168,6 +2177,22 @@ private fun ageHuman(months: Double?, arabic: Boolean): String {
         m == 0 -> yWord
         else -> "$yWord و$mWord"
     }
+}
+
+/**
+ * The number the field is allowed to hold (main, 19 Dec 2026): a value the chosen method states a
+ * range for is clamped to that range as it is typed, so the field can never show a number the
+ * screen then refuses, and the slider's thumb never sits past the end of its track.
+ */
+private fun clampToRange(text: String, lo: Double?, hi: Double?): String {
+    val v = normalizeDigits(text.trim()).replace('٫', '.').replace('،', '.').replace(',', '.')
+        .toDoubleOrNull() ?: return text
+    val clamped = when {
+        hi != null && v > hi -> hi
+        lo != null && v < lo -> lo
+        else -> return text
+    }
+    return fmt(clamped)
 }
 
 private fun fmt(v: Double?): String = if (v == null) "-" else {
