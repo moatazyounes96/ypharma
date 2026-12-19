@@ -7,6 +7,7 @@ import com.younes.pharmadex.R
 
 enum class DosageForm(val raw: String, val labelEn: String, val labelAr: String) {
     TABLET("TABLET", "Tablet", "قرص"),
+    CAPSULE("CAPSULE", "Capsule", "كبسولة"),
     SYRUP("SYRUP", "Syrup", "شراب"),
     INJECTION("INJECTION", "Injection", "حقنة"),
     DROPS("DROPS", "Drops", "قطرات"),

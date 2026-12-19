@@ -365,6 +365,7 @@ object FormStyles {
     /** Style for a reminder plan's form (the reminders module has its own small enum). */
     fun forPlanForm(raw: String?): FormStyle = of(when (raw?.uppercase()) {
         "TABLET" -> FormKind.TABLET
+        "CAPSULE" -> FormKind.CAPSULE
         "SYRUP" -> FormKind.SYRUP
         "INJECTION" -> FormKind.INJECTION
         "DROPS" -> FormKind.DROPS
