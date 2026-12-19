@@ -244,12 +244,17 @@ internal object DbRun {
                         (result.download as? DeviceDb.Download.Ready)?.let {
                             CatalogueAutoUpdate.recordInstalled(app, result.part, it.version)
                         }
-                        if (result.download is DeviceDb.Download.Ready &&
-                            DeviceDb.plainAtRest(app, result.part) != null
-                        ) {
-                            com.younes.pharmadex.ErrorReporter.enqueue(
-                                app, "updates", "", "at_rest_encryption_failed", "auto-error",
-                            )
+                        if (result.download is DeviceDb.Download.Ready) {
+                            // The reason travels with the report: the part, and what the note beside the
+                            // database says (space with both numbers, a missing key, a failed export).
+                            // "at_rest_encryption_failed" alone named nothing the next build could act
+                            // on, which is how every release since 1.0.0 carried the same line.
+                            val why = DeviceDb.plainAtRest(app, result.part)
+                            if (why != null) {
+                                com.younes.pharmadex.ErrorReporter.enqueue(
+                                    app, "updates", result.part.key, "at_rest_encryption_failed:" + why, "auto-error",
+                                )
+                            }
                         }
                         updatePart(result.part) { prev ->
                             val prevDone = prev?.done ?: 0L

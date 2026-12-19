@@ -104,6 +104,9 @@ object DeviceDb {
      */
     private const val MIGRATION_HEADROOM_BYTES = 16L * 1024L * 1024L
 
+    /** Slack above the encrypted copy's own size, for its journal and the filesystem's own blocks. */
+    private const val CIPHER_HEADROOM_BYTES = 8L * 1024L * 1024L
+
     /** The three files, in the order a first run takes them. */
     enum class Part(
         val key: String,
@@ -698,21 +701,61 @@ object DeviceDb {
         var tSecure0 = 0L
         if (isSqlCipherAvailable()) {
             tSecure0 = System.currentTimeMillis()
-            onPhase("secure", 0L, 0L)
             val pass = getOrCreateDbPassphrase(ctx)
-            if (pass != null) {
-                val enc = File(ctx.filesDir, part.partName + ".enc")
-                enc.delete()
-                if (encryptPlainSqlite(plain, enc, pass) && proveCipherIsOurDatabase(enc, part, pass)) {
-                    plain.delete()
-                    staged = enc
-                    notePlainAtRest(ctx, part, null)
-                } else {
-                    enc.delete()
-                    notePlainAtRest(ctx, part, "cipher_export_failed")
+            val enc = File(ctx.filesDir, part.partName + ".enc")
+            val encBytes = plain.length()
+            val freeNow = freeBytes()
+            // The encrypted copy is written beside the plaintext one, with the installed file still in
+            // place: the peak is the plaintext copy plus the encrypted one. Checking it here, before a
+            // single page is copied, turns a failure at the very last step of a long download into a
+            // sentence with a number in it - and leaves the reason where the card can read it.
+            val needForCipher = encBytes + CIPHER_HEADROOM_BYTES
+            when {
+                pass == null -> notePlainAtRest(ctx, part, "no_passphrase")
+                cipherSpaceShortfall(freeNow, encBytes) != null -> {
+                    notePlainAtRest(ctx, part, "no_space_for_cipher:$freeNow:$needForCipher")
+                    android.util.Log.w(
+                        "PdDbCipher",
+                        "${part.key}: encryption deferred, needs $needForCipher bytes, $freeNow free",
+                    )
                 }
-            } else {
-                notePlainAtRest(ctx, part, "no_passphrase")
+                else -> {
+                    onPhase("secure", 0L, encBytes)
+                    // The export is one blocking SQL call, so the only honest progress is the file it
+                    // is writing: watch it grow. Stopped in the finally, so no thread outlives the step.
+                    val exporting = java.util.concurrent.atomic.AtomicBoolean(true)
+                    val watcher = Thread {
+                        while (exporting.get()) {
+                            try {
+                                onPhase("secure", enc.length(), encBytes)
+                            } catch (_: Throwable) {
+                            }
+                            try { Thread.sleep(250) } catch (_: InterruptedException) { break }
+                        }
+                    }
+                    watcher.isDaemon = true
+                    watcher.start()
+                    val failure = try {
+                        encryptPlainSqlite(plain, enc, pass)
+                    } finally {
+                        exporting.set(false)
+                        try { watcher.join(1000) } catch (_: Throwable) { }
+                    }
+                    if (failure == null && proveCipherIsOurDatabase(enc, part, pass)) {
+                        plain.delete()
+                        staged = enc
+                        notePlainAtRest(ctx, part, null)
+                        onPhase("secure", encBytes, encBytes)
+                    } else {
+                        enc.delete()
+                        notePlainAtRest(
+                            ctx,
+                            part,
+                            if (failure != null) "cipher_export_failed:$failure" else "cipher_proof_failed",
+                        )
+                        android.util.Log.w("PdDbCipher", "${part.key}: ${failure ?: "the encrypted copy did not open"}")
+                    }
+                }
             }
         }
         if (tSecure0 > 0L) {
@@ -779,19 +822,33 @@ object DeviceDb {
             onPart(i + 1, parts.size, part)
             val check = check(ctx, part, transport)
             val done = if (check is Check.Newer) {
-                download(
-                    ctx = ctx,
-                    part = part,
-                    meta = check.meta,
-                    onProgress = { doneBytes, total -> onProgress(part, doneBytes, total) },
-                    onPhase = { phase, doneBytes, total -> onPhase(part, phase, doneBytes, total) },
-                    transport = transport,
-                    freeBytes = { freeBytes(part) },
-                    shouldStop = shouldStop,
-                    manifest = manifestOf(part) ?: (check as? Check.Newer)?.meta?.raw,
-                    pinned = pinned ?: pinnedManifestKey(),
-                    fileKey = fileKey ?: catalogueFileKey(),
-                )
+                // One more attempt on a failure the network caused, without asking the user to tap
+                // again: a body that stopped halfway keeps its bytes in the .part file, so the second
+                // attempt continues from where the first stopped instead of starting the file over.
+                // A refusal (no space, a bad hash, a signature that does not verify, the user's stop)
+                // is never retried - those are answers, not accidents.
+                var attempt = 0
+                var outcome: Download? = null
+                while (attempt < 2) {
+                    outcome = download(
+                        ctx = ctx,
+                        part = part,
+                        meta = check.meta,
+                        onProgress = { doneBytes, total -> onProgress(part, doneBytes, total) },
+                        onPhase = { phase, doneBytes, total -> onPhase(part, phase, doneBytes, total) },
+                        transport = transport,
+                        freeBytes = { freeBytes(part) },
+                        shouldStop = shouldStop,
+                        manifest = manifestOf(part) ?: (check as? Check.Newer)?.meta?.raw,
+                        pinned = pinned ?: pinnedManifestKey(),
+                        fileKey = fileKey ?: catalogueFileKey(),
+                    )
+                    if (outcome !is Download.Failed || shouldStop()) break
+                    attempt++
+                    kotlinx.coroutines.delay(1200L)
+                    android.util.Log.w("PdPackRead", part.key + ": download failed, retrying once with the bytes already on disk")
+                }
+                outcome
             } else {
                 null
             }
@@ -894,6 +951,15 @@ object DeviceDb {
         else -> null
     }
 
+    /**
+     * How many bytes short of the encrypted copy this phone is, or null when it can make it.
+     *
+     * The copy is written beside the plaintext one, so the extra space it needs is the database's own
+     * size plus the headroom for its journal. Pure, so the refusal is testable without a filesystem.
+     */
+    internal fun cipherSpaceShortfall(freeBytes: Long, plainBytes: Long): Long? =
+        (plainBytes + CIPHER_HEADROOM_BYTES - freeBytes).takeIf { it > 0L }
+
     @Volatile private var sqlCipherChecked = false
     @Volatile private var sqlCipherLoaded = false
 
@@ -911,6 +977,37 @@ object DeviceDb {
             }
             return sqlCipherLoaded
         }
+    }
+
+    /**
+     * Tries the deferred encryption again, for every part this phone holds as plaintext.
+     *
+     * The download path skips the encrypted copy when the phone is short of space, and the in-place
+     * migration does the same on a launch where it cannot afford the copy; both leave a note saying
+     * why. Nothing ever went back to those notes, so a phone that was tight on space once kept an
+     * unencrypted database for good (his reports, 19 Dec: the same line on every build since 1.0.0).
+     * This is the loop that closes it: on a launch where the space is now there, the copy is made.
+     *
+     * Runs off the main thread, closes the open handle first, and returns how many parts it converted.
+     */
+    suspend fun retryEncryption(ctx: Context): Int = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        if (!isSqlCipherAvailable()) return@withContext 0
+        val pass = getOrCreateDbPassphrase(ctx) ?: return@withContext 0
+        var converted = 0
+        for (part in Part.values()) {
+            if (plainAtRest(ctx, part) == null) continue
+            val f = File(ctx.filesDir, part.dbName)
+            if (!f.isFile || f.length() == 0L || !isPlainSqliteHeader(f)) continue
+            if (migrationRefusalReason(f, onMainThread = false, freeBytes = freeBytesOnDevice(ctx)) != null) continue
+            synchronized(dbLock) { close(part) }
+            if (migratePlaintextInPlace(ctx, f, part, pass)) {
+                notePlainAtRest(ctx, part, null)
+                synchronized(dbLock) { migrationRefusals.remove(part) }
+                converted++
+                android.util.Log.i("PdDbCipher", "${part.key}: deferred encryption done on a later launch")
+            }
+        }
+        converted
     }
 
     private fun isPlainSqliteHeader(file: File): Boolean {
@@ -938,28 +1035,78 @@ object DeviceDb {
         }
     }
 
-    private fun encryptPlainSqlite(plainFile: File, encFile: File, hexPassphrase: String): Boolean {
+    /**
+     * Writes [encFile] as an encrypted copy of the plaintext [plainFile].
+     *
+     * Two recipes, in the order SQLCipher documents them. The first opens the *destination* with the
+     * key and pulls the rows out of the plaintext file attached with an empty key - the "encrypt an
+     * existing database" path from the SQLCipher docs, where the keyed database is the one this code
+     * creates. The second is the older direction (plaintext main, keyed destination attached) and
+     * stays as the fallback: it is the shape that has been shipping, and a phone whose SQLCipher build
+     * objects to one of them still gets the other.
+     *
+     * Returns null on success, or the reason it failed, so the caller says why instead of writing a
+     * generic note.
+     */
+    private fun encryptPlainSqlite(plainFile: File, encFile: File, hexPassphrase: String): String? {
+        val first = exportByKeyedDestination(plainFile, encFile, hexPassphrase)
+        if (first == null) return null
+        val second = exportByKeyedSource(plainFile, encFile, hexPassphrase)
+        if (second == null) {
+            android.util.Log.w("PdDbCipher", "cipher export: destination-keyed failed ($first), source-keyed worked")
+            return null
+        }
+        return "$first | $second"
+    }
+
+    /** SQLCipher's documented recipe: keyed destination, plaintext source attached with an empty key. */
+    private fun exportByKeyedDestination(plainFile: File, encFile: File, hexPassphrase: String): String? {
+        var db: net.zetetic.database.sqlcipher.SQLiteDatabase? = null
         return try {
             encFile.delete()
-            val db = net.zetetic.database.sqlcipher.SQLiteDatabase.openDatabase(
+            db = net.zetetic.database.sqlcipher.SQLiteDatabase.openDatabase(
+                encFile.path,
+                hexPassphrase,
+                null,
+                net.zetetic.database.sqlcipher.SQLiteDatabase.OPEN_READWRITE or
+                    net.zetetic.database.sqlcipher.SQLiteDatabase.CREATE_IF_NECESSARY,
+                null,
+            )
+            val safe = plainFile.path.replace("'", "''")
+            db.rawExecSQL("ATTACH DATABASE '$safe' AS plaintext KEY ''")
+            db.rawQuery("SELECT sqlcipher_export('main', 'plaintext')", null).use { it.moveToFirst() }
+            db.rawExecSQL("DETACH DATABASE plaintext")
+            null
+        } catch (t: Throwable) {
+            encFile.delete()
+            t.javaClass.simpleName + (t.message?.let { ": " + it.take(120) } ?: "")
+        } finally {
+            try { db?.close() } catch (_: Throwable) { }
+        }
+    }
+
+    /** The shape that shipped before: plaintext main, keyed destination attached. */
+    private fun exportByKeyedSource(plainFile: File, encFile: File, hexPassphrase: String): String? {
+        var db: net.zetetic.database.sqlcipher.SQLiteDatabase? = null
+        return try {
+            encFile.delete()
+            db = net.zetetic.database.sqlcipher.SQLiteDatabase.openDatabase(
                 plainFile.path,
                 "",
                 null,
                 net.zetetic.database.sqlcipher.SQLiteDatabase.OPEN_READWRITE,
                 null,
             )
-            try {
-                val safePath = encFile.path.replace("'", "''")
-                db.execSQL("ATTACH DATABASE '$safePath' AS encrypted KEY '$hexPassphrase'")
-                db.rawQuery("SELECT sqlcipher_export('encrypted')", null).use { it.moveToFirst() }
-                db.execSQL("DETACH DATABASE encrypted")
-                true
-            } finally {
-                db.close()
-            }
-        } catch (_: Throwable) {
+            val safePath = encFile.path.replace("'", "''")
+            db.rawExecSQL("ATTACH DATABASE '$safePath' AS encrypted KEY '$hexPassphrase'")
+            db.rawQuery("SELECT sqlcipher_export('encrypted')", null).use { it.moveToFirst() }
+            db.rawExecSQL("DETACH DATABASE encrypted")
+            null
+        } catch (t: Throwable) {
             encFile.delete()
-            false
+            t.javaClass.simpleName + (t.message?.let { ": " + it.take(120) } ?: "")
+        } finally {
+            try { db?.close() } catch (_: Throwable) { }
         }
     }
 
@@ -968,8 +1115,10 @@ object DeviceDb {
         val backup = File(ctx.filesDir, part.dbName + PLAIN_BACKUP_SUFFIX)
         migrated.delete()
         backup.delete()
-        if (!encryptPlainSqlite(f, migrated, pass) || !proveCipherIsOurDatabase(migrated, part, pass)) {
+        val failure = encryptPlainSqlite(f, migrated, pass)
+        if (failure != null || !proveCipherIsOurDatabase(migrated, part, pass)) {
             migrated.delete()
+            if (failure != null) android.util.Log.w("PdDbCipher", "${part.key}: migrate export failed: $failure")
             return false
         }
         if (!f.renameTo(backup)) {

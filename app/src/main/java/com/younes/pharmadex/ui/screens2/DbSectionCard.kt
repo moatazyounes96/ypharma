@@ -93,7 +93,7 @@ internal fun DbSectionCard(
         mutableStateOf(DeviceDb.Part.values().associateWith { DeviceDb.hasDatabase(ctx, it) })
     }
     var plainMap by remember {
-        mutableStateOf(DeviceDb.Part.values().associateWith { DeviceDb.plainAtRest(ctx, it) != null })
+        mutableStateOf(DeviceDb.Part.values().associateWith { DeviceDb.plainAtRest(ctx, it) })
     }
     var newer by remember {
         mutableStateOf<Map<DeviceDb.Part, DeviceDb.Meta>>(
@@ -128,7 +128,7 @@ internal fun DbSectionCard(
             val (nextMetas, nextDisk, nextPlain) = withContext(Dispatchers.IO) {
                 val m = DeviceDb.Part.values().associateWith { DeviceDb.storedMeta(ctx, it) }
                 val d = DeviceDb.Part.values().associateWith { DeviceDb.hasDatabase(ctx, it) }
-                val p = DeviceDb.Part.values().associateWith { DeviceDb.plainAtRest(ctx, it) != null }
+                val p = DeviceDb.Part.values().associateWith { DeviceDb.plainAtRest(ctx, it) }
                 Triple(m, d, p)
             }
             metas = nextMetas
@@ -397,7 +397,8 @@ internal fun DbSectionCard(
                     part = part,
                     onPhone = metas[part],
                     onDisk = onDiskMap[part] == true,
-                    plainAtRest = plainMap[part] == true,
+                    plainAtRest = plainMap[part] != null,
+                    plainReason = plainMap[part],
                     next = newer[part],
                     progress = effectiveParts[part],
                     leafletUnavailable = leafletUnavailable,
@@ -522,6 +523,8 @@ private fun DbPartTile(
     onPhone: DeviceDb.Meta?,
     onDisk: Boolean,
     plainAtRest: Boolean,
+    /** Why this copy is stored without encryption, when it is: read from the note beside it. */
+    plainReason: String? = null,
     next: DeviceDb.Meta?,
     progress: PartProgress?,
     leafletUnavailable: Boolean,
@@ -857,6 +860,50 @@ private fun DbPartTile(
                 modifier = Modifier.weight(1f),
             )
         }
+        // A copy that is stored without encryption says why, in one line, with the numbers when the
+        // reason is space: "Unencrypted" alone left the owner with no way to act on it (main, 19 Dec).
+        if ((onDisk || doneNow) && plainAtRest) {
+            val why = plainReasonText(plainReason, arabic)
+            if (why != null) {
+                Spacer(Modifier.height(6.dp))
+                Text(why, style = ddSt(10.5f, FontWeight.Medium, tokens.textSecondary, lh = 14f))
+            }
+        }
+    }
+}
+
+/**
+ * What the note beside a database means for the person reading it.
+ *
+ * The note is written by the download path and by the in-place migration, and its first word is the
+ * reason; a space refusal also carries the bytes it wanted and the bytes it had.
+ */
+internal fun plainReasonText(reason: String?, arabic: Boolean): String? {
+    val r = reason?.trim().takeUnless { it.isNullOrEmpty() } ?: return null
+    val head = r.substringBefore(':')
+    val parts = r.split(':')
+    fun mb(bytes: Long): String = String.format(Locale.US, "%.0f", bytes / 1048576.0)
+    return when (head) {
+        "no_space_for_cipher" -> {
+            val free = parts.getOrNull(1)?.toLongOrNull()
+            val need = parts.getOrNull(2)?.toLongOrNull()
+            if (free != null && need != null) {
+                (if (arabic) "محتاجة " else "Needs ") + mb(need) +
+                    (if (arabic) " ميجا فاضية عشان تتشفّر، والمتاح " else " MB free to encrypt, ") + mb(free) +
+                    (if (arabic) " ميجا." else " MB available.")
+            } else {
+                if (arabic) "المساحة مش كافية للتشفير." else "Not enough space to encrypt."
+            }
+        }
+        "no_space" -> if (arabic) "المساحة مش كافية للتشفير." else "Not enough space to encrypt."
+        "no_passphrase" -> if (arabic) "مفتاح التشفير مش متاح على الجهاز." else "The device's encryption key is unavailable."
+        "cipher_export_failed" ->
+            if (arabic) "التشفير فشل — هيتم تلقائيًا في المحاولة الجاية."
+            else "Encryption failed; it will be tried again automatically."
+        "cipher_proof_failed" ->
+            if (arabic) "النسخة المشفّرة مقدرتش تتفتح — هيتم تلقائيًا في المحاولة الجاية."
+            else "The encrypted copy could not be opened; it will be tried again automatically."
+        else -> if (arabic) "التشفير هيتعاد تلقائيًا." else "Encryption will be retried automatically."
     }
 }
 

@@ -545,6 +545,16 @@ private fun AppNavHost(
                 val localUnread = com.younes.pharmadex.data.LocalPushInbox.unreadCount(appCtx)
                 if (localUnread > 0) com.younes.pharmadex.ui.components.NotifBadge.count = localUnread
             }
+            // A database this phone could not encrypt when it arrived (no space at the time) is
+            // encrypted here, on a launch where the space is there. Best-effort and off the main
+            // thread; the note beside the file keeps saying so until it succeeds.
+            try {
+                val converted = com.younes.pharmadex.data.DeviceDb.retryEncryption(appCtx)
+                if (converted > 0) {
+                    android.util.Log.i("PdDbCipher", "encrypted $converted deferred database(s) at launch")
+                }
+            } catch (_: Throwable) { }
+
             // Save the current FCM token too; PushService.onNewToken covers rotations.
             //
             // Every way this can fail is reported (main, 19 Dec 2026). The call itself returns an
