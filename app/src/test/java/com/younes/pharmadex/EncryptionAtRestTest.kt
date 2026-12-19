@@ -68,6 +68,19 @@ class EncryptionAtRestTest {
         assertTrue("promises the retry: $en", en!!.lowercase().contains("again"))
     }
 
+    // The lesson of 1.0.11: there is no in-place route. SQLCipher refuses PRAGMA rekey on a plaintext
+    // database ("no codec attached to db"), so a phone without room keeps its plaintext copy as it is.
+    @Test
+    fun aPhoneWithRoomTakesTheCopy() {
+        assertEquals("copy", DeviceDb.secureRouteFor(freeBytes = 1200L * mb, plainBytes = 464L * mb))
+    }
+
+    @Test
+    fun aPhoneWithoutRoomKeepsThePlaintext() {
+        assertEquals("plaintext", DeviceDb.secureRouteFor(freeBytes = 300L * mb, plainBytes = 464L * mb))
+        assertEquals("plaintext", DeviceDb.secureRouteFor(freeBytes = 0L, plainBytes = 464L * mb))
+    }
+
     @Test
     fun noNoteMeansNoLine() {
         assertNull(plainReasonText(null, arabic = false))
