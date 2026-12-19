@@ -177,6 +177,10 @@ android {
             // one name and asserts it is not empty. With no live project behind the build it can only
             // fail (run 49190624544), and it is a diagnostic, not a behaviour test.
             filter { excludeTestsMatching("com.younes.pharmadex.SearchPathDiagnosticTest") }
+            // The engine dose frames render in their own step in test.yml, with roborazzi in record
+            // mode, and the step commits the PNGs. Running them inside the batch as well would add
+            // four more renders to a task whose budget the batch already exhausts (19 Dec 2026).
+            filter { excludeTestsMatching("com.younes.pharmadex.DoseEngineInputShotTest") }
         }
         // The screenshot matrix hangs as a batch. On 13 Dec 2026 a 471-test release run spent its
         // whole bound in ten AppNotIdleException timeouts across these five classes, with no
