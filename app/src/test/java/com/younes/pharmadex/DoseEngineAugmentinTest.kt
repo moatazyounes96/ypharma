@@ -171,6 +171,72 @@ class DoseEngineAugmentinTest {
     }
 
     /**
+     * The typed number is the patient's, so the screen never rewrites it (main, 19 Dec 2026): 67 kg
+     * against a 40 kg limit stays 67 on screen and the answer is withheld. Rounding it down to 40
+     * would have answered a dose for a patient who does not exist.
+     */
+    @Test
+    fun sixtySevenKilosIsRefusedNotQuietlyRoundedToForty() {
+        installPack()
+        val res = DoseEngine.matchAndCalculate(ctx, cov, input(ageMonths = 60.0, weightKg = 67.0))
+        assertTrue(
+            "67 kg is outside the pack's 0-40 kg band; the engine must withhold the dose, not compute one for 40 kg: $res",
+            res is SingleDoseResult.OutOfCoverage,
+        )
+    }
+
+    /** The edges of the band are inside it, and one step past each edge is outside. */
+    @Test
+    fun theBandEdgesAreInsideAndOneStepPastIsOutside() {
+        installPack()
+        val bands = DoseEngine.methodBands(ctx, cov)
+        val range = com.younes.pharmadex.ui.screens2.engineRangeFor(bands, "weight", 60.0)!!
+        assertEquals(0.0, range.weightMinKg ?: -1.0, 0.001)
+        assertEquals(40.0, range.weightMaxKg ?: -1.0, 0.001)
+        assertEquals(1.0, range.ageMinMonths ?: -1.0, 0.001)
+        assertEquals(144.0, range.ageMaxMonths ?: -1.0, 0.001)
+
+        assertTrue(
+            "40 kg is the top of the band and must answer",
+            DoseEngine.matchAndCalculate(ctx, cov, input(ageMonths = 60.0, weightKg = 40.0))
+                !is SingleDoseResult.OutOfCoverage,
+        )
+        assertTrue(
+            "40.1 kg is past the band and must be refused",
+            DoseEngine.matchAndCalculate(ctx, cov, input(ageMonths = 60.0, weightKg = 40.1))
+                is SingleDoseResult.OutOfCoverage,
+        )
+        assertTrue(
+            "144 months is the top of the age band and must answer",
+            DoseEngine.matchAndCalculate(ctx, cov, input(ageMonths = 144.0, weightKg = 30.0))
+                !is SingleDoseResult.OutOfCoverage,
+        )
+        assertTrue(
+            "145 months is past the age band and must be refused",
+            DoseEngine.matchAndCalculate(ctx, cov, input(ageMonths = 145.0, weightKg = 30.0))
+                is SingleDoseResult.OutOfCoverage,
+        )
+    }
+
+    /**
+     * A typed number reaches the engine whole: every digit of a multi-digit entry survives, in the
+     * digits the reader typed. The field parses with the same function, so this is the parse the
+     * screen uses.
+     */
+    @Test
+    fun aTypedMultiDigitNumberKeepsEveryDigit() {
+        val parse: (String) -> Double? = { text ->
+            com.younes.pharmadex.ui.screens2.normalizeDigits(text.trim())
+                .replace('\u066B', '.').replace('\u060C', '.').replace(',', '.')
+                .toDoubleOrNull()
+        }
+        assertEquals(67.0, parse("67") ?: -1.0, 0.001)
+        assertEquals(67.0, parse("\u0666\u0667") ?: -1.0, 0.001)
+        assertEquals(144.0, parse("144") ?: -1.0, 0.001)
+        assertEquals(40.0, parse("40") ?: -1.0, 0.001)
+    }
+
+    /**
      * The range the screen shows beside the field comes from these bands, so this is the same fact
      * the UI reads: at 5 years the weight limit is the pack's 0-40 kg, not the 0-300 kg that the
      * infant rule carries.
