@@ -516,12 +516,18 @@ fun LoginScreen(
                     .then(statusInset?.let { Modifier.padding(top = it) } ?: Modifier.statusBarsPadding())
                     .padding(start = 22.dp, end = 22.dp, top = 14.dp, bottom = 16.dp)
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    ApothWordmark(sizeSp = if (selectedAuthMode == 1) 22f else 24f)
-                    Spacer(Modifier.weight(1f))
-                    // Language switch: flips the app's language and direction on the spot.
+                // The wordmark on the start edge and the language switch on the end edge. Two
+                // aligned children in a Box, not a weighted Row: the weighted spacer let the button
+                // sit past the sheet's 22dp padding in English and clipped it at the screen edge
+                // (main, 19 Dec 2026).
+                Box(Modifier.fillMaxWidth().height(40.dp)) {
+                    ApothWordmark(
+                        sizeSp = if (selectedAuthMode == 1) 22f else 24f,
+                        modifier = Modifier.align(Alignment.CenterStart),
+                    )
                     Box(
                         Modifier
+                            .align(Alignment.CenterEnd)
                             .size(36.dp)
                             .clip(CircleShape)
                             .background(Apoth.Sand10)

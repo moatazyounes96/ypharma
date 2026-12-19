@@ -712,6 +712,10 @@ object DeviceDb {
         // stage timings after the install.
         var route = "none"
         var note: String? = null
+        // Free space and the bytes an encrypted copy needs, kept for the perf line and for the
+        // report: the owner asked for the numbers on the server, not only in logcat (main, 19 Dec).
+        var freeAtSecure = -1L
+        var needAtSecure = -1L
         if (isSqlCipherAvailable()) {
             tSecure0 = System.currentTimeMillis()
             val pass = getOrCreateDbPassphrase(ctx)
@@ -726,9 +730,11 @@ object DeviceDb {
             // keeps its plaintext copy untouched, says so on the card, and is encrypted later, on a
             // launch where the space is there (see retryEncryption).
             val needForCipher = encBytes + CIPHER_HEADROOM_BYTES
+            freeAtSecure = freeNow
+            needAtSecure = needForCipher
             val copyFits = secureRouteFor(freeNow, encBytes) == "copy"
             if (pass == null) {
-                note = "no_passphrase"
+                note = "no_passphrase:free=$freeNow:need=$needForCipher"
             } else if (copyFits) {
                 onPhase("secure", 0L, encBytes)
                 val copyNote = copyExport(plain, enc, part, pass, encBytes, onPhase)
@@ -737,7 +743,7 @@ object DeviceDb {
                     staged = enc
                     route = "copy"
                 } else {
-                    note = "cipher_export_failed:" + copyNote
+                    note = "cipher_export_failed:" + copyNote + ":free=$freeNow:need=$needForCipher"
                 }
             } else {
                 note = "no_space_for_cipher:$freeNow:$needForCipher"
@@ -803,7 +809,10 @@ object DeviceDb {
                     " unpack=" + tUnpackMs + "ms" +
                     " secure=" + tSecureMs + "ms" +
                     " route=" + route +
-                    " encrypted=" + (note == null),
+                    " encrypted=" + (note == null) +
+                    " free=" + freeAtSecure +
+                    " need=" + needAtSecure +
+                    (note?.let { " note=" + it } ?: ""),
                 "auto-perf",
             )
         } catch (_: Throwable) {
