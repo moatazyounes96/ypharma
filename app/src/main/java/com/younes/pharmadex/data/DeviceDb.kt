@@ -242,6 +242,15 @@ object DeviceDb {
 
         /** The URL of the file itself, as the version file names it. */
         fun urlFor(file: String): String = "$WORKER_BASE/$file"
+
+        /**
+         * The same URL with a buster appended. Nothing between the phone and the worker is ours to
+         * trust: a carrier proxy, a corporate cache or Cloudflare itself can answer a manifest that
+         * has already been replaced, and a manifest that names the previous file is exactly how a
+         * download ends in a hash mismatch that looks like a corrupted file (19 Dec).
+         */
+        fun busted(url: String, tag: String): String =
+            url + (if (url.contains('?')) "&" else "?") + "v=" + tag
     }
 
     /** What a version file says. Only `version` and `sha256` are required to act. */
@@ -409,7 +418,7 @@ object DeviceDb {
     ): Check =
         withContext(Dispatchers.IO) {
             val text = try {
-                transport.text(part.versionUrl)
+                transport.text(part.busted(part.versionUrl, System.currentTimeMillis().toString()))
             } catch (_: Exception) {
                 null
             }
@@ -480,7 +489,10 @@ object DeviceDb {
         // database name plus the codec's extension, which is how the build has always named them.
         val file = meta.file?.takeIf { it.isNotBlank() } ?: (part.dbName + "." + codec)
         val sealed = CatalogueSealing.isSealed(file)
-        val urls = listOf(part.urlFor(file))
+        // One query per build, never the bare name: a cached body from an older build under the same
+        // path is the other half of the mismatch above, and the manifest version is what identifies
+        // the bytes this download expects.
+        val urls = listOf(part.busted(part.urlFor(file), meta.version.toString()))
         // The new file lands beside the old one, so both have to fit for the length of the swap.
         if (freeBytes() < neededBytes(meta, if (target.exists()) target.length() else 0L)) {
             return@withContext Download.NoSpace
