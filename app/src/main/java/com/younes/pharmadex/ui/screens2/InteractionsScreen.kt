@@ -1547,6 +1547,16 @@ internal fun InteractionDetailSheetBody(
                     partner.mechanism ?: if (arabic) "الملف لا يذكر آلية لهذا التداخل." else "The file states no mechanism for this interaction.",
                     style = ddSt(12f, FontWeight.Medium, tokens.textPrimary, lh = 19f),
                 )
+                // DDInter ships a severity-level definition, not a sentence written for this pair.
+                // The line says so rather than letting the reader take it as a description.
+                if (partner.evidenceLevel == "ddinter2.0-level-definition") {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        if (arabic) "تعريف درجة من المصدر (DDInter 2.0)، مش وصف خاص بالزوج ده."
+                        else "Source level definition (DDInter 2.0), not a description of this pair.",
+                        style = ddSt(10.5f, FontWeight.Medium, tokens.textSecondary, lh = 15f),
+                    )
+                }
                 Spacer(Modifier.height(10.dp))
                 DdDivider(tokens)
                 Spacer(Modifier.height(10.dp))

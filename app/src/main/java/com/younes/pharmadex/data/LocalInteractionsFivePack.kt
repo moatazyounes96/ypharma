@@ -179,6 +179,12 @@ internal object LocalInteractionsFivePack {
         /** The Arabic mechanism and management, filled for the rows that carry both languages. */
         val descriptionAr: String? = null,
         val recommendationAr: String? = null,
+        /**
+         * `interaction_text.provenance`: how the row's text came to exist. The DDInter rows carry a
+         * severity-level definition rather than a sentence written for this pair, and the screen
+         * says so (pack agent, 19 Dec 2026).
+         */
+        val provenance: String? = null,
     )
 
     /**
@@ -190,11 +196,20 @@ internal object LocalInteractionsFivePack {
      * the base tables instead, on the two indexes the pack does carry (medicine_ingredients.med_code,
      * interaction_pair.pd_ing_a / pd_ing_b), and collapses the duplicates with DISTINCT.
      */
-    private fun pairs(db: DeviceDb.DbHandle, medCode: String): List<PairRow> {
-        val out = LinkedHashMap<String, PairRow>()
+    private fun pairs(db: DeviceDb.DbHandle, medCode: String): List<PairRow> =
+        // The pack grows a column group at a time: provenance came after the language columns, and a
+        // pack older than either still has to answer. The widest question is asked first and one
+        // group is dropped per refusal, so a device holding an older pack loses the newer column
+        // instead of the whole list. The six-column question is what every pack has answered.
+        queryPairs(db, medCode, "t.text_lang, t.mechanism_ar, t.management_ar, t.provenance")
+            ?: queryPairs(db, medCode, "t.text_lang, t.mechanism_ar, t.management_ar")
+            ?: legacyPairs(db, medCode)
+
+    /** The pairs recorded against a product, or null when this pack does not carry [columns]. */
+    private fun queryPairs(db: DeviceDb.DbHandle, medCode: String, columns: String): List<PairRow>? {
         val sql =
             "SELECT p.pd_ing_b AS code, t.severity_code, t.display_grade, t.mechanism, t.management, s.source_name, " +
-                "t.text_lang, t.mechanism_ar, t.management_ar " +
+                columns + " " +
                 "FROM medicine_ingredients mi " +
                 "JOIN interaction_pair p ON p.pd_ing_a = mi.ing_code " +
                 "LEFT JOIN interaction_text t ON t.text_id = p.text_id " +
@@ -202,14 +217,16 @@ internal object LocalInteractionsFivePack {
                 "WHERE mi.med_code = ? " +
                 "UNION " +
                 "SELECT p.pd_ing_a, t.severity_code, t.display_grade, t.mechanism, t.management, s.source_name, " +
-                "t.text_lang, t.mechanism_ar, t.management_ar " +
+                columns + " " +
                 "FROM medicine_ingredients mi " +
                 "JOIN interaction_pair p ON p.pd_ing_b = mi.ing_code " +
                 "LEFT JOIN interaction_text t ON t.text_id = p.text_id " +
                 "LEFT JOIN interaction_source s ON s.source_id = t.source_id " +
                 "WHERE mi.med_code = ?"
-        try {
+        return try {
+            val out = LinkedHashMap<String, PairRow>()
             db.rawQuery(sql, arrayOf(medCode, medCode)).use { c ->
+                val cols = c.columnCount
                 while (c.moveToNext()) {
                     val code = c.getString(0) ?: continue
                     if (out.containsKey(code)) continue
@@ -221,19 +238,17 @@ internal object LocalInteractionsFivePack {
                         description = if (c.isNull(3)) null else c.getString(3),
                         recommendation = if (c.isNull(4)) null else c.getString(4),
                         source = if (c.isNull(5)) null else c.getString(5),
-                        textLang = if (c.isNull(6)) null else c.getString(6),
-                        descriptionAr = if (c.isNull(7)) null else c.getString(7),
-                        recommendationAr = if (c.isNull(8)) null else c.getString(8),
+                        textLang = if (cols > 6 && !c.isNull(6)) c.getString(6) else null,
+                        descriptionAr = if (cols > 7 && !c.isNull(7)) c.getString(7) else null,
+                        recommendationAr = if (cols > 8 && !c.isNull(8)) c.getString(8) else null,
+                        provenance = if (cols > 9 && !c.isNull(9)) c.getString(9) else null,
                     )
                 }
             }
+            out.values.toList()
         } catch (_: Exception) {
-            // An older pack without text_lang / mechanism_ar answers nothing to this statement; the
-            // screen still needs its pairs, so it is asked the six-column question instead of being
-            // left with an empty list.
-            return legacyPairs(db, medCode)
+            null
         }
-        return out.values.toList()
     }
 
     /** The same pairs, for a pack that predates the language columns. */
@@ -351,7 +366,7 @@ internal object LocalInteractionsFivePack {
                 citation = null,
                 sourceName = p.source ?: dataset,
                 sourceUrl = null,
-                evidenceLevel = null,
+                evidenceLevel = p.provenance,
                 lowEvidence = false,
                 withinProduct = own.any { it.code == p.code },
                 textLang = p.textLang,
