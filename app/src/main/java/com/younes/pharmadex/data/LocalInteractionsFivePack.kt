@@ -354,6 +354,7 @@ internal object LocalInteractionsFivePack {
                 evidenceLevel = null,
                 lowEvidence = false,
                 withinProduct = own.any { it.code == p.code },
+                textLang = p.textLang,
             )
         }
 

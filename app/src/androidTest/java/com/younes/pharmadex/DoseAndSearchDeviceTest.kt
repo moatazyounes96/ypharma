@@ -212,9 +212,8 @@ class DoseAndSearchDeviceTest {
      * (main, 19 Dec 2026). The weight method is the one every per-kilogram product lists.
      */
     private fun chooseWeightMethodAndPatient(weightKg: String, ageYears: String) {
-        // The input comes before the methods (main, 19 Dec 2026): the weight segment opens the
-        // weight and age fields, and only then is the weight method listed under them.
-        rule.onNodeWithTag("engine-mode-weight", useUnmergedTree = true).performClick()
+        // The method comes first, and only then do its inputs appear (main, 12:05).
+        rule.onNodeWithTag("method:weight", useUnmergedTree = true).performScrollTo().performClick()
         rule.waitForIdle()
         val weight = rule.onNodeWithTag("engine-input-weight", useUnmergedTree = true)
         weight.performScrollTo()
@@ -224,10 +223,6 @@ class DoseAndSearchDeviceTest {
         age.performScrollTo()
         age.performTextClearance()
         age.performTextInput(ageYears)
-        rule.waitForIdle()
-        // The method chip by its own tag: the segment and the chip both read "بالوزن", so the text
-        // alone would be ambiguous now. The picker sits above it, so scroll it into view first.
-        rule.onNodeWithTag("method:weight", useUnmergedTree = true).performScrollTo().performClick()
         rule.waitForIdle()
     }
 

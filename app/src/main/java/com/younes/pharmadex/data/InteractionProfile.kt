@@ -42,6 +42,13 @@ data class InteractionPartner(
     val lowEvidence: Boolean,
     /** True when the partner is another ingredient of the same product (a fixed combination). */
     val withinProduct: Boolean,
+    /**
+     * The language the pack wrote this row's mechanism and management in, when it says. The screen
+     * marks the text with it instead of hiding a row the reader cannot otherwise have: hiding a
+     * clinical interaction is worse than showing it in the language the source wrote it in
+     * (main, 19 Dec 2026).
+     */
+    val textLang: String? = null,
 )
 
 /**

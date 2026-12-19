@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -47,6 +49,49 @@ private fun engAgeGroupLabel(ageMonths: Double?, arabic: Boolean): Pair<String, 
         y < 12.0 -> (if (arabic) "طفل (٢ – ١٢ سنة)" else "Child (2 – 12 yrs)") to Color(0xFF0E8A5F)
         y < 18.0 -> (if (arabic) "مراهق (١٢ – ١٧ سنة)" else "Adolescent (12 – 17 yrs)") to Color(0xFF2563EB)
         else -> (if (arabic) "بالغ (١٨ سنة فأكثر)" else "Adult (18+ yrs)") to Color(0xFF141926)
+    }
+}
+
+/**
+ * One input as a slider, with the pack's own minimum and maximum and the value written beside it
+ * (main, 19 Dec 2026). The typed field stays under it, so a reader who knows the number can still
+ * write it; the slider is the primary way in.
+ */
+@Composable
+private fun EngSliderRow(
+    label: String,
+    valueText: String,
+    value: Float?,
+    lo: Float,
+    hi: Float,
+    step: Float,
+    tokens: DdTokens,
+    accent: Color,
+    tag: String,
+    onChange: (Float) -> Unit,
+) {
+    if (hi <= lo) return
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(label, style = ddSt(10.5f, FontWeight.Bold, tokens.textSecondary))
+            Spacer(Modifier.weight(1f))
+            Text(valueText, style = ddSt(14f, FontWeight.ExtraBold, accent), maxLines = 1)
+        }
+        Slider(
+            value = (value ?: lo).coerceIn(lo, hi),
+            onValueChange = { v ->
+                val snapped = if (step > 0f) (Math.round(v / step) * step) else v
+                onChange(snapped.coerceIn(lo, hi))
+            },
+            valueRange = lo..hi,
+            colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent),
+            modifier = Modifier.fillMaxWidth().testTag("slider-$tag"),
+        )
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(engFmt(lo.toDouble()), style = ddSt(9f, FontWeight.Bold, tokens.textSecondary))
+            Spacer(Modifier.weight(1f))
+            Text(engFmt(hi.toDouble()), style = ddSt(9f, FontWeight.Bold, tokens.textSecondary))
+        }
     }
 }
 
@@ -147,6 +192,39 @@ internal fun EnginePatientSection(
 
         when (method) {
             "weight" -> {
+                val wLo = (range?.weightMinKg ?: 0.0).toFloat()
+                val wHi = (range?.weightMaxKg ?: 150.0).toFloat()
+                EngSliderRow(
+                    label = if (arabic) "الوزن (كجم)" else "Weight (kg)",
+                    valueText = if (arabic) (weightText.ifBlank { "—" } + " كجم") else (weightText.ifBlank { "—" } + " kg"),
+                    value = wKg?.toFloat(),
+                    lo = wLo,
+                    hi = wHi,
+                    step = 0.5f,
+                    tokens = tokens,
+                    accent = accent,
+                    tag = "weight",
+                    onChange = { onWeightChange(engFmt(it.toDouble())) },
+                )
+                val aLo = (range?.ageMinMonths ?: 1.0).toFloat()
+                val aHi = (range?.ageMaxMonths ?: 216.0).toFloat()
+                Spacer(Modifier.height(6.dp))
+                EngSliderRow(
+                    label = if (arabic) "العمر (شهور)" else "Age (months)",
+                    valueText = ageM?.let { m ->
+                        if (m < 24.0) (if (arabic) engFmt(m) + " شهر" else engFmt(m) + " mo")
+                        else (if (arabic) engFmt(m / 12.0) + " سنة" else engFmt(m / 12.0) + " yr")
+                    } ?: "—",
+                    value = ageM?.toFloat(),
+                    lo = aLo,
+                    hi = aHi,
+                    step = 1f,
+                    tokens = tokens,
+                    accent = accent,
+                    tag = "age-months-slider",
+                    onChange = { onAgeMonthsChange(engFmt(it.toDouble())) },
+                )
+                Spacer(Modifier.height(10.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     EngInputField(
                         label = if (arabic) "الوزن *" else "Weight *",
@@ -229,6 +307,24 @@ internal fun EnginePatientSection(
             }
 
             "age" -> {
+                val aLo2 = (range?.ageMinMonths ?: 1.0).toFloat()
+                val aHi2 = (range?.ageMaxMonths ?: 216.0).toFloat()
+                EngSliderRow(
+                    label = if (arabic) "العمر (شهور)" else "Age (months)",
+                    valueText = ageM?.let { m ->
+                        if (m < 24.0) (if (arabic) engFmt(m) + " شهر" else engFmt(m) + " mo")
+                        else (if (arabic) engFmt(m / 12.0) + " سنة" else engFmt(m / 12.0) + " yr")
+                    } ?: "—",
+                    value = ageM?.toFloat(),
+                    lo = aLo2,
+                    hi = aHi2,
+                    step = 1f,
+                    tokens = tokens,
+                    accent = accent,
+                    tag = "age-months-slider",
+                    onChange = { onAgeMonthsChange(engFmt(it.toDouble())) },
+                )
+                Spacer(Modifier.height(10.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     EngInputField(
                         label = if (arabic) "بالسنين" else "Years",

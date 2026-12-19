@@ -172,6 +172,9 @@ class DoseEngineInputShotTest {
     fun weightModeWith20kgAnd5Years() {
         installPack()
         open(augmentin, "أوجمنتين")
+        // Method first, then the inputs (main, 12:05).
+        rule.onNodeWithTag("method:weight").performClick()
+        rule.waitForIdle()
         typeInto("engine-input-weight", "20")
         typeInto("engine-input-age-years", "5")
         rule.settleForShot()
@@ -182,11 +185,10 @@ class DoseEngineInputShotTest {
     fun theAnswerAt20kgAnd5Years() {
         installPack()
         open(augmentin, "أوجمنتين")
-        typeInto("engine-input-weight", "20")
-        typeInto("engine-input-age-years", "5")
-        rule.onNode(hasScrollAction()).performScrollToNode(hasTestTag("method:weight"))
         rule.onNodeWithTag("method:weight").performClick()
         rule.waitForIdle()
+        typeInto("engine-input-weight", "20")
+        typeInto("engine-input-age-years", "5")
         rule.onAllNodes(hasText("مراجعة قبل الحساب", substring = true)).onFirst().performClick()
         rule.waitForIdle()
         rule.settleForShot()
@@ -197,7 +199,7 @@ class DoseEngineInputShotTest {
     fun ageModeWith5Years() {
         installPack()
         open(ageProduct, "فيتامين د")
-        rule.onNodeWithTag("engine-mode-age").performClick()
+        rule.onNodeWithTag("method:age").performClick()
         rule.waitForIdle()
         typeInto("engine-input-age-years", "5")
         rule.settleForShot()
@@ -208,6 +210,8 @@ class DoseEngineInputShotTest {
     fun outsideThePacksWeightLimit() {
         installPack()
         open(augmentin, "أوجمنتين")
+        rule.onNodeWithTag("method:weight").performClick()
+        rule.waitForIdle()
         typeInto("engine-input-weight", "60")
         typeInto("engine-input-age-years", "5")
         rule.settleForShot()

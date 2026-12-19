@@ -649,13 +649,11 @@ fun DoseScreen(
     // engine cards, not by an empty list (main, 19 Dec 2026).
     val engineAgeReady = ageMonths != null
     val engineWeightReady = weight != null
-    // The methods the chosen input can serve. One list drives the header count, the chips and the
-    // cards, so the number in the header can never disagree with the list under it.
-    val engineModeMethods = engineCoverage?.availableMethods.orEmpty().filter { key ->
-        if (engineInputMode == "age") key == "age" else key != "age"
-    }
+    // Every method the pack lists for this medicine. Main's order is method, then inputs, then the
+    // answer (12:05), which reverses the earlier inputs-first decision: the reader picks a method and
+    // only then does the screen ask for the numbers that method needs.
     val methodCounts = if (engineActive) {
-        engineModeMethods.associateWith { m -> engineMethodCounts[m] ?: 1 }
+        engineCoverage!!.availableMethods.associateWith { m -> engineMethodCounts[m] ?: 1 }
     } else if (sourceOnly) {
         sourceMethods.mapValues { (_, rows) -> rows.size }
     } else buildMap {
@@ -671,12 +669,7 @@ fun DoseScreen(
     val selectedMethod = chosenMethod?.takeIf { it in methodCounts }
     // The bounds the pack states for what is on screen: the chosen method's own bands, or, before a
     // method is chosen, the bands of the method the chosen input leads to.
-    val enginePrimaryMethod = selectedMethod ?: if (engineInputMode == "age") {
-        "age"
-    } else {
-        listOf("weight", "bsa", "renal", "fixed").firstOrNull { it in engineModeMethods }
-            ?: engineModeMethods.firstOrNull().orEmpty()
-    }
+    val enginePrimaryMethod = selectedMethod ?: "weight"
     val engineRange = engineRangeFor(engineMethodBands, enginePrimaryMethod, ageMonths)
     LaunchedEffect(engineCoverage, selectedMethod, ageMonths) {
         val cov = engineCoverage ?: return@LaunchedEffect
@@ -1056,46 +1049,6 @@ fun DoseScreen(
                 }
             }
 
-            if (stage == 2 && engineActive) {
-                // The input first, then only the methods it can serve (main, 19 Dec 2026).
-                EngineInputPicker(
-                    mode = engineInputMode,
-                    onModeChange = { mode ->
-                        if (mode != engineInputMode) {
-                            engineInputMode = mode
-                            val served = engineCoverage!!.availableMethods.filter { key ->
-                                if (mode == "age") key == "age" else key != "age"
-                            }
-                            if (chosenMethod != null && chosenMethod !in served) chosenMethod = null
-                            engineEdge = null
-                        }
-                    },
-                    showFields = selectedMethod == null,
-                    weightOffered = engineCoverage!!.availableMethods.any { it != "age" },
-                    ageOffered = engineCoverage!!.availableMethods.contains("age"),
-                    range = engineRange,
-                    weightText = weightText,
-                    onWeightChange = { weightText = it; engineEdge = null },
-                    ageYearsText = ageYearsText,
-                    onAgeYearsChange = { t ->
-                        ageYearsText = t
-                        val parsed = normalizeDigits(t.trim()).replace('٫', '.').replace('،', '.').replace(',', '.').toDoubleOrNull()
-                        ageMonthsText = parsed?.let { fmt(it * 12.0) } ?: ""
-                        engineEdge = null
-                    },
-                    ageMonthsText = ageMonthsText,
-                    onAgeMonthsChange = { t ->
-                        ageMonthsText = t
-                        val parsed = normalizeDigits(t.trim()).replace('٫', '.').replace('،', '.').replace(',', '.').toDoubleOrNull()
-                        ageYearsText = parsed?.let { fmt(it / 12.0) } ?: ""
-                        engineEdge = null
-                    },
-                    arabic = arabic,
-                    tokens = tokens,
-                    accent = brand,
-                )
-                Spacer(Modifier.height(12.dp))
-            }
             if (stage == 2) {
                 // The mockup's stage 2 opens with the methods this medicine has, then the patient.
                 DoseMethodSection(
@@ -1111,22 +1064,6 @@ fun DoseScreen(
                         chosenMethod = method
                         chosenSourceDose = null
                         if (sourceOnly) stage = 3
-                    },
-                )
-                Spacer(Modifier.height(12.dp))
-            }
-            if (stage == 2 && engineActive && methodChoices.isEmpty()) {
-                // No method for the input that was chosen: one short line and the one way out.
-                EngineNoMethodForInputCard(
-                    mode = engineInputMode,
-                    arabic = arabic,
-                    tokens = tokens,
-                    accent = brand,
-                    onSwitch = {
-                        val other = if (engineInputMode == "age") "weight" else "age"
-                        engineInputMode = other
-                        chosenMethod = null
-                        engineEdge = null
                     },
                 )
                 Spacer(Modifier.height(12.dp))

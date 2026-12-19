@@ -1560,6 +1560,23 @@ internal fun InteractionDetailSheetBody(
                     else "The file states no handling for this interaction, so we do not write one.",
                     style = ddSt(12f, FontWeight.Medium, tokens.textPrimary, lh = 19f),
                 )
+                // The wording is the source's own. When the source wrote it in another language, the
+                // card says so instead of dropping the row: hiding a clinical interaction is worse
+                // than showing it in the language the file has (main, 19 Dec 2026).
+                val rowLang = partner.textLang?.lowercase()
+                val otherLang = when {
+                    rowLang == null || rowLang.isBlank() -> false
+                    arabic -> !rowLang.startsWith("ar")
+                    else -> rowLang.startsWith("ar")
+                }
+                if (otherLang) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        if (arabic) "النص الأصلي (" + (if (rowLang!!.startsWith("ar")) "عربي" else "إنجليزي") + ")"
+                        else "Original text (" + (if (rowLang!!.startsWith("ar")) "Arabic" else "English") + ")",
+                        style = ddSt(9.5f, FontWeight.Bold, tokens.textSecondary),
+                    )
+                }
             }
 
             // The interval, only when the sentence states one number. The sentence is quoted under
