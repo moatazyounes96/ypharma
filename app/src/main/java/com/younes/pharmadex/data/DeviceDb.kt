@@ -725,6 +725,7 @@ object DeviceDb {
                 if (f == null && proveCipherIsOurDatabase(plain, part, pass)) {
                     staged = plain
                     rekeyed = true
+                    android.util.Log.i("PdDbPhase", "${part.key}: secure via rekey")
                     notePlainAtRest(ctx, part, null)
                     onPhase("secure", encBytes, encBytes)
                     null
@@ -782,6 +783,7 @@ object DeviceDb {
                         try { watcher.join(1000) } catch (_: Throwable) { }
                     }
                     if (failure == null && proveCipherIsOurDatabase(enc, part, pass)) {
+                        android.util.Log.i("PdDbPhase", "${part.key}: secure via copy export")
                         plain.delete()
                         staged = enc
                         notePlainAtRest(ctx, part, null)
@@ -1116,12 +1118,12 @@ object DeviceDb {
         return try {
             db = net.zetetic.database.sqlcipher.SQLiteDatabase.openDatabase(
                 file.path,
-                "",
+                null as String?,
                 null,
                 net.zetetic.database.sqlcipher.SQLiteDatabase.OPEN_READWRITE,
                 null,
             )
-            db.rawExecSQL("PRAGMA rekey = '$hexPassphrase'")
+            db.execSQL("PRAGMA rekey = '$hexPassphrase'")
             null
         } catch (t: Throwable) {
             t.javaClass.simpleName + (t.message?.let { ": " + it.take(120) } ?: "")
@@ -1184,9 +1186,9 @@ object DeviceDb {
                 null,
             )
             val safe = plainFile.path.replace("'", "''")
-            db.rawExecSQL("ATTACH DATABASE '$safe' AS plaintext KEY ''")
+            db.execSQL("ATTACH DATABASE '$safe' AS plaintext KEY ''")
             db.rawQuery("SELECT sqlcipher_export('main', 'plaintext')", null).use { it.moveToFirst() }
-            db.rawExecSQL("DETACH DATABASE plaintext")
+            db.execSQL("DETACH DATABASE plaintext")
             null
         } catch (t: Throwable) {
             encFile.delete()
@@ -1201,17 +1203,19 @@ object DeviceDb {
         var db: net.zetetic.database.sqlcipher.SQLiteDatabase? = null
         return try {
             encFile.delete()
+            // null is "this file is not encrypted"; an empty string is an empty passphrase, which is a
+            // different thing to SQLCipher and is how this direction failed to open a plaintext file.
             db = net.zetetic.database.sqlcipher.SQLiteDatabase.openDatabase(
                 plainFile.path,
-                "",
+                null as String?,
                 null,
                 net.zetetic.database.sqlcipher.SQLiteDatabase.OPEN_READWRITE,
                 null,
             )
             val safePath = encFile.path.replace("'", "''")
-            db.rawExecSQL("ATTACH DATABASE '$safePath' AS encrypted KEY '$hexPassphrase'")
+            db.execSQL("ATTACH DATABASE '$safePath' AS encrypted KEY '$hexPassphrase'")
             db.rawQuery("SELECT sqlcipher_export('encrypted')", null).use { it.moveToFirst() }
-            db.rawExecSQL("DETACH DATABASE encrypted")
+            db.execSQL("DETACH DATABASE encrypted")
             null
         } catch (t: Throwable) {
             encFile.delete()
