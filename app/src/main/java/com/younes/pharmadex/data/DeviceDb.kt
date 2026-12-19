@@ -1239,7 +1239,7 @@ object DeviceDb {
                 hexPassphrase,
                 null,
                 net.zetetic.database.sqlcipher.SQLiteDatabase.OPEN_READWRITE or
-                    net.zetetic.database.sqlcipher.SQLiteDatabase.CREATE_IF_NECESSARY,
+                    android.database.sqlite.SQLiteDatabase.CREATE_IF_NECESSARY,
                 null,
             )
             val safe = plainFile.path.replace("'", "''")
