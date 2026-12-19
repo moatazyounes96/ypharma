@@ -1323,27 +1323,32 @@ object DeviceDb {
      * shape but the wrong file, which is what a mislabelled upload looks like.
      */
     private fun isOurDatabase(handle: DbHandle, part: Part): Boolean {
-        val table = when (part) {
-            Part.Static -> "product"
-            Part.Changing -> "interaction_pair"
-            Part.Logos -> "logo"
-            Part.Leaflet -> "leaflet"
+        val tables = when (part) {
+            Part.Static -> listOf("product")
+            Part.Changing -> listOf("interaction_pair")
+            Part.Logos -> listOf("logo")
+            Part.Leaflet -> listOf("leaflet")
             // The per-domain packs prove themselves by the table they exist for.
-            Part.Medicines -> "product"
-            Part.Leaflets -> "leaflet"
-            Part.Interactions -> "interaction_pair"
-            Part.Doses -> "dose_rule_generic"
+            Part.Medicines -> listOf("product")
+            Part.Leaflets -> listOf("leaflet")
+            Part.Interactions -> listOf("interaction_pair")
+            // The engine pack (19 Dec) carries dose_rule_engine; the older packs carried
+            // dose_rule_generic. Proving it by the retired table alone refused every dose download at
+            // the last step - "File integrity check failed" - while the file itself was perfect.
+            Part.Doses -> listOf("dose_rule_engine", "dose_rule_generic")
             // The prices pack carries product_pack_price and product_price_summary, not price_market:
             // proving it by a table it never had failed every prices download at the last step, which
             // is what "فشل التحقق من سلامة الملف" on his phone was.
-            Part.Prices -> "product_pack_price"
+            Part.Prices -> listOf("product_pack_price")
         }
-        return try {
-            handle.rawQuery("SELECT count(*) FROM $table", null).use { c ->
-                c.moveToFirst() && c.getLong(0) > 0L
+        return tables.any { table ->
+            try {
+                handle.rawQuery("SELECT count(*) FROM $table", null).use { c ->
+                    c.moveToFirst() && c.getLong(0) > 0L
+                }
+            } catch (_: Exception) {
+                false
             }
-        } catch (_: Exception) {
-            false
         }
     }
 
