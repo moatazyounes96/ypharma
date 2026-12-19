@@ -1236,19 +1236,18 @@ private fun ApothSection(text: String, arabic: Boolean) {
 /** `د.` / `Dr.` in front of a professional's name. */
 @Composable
 private fun ApothPrefix(text: String, arabic: Boolean) {
-    // The Arabic prefix is wrapped in RTL embedding marks, the same way the Arabic screen has
-    // always drawn it: a lone Arabic glyph left to bidi inside an LTR field was measured small and
-    // clipped on its left (main, 20 Dec 2026).
+    // Exactly the field's own placeholder metrics (13sp, normal weight, the same family) so the
+    // prefix and the placeholder sit on one baseline; only the colour differs. 9dp separates them
+    // (Moa, 20 Dec 2026: the old bold prefix with a fixed 18sp line height read as a subscript).
     Text(
-        text = if (arabic) "\u2067" + text + "\u2069" else text,
+        text = text,
         color = Apoth.Mint,
         fontSize = 13.sp,
-        lineHeight = 18.sp,
-        fontWeight = FontWeight.Bold,
-        fontFamily = if (arabic) PdFont.Cairo else QuicksandApoth,
+        fontWeight = FontWeight.Normal,
+        fontFamily = if (arabic) CairoApoth else QuicksandApoth,
         maxLines = 1,
         softWrap = false,
-        modifier = Modifier.padding(end = 6.dp),
+        modifier = Modifier.padding(end = 9.dp),
     )
 }
 
