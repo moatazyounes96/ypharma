@@ -5,8 +5,11 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface MedicationPlanDao {
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertPlan(plan: MedicationPlan): Long
+
+    @Upsert
+    suspend fun upsertPlan(plan: MedicationPlan): Long
 
     @Update
     suspend fun updatePlan(plan: MedicationPlan)

@@ -1147,6 +1147,8 @@ object DeviceDb {
             openDbs.remove(part)?.close()
         } catch (_: Exception) {
             // closing a handle that is already gone is not an error worth reporting
+        } finally {
+            if (part == Part.Medicines) attachedParts.clear() else attachedParts.remove(part)
         }
     }
 
@@ -1332,9 +1334,6 @@ object DeviceDb {
             Part.Medicines -> listOf("product")
             Part.Leaflets -> listOf("leaflet")
             Part.Interactions -> listOf("interaction_pair")
-            // The engine pack (19 Dec) carries dose_rule_engine; the older packs carried
-            // dose_rule_generic. Proving it by the retired table alone refused every dose download at
-            // the last step - "File integrity check failed" - while the file itself was perfect.
             Part.Doses -> listOf("dose_rule_engine", "dose_rule_generic")
             // The prices pack carries product_pack_price and product_price_summary, not price_market:
             // proving it by a table it never had failed every prices download at the last step, which

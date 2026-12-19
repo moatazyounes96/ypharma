@@ -1,35 +1,85 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  The official pharmadex launcher mark, drawn full-bleed on the 108dp adaptive canvas.
-
-  It is the artwork he sent on 19 Dec 2026 (a squircle with a ring, two stems and a mint dot),
-  separated from its background so the launcher's own mask does the cropping: the ring sits at
-  54,54 with an outer radius of 29.7, the stems run off the top and bottom edges exactly as they do
-  in the artwork, and the dot is the mint accent at 87.48,87.48. Nothing here is inset into the
-  72dp safe zone on purpose - the design bleeds, so a mask that crops it is the design.
+  Official pharmadex. launcher mark (zoomed p+d ring with white-to-cyan gradient + #FFB020 amber dot).
+  The 100x100 artwork is mapped into the 72dp adaptive visible zone (translate 18,18; scale 0.72)
+  so the amber dot at (83,83) sits cleanly inside squircle, rounded-square, and circular launcher masks,
+  while the p/d vertical stems bleed cleanly to the 108dp canvas edges.
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- the ring, as an annulus: outer r 29.7, inner r 14.58, one even-odd path -->
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:fillType="evenOdd"
-        android:pathData="M54,24.3 a29.7,29.7 0 1,0 0.01,0 z M54,39.42 a14.58,14.58 0 1,0 0.01,0 z" />
+    <group
+        android:translateX="18"
+        android:translateY="18"
+        android:scaleX="0.72"
+        android:scaleY="0.72">
 
-    <!-- the two stems: the p's stem running off the bottom, the d's ascender running off the top -->
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M24.3,54 h15.12 v58.32 h-15.12 z" />
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M68.58,-4.32 h15.12 v58.32 h-15.12 z" />
+        <!-- Zoomed p+d mark: scale 1.18 around (50, 50) -->
+        <group
+            android:pivotX="50"
+            android:pivotY="50"
+            android:scaleX="1.18"
+            android:scaleY="1.18">
 
-    <!-- the mint dot -->
-    <path
-        android:fillColor="#FF00C897"
-        android:pathData="M87.48,78.3 a9.18,9.18 0 1,0 0.01,0 z" />
+            <!-- Ring: cx=50, cy=50, r=22.5, strokeWidth=11.5 -->
+            <path
+                android:pathData="M50,27.5 A22.5,22.5 0 1,0 50,72.5 A22.5,22.5 0 1,0 50,27.5 Z"
+                android:fillColor="#00000000"
+                android:strokeWidth="11.5">
+                <aapt:attr name="android:strokeColor">
+                    <gradient
+                        android:type="linear"
+                        android:startX="20"
+                        android:startY="20"
+                        android:endX="80"
+                        android:endY="80">
+                        <item android:offset="0.0" android:color="#FFFFFFFF" />
+                        <item android:offset="0.5" android:color="#FFA5F3FC" />
+                        <item android:offset="1.0" android:color="#FF22D3EE" />
+                    </gradient>
+                </aapt:attr>
+            </path>
+
+            <!-- Left downward stem (p), extended to bleed past 108dp bottom edge -->
+            <path android:pathData="M21.75,50 h11.5 v80 h-11.5 z">
+                <aapt:attr name="android:fillColor">
+                    <gradient
+                        android:type="linear"
+                        android:startX="20"
+                        android:startY="20"
+                        android:endX="80"
+                        android:endY="80">
+                        <item android:offset="0.0" android:color="#FFFFFFFF" />
+                        <item android:offset="0.5" android:color="#FFA5F3FC" />
+                        <item android:offset="1.0" android:color="#FF22D3EE" />
+                    </gradient>
+                </aapt:attr>
+            </path>
+
+            <!-- Right upward stem (d), extended to bleed past 108dp top edge -->
+            <path android:pathData="M66.75,-30 h11.5 v80 h-11.5 z">
+                <aapt:attr name="android:fillColor">
+                    <gradient
+                        android:type="linear"
+                        android:startX="20"
+                        android:startY="20"
+                        android:endX="80"
+                        android:endY="80">
+                        <item android:offset="0.0" android:color="#FFFFFFFF" />
+                        <item android:offset="0.5" android:color="#FFA5F3FC" />
+                        <item android:offset="1.0" android:color="#FF22D3EE" />
+                    </gradient>
+                </aapt:attr>
+            </path>
+        </group>
+
+        <!-- Amber accent dot: cx=83, cy=83, r=7.5 -->
+        <path
+            android:fillColor="#FFFFB020"
+            android:pathData="M83,75.5 A7.5,7.5 0 1,0 83,90.5 A7.5,7.5 0 1,0 83,75.5 Z" />
+    </group>
 </vector>

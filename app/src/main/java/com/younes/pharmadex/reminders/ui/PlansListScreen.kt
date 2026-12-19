@@ -11,6 +11,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -48,10 +51,14 @@ fun PlansListScreen(
                 onBack = onBack,
                 trailing = { Box(
                     Modifier
-                        .size(36.dp)
+                        .minimumInteractiveComponentSize()
+                        .size(40.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .background(com.younes.pharmadex.ui.screens2.ddTokens().brand)
-                        .clickable { onAddPlan() },
+                        .clickable(role = androidx.compose.ui.semantics.Role.Button) { onAddPlan() }
+                        .semantics {
+                            contentDescription = if (arabic) "إضافة خطة دواء" else "Add medication plan"
+                        },
                     contentAlignment = Alignment.Center,
                 ) { Text("+", fontSize = 22.sp, color = Color.White, fontWeight = FontWeight.Bold) } },
             )
@@ -132,7 +139,7 @@ fun PlansListScreen(
             },
             dismissButton = {
                 TextButton(onClick = { pendingDelete = null }) {
-                    Text(if (arabic) "إلغاء" else "Cancel")
+                    Text(stringResource(R.string.btn_cancel))
                 }
             }
         )
@@ -150,9 +157,9 @@ fun PlanCardItem(
 ) {
     val plan = item.plan
     val scheduleSummary = when (plan.scheduleType) {
-        ScheduleType.FIXED_TIMES -> item.times.joinToString(", ") { it.timeOfDay }
+        ScheduleType.FIXED_TIMES -> item.times.joinToString(if (arabic) "، " else ", ") { formatPlanTime(it.timeOfDay, arabic) }
         ScheduleType.EVERY_N_HOURS -> if (arabic) "كل ${plan.intervalHours ?: 8} ساعات" else "Every ${plan.intervalHours ?: 8} hours"
-        ScheduleType.SPECIFIC_WEEKDAYS -> if (arabic) "أيام محددة أسبوعياً" else "Specific weekdays"
+        ScheduleType.SPECIFIC_WEEKDAYS -> stringResource(R.string.schedule_specific_weekdays)
         ScheduleType.AS_NEEDED -> stringResource(R.string.schedule_as_needed)
     }
 
@@ -255,4 +262,17 @@ fun PlanCardItem(
             }
         }
     }
+}
+
+private fun formatPlanTime(hhmm: String, arabic: Boolean): String {
+    val parts = hhmm.trim().split(":")
+    val h = parts.getOrNull(0)?.toIntOrNull() ?: return hhmm
+    val m = parts.getOrNull(1)?.toIntOrNull() ?: return hhmm
+    val cal = java.util.Calendar.getInstance().apply {
+        set(java.util.Calendar.HOUR_OF_DAY, h.coerceIn(0, 23))
+        set(java.util.Calendar.MINUTE, m.coerceIn(0, 59))
+        set(java.util.Calendar.SECOND, 0)
+        set(java.util.Calendar.MILLISECOND, 0)
+    }
+    return com.younes.pharmadex.AppSettings.time(cal.timeInMillis, arabic)
 }

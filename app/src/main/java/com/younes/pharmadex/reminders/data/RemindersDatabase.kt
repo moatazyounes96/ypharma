@@ -1,11 +1,13 @@
 package com.younes.pharmadex.reminders.data
 
 import android.content.Context
+import android.util.Base64
 import androidx.room.*
 import androidx.sqlite.db.SupportSQLiteDatabase
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
+import com.younes.pharmadex.data.SecureStore
+import java.io.File
+import java.io.FileInputStream
+import java.security.SecureRandom
 
 @Database(
     entities = [
@@ -129,30 +131,106 @@ abstract class RemindersDatabase : RoomDatabase() {
             }
         }
 
+        private const val CIPHER_PREFS = "pd_reminders_cipher"
+        private const val CIPHER_KEY = "pass"
+        private val SQLITE_PLAIN_HEADER = "SQLite format 3\u0000".toByteArray(Charsets.US_ASCII)
+
+        internal fun isSqlCipherAvailable(): Boolean = try {
+            System.loadLibrary("sqlcipher")
+            true
+        } catch (_: Throwable) {
+            false
+        }
+
+        internal fun isPlainSqliteFile(file: File): Boolean {
+            if (!file.exists() || file.length() < 16) return false
+            return try {
+                val head = ByteArray(16)
+                FileInputStream(file).use { it.read(head) } == 16 && head.contentEquals(SQLITE_PLAIN_HEADER)
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+        internal fun getOrCreatePassphrase(context: Context): String {
+            val store = SecureStore(context, CIPHER_PREFS)
+            val existing = store.getString(CIPHER_KEY)
+            if (!existing.isNullOrBlank()) return existing
+            val bytes = ByteArray(32).also { SecureRandom().nextBytes(it) }
+            val created = Base64.encodeToString(bytes, Base64.NO_WRAP)
+            bytes.fill(0)
+            store.putString(CIPHER_KEY, created)
+            return created
+        }
+
+        private fun migratePlaintextToCipher(context: Context, dbFile: File, passphrase: String) {
+            if (!isPlainSqliteFile(dbFile)) return
+            val tmp = File(dbFile.parentFile, "reminders.db.enc.tmp")
+            if (tmp.exists()) tmp.delete()
+            var plainDb: net.zetetic.database.sqlcipher.SQLiteDatabase? = null
+            try {
+                plainDb = net.zetetic.database.sqlcipher.SQLiteDatabase.openDatabase(
+                    dbFile.absolutePath, "", null,
+                    net.zetetic.database.sqlcipher.SQLiteDatabase.OPEN_READWRITE
+                )
+                val safeTmp = tmp.absolutePath.replace("'", "''")
+                val safePass = passphrase.replace("'", "''")
+                plainDb.execSQL("ATTACH DATABASE '$safeTmp' AS encrypted KEY '$safePass'")
+                plainDb.rawQuery("SELECT sqlcipher_export('encrypted')", null).use { it.moveToFirst() }
+                plainDb.execSQL("DETACH DATABASE encrypted")
+                plainDb.close()
+                plainDb = null
+                File(dbFile.path + "-wal").delete()
+                File(dbFile.path + "-shm").delete()
+                File(dbFile.path + "-journal").delete()
+                if (!tmp.renameTo(dbFile)) {
+                    tmp.copyTo(dbFile, overwrite = true)
+                    tmp.delete()
+                }
+            } catch (_: Throwable) {
+                try { plainDb?.close() } catch (_: Throwable) {}
+                tmp.delete()
+            }
+        }
+
         fun getInstance(context: Context): RemindersDatabase {
             return INSTANCE ?: synchronized(this) {
-                INSTANCE ?: Room.databaseBuilder(
-                    context.applicationContext,
-                    RemindersDatabase::class.java,
-                    "reminders.db"
-                )
-                    .addCallback(object : Callback() {
-                        override fun onCreate(db: SupportSQLiteDatabase) {
-                            super.onCreate(db)
-                            // Insert synchronously inside onCreate so the default profile always
-                            // exists on fresh install (Room.build() is lazy and opens SQLite later).
-                            db.execSQL(
-                                "INSERT OR IGNORE INTO profile (id, name, role, accreditationStatus, accreditationDate, avatar, isDefault) " +
-                                    "VALUES (1, 'أنا', 'PATIENT', 'VERIFIED', ?, 'user', 1)",
-                                arrayOf(System.currentTimeMillis())
+                INSTANCE ?: run {
+                    val appCtx = context.applicationContext
+                    val builder = Room.databaseBuilder(
+                        appCtx,
+                        RemindersDatabase::class.java,
+                        "reminders.db"
+                    )
+                    if (isSqlCipherAvailable()) {
+                        val pass = getOrCreatePassphrase(appCtx)
+                        val dbFile = appCtx.getDatabasePath("reminders.db")
+                        migratePlaintextToCipher(appCtx, dbFile, pass)
+                        builder.openHelperFactory(
+                            net.zetetic.database.sqlcipher.SupportOpenHelperFactory(
+                                pass.toByteArray(Charsets.UTF_8)
                             )
-                        }
-                    })
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
-                    // No fallbackToDestructiveMigration(): a missing migration must fail loudly
-                    // instead of silently wiping the user's medication plans and dose history.
-                    // Every new schema version needs its own Migration before version is bumped.
-                    .build().also { INSTANCE = it }
+                        )
+                    }
+                    builder
+                        .addCallback(object : Callback() {
+                            override fun onCreate(db: SupportSQLiteDatabase) {
+                                super.onCreate(db)
+                                // Insert synchronously inside onCreate so the default profile always
+                                // exists on fresh install (Room.build() is lazy and opens SQLite later).
+                                db.execSQL(
+                                    "INSERT OR IGNORE INTO profile (id, name, role, accreditationStatus, accreditationDate, avatar, isDefault) " +
+                                        "VALUES (1, 'أنا', 'PATIENT', 'VERIFIED', ?, 'user', 1)",
+                                    arrayOf(System.currentTimeMillis())
+                                )
+                            }
+                        })
+                        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                        // No fallbackToDestructiveMigration(): a missing migration must fail loudly
+                        // instead of silently wiping the user's medication plans and dose history.
+                        // Every new schema version needs its own Migration before version is bumped.
+                        .build().also { INSTANCE = it }
+                }
             }
         }
     }

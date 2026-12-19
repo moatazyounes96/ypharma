@@ -224,25 +224,44 @@ object CommunityApi {
     const val MAX_DOCS = 5
     val DOC_TYPES = mapOf("image/jpeg" to "jpg", "image/png" to "png", "image/webp" to "webp", "application/pdf" to "pdf")
 
+    private suspend fun uploadStorageObject(bucket: String, path: String, bytes: ByteArray, mime: String): ApiResult {
+        suspend fun attempt(token: String): Int {
+            val c = URL(BuildConfig.AUTH_URL.trimEnd('/') + "/storage/v1/object/" + bucket + "/" + path).openConnection() as HttpURLConnection
+            return try {
+                c.requestMethod = "POST"; c.connectTimeout = 15000; c.readTimeout = 60000; c.doOutput = true
+                c.setRequestProperty("Content-Type", mime)
+                c.setRequestProperty("apikey", BuildConfig.AUTH_PUBLISHABLE_KEY)
+                c.setRequestProperty("Authorization", "Bearer $token")
+                c.setFixedLengthStreamingMode(bytes.size)
+                c.outputStream.use { it.write(bytes) }
+                c.responseCode
+            } finally {
+                c.disconnect()
+            }
+        }
+        val token = AuthStore.accessToken ?: return ApiResult(false, 401, null, "AUTH_REQUIRED")
+        return try {
+            var code = attempt(token)
+            if (code == 401 && AuthStore.refreshSession()) {
+                val refreshed = AuthStore.accessToken
+                if (refreshed != null) code = attempt(refreshed)
+            }
+            if (code in 200..299) ApiResult(true, code, JSONObject().put("path", path), null)
+            else ApiResult(false, code, null, "HTTP_$code")
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            ApiResult(false, 0, null, "NETWORK")
+        }
+    }
+
     /** Uploads one file to the private verification-docs bucket under <uid>/. Returns the storage path in data.path. */
     suspend fun uploadVerificationDoc(bytes: ByteArray, mime: String): ApiResult = withContext(Dispatchers.IO) {
         val ext = DOC_TYPES[mime] ?: return@withContext ApiResult(false, 0, null, "BAD_TYPE")
         if (bytes.isEmpty() || bytes.size > MAX_DOC_BYTES) return@withContext ApiResult(false, 0, null, "TOO_LARGE")
         val uid = userIdFromToken() ?: return@withContext ApiResult(false, 401, null, "AUTH_REQUIRED")
-        val token = AuthStore.accessToken ?: return@withContext ApiResult(false, 401, null, "AUTH_REQUIRED")
         val path = "$uid/${UUID.randomUUID()}.$ext"
-        try {
-            val c = URL(BuildConfig.AUTH_URL.trimEnd('/') + "/storage/v1/object/verification-docs/" + path).openConnection() as HttpURLConnection
-            c.requestMethod = "POST"; c.connectTimeout = 15000; c.readTimeout = 60000; c.doOutput = true
-            c.setRequestProperty("Content-Type", mime)
-            c.setRequestProperty("apikey", BuildConfig.AUTH_PUBLISHABLE_KEY)
-            c.setRequestProperty("Authorization", "Bearer $token")
-            c.setFixedLengthStreamingMode(bytes.size)
-            c.outputStream.use { it.write(bytes) }
-            val code = c.responseCode
-            if (code in 200..299) ApiResult(true, code, JSONObject().put("path", path), null)
-            else ApiResult(false, code, null, "HTTP_$code")
-        } catch (e: Throwable) { ApiResult(false, 0, null, "NETWORK") }
+        uploadStorageObject("verification-docs", path, bytes, mime)
     }
 
     // ---- Account: role/syndicate (locked once verified) and profile photo ----
@@ -266,31 +285,38 @@ object CommunityApi {
         val ext = AVATAR_TYPES[mime] ?: return@withContext ApiResult(false, 0, null, "BAD_TYPE")
         if (bytes.isEmpty() || bytes.size > MAX_AVATAR_BYTES) return@withContext ApiResult(false, 0, null, "TOO_LARGE")
         val uid = userIdFromToken() ?: return@withContext ApiResult(false, 401, null, "AUTH_REQUIRED")
-        val token = AuthStore.accessToken ?: return@withContext ApiResult(false, 401, null, "AUTH_REQUIRED")
         val path = "$uid/${UUID.randomUUID()}.$ext"
-        try {
-            val c = URL(BuildConfig.AUTH_URL.trimEnd('/') + "/storage/v1/object/avatars/" + path).openConnection() as HttpURLConnection
-            c.requestMethod = "POST"; c.connectTimeout = 15000; c.readTimeout = 60000; c.doOutput = true
-            c.setRequestProperty("Content-Type", mime)
-            c.setRequestProperty("apikey", BuildConfig.AUTH_PUBLISHABLE_KEY)
-            c.setRequestProperty("Authorization", "Bearer $token")
-            c.setFixedLengthStreamingMode(bytes.size)
-            c.outputStream.use { it.write(bytes) }
-            val code = c.responseCode
-            if (code !in 200..299) return@withContext ApiResult(false, code, null, "HTTP_$code")
-        } catch (e: Throwable) { return@withContext ApiResult(false, 0, null, "NETWORK") }
+        val uploaded = uploadStorageObject("avatars", path, bytes, mime)
+        if (!uploaded.ok) return@withContext uploaded
         setMyAvatar(path).let { if (it.ok) ApiResult(true, 200, JSONObject().put("path", path), null) else it }
     }
 
     /** Downloads the signed-in user's avatar (private bucket, own token). Null on any failure. */
     suspend fun avatarBytes(path: String): ByteArray? = withContext(Dispatchers.IO) {
+        suspend fun fetch(token: String): Pair<Int, ByteArray?> {
+            val c = URL(BuildConfig.AUTH_URL.trimEnd('/') + "/storage/v1/object/authenticated/avatars/" + path).openConnection() as HttpURLConnection
+            return try {
+                c.connectTimeout = 10000; c.readTimeout = 20000
+                c.setRequestProperty("apikey", BuildConfig.AUTH_PUBLISHABLE_KEY)
+                c.setRequestProperty("Authorization", "Bearer $token")
+                val code = c.responseCode
+                code to (if (code in 200..299) c.inputStream.use { it.readBytes() } else null)
+            } finally {
+                c.disconnect()
+            }
+        }
         val token = AuthStore.accessToken ?: return@withContext null
         try {
-            val c = URL(BuildConfig.AUTH_URL.trimEnd('/') + "/storage/v1/object/authenticated/avatars/" + path).openConnection() as HttpURLConnection
-            c.connectTimeout = 10000; c.readTimeout = 20000
-            c.setRequestProperty("apikey", BuildConfig.AUTH_PUBLISHABLE_KEY)
-            c.setRequestProperty("Authorization", "Bearer $token")
-            if (c.responseCode in 200..299) c.inputStream.use { it.readBytes() } else null
-        } catch (e: Throwable) { null }
+            val (code, bytes) = fetch(token)
+            if (code == 401 && AuthStore.refreshSession()) {
+                val refreshed = AuthStore.accessToken ?: return@withContext null
+                return@withContext fetch(refreshed).second
+            }
+            bytes
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
     }
 }

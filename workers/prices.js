@@ -1,5 +1,4 @@
 const SB = 'https://xxqtzwfiegbyzxysgnna.supabase.co';
-const SB_KEY = 'sb_publishable_lPHg0wNmfPOBuxXki6TOoA_xQacW1Gi';
 const DE_BASE = 'http://www.drugeye.pharorg.com/drugeyeapp/discount/stores.aspx';
 const UA = 'pharmadex-price-sync/1.0';
 const FRESH_MS = 24 * 3600e3, MANUAL_MS = 3600e3;
@@ -38,8 +37,8 @@ function agree(prod, name) {
   if (!strengthOk(prod.str, strengths(name))) return false;
   return true;
 }
-async function sb(path, opt = {}) { const r = await fetch(SB + path, { ...opt, headers: { apikey: SB_KEY, 'content-type': 'application/json', ...(opt.headers || {}) } }); if (!r.ok) throw new Error('sb ' + r.status); const t = await r.text(); return t ? JSON.parse(t) : null; }
-const rpc = (n, a) => sb('/rest/v1/rpc/' + n, { method: 'POST', body: JSON.stringify(a) });
+async function sb(env, path, opt = {}) { const key = env && env.SB_KEY; if (!key) throw new Error('missing_sb_key'); const r = await fetch(SB + path, { ...opt, headers: { apikey: key, 'content-type': 'application/json', ...(opt.headers || {}) } }); if (!r.ok) throw new Error('sb ' + r.status); const t = await r.text(); return t ? JSON.parse(t) : null; }
+const rpc = (env, n, a) => sb(env, '/rest/v1/rpc/' + n, { method: 'POST', body: JSON.stringify(a) });
 
 function hidden(s) { const o = {}; for (const m of s.matchAll(/<input type="hidden" name="([^"]+)"[^>]*?value="([^"]*)"/g)) o[m[1]] = m[2].replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>'); return o; }
 function cookieOf(r, jar) { const sc = r.headers.getSetCookie ? r.headers.getSetCookie() : []; for (const c of sc) { const kv = c.split(';')[0]; const i = kv.indexOf('='); jar[kv.slice(0, i)] = kv.slice(i + 1); } }
@@ -151,19 +150,18 @@ const handler = {
     if (req.method === 'OPTIONS') return new Response(null, { headers: { ...cors, 'access-control-allow-headers': '*' } });
     const u = new URL(req.url); const seq = parseInt(u.searchParams.get('seq') || '', 10);
     if (u.pathname !== '/prices' || !Number.isInteger(seq) || seq <= 0) return J({ error: 'bad_request' }, 400);
-    const refresh = u.searchParams.get('refresh') === '1';
+    const refresh = u.searchParams.get('refresh') === '1' && !!env.REFRESH_TOKEN && req.headers.get('x-refresh-token') === env.REFRESH_TOKEN;
     try {
-      const cache = await rpc('get_price_cache', { p_seq: seq });
+      const cache = await rpc(env, 'get_price_cache', { p_seq: seq });
       const age = cache ? Date.now() - new Date(cache.fetched_at).getTime() : Infinity;
-      const allOk = cache && cache.drugeye_ok === true && cache.chefaa_ok === true; // a source that was never checked (null) must be retried soon, not cached for 24h
+      const allOk = cache && cache.drugeye_ok === true && cache.chefaa_ok === true;
       if (cache && age < (refresh ? MANUAL_MS : allOk ? FRESH_MS : 600e3)) { const all = cache.drugeye || []; const eg = egOnly(all); return J({ state: 'cached', ...cache, drugeye: cache.drugeye ? eg : cache.drugeye, drugeye_excluded_non_egypt: all.length - eg.length, drugeye_state: cache.drugeye == null ? 'unchecked' : 'ok', chefaa_state: cache.chefaa == null ? 'unchecked' : 'ok' }); }
-      const p = await rpc('price_product_info', { p_seq: seq });
+      const p = await rpc(env, 'price_product_info', { p_seq: seq });
       if (!p || !p.trade_name_en) return J({ state: 'none' });
       const prod = prodOf(p);
       const q = prod.q;
       if (prod.key.length < 3) return J({ state: 'none' });
-      const gate = async (kind, gap) => rpc('price_gate_take', { p_secret: env.SECRET, p_kind: kind, p_gap_seconds: gap });
-      // Per-source throttle with a short queue: wait for our turn (a few tries) instead of giving up when another user just fetched.
+      const gate = async (kind, gap) => rpc(env, 'price_gate_take', { p_secret: env.SECRET, p_kind: kind, p_gap_seconds: gap });
       const gateWait = async (kind, gap, tries) => { for (let i = 0; i < tries; i++) { if (await gate(kind, gap)) return true; if (i < tries - 1) await new Promise((r) => setTimeout(r, Math.min(gap, 8) * 1000)); } return false; };
       let de = cache ? cache.drugeye : null, ch = cache ? cache.chefaa : null, deOk = cache ? cache.drugeye_ok : null, chOk = cache ? cache.chefaa_ok : null, busy = false;
       if (await gateWait('drugeye', 20, 4)) {
@@ -173,9 +171,9 @@ const handler = {
         try { ch = (await chefaa(q)).filter((r) => agree(prod, r.title_en || '')).sort((a, b) => a.price - b.price).slice(0, 10); chOk = true; } catch (e) { chOk = false; }
       } else busy = true;
       if (busy && !cache && de === null && ch === null) return J({ state: 'busy', retry_after: 60 });
-      await rpc('price_cache_put', { p_secret: env.SECRET, p_seq: seq, p_drugeye: de, p_chefaa: ch, p_de_ok: deOk, p_ch_ok: chOk });
+      await rpc(env, 'price_cache_put', { p_secret: env.SECRET, p_seq: seq, p_drugeye: de, p_chefaa: ch, p_de_ok: deOk, p_ch_ok: chOk });
       return J({ state: busy ? 'partial' : 'fresh', seq, fetched_at: new Date().toISOString(), drugeye: de, chefaa: ch, drugeye_ok: deOk, chefaa_ok: chOk, drugeye_state: de == null ? 'unchecked' : 'ok', chefaa_state: ch == null ? 'unchecked' : 'ok' });
-    } catch (e) { return J({ state: 'error', msg: String(e && e.message) }, 502); }
+    } catch (e) { return J({ state: 'error', msg: 'upstream_unavailable' }, 502); }
   },
 };
 
@@ -186,7 +184,7 @@ export default {
     if (req.method === 'OPTIONS' || u.pathname !== '/prices' || !Number.isInteger(seq) || seq <= 0) return base;
     const extra = (async () => {
       try {
-        const p = await rpc('price_product_info', { p_seq: seq });
+        const p = await rpc(env, 'price_product_info', { p_seq: seq });
         if (!p || !p.trade_name_en) return {};
         const prod = prodOf(p);
         const q = prod.q;

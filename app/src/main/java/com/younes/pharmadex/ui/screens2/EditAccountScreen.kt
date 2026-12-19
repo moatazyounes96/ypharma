@@ -19,6 +19,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -1083,10 +1085,16 @@ private fun SpecialtyChip(text: String, tokens: FourTokens, arabic: Boolean, onR
     ) {
         Text(text, style = fourStyle(arabic, 11f, FontWeight.SemiBold, tokens.textPrimary, lineHeight = 15f))
         Box(
-            Modifier.size(16.dp).clip(CircleShape).clickable(onClick = onRemove),
+            Modifier
+                .minimumInteractiveComponentSize()
+                .clip(CircleShape)
+                .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onRemove)
+                .semantics {
+                    contentDescription = if (arabic) "إزالة $text" else "Remove $text"
+                },
             contentAlignment = Alignment.Center,
         ) {
-            PdIcon(PdIcons.Close, contentDescription = null, tint = tokens.textSecondary, size = 11.dp)
+            PdIcon(PdIcons.Close, contentDescription = null, tint = tokens.textSecondary, size = 12.dp)
         }
     }
 }

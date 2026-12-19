@@ -90,7 +90,7 @@ val StandardDarkPalette = PharmadexPalette(
     bgCard = Color(0xFF111111),
     // 2.16:1 on the card. At #262626 it was 1.25:1 and the card had no edge in dark mode. #666666 is
     // the WCAG component-boundary value (3.34:1) and was not taken: at that weight it is a drawn outline.
-    borderCard = Color(0xFF4A4A4A),
+    borderCard = Color(0xFF5E5E5E),
     textMain = Color(0xFFF5F5F5),
     textMuted = Color(0xFFA3A3A3),
     // 4.78:1 on the card (#111111) and 4.89:1 on the surface (#0E0E0E), against 3.98:1 before.

@@ -5,13 +5,14 @@
 -- function, table or row is modified.
 
 create or replace function public.talk_notify_activity(p_post text, p_actor uuid, p_kind text, p_comment text default null)
-returns void language plpgsql security definer set search_path='public' as $fn$
+returns void language plpgsql security definer set search_path = '' as $fn$
 declare
   r record; actor_name text; ar boolean; t text; b text; snippet text; jid uuid;
 begin
   select p.id, p.author_id, p.status, p.title into r from public.talk_posts p where p.id = p_post;
   if r.id is null or r.status <> 'published' then return; end if;
   if r.author_id::text = p_actor::text then return; end if;  -- no notification for your own like or comment
+  if r.author_id !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then return; end if;
   select coalesce((select lang from public.profiles where id = r.author_id::uuid),'en') = 'ar' into ar;
   -- The actor is shown in the reader's language: the Arabic name when the owner reads Arabic, the English one otherwise.
   select case when ar then coalesce(nullif(btrim(first_name_ar),''), nullif(btrim(first_name),''), '')
@@ -42,11 +43,11 @@ begin
     req_headers := jsonb_build_object('Content-Type', 'application/json');
     if svc_key is not null then
       req_headers := req_headers || jsonb_build_object('Authorization', 'Bearer ' || svc_key, 'apikey', svc_key);
+      perform net.http_post(
+        url := 'https://uzzjhfreypqxzswfkqgf.supabase.co/functions/v1/push-notify',
+        headers := req_headers,
+        body := jsonb_build_object('job_id', jid));
     end if;
-    perform net.http_post(
-      url := 'https://uzzjhfreypqxzswfkqgf.supabase.co/functions/v1/push-notify',
-      headers := req_headers,
-      body := jsonb_build_object('job_id', jid));
   exception when others then
     raise warning 'talk_notify_activity push-notify failed for job %: %', jid, sqlerrm;
   end;
@@ -55,21 +56,29 @@ end $fn$;
 
 revoke all on function public.talk_notify_activity(text,uuid,text,text) from public, anon, authenticated;
 
-create or replace function public.trg_talk_vote_notify() returns trigger language plpgsql security definer set search_path='public' as $fn$
+create or replace function public.trg_talk_vote_notify() returns trigger language plpgsql security definer set search_path = '' as $fn$
 begin
   if new.target_type = 'post' and new.vote = 1 and (tg_op = 'INSERT' or old.vote is distinct from 1) then
-    perform public.talk_notify_activity(new.target_id, new.user_id::uuid, 'like', null);
+    if new.user_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+      perform public.talk_notify_activity(new.target_id, new.user_id::uuid, 'like', null);
+    end if;
   end if;
   return null;
 end $fn$;
 
-create or replace function public.trg_talk_comment_notify() returns trigger language plpgsql security definer set search_path='public' as $fn$
+revoke all on function public.trg_talk_vote_notify() from public, anon, authenticated;
+
+create or replace function public.trg_talk_comment_notify() returns trigger language plpgsql security definer set search_path = '' as $fn$
 begin
   if new.status = 'published' then
-    perform public.talk_notify_activity(new.post_id, new.author_id::uuid, 'comment', new.body);
+    if new.author_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+      perform public.talk_notify_activity(new.post_id, new.author_id::uuid, 'comment', new.body);
+    end if;
   end if;
   return null;
 end $fn$;
+
+revoke all on function public.trg_talk_comment_notify() from public, anon, authenticated;
 
 drop trigger if exists talk_vote_notify on public.talk_votes;
 create trigger talk_vote_notify after insert or update of vote on public.talk_votes

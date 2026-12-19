@@ -13,6 +13,8 @@ import kotlinx.coroutines.launch
 class AlarmReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
+        val action = intent.action
+        if (action != null && action != AlarmScheduler.ACTION_DOSE_ALARM && action != AlarmScheduler.ACTION_SNOOZE_ALARM) return
         val eventId = intent.getLongExtra(EXTRA_EVENT_ID, -1L)
         if (eventId == -1L) return
 

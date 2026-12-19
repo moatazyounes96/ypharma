@@ -14,7 +14,7 @@ import android.util.Log
 internal object Perf {
     private const val TAG = "PdPerf"
     private val start = Process.getStartElapsedRealtime()
-    private val marks = LinkedHashMap<String, Long>()
+    private val marks = java.util.Collections.synchronizedMap(LinkedHashMap<String, Long>())
 
     fun mark(name: String) {
         if (!BuildConfig.DEBUG) return
@@ -23,7 +23,7 @@ internal object Perf {
         if (first) Log.i(TAG, "$name t=$t")
     }
 
-    private val pending = HashMap<String, Long>()
+    private val pending = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
     /**
      * Start of an interval, at the moment the user did the thing that starts it: the keystroke, the

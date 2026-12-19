@@ -42,10 +42,10 @@ import com.younes.pharmadex.ui.screens2.ResetPasswordScreen
 import com.younes.pharmadex.ui.screens2.SearchScreen as SearchScreen2
 import com.younes.pharmadex.ui.screens2.SettingsScreen as SettingsScreen2
 import com.younes.pharmadex.ui.screens2.SplashScreen as SplashScreen2
+import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.isActive
-import androidx.lifecycle.lifecycleScope
 import androidx.compose.ui.graphics.Color
 
 /**
@@ -102,22 +102,25 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         HomeSlideDebug.apply(intent)
         AppSettings.init(this)
+        com.younes.pharmadex.ui.theme.AppThemeState.init(applicationContext)
         com.younes.pharmadex.ui.screens2.SplashPlants.pick(this)
-        Recents.init(this)
-        com.younes.pharmadex.data.UserTierManager.init(this)
         com.younes.pharmadex.data.AuthStore.init(this)
         handleRecoveryIntent(intent)
         handlePushIntent(intent)
-        NotificationHelper.createNotificationChannels(this)
-        DailyDoseWindowWorker.enqueuePeriodicWork(this)
-        com.younes.pharmadex.ui.theme.AppThemeState.init(applicationContext)
-        com.younes.pharmadex.data.DeviceCache.init(applicationContext)
-        com.younes.pharmadex.data.v3.PdLeaflet.init(applicationContext)
-        com.younes.pharmadex.data.LocalDetail.init(applicationContext)
-        ErrorReporter.installCrashCapture(applicationContext)
-        ErrorReporter.flushPending(applicationContext)
-        registerNetworkFlush()
         setContent { AppRoot() }
+        val appCtx = applicationContext
+        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            Recents.init(appCtx)
+            com.younes.pharmadex.data.UserTierManager.init(appCtx)
+            com.younes.pharmadex.data.DeviceCache.init(appCtx)
+            com.younes.pharmadex.data.v3.PdLeaflet.init(appCtx)
+            com.younes.pharmadex.data.LocalDetail.init(appCtx)
+            NotificationHelper.createNotificationChannels(appCtx)
+            DailyDoseWindowWorker.enqueuePeriodicWork(appCtx)
+            ErrorReporter.installCrashCapture(appCtx)
+            ErrorReporter.flushPending(appCtx)
+        }
+        registerNetworkFlush()
     }
 
     override fun onDestroy() {
@@ -179,27 +182,38 @@ class MainActivity : ComponentActivity() {
         val versionCode = intent.getStringExtra("push_version_code")?.toIntOrNull()
             ?: intent.getStringExtra("version_code")?.toIntOrNull()
 
-        // Record background-delivered FCM payloads so they appear in the Notifications page too.
+        // Record background-delivered FCM payloads off the main thread and recompute badge accurately.
+        val appCtx = applicationContext
         if (!title.isNullOrBlank() || !body.isNullOrBlank()) {
-            val recorded = com.younes.pharmadex.data.LocalPushInbox.record(
-                ctx = applicationContext,
-                messageId = msgId,
-                title = title ?: "pharmadex",
-                body = body.orEmpty(),
-                kind = kind ?: "",
-                target = target ?: "",
-                versionCode = versionCode,
-            )
-            // record() answers whether it inserted a row, not the row: the id to read is the push id.
-            val idToRead = pushId
-            if (!idToRead.isNullOrBlank()) {
-                com.younes.pharmadex.data.LocalPushInbox.markRead(applicationContext, idToRead)
+            lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                val beforeUnread = com.younes.pharmadex.data.LocalPushInbox.unreadCount(appCtx)
+                com.younes.pharmadex.data.LocalPushInbox.record(
+                    ctx = appCtx,
+                    messageId = msgId,
+                    title = title ?: "pharmadex",
+                    body = body.orEmpty(),
+                    kind = kind ?: "",
+                    target = target ?: "",
+                    versionCode = versionCode,
+                )
+                if (!pushId.isNullOrBlank()) {
+                    com.younes.pharmadex.data.LocalPushInbox.markRead(appCtx, pushId)
+                }
+                val afterUnread = com.younes.pharmadex.data.LocalPushInbox.unreadCount(appCtx)
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                    val cur = com.younes.pharmadex.ui.components.NotifBadge.count ?: 0
+                    val delta = (beforeUnread - afterUnread).coerceAtLeast(0)
+                    com.younes.pharmadex.ui.components.NotifBadge.count = maxOf(cur - delta, afterUnread).coerceAtLeast(0)
+                }
             }
-            val unread = com.younes.pharmadex.data.LocalPushInbox.unreadCount(applicationContext)
-            val cur = com.younes.pharmadex.ui.components.NotifBadge.count ?: 0
-            com.younes.pharmadex.ui.components.NotifBadge.count = maxOf(cur - 1, unread).coerceAtLeast(0)
         } else if (!pushId.isNullOrBlank()) {
-            com.younes.pharmadex.data.LocalPushInbox.markRead(applicationContext, pushId)
+            lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                com.younes.pharmadex.data.LocalPushInbox.markRead(appCtx, pushId)
+                val afterUnread = com.younes.pharmadex.data.LocalPushInbox.unreadCount(appCtx)
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                    com.younes.pharmadex.ui.components.NotifBadge.count = afterUnread.coerceAtLeast(0)
+                }
+            }
         }
 
         when {

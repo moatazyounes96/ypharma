@@ -14,6 +14,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -71,7 +75,7 @@ private fun toolCards(arabic: Boolean, dosesToday: Int?, savedCount: Int?, newAl
         "التداخلات الدوائية", "Drug interactions",
         "ما تسجله النشرات الرسمية", "What the official labels record",
         "أمان دوائي", "Safety check",
-        Color(0xFF2663EA), Color(0xFFFB7185),
+        Color(0xFFE11D48), Color(0xFFFB7185),
     ),
     ToolCard(
         "dose_calc", PdIcons.Calculator,
@@ -352,7 +356,7 @@ private fun FourBottomNav(
     // Null means the unread read never answered; it draws nothing, the same as a real zero.
     val badgeCount = unread ?: 0
     val active = Color(0xFF2663EA)
-    val liftedActive = if (tokens.isDark) Color(0xFFFB7185) else active
+    val liftedActive = if (tokens.isDark) Color(0xFF6A92FD) else active
     Column(
         Modifier
             .fillMaxWidth()
@@ -363,11 +367,16 @@ private fun FourBottomNav(
         Row(Modifier.fillMaxWidth().height(68.dp), verticalAlignment = Alignment.Top) {
             PdNavItems.filter { it.id != "offers" }.forEach { item ->
                 val on = item.id == activeId
+                val label = if (arabic) item.labelAr else item.labelEn
                 Column(
                     Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .clickable { onSelect(item.id) },
+                        .clickable(role = Role.Tab) { onSelect(item.id) }
+                        .semantics(mergeDescendants = true) {
+                            selected = on
+                            contentDescription = label
+                        },
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Box(

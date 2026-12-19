@@ -30,7 +30,6 @@ class DoseActionReceiver : BroadcastReceiver() {
             var persisted = false
             try {
                 val repository = RemindersRepository.getInstance(context)
-                val db = RemindersDatabase.getInstance(context)
 
                 when (action) {
                     ACTION_TAKE -> {
@@ -45,6 +44,7 @@ class DoseActionReceiver : BroadcastReceiver() {
                         val snoozeMinutes = context
                             .getSharedPreferences("pd_reminder_prefs", android.content.Context.MODE_PRIVATE)
                             .getInt("default_snooze_min", 10)
+                            .coerceIn(1, 240)
                         val snoozeEpoch = System.currentTimeMillis() + snoozeMinutes * 60_000L
                         repository.markDoseSnoozed(eventId, snoozeEpoch)
                         persisted = true

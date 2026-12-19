@@ -99,12 +99,14 @@ internal object OfflineBundle {
     fun rowFor(productId: String): Row? {
         val current = rows
         if (current.isEmpty()) return null
-        val idx = byId ?: buildMap {
-            for (r in current) {
-                val id = r.productId
-                if (!id.isNullOrBlank()) put(id, r)
-            }
-        }.also { byId = it }
+        val idx = byId ?: synchronized(this) {
+            byId ?: buildMap(current.size) {
+                for (r in current) {
+                    val id = r.productId
+                    if (!id.isNullOrBlank()) put(id, r)
+                }
+            }.also { byId = it }
+        }
         return idx[productId]
     }
 
@@ -113,11 +115,13 @@ internal object OfflineBundle {
         if (rowNo <= 0L) return null
         val current = rows
         if (current.isEmpty()) return null
-        val idx = byRowNo ?: buildMap {
-            for (r in current) {
-                if (r.rowNo > 0L) put(r.rowNo, r)
-            }
-        }.also { byRowNo = it }
+        val idx = byRowNo ?: synchronized(this) {
+            byRowNo ?: buildMap(current.size) {
+                for (r in current) {
+                    if (r.rowNo > 0L) put(r.rowNo, r)
+                }
+            }.also { byRowNo = it }
+        }
         return idx[rowNo]
     }
 

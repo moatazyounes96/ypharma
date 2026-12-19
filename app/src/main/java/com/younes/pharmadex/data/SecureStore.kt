@@ -47,7 +47,11 @@ internal class SecureStore(context: Context, name: String) {
 
     fun getString(key: String): String? {
         val raw = prefs.getString(key, null) ?: return null
-        if (!raw.startsWith(PREFIX)) return raw
+        if (!raw.startsWith(PREFIX)) {
+            // Transparently upgrade legacy plaintext values to AES-256-GCM when Keystore is available.
+            if (resolveKey() != null) putString(key, raw)
+            return raw
+        }
         val secret = resolveKey() ?: return null
         return try {
             val blob = Base64.decode(raw.substring(PREFIX.length), Base64.NO_WRAP)

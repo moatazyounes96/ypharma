@@ -66,7 +66,7 @@ object AppUpdater {
                     versionCode = o.getLong("version_code"),
                     versionName = o.optString("version_name"),
                     apkUrl = resolveApkUrl(o.getString("apk_url")),
-                    sha256 = o.getString("sha256").lowercase(),
+                    sha256 = o.getString("sha256").lowercase(java.util.Locale.US),
                     sizeBytes = o.optLong("size_bytes", 0L),
                     notesEn = o.optString("notes_en").takeIf { it.isNotBlank() && it != "null" },
                     notesAr = o.optString("notes_ar").takeIf { it.isNotBlank() && it != "null" }
@@ -132,13 +132,16 @@ object AppUpdater {
         return DeviceDb.WORKER_BASE.trimEnd('/') + "/" + t.trimStart('/')
     }
 
+    private const val MAX_APK_BYTES = 100L * 1024L * 1024L
+
     /** Blocking. [onProgress] gets (downloaded, total) bytes; total can be 0 when unknown. */
     internal fun isAllowedApkUrl(url: String): Boolean {
         if (!url.startsWith("https://")) return false
         return try {
             val parsed = URL(url)
-            val host = parsed.host.lowercase()
-            val authHost = try { URL(BuildConfig.AUTH_URL).host.lowercase() } catch (_: Exception) { "" }
+            if (!parsed.userInfo.isNullOrEmpty()) return false
+            val host = parsed.host.lowercase(java.util.Locale.US)
+            val authHost = try { URL(BuildConfig.AUTH_URL).host.lowercase(java.util.Locale.US) } catch (_: Exception) { "" }
             host == "pharmadex.kineticegypt.com" ||
                 host == "cdn.pharmadex.workers.dev" ||
                 (authHost.isNotEmpty() && host == authHost)
@@ -147,22 +150,43 @@ object AppUpdater {
         }
     }
 
+    private fun openCheckedConnection(startUrl: String): HttpURLConnection {
+        var current = startUrl
+        repeat(4) {
+            if (!isAllowedApkUrl(current)) throw SecurityException("Disallowed redirect host")
+            val conn = (URL(current).openConnection() as HttpURLConnection).apply {
+                instanceFollowRedirects = false
+                connectTimeout = 15000
+                readTimeout = 20000
+            }
+            val code = conn.responseCode
+            if (code in listOf(301, 302, 303, 307, 308)) {
+                val loc = conn.getHeaderField("Location") ?: run {
+                    conn.disconnect()
+                    throw SecurityException("Redirect missing Location")
+                }
+                conn.disconnect()
+                current = URL(URL(current), loc).toString()
+            } else {
+                return conn
+            }
+        }
+        throw SecurityException("Too many redirects")
+    }
+
     fun download(ctx: Context, u: AppUpdate, onProgress: (Long, Long) -> Unit): Download {
-        // Same resolution as the check: an AppUpdate built before this existed can still carry the
-        // bare path, and a download that refuses it would show "failed" with nothing to fix.
         val url = resolveApkUrl(u.apkUrl)
         if (!isAllowedApkUrl(url)) return Download.Failed
         val dir = File(ctx.cacheDir, "updates").apply { mkdirs() }
         dir.listFiles()?.forEach { it.delete() }
         val out = File(dir, "pharmadex-update.apk")
         return try {
-            val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 15000; readTimeout = 20000
-            }
+            val conn = openCheckedConnection(url)
             val md = MessageDigest.getInstance("SHA-256")
             try {
                 if (conn.responseCode !in 200..299) return Download.Failed
                 val total = conn.contentLengthLong.takeIf { it > 0 } ?: u.sizeBytes
+                if (total > MAX_APK_BYTES) return Download.Failed
                 var done = 0L
                 var lastTick = 0L
                 conn.inputStream.use { input ->
@@ -171,7 +195,9 @@ object AppUpdater {
                         while (true) {
                             val n = input.read(buf)
                             if (n < 0) break
-                            os.write(buf, 0, n); md.update(buf, 0, n); done += n
+                            done += n
+                            if (done > MAX_APK_BYTES) throw SecurityException("APK exceeds max allowed size")
+                            os.write(buf, 0, n); md.update(buf, 0, n)
                             val now = System.currentTimeMillis()
                             if (now - lastTick > 150) { lastTick = now; onProgress(done, total) }
                         }
@@ -179,31 +205,36 @@ object AppUpdater {
                 }
                 onProgress(done, total)
             } finally { conn.disconnect() }
-            val hex = md.digest().joinToString("") { "%02x".format(it) }
-            if (hex != u.sha256) { out.delete(); return Download.HashMismatch }
+            val hex = md.digest().joinToString("") { "%02x".format(java.util.Locale.US, it) }
+            if (hex != u.sha256.lowercase(java.util.Locale.US)) { out.delete(); return Download.HashMismatch }
             if (!sameSigner(ctx, out)) { out.delete(); return Download.WrongSignature }
             Download.Ready(out)
         } catch (_: Exception) { out.delete(); Download.Failed }
     }
 
     /**
-     * True unless we can positively tell the downloaded APK is signed by another certificate than the
-     * running app. Some devices (e.g. MIUI) cannot read an archive's signers through
-     * getPackageArchiveInfo; in that case we do not block, because the system installer itself refuses
-     * an update signed with a different key ("App not installed"), so nothing unsafe can get through.
+     * Fail-closed signer check: verifies the downloaded APK shares a SHA-256 signing certificate
+     * with the currently installed app on all supported API levels (26+).
      */
-    private fun sameSigner(ctx: Context, apk: File): Boolean {
-        if (Build.VERSION.SDK_INT < 28) return true // the system installer enforces it anyway
-        return try {
-            val pm = ctx.packageManager
-            val flag = PackageManager.GET_SIGNING_CERTIFICATES
-            val mine = pm.getPackageInfo(ctx.packageName, flag).signingInfo?.apkContentsSigners
-            val theirs = pm.getPackageArchiveInfo(apk.absolutePath, flag)?.signingInfo?.apkContentsSigners
-            if (mine == null || theirs == null || mine.isEmpty() || theirs.isEmpty()) return true
-            fun set(a: Array<android.content.pm.Signature>) = a.map { java.security.MessageDigest.getInstance("SHA-256").digest(it.toByteArray()).toList() }.toSet()
-            // Same key (any shared signer) is enough; the installer does the final strict check.
+    @Suppress("DEPRECATION")
+    internal fun sameSigner(ctx: Context, apk: File): Boolean = try {
+        val pm = ctx.packageManager
+        val flag = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES
+                   else PackageManager.GET_SIGNATURES
+        val mine = if (Build.VERSION.SDK_INT >= 28)
+            pm.getPackageInfo(ctx.packageName, flag).signingInfo?.apkContentsSigners
+        else pm.getPackageInfo(ctx.packageName, flag).signatures
+        val theirs = if (Build.VERSION.SDK_INT >= 28)
+            pm.getPackageArchiveInfo(apk.absolutePath, flag)?.signingInfo?.apkContentsSigners
+        else pm.getPackageArchiveInfo(apk.absolutePath, flag)?.signatures
+        if (mine.isNullOrEmpty() || theirs.isNullOrEmpty()) false
+        else {
+            fun set(a: Array<android.content.pm.Signature>) =
+                a.map { MessageDigest.getInstance("SHA-256").digest(it.toByteArray()).toList() }.toSet()
             set(mine).intersect(set(theirs)).isNotEmpty()
-        } catch (_: Exception) { true }
+        }
+    } catch (_: Exception) {
+        false
     }
 
     fun canInstall(ctx: Context): Boolean =

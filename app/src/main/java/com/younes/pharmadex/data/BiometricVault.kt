@@ -22,8 +22,6 @@ import javax.crypto.spec.GCMParameterSpec
 object BiometricVault {
     private const val ALIAS = "pd_bio_key"
     private const val PREFS = "pd_bio"
-    private const val WINDOW_SEC = 30
-
     val supported: Boolean get() = Build.VERSION.SDK_INT >= 28
 
     fun isEnabled(ctx: Context): Boolean =
@@ -37,59 +35,96 @@ object BiometricVault {
     private fun key(): SecretKey {
         val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         (ks.getKey(ALIAS, null) as? SecretKey)?.let { return it }
-        val spec = KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+        val builder = KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
             .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
             .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
             .setUserAuthenticationRequired(true)
-            .setUserAuthenticationValidityDurationSeconds(WINDOW_SEC)
-            .build()
-        return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").apply { init(spec) }.generateKey()
+            .setInvalidatedByBiometricEnrollment(true)
+        if (Build.VERSION.SDK_INT >= 30) {
+            builder.setUserAuthenticationParameters(0, KeyProperties.AUTH_BIOMETRIC_STRONG)
+        }
+        return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+            .apply { init(builder.build()) }.generateKey()
     }
 
-    private fun prompt(act: Activity, title: String, negative: String, onOk: () -> Unit, onFail: (String) -> Unit) {
+    private fun promptCrypto(
+        act: Activity,
+        title: String,
+        negative: String,
+        cipher: Cipher,
+        onOk: (Cipher) -> Unit,
+        onFail: (String) -> Unit,
+    ) {
         if (!supported) { onFail("unsupported"); return }
         val cancel = CancellationSignal()
         val p = BiometricPrompt.Builder(act).setTitle(title)
             .setNegativeButton(negative, act.mainExecutor) { _, _ -> onFail("cancel") }.build()
-        p.authenticate(cancel, act.mainExecutor, object : BiometricPrompt.AuthenticationCallback() {
-            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult?) { onOk() }
-            override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) { onFail(errString?.toString() ?: "error") }
+        val crypto = BiometricPrompt.CryptoObject(cipher)
+        p.authenticate(crypto, cancel, act.mainExecutor, object : BiometricPrompt.AuthenticationCallback() {
+            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult?) {
+                val authed = result?.cryptoObject?.cipher
+                if (authed != null) onOk(authed) else onFail("missing_crypto")
+            }
+            override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) {
+                onFail(errString?.toString() ?: "error")
+            }
         })
     }
 
-    private fun store(ctx: Context, email: String, refresh: String) {
-        val c = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key()) }
-        val ct = c.doFinal("$email\n$refresh".toByteArray())
+    private fun saveEncrypted(ctx: Context, cipher: Cipher, email: String, refresh: String) {
+        val plain = "$email\n$refresh".toByteArray(Charsets.UTF_8)
+        val ct = cipher.doFinal(plain)
+        plain.fill(0)
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString("blob", Base64.encodeToString(ct, Base64.NO_WRAP))
-            .putString("iv", Base64.encodeToString(c.iv, Base64.NO_WRAP)).apply()
+            .putString("iv", Base64.encodeToString(cipher.iv, Base64.NO_WRAP)).apply()
     }
 
-    /** Ask for fingerprint, then protect the current session's refresh token with it. */
+    /** Ask for biometric CryptoObject proof, then protect the current session's refresh token. */
     fun enroll(act: Activity, title: String, negative: String, email: String, refresh: String, done: (Boolean) -> Unit) {
-        prompt(act, title, negative, {
-            done(try { store(act, email, refresh); true } catch (e: Exception) { false })
+        val cipher = try {
+            Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key()) }
+        } catch (_: android.security.keystore.KeyPermanentlyInvalidatedException) {
+            disable(act)
+            try { Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key()) } }
+            catch (_: Exception) { done(false); return }
+        } catch (_: Exception) {
+            done(false); return
+        }
+        promptCrypto(act, title, negative, cipher, { authed ->
+            done(try { saveEncrypted(act, authed, email, refresh); true } catch (_: Exception) { false })
         }, { done(false) })
     }
 
-    /** Unlock with fingerprint and return (email, refresh token), or null. Re-stores nothing here. */
+    /** Unlock with biometric CryptoObject proof and return (email, refresh token), or null. */
     fun unlock(act: Activity, title: String, negative: String, done: (Pair<String, String>?) -> Unit) {
         val sp = act.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val blob = sp.getString("blob", null); val iv = sp.getString("iv", null)
         if (blob == null || iv == null) { done(null); return }
-        prompt(act, title, negative, {
+        val cipher = try {
+            Cipher.getInstance("AES/GCM/NoPadding").apply {
+                init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, Base64.decode(iv, Base64.NO_WRAP)))
+            }
+        } catch (_: android.security.keystore.KeyPermanentlyInvalidatedException) {
+            disable(act); done(null); return
+        } catch (_: Exception) {
+            done(null); return
+        }
+        promptCrypto(act, title, negative, cipher, { authed ->
             done(try {
-                val c = Cipher.getInstance("AES/GCM/NoPadding").apply {
-                    init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, Base64.decode(iv, Base64.NO_WRAP)))
-                }
-                val parts = String(c.doFinal(Base64.decode(blob, Base64.NO_WRAP))).split("\n", limit = 2)
+                val raw = authed.doFinal(Base64.decode(blob, Base64.NO_WRAP))
+                val parts = String(raw, Charsets.UTF_8).split("\n", limit = 2)
+                raw.fill(0)
                 if (parts.size == 2) parts[0] to parts[1] else null
-            } catch (_: android.security.keystore.KeyPermanentlyInvalidatedException) { disable(act); null } catch (e: Exception) { null })
+            } catch (_: Exception) { null })
         }, { done(null) })
     }
 
-    /** Replace the stored token after a refresh (key is still unlocked inside the validity window). */
+    /**
+     * Per-operation biometric keys require fresh user authentication to encrypt.
+     * Kept as a no-op hook for callers after background token refresh so we never weaken the key.
+     */
     fun update(ctx: Context, email: String, refresh: String) {
-        try { store(ctx, email, refresh) } catch (_: Exception) {}
+        // Re-enrollment requires an interactive biometric prompt (CryptoObject).
     }
 }

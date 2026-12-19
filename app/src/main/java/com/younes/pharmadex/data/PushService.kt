@@ -20,6 +20,7 @@ import com.younes.pharmadex.ui.components.NotifBadge
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
 /**
@@ -30,6 +31,11 @@ import kotlinx.coroutines.launch
 class PushService : FirebaseMessagingService() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    override fun onDestroy() {
+        serviceScope.cancel()
+        super.onDestroy()
+    }
 
     override fun onNewToken(token: String) {
         super.onNewToken(token)
@@ -106,19 +112,21 @@ class PushService : FirebaseMessagingService() {
             return
         }
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        nm.createNotificationChannel(
-            NotificationChannel(CHANNEL_ADMIN, "pharmadex", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "pharmadex alerts, updates, and community notifications"
-                enableVibration(true)
-                enableLights(true)
-                setShowBadge(true)
-                lockscreenVisibility = NotificationCompat.VISIBILITY_PUBLIC
-            }
-        )
+        if (nm.getNotificationChannel(CHANNEL_ADMIN) == null) {
+            nm.createNotificationChannel(
+                NotificationChannel(CHANNEL_ADMIN, "pharmadex", NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = "pharmadex alerts, updates, and community notifications"
+                    enableVibration(true)
+                    enableLights(true)
+                    setShowBadge(true)
+                    lockscreenVisibility = NotificationCompat.VISIBILITY_PUBLIC
+                }
+            )
+        }
         val notifId = if (!msgId.isNullOrBlank()) {
             (msgId.hashCode() and 0x7FFFFFFF).coerceAtLeast(1000)
         } else {
-            ((System.currentTimeMillis() % 90000L).toInt() + 1000)
+            fallbackNotifSeq.incrementAndGet()
         }
         val launchIntent = Intent(this, MainActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
@@ -156,6 +164,7 @@ class PushService : FirebaseMessagingService() {
     }
 
     companion object {
+        private val fallbackNotifSeq = java.util.concurrent.atomic.AtomicInteger(1000)
         const val CHANNEL_ADMIN = "pharmadex_push_v1"
     }
 }

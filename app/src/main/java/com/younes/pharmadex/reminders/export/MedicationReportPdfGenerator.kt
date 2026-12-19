@@ -312,20 +312,29 @@ object MedicationReportPdfGenerator {
         val bandPaint = Paint().apply { isAntiAlias = true; color = BAND_NAVY }
         canvas.drawRect(0f, 0f, PAGE_W.toFloat(), BAND_H, bandPaint)
 
+        val poppinsTf = try {
+            androidx.core.content.res.ResourcesCompat.getFont(context, com.younes.pharmadex.R.font.poppins_bold)
+        } catch (_: Throwable) { null }
         val markPaint = Paint().apply {
             isAntiAlias = true
             textSize = BAND_LOGO_H * 0.78f
-            typeface = android.graphics.Typeface.create(android.graphics.Typeface.SANS_SERIF, android.graphics.Typeface.BOLD)
+            letterSpacing = -0.04f
+            typeface = poppinsTf ?: android.graphics.Typeface.create(android.graphics.Typeface.SANS_SERIF, android.graphics.Typeface.BOLD)
         }
         val markPharma = "pharma"
         val markDex = "dex"
-        val markW = markPaint.measureText(markPharma) + markPaint.measureText(markDex)
+        val pharmaW = markPaint.measureText(markPharma)
+        val dexW = markPaint.measureText(markDex)
+        val dotR = (markPaint.textSize * 0.11f).coerceAtLeast(2.2f)
+        val dotGap = markPaint.textSize * 0.07f
+        val markW = pharmaW + dexW + dotGap + dotR * 2f
         val markLeft = if (arabic) LEFT else RIGHT - markW
         val markBase = BAND_LOGO_TOP + BAND_LOGO_H * 0.80f
         markPaint.color = android.graphics.Color.WHITE
         canvas.drawText(markPharma, markLeft, markBase, markPaint)
         markPaint.color = 0xFF6A92FD.toInt()
-        canvas.drawText(markDex, markLeft + markPaint.measureText(markPharma), markBase, markPaint)
+        canvas.drawText(markDex, markLeft + pharmaW, markBase, markPaint)
+        canvas.drawCircle(markLeft + pharmaW + dexW + dotGap + dotR, markBase - dotR, dotR, markPaint)
 
         style(13f, android.graphics.Color.WHITE, isBold = true)
         draw(

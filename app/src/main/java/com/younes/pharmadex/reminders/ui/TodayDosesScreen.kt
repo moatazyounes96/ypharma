@@ -109,7 +109,10 @@ fun TodayDosesScreen(
                 onClick = onAddPlan,
                 containerColor = theme.accent,
                 contentColor = Color.White,
-                shape = CircleShape
+                shape = CircleShape,
+                modifier = Modifier.semantics {
+                    contentDescription = if (arabic) "إضافة خطة دواء جديدة" else "Add medication plan"
+                }
             ) {
                 Text("+", fontSize = 28.sp, fontWeight = FontWeight.Bold)
             }

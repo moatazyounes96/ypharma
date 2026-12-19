@@ -376,17 +376,10 @@ private fun InteractionsHeader(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.weight(1f),
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "pharmadex",
-                        style = ddSt(15f, FontWeight.ExtraBold, Color.White),
-                        maxLines = 1,
+                    com.younes.pharmadex.ui.components.PdWordmark(
+                        sizeSp = 17f,
+                        onDark = true,
                     )
-                    Box(
-                        Modifier.padding(start = 3.dp, top = 6.dp).size(5.dp).clip(CircleShape)
-                            .background(Color(0xFF2663EA)),
-                    )
-                    }
                     Box(
                         Modifier
                             .clip(CircleShape)

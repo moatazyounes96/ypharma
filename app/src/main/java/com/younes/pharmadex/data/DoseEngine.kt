@@ -266,6 +266,25 @@ internal object DoseEngine {
         }
     }
 
+    internal fun toBaseMg(value: Double, unit: String?): Double? =
+        when (unit?.trim()?.lowercase(java.util.Locale.US)) {
+            "mg" -> value
+            "g" -> value * 1_000.0
+            "mcg", "µg", "ug" -> value / 1_000.0
+            else -> null
+        }
+
+    internal fun convertUnit(value: Double, from: String?, to: String?): Double? {
+        if (from != null && to != null && from.trim().equals(to.trim(), ignoreCase = true)) return value
+        val mg = toBaseMg(value, from) ?: return null
+        return when (to?.trim()?.lowercase(java.util.Locale.US)) {
+            "mg" -> mg
+            "g" -> mg / 1_000.0
+            "mcg", "µg", "ug" -> mg * 1_000.0
+            else -> null
+        }
+    }
+
     fun mostellerBsa(heightCm: Double, weightKg: Double): Double? =
         if (heightCm > 0.0 && weightKg > 0.0) sqrt((heightCm * weightKg) / 3600.0) else null
 
@@ -317,8 +336,9 @@ internal object DoseEngine {
         }
 
         val rule = queryTopRule(doses, extraWhere.toString(), args)
-            ?: if (extraWhere.isNotEmpty()) {
-                // Retry without optional severity/crcl filter if strict band had no row, keeping age/weight strict
+            ?: if (crcl == null && extraWhere.isNotEmpty() && !input.severityTier.isNullOrBlank() && input.severityTier != "standard") {
+                // Only relax non-default severity_tier when NOT performing renal dosing.
+                // Never drop CrCl constraints: a renal patient outside defined bands must get OutOfCoverage.
                 queryTopRule(
                     doses,
                     if (!input.indicationGroup.isNullOrBlank()) " AND indication_group = ?" else "",
@@ -383,18 +403,23 @@ internal object DoseEngine {
         }
 
         var capped = false
-        if (rule.maxSingleVal != null && rule.maxSingleUnit.equals(unit, ignoreCase = true)) {
-            if (singleLow > rule.maxSingleVal) { singleLow = rule.maxSingleVal; capped = true }
-            if (singleHigh > rule.maxSingleVal) { singleHigh = rule.maxSingleVal; capped = true }
+        if (rule.maxSingleVal != null) {
+            val singleCap = convertUnit(rule.maxSingleVal, rule.maxSingleUnit, unit)
+                ?: return SingleDoseResult.TextOnly(rule)
+            if (singleLow > singleCap) { singleLow = singleCap; capped = true }
+            if (singleHigh > singleCap) { singleHigh = singleCap; capped = true }
             if (capped) {
-                stepsAr += "تم تطبيق سقف الجرعة الواحدة الآمن (${fmtClean(rule.maxSingleVal)} $unit)"
-                stepsEn += "Applied single-dose safety cap (${fmtClean(rule.maxSingleVal)} $unit)"
+                stepsAr += "تم تطبيق سقف الجرعة الواحدة الآمن (${fmtClean(singleCap)} $unit)"
+                stepsEn += "Applied single-dose safety cap (${fmtClean(singleCap)} $unit)"
             }
         }
 
         var dailyLow = singleLow * dosesPerDay
         var dailyHigh = singleHigh * dosesPerDay
-        val maxDailyCap = rule.maxDailyVal?.takeIf { rule.maxDailyUnit.equals(unit, ignoreCase = true) }
+        val maxDailyCap: Double? = if (rule.maxDailyVal != null) {
+            convertUnit(rule.maxDailyVal, rule.maxDailyUnit, unit)
+                ?: return SingleDoseResult.TextOnly(rule)
+        } else null
 
         if (maxDailyCap != null && dailyHigh > maxDailyCap) {
             dailyHigh = maxDailyCap

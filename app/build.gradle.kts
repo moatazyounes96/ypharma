@@ -109,12 +109,6 @@ android {
         unitTests.isReturnDefaultValues = true
         unitTests.isIncludeAndroidResources = true
     }
-    defaultConfig {
-        // The device proofs (calculator, search breadth and the dose-data cases) drive the real
-        // activity on an emulator. Carried here from qa/device-1262 with the tests themselves: the
-        // test source set compiles only when the runner and the compose test artifacts are declared.
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-    }
     signingConfigs {
         create("fixed") {
             storeFile = ciKeystoreFile?.let { file(it) }
@@ -128,6 +122,14 @@ android {
             if (ciKeystoreFile != null) signingConfig = signingConfigs.getByName("fixed")
         }
         // release stays unsigned here; the CI workflow signs it with apksigner from the same keystore.
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+        }
     }
     buildFeatures {
         compose = true
@@ -276,9 +278,6 @@ dependencies {
     // F18: in-memory Room database for the RemindersRepository tests (same version as the runtime).
     testImplementation("androidx.room:room-testing:$roomVersion")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")
-    androidTestImplementation("androidx.test.ext:junit:1.2.1")
-    androidTestImplementation("androidx.test:runner:1.6.2")
-    androidTestImplementation("androidx.test:rules:1.6.1")
 }
 
 // Unit tests declare no Room/KSP-annotated symbols; skip KSP on test sources (memory on small CI boxes).

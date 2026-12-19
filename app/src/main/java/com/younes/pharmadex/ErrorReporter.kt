@@ -50,23 +50,10 @@ object ErrorReporter {
     @Volatile private var installed = false
     @Volatile var currentScreen: String = "app"
 
-    fun enqueue(ctx: Context, screen: String, comment: String, error: String, source: String = "user") {
-        if (source != "user") {
-            // CI unit tests (robolectric) have no backend; they must never emit reports.
-            val fp = Build.FINGERPRINT
-            if (fp != null && fp.lowercase(Locale.US).contains("robolectric")) return
-            // Burst guard: one auto report per screen+kind per 5 minutes (retries used to spam 10+/min).
-            val key = screen + "|" + source
-            val nowMs = System.currentTimeMillis()
-            synchronized(lock) {
-                if (key == lastAutoKey && nowMs - lastAutoAt < 5 * 60 * 1000L) return
-                lastAutoKey = key
-                lastAutoAt = nowMs
-            }
-        }
-        val appCtx = ctx.applicationContext
-        // No exception messages, URLs, account details, search text or stack traces.
-        val report = JSONObject()
+    private enum class DeliverStatus { SENT, DROP_PERMANENT, RETRY_LATER }
+
+    private fun buildReport(appCtx: Context, screen: String, comment: String, error: String, source: String): JSONObject =
+        JSONObject()
             .put("id", java.util.UUID.randomUUID().toString())
             .put("app_version", appVersion(appCtx))
             .put("time", isoNow())
@@ -75,23 +62,48 @@ object ErrorReporter {
             .put("device", deviceInfo())
             .put("source", source)
             .put(
-                // submit_error_report only accepts the kinds user, auto-error and auto-crash, so the
-                // kind cannot name this failure. The error field is free text, so it does: the app
-                // reports the at-rest failure as an ordinary auto-error carrying its own error name,
-                // which the reports table keeps apart from database_connection_failed.
                 "error", when {
                     source == "auto-crash" -> "uncaught_exception"
                     source != "user" && error.isNotBlank() -> error
                     else -> "database_connection_failed"
                 }
             )
-        synchronized(lock) {
-            val arr = load(appCtx)
-            arr.put(report)
-            while (arr.length() > MAX_QUEUED) arr.remove(0)
-            save(appCtx, arr)
+
+    fun enqueue(ctx: Context, screen: String, comment: String, error: String, source: String = "user") {
+        val appCtx = ctx.applicationContext
+        if (source == "auto-crash") {
+            val fp = Build.FINGERPRINT
+            if (fp != null && fp.lowercase(Locale.US).contains("robolectric")) return
+            // Best-effort persist without acquiring the shared lock (prevents deadlock if the crashing thread holds it).
+            runCatching {
+                val arr = load(appCtx)
+                arr.put(buildReport(appCtx, screen, "", "", source))
+                while (arr.length() > MAX_QUEUED) arr.remove(0)
+                save(appCtx, arr)
+            }
+            return
         }
-        if (source != "auto-crash") flushPending(appCtx)
+        executor.execute {
+            if (source != "user") {
+                val fp = Build.FINGERPRINT
+                if (fp != null && fp.lowercase(Locale.US).contains("robolectric")) return@execute
+                val key = screen + "|" + source
+                val nowMs = System.currentTimeMillis()
+                synchronized(lock) {
+                    if (key == lastAutoKey && nowMs - lastAutoAt < 5 * 60 * 1000L) return@execute
+                    lastAutoKey = key
+                    lastAutoAt = nowMs
+                }
+            }
+            val report = buildReport(appCtx, screen, comment, error, source)
+            synchronized(lock) {
+                val arr = load(appCtx)
+                arr.put(report)
+                while (arr.length() > MAX_QUEUED) arr.remove(0)
+                save(appCtx, arr)
+            }
+            flushPendingSync(appCtx)
+        }
     }
 
     fun installCrashCapture(ctx: Context) {
@@ -113,26 +125,29 @@ object ErrorReporter {
 
     fun flushPending(ctx: Context) {
         val appCtx = ctx.applicationContext
-        executor.execute {
-            val snapshot = synchronized(lock) { load(appCtx) }
-            for (i in 0 until snapshot.length()) {
-                val report = snapshot.getJSONObject(i)
-                val ok = try { deliver(report) } catch (_: Exception) { false }
-                if (!ok) break
-                synchronized(lock) {
-                    val current = load(appCtx)
-                    val keep = JSONArray()
-                    for (j in 0 until current.length()) {
-                        val row = current.getJSONObject(j)
-                        if (row.optString("id") != report.optString("id")) keep.put(row)
-                    }
-                    save(appCtx, keep)
+        executor.execute { flushPendingSync(appCtx) }
+    }
+
+    private fun flushPendingSync(appCtx: Context) {
+        val snapshot = synchronized(lock) { load(appCtx) }
+        for (i in 0 until snapshot.length()) {
+            val report = snapshot.getJSONObject(i)
+            val status = try { deliver(report) } catch (_: Exception) { DeliverStatus.RETRY_LATER }
+            if (status == DeliverStatus.RETRY_LATER) break
+            // Remove both SENT and permanent 4xx rejections so one malformed report never blocks the queue.
+            synchronized(lock) {
+                val current = load(appCtx)
+                val keep = JSONArray()
+                for (j in 0 until current.length()) {
+                    val row = current.getJSONObject(j)
+                    if (row.optString("id") != report.optString("id")) keep.put(row)
                 }
+                save(appCtx, keep)
             }
         }
     }
 
-    private fun deliver(report: JSONObject): Boolean {
+    private fun deliver(report: JSONObject): DeliverStatus {
         val body = JSONObject()
             .put("p_app_version", report.optString("app_version"))
             .put("p_screen", report.optString("screen"))
@@ -152,7 +167,12 @@ object ErrorReporter {
         }
         return try {
             conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
-            conn.responseCode in 200..299
+            val code = conn.responseCode
+            when {
+                code in 200..299 -> DeliverStatus.SENT
+                code in 400..499 && code != 408 && code != 429 -> DeliverStatus.DROP_PERMANENT
+                else -> DeliverStatus.RETRY_LATER
+            }
         } finally { conn.disconnect() }
     }
 

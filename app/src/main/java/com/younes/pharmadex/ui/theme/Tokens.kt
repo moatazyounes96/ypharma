@@ -163,6 +163,13 @@ object PdFont {
         Font(R.font.cairo_bold, FontWeight.W900),
     )
 
+    /** Brand wordmark family: Poppins Bold for `pharmadex.` across every screen. */
+    val Poppins = FontFamily(
+        Font(R.font.poppins_bold, FontWeight.W600),
+        Font(R.font.poppins_bold, FontWeight.W700),
+        Font(R.font.poppins_bold, FontWeight.W800),
+    )
+
     /** Aliases kept for source compatibility — all resolve to Cairo across the entire app. */
     val Quicksand = Cairo
     val Tajawal = Cairo
