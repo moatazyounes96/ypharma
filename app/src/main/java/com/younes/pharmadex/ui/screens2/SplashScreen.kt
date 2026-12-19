@@ -85,6 +85,9 @@ fun SplashScreen(
             ApothWordmark(
                 sizeSp = markSp,
                 twoLines = true,
+                // The splash is a photo under a forest scrim in every theme, so the mark is ivory
+                // here even when the app itself is on the ivory sheet.
+                ink = Apoth.TextMain,
                 modifier = Modifier.align(Alignment.TopStart),
                 shadow = Shadow(
                     color = Color.Black.copy(alpha = 0.6f),

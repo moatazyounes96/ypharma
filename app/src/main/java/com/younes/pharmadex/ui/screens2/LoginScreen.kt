@@ -524,6 +524,8 @@ fun LoginScreen(
                     ApothWordmark(
                         sizeSp = if (selectedAuthMode == 1) 22f else 24f,
                         modifier = Modifier.align(Alignment.CenterStart),
+                        // The hero banner is forest dark in both themes, so the mark is ivory on it.
+                        ink = Apoth.TextMain,
                     )
                     Box(
                         Modifier
