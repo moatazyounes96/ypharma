@@ -24,8 +24,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.SpanStyle
@@ -60,27 +63,35 @@ object PdBrandColors {
     val VioletLight = Color(0xFFA78BFA)
 }
 
-private val DexCycleLight = listOf(
+private val DexGradientLight = listOf(
     PdBrandColors.DexBlue,
     PdBrandColors.MintEmerald,
     PdBrandColors.AmberSpark,
     PdBrandColors.Violet,
+    PdBrandColors.DexBlue,
 )
 
-private val DexCycleDark = listOf(
+private val DexGradientDark = listOf(
     PdBrandColors.DexBlueLight,
     PdBrandColors.MintEmerald,
     PdBrandColors.AmberSpark,
     PdBrandColors.VioletLight,
+    PdBrandColors.DexBlueLight,
 )
 
 /**
- * The pharmadex. wordmark, drawn in code to match the approved brand mockup:
- * - Font: Poppins Bold (`font-weight: 700`), `letter-spacing: -0.04em`, forced LTR.
- * - "pharma" uses Deep Plum (#1A1033) on light surfaces and White (#FFFFFF) on dark/plum surfaces.
- * - "dex." (letters + circular baseline dot) cycles smoothly every 6s ease-in-out through:
- *   Light: #2663EA -> #00C897 -> #F49E0C -> #8B5CF6 -> #2663EA
- *   Dark:  #6A92FD -> #00C897 -> #F49E0C -> #A78BFA -> #6A92FD
+ * The pharmadex wordmark, drawn in code to the owner's final spec (19 Dec 2026):
+ * - lowercase "pharmadex", no trailing dot, Quicksand Bold 700 (`licenses/OFL-Quicksand.txt`),
+ *   `letter-spacing: -0.03em`, forced LTR so an Arabic screen cannot reverse the two halves.
+ * - "pharma" is one colour: Deep Plum (#1A1033) on light surfaces, White on the dark header and
+ *   in the dark themes.
+ * - "dex" carries one horizontal gradient that slides behind the letters: a Float `shift` runs 0f ->
+ *   1f over 6s and back, and the brush's start and end move with it, so the colours travel across
+ *   the letters instead of being swapped per letter. Same five stops in both themes; only the first
+ *   and last shift to the lighter blue a dark surface needs.
+ *
+ * The mark used to end on a circular baseline dot; it was removed on the owner's instruction
+ * (19 Dec 2026) and `ApprovedBehaviourGuardTest` fails the build if it comes back.
  *
  * [showTagline] is kept so existing call sites keep compiling; the mark carries no tagline.
  */
@@ -96,51 +107,44 @@ fun PdWordmark(
     val theme = LocalAppTheme.current
     val dark = onNavy || onDark || theme.isDark
     val ink = if (dark) Color.White else PdBrandColors.DeepPlum
-    val stops = if (dark) DexCycleDark else DexCycleLight
-
-    val transition = rememberInfiniteTransition(label = "pdxDexCycle")
-    val phase by transition.animateFloat(
+    val stops = if (dark) DexGradientDark else DexGradientLight
+    val transition = rememberInfiniteTransition(label = "pdxDexGradient")
+    val shift by transition.animateFloat(
         initialValue = 0f,
-        targetValue = 4f,
+        targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 6000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
+            animation = tween(durationMillis = 6000, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
         ),
-        label = "pdxDexPhase",
+        label = "pdxDexShift",
     )
-    val seg = phase.toInt().coerceIn(0, 3)
-    val segFrac = FastOutSlowInEasing.transform((phase - seg).coerceIn(0f, 1f))
-    val accent = lerp(stops[seg], stops[(seg + 1) % 4], segFrac)
-
-    val dotSizeDp = (sizeSp * 0.22f).coerceAtLeast(5f).dp
-    val dotGapDp = (sizeSp * 0.07f).dp
-    val dotBottomDp = (sizeSp * 0.14f).dp
+    // The gradient's travel is measured from the mark's own size, so it slides at the same visual
+    // speed at 24sp in a header and at 44sp on the splash.
+    val density = LocalDensity.current
+    val span = with(density) { (sizeSp * 5.4f).sp.toPx() }
+    val dexBrush = Brush.linearGradient(
+        colors = stops,
+        start = Offset(-span * shift, 0f),
+        end = Offset(span * (2.8f - shift), 0f),
+    )
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Row(modifier, verticalAlignment = Alignment.Bottom) {
             Text(
                 text = buildAnnotatedString {
                     withStyle(SpanStyle(color = ink)) { append("pharma") }
-                    withStyle(SpanStyle(color = accent)) { append("dex") }
+                    withStyle(SpanStyle(brush = dexBrush)) { append("dex") }
                 },
                 style = TextStyle(
-                    fontFamily = PdFont.Poppins,
+                    fontFamily = PdFont.Wordmark,
                     fontWeight = FontWeight.Bold,
                     fontSize = sizeSp.sp,
                     lineHeight = sizeSp.sp,
-                    letterSpacing = (-0.04).em,
+                    letterSpacing = (-0.03).em,
                     platformStyle = PlatformTextStyle(includeFontPadding = false),
                 ),
                 maxLines = 1,
                 softWrap = false,
-            )
-            Spacer(Modifier.width(dotGapDp))
-            Box(
-                Modifier
-                    .padding(bottom = dotBottomDp)
-                    .size(dotSizeDp)
-                    .clip(CircleShape)
-                    .background(accent)
             )
         }
     }

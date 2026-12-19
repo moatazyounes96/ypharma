@@ -170,6 +170,18 @@ object PdFont {
         Font(R.font.poppins_bold, FontWeight.W800),
     )
 
+    /**
+     * The wordmark's own family: Quicksand, from Google Fonts under the SIL Open Font License
+     * (`licenses/OFL-Quicksand.txt`). Only the wordmark uses it; every other text keeps Cairo, so
+     * the brand can change its letterforms without the app's reading font moving with it (main,
+     * 19 Dec 2026).
+     */
+    val Wordmark = FontFamily(
+        Font(R.font.quicksand_regular, FontWeight.W400),
+        Font(R.font.quicksand_bold, FontWeight.W700),
+        Font(R.font.quicksand_bold, FontWeight.W800),
+    )
+
     /** Aliases kept for source compatibility — all resolve to Cairo across the entire app. */
     val Quicksand = Cairo
     val Tajawal = Cairo

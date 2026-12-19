@@ -73,11 +73,26 @@ class ApprovedBehaviourGuardTest {
             "the wordmark no longer draws the two halves of the name",
             mark.contains("append(\"pharma\")") && mark.contains("append(\"dex\")"),
         )
-        // His decision on 19 Dec 2026: "dex." is one colour, so the dot carries the accent and the
-        // cycling colour is gone. This keeps the mark from drifting back to a second colour.
+        // His decision on 19 Dec 2026, second pass: the name ends on the last letter of "dex" and
+        // the baseline dot is gone from the mark entirely, so "pharma" stays white/plum and only
+        // "dex" carries the accent. This keeps the dot from coming back and keeps the cycling
+        // colour gone.
+        assertFalse(
+            "the wordmark carries a baseline dot again",
+            mark.contains(".background(accent)") || mark.contains("drawCircle"),
+        )
         assertTrue(
-            "the wordmark's dot is not the accent colour",
-            mark.contains(".background(accent)"),
+            "the wordmark is not on its own family any more",
+            mark.contains("fontFamily = PdFont.Wordmark"),
+        )
+        assertTrue(
+            "the second half of the name no longer rides the sliding gradient",
+            mark.contains("withStyle(SpanStyle(brush = dexBrush)) { append(\"dex\") }"),
+        )
+        assertTrue(
+            "the wordmark's gradient is not animated",
+            mark.contains("rememberInfiniteTransition(label = \"pdxDexGradient\")") &&
+                mark.contains("repeatMode = RepeatMode.Reverse"),
         )
         assertFalse(
             "the brand dot is cycling colours again",

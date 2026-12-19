@@ -1,5 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <!-- Deep Plum: the brand's primary surface. -->
-    <solid android:color="#1A1033" />
-</shape>
+<!--
+  pharmadex adaptive background, taken from the official 1024 master
+  (assets/brand/pharmadex_dex_icon.svg):
+
+  - the radial gradient #27184F -> #1A1033 -> #110924, centred at 20%/15% with an 85% radius.
+
+  The blue ellipse the master used to carry behind the letters was removed on the owner's
+  instruction (19 Dec 2026), here and in the master SVG, so the letters sit straight on the
+  gradient. Drawn as a shape rather than a vector path: an adaptive-icon background is a plain
+  drawable, and a shape gradient's centre and radius are fractions of the icon, which is exactly
+  how the master states them.
+-->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:type="radial"
+                android:centerX="0.2"
+                android:centerY="0.15"
+                android:gradientRadius="0.918"
+                android:startColor="#FF27184F"
+                android:centerColor="#FF1A1033"
+                android:endColor="#FF110924" />
+        </shape>
+    </item>
+</layer-list>

@@ -139,9 +139,13 @@ android {
         maxHeapSize = "768m"; maxParallelForks = 1
         // A hang must cost seconds, not half an hour. Three builds today sat in the test phase for
         // 20+ minutes with no result: the settle fix removed one cause, not every cause, so the
-        // harness needs a bound of its own. The task now fails at 12 minutes, and every test is
-        // logged as it STARTS, so the last "started" line names the test that hung.
-        timeout.set(Duration.ofMinutes(12))
+        // harness needs a bound of its own. Every test is logged as it STARTS, so the last
+        // "started" line names the test that hung.
+        //
+        // The bound is 30 minutes, not 12: the suite now runs in its own workflow (test.yml) and no
+        // longer shares a budget with the release build, and the full suite plus the screenshot
+        // matrix needs more than 12 minutes on a cold runner (main, 19 Dec 2026).
+        timeout.set(Duration.ofMinutes(30))
         // A test that reads the published file needs a socket, so it is not part of this budget:
         // the ordinary run excludes it by category and the workflow runs it in its own step with
         // its own timeout. -PnetworkTests selects exactly that step's tests and forces a re-run.

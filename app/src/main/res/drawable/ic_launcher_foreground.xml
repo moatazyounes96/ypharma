@@ -1,9 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Official pharmadex. launcher mark (zoomed p+d ring with white-to-cyan gradient + #FFB020 amber dot).
-  The 100x100 artwork is mapped into the 72dp adaptive visible zone (translate 18,18; scale 0.72)
-  so the amber dot at (83,83) sits cleanly inside squircle, rounded-square, and circular launcher masks,
-  while the p/d vertical stems bleed cleanly to the 108dp canvas edges.
+  pharmadex adaptive foreground: the "dex" letters from the official 1024 master
+  (assets/brand/pharmadex_dex_icon.svg), unchanged, filled with the master's own
+  #6A92FD -> #00C897 -> #F49E0C gradient.
+
+  The master draws the letters across x 13.62..86.38 of a 100-unit canvas, which is wider than the
+  66/108 safe zone an adaptive icon guarantees. The group below maps 100 units onto the 108 canvas
+  (x1.08) and then shrinks the letters to 0.80 of that, so the mark is 62.8 units wide inside the
+  66-unit safe circle: every launcher mask (circle, squircle, rounded square) still leaves a
+  margin, and with the blue plate gone the letters need the extra size to hold the tile
+  (main, 19 Dec 2026).
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
@@ -13,73 +19,45 @@
     android:viewportHeight="108">
 
     <group
-        android:translateX="18"
-        android:translateY="18"
-        android:scaleX="0.72"
-        android:scaleY="0.72">
-
-        <!-- Zoomed p+d mark: scale 1.18 around (50, 50) -->
-        <group
-            android:pivotX="50"
-            android:pivotY="50"
-            android:scaleX="1.18"
-            android:scaleY="1.18">
-
-            <!-- Ring: cx=50, cy=50, r=22.5, strokeWidth=11.5 -->
-            <path
-                android:pathData="M50,27.5 A22.5,22.5 0 1,0 50,72.5 A22.5,22.5 0 1,0 50,27.5 Z"
-                android:fillColor="#00000000"
-                android:strokeWidth="11.5">
-                <aapt:attr name="android:strokeColor">
-                    <gradient
-                        android:type="linear"
-                        android:startX="20"
-                        android:startY="20"
-                        android:endX="80"
-                        android:endY="80">
-                        <item android:offset="0.0" android:color="#FFFFFFFF" />
-                        <item android:offset="0.5" android:color="#FFA5F3FC" />
-                        <item android:offset="1.0" android:color="#FF22D3EE" />
-                    </gradient>
-                </aapt:attr>
-            </path>
-
-            <!-- Left downward stem (p), extended to bleed past 108dp bottom edge -->
-            <path android:pathData="M21.75,50 h11.5 v80 h-11.5 z">
-                <aapt:attr name="android:fillColor">
-                    <gradient
-                        android:type="linear"
-                        android:startX="20"
-                        android:startY="20"
-                        android:endX="80"
-                        android:endY="80">
-                        <item android:offset="0.0" android:color="#FFFFFFFF" />
-                        <item android:offset="0.5" android:color="#FFA5F3FC" />
-                        <item android:offset="1.0" android:color="#FF22D3EE" />
-                    </gradient>
-                </aapt:attr>
-            </path>
-
-            <!-- Right upward stem (d), extended to bleed past 108dp top edge -->
-            <path android:pathData="M66.75,-30 h11.5 v80 h-11.5 z">
-                <aapt:attr name="android:fillColor">
-                    <gradient
-                        android:type="linear"
-                        android:startX="20"
-                        android:startY="20"
-                        android:endX="80"
-                        android:endY="80">
-                        <item android:offset="0.0" android:color="#FFFFFFFF" />
-                        <item android:offset="0.5" android:color="#FFA5F3FC" />
-                        <item android:offset="1.0" android:color="#FF22D3EE" />
-                    </gradient>
-                </aapt:attr>
-            </path>
-        </group>
-
-        <!-- Amber accent dot: cx=83, cy=83, r=7.5 -->
-        <path
-            android:fillColor="#FFFFB020"
-            android:pathData="M83,75.5 A7.5,7.5 0 1,0 83,90.5 A7.5,7.5 0 1,0 83,75.5 Z" />
+        android:translateX="10.8"
+        android:translateY="10.8"
+        android:scaleX="0.864"
+        android:scaleY="0.864">
+        <path android:pathData="M35.385999999999996 32.375Q36.608 32.375 37.407 33.174Q38.205999999999996 33.973 38.205999999999996 35.242000000000004V64.288Q38.205999999999996 65.51 37.407 66.33250000000001Q36.608 67.155 35.385999999999996 67.155Q34.164 67.155 33.365 66.33250000000001Q32.566 65.51 32.566 64.288V61.985L33.599999999999994 62.408Q33.599999999999994 63.019 32.94199999999999 63.88849999999999Q32.284 64.758 31.156 65.604Q30.028 66.45 28.5005 67.0375Q26.973 67.625 25.186999999999998 67.625Q21.943999999999996 67.625 19.311999999999998 65.9565Q16.679999999999996 64.288 15.152499999999996 61.3505Q13.624999999999996 58.413 13.624999999999996 54.606Q13.624999999999996 50.752 15.152499999999996 47.8145Q16.679999999999996 44.877 19.264999999999997 43.2085Q21.849999999999998 41.540000000000006 24.998999999999995 41.540000000000006Q27.019999999999996 41.540000000000006 28.711999999999996 42.151Q30.403999999999996 42.762 31.649499999999996 43.702Q32.894999999999996 44.641999999999996 33.576499999999996 45.6055Q34.257999999999996 46.569 34.257999999999996 47.227000000000004L32.566 47.838V35.242000000000004Q32.566 34.02 33.365 33.197500000000005Q34.164 32.375 35.385999999999996 32.375ZM25.891999999999996 62.455Q27.959999999999997 62.455 29.510999999999996 61.421Q31.061999999999998 60.387 31.9315 58.601Q32.801 56.815 32.801 54.606Q32.801 52.35 31.9315 50.56400000000001Q31.061999999999998 48.778000000000006 29.510999999999996 47.744Q27.959999999999997 46.71 25.891999999999996 46.71Q23.870999999999995 46.71 22.319999999999997 47.744Q20.769 48.778000000000006 19.899499999999996 50.56400000000001Q19.029999999999998 52.35 19.029999999999998 54.606Q19.029999999999998 56.815 19.899499999999996 58.601Q20.769 60.387 22.319999999999997 61.421Q23.870999999999995 62.455 25.891999999999996 62.455Z">
+          <aapt:attr name="android:fillColor">
+        <gradient
+            android:type="linear"
+            android:startX="13.62" android:startY="32.38"
+            android:endX="86.38" android:endY="67.62">
+          <item android:offset="0" android:color="#FF6A92FD"/>
+          <item android:offset="0.52" android:color="#FF00C897"/>
+          <item android:offset="1" android:color="#FFF49E0C"/>
+        </gradient>
+      </aapt:attr>
+        </path>
+        <path android:pathData="M53.760000000000005 67.625Q49.765 67.625 46.8275 65.9565Q43.89 64.288 42.3155 61.421Q40.74100000000001 58.554 40.74100000000001 54.935Q40.74100000000001 50.705 42.456500000000005 47.7205Q44.172000000000004 44.736000000000004 46.94500000000001 43.138000000000005Q49.718 41.540000000000006 52.82000000000001 41.540000000000006Q55.217000000000006 41.540000000000006 57.355500000000006 42.527Q59.494 43.513999999999996 61.139 45.2295Q62.784000000000006 46.945 63.74750000000001 49.201Q64.71100000000001 51.457 64.71100000000001 53.995000000000005Q64.664 55.123000000000005 63.818000000000005 55.828Q62.97200000000001 56.533 61.84400000000001 56.533H43.89L42.480000000000004 51.833H59.729L58.69500000000001 52.773V51.504000000000005Q58.601 50.141000000000005 57.731500000000004 49.06Q56.86200000000001 47.979 55.569500000000005 47.3445Q54.277 46.71 52.82000000000001 46.71Q51.410000000000004 46.71 50.188 47.086Q48.96600000000001 47.462 48.07300000000001 48.355000000000004Q47.18000000000001 49.248000000000005 46.663000000000004 50.752Q46.146 52.256 46.146 54.559Q46.146 57.097 47.203500000000005 58.8595Q48.261 60.622 49.929500000000004 61.5385Q51.598000000000006 62.455 53.47800000000001 62.455Q55.217000000000006 62.455 56.251000000000005 62.173Q57.285000000000004 61.891 57.9195 61.4915Q58.554 61.092 59.071000000000005 60.81Q59.917 60.387 60.669000000000004 60.387Q61.703 60.387 62.3845 61.092Q63.066 61.797000000000004 63.066 62.737Q63.066 64.006 61.75 65.04Q60.528000000000006 66.074 58.319 66.8495Q56.11 67.625 53.760000000000005 67.625Z">
+          <aapt:attr name="android:fillColor">
+        <gradient
+            android:type="linear"
+            android:startX="13.62" android:startY="32.38"
+            android:endX="86.38" android:endY="67.62">
+          <item android:offset="0" android:color="#FF6A92FD"/>
+          <item android:offset="0.52" android:color="#FF00C897"/>
+          <item android:offset="1" android:color="#FFF49E0C"/>
+        </gradient>
+      </aapt:attr>
+        </path>
+        <path android:pathData="M67.763 42.010000000000005Q69.126 42.010000000000005 70.066 43.185L85.76400000000001 62.69Q86.375 63.442 86.375 64.382Q86.375 65.557 85.482 66.40299999999999Q84.589 67.249 83.50800000000001 67.249Q82.14500000000001 67.249 81.205 66.027L65.507 46.522000000000006Q64.896 45.769999999999996 64.896 44.83Q64.896 43.608000000000004 65.7655 42.809000000000005Q66.635 42.010000000000005 67.763 42.010000000000005ZM67.81 67.202Q66.87 67.202 65.9535 66.4735Q65.037 65.745 65.037 64.711Q65.037 63.771 65.742 62.925L72.933 54.136L75.753 58.836L70.066 66.027Q69.173 67.202 67.81 67.202ZM83.461 42.010000000000005Q84.589 42.010000000000005 85.36449999999999 42.7855Q86.14 43.561 86.14 44.548Q86.14 45.018 85.999 45.488Q85.858 45.958 85.482 46.381L78.385 55.029L75.424 50.94L81.205 43.278999999999996Q82.14500000000001 42.010000000000005 83.461 42.010000000000005Z">
+          <aapt:attr name="android:fillColor">
+        <gradient
+            android:type="linear"
+            android:startX="13.62" android:startY="32.38"
+            android:endX="86.38" android:endY="67.62">
+          <item android:offset="0" android:color="#FF6A92FD"/>
+          <item android:offset="0.52" android:color="#FF00C897"/>
+          <item android:offset="1" android:color="#FFF49E0C"/>
+        </gradient>
+      </aapt:attr>
+        </path>
     </group>
 </vector>

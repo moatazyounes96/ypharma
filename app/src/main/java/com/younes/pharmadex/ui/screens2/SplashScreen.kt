@@ -92,14 +92,21 @@ fun SplashScreen(
                 )
             }
         )
-        // The wordmark is drawn in code: "pharma" white, "dex" Dex Blue Light, brand dot cycling.
-        Box(
+        // The official mark above the name: the master's blue ellipse and the "dex" letters at the
+        // same 0.76 of its box the launcher uses, with the wordmark underneath, so the splash keeps
+        // saying the app's name (main, 19 Dec 2026).
+        Column(
             Modifier
                 .align(BiasAlignment(0f, -0.13f))
                 .fillMaxWidth(0.75f),
-            contentAlignment = Alignment.Center
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            com.younes.pharmadex.ui.components.PdWordmark(sizeSp = 44f, onDark = true)
+            androidx.compose.foundation.Image(
+                painter = androidx.compose.ui.res.painterResource(com.younes.pharmadex.R.drawable.ic_brand_mark),
+                contentDescription = "pharmadex",
+                modifier = Modifier.size(120.dp).padding(12.dp),
+            )
+            com.younes.pharmadex.ui.components.PdWordmark(sizeSp = 40f, onDark = true)
         }
         Column(
             Modifier
