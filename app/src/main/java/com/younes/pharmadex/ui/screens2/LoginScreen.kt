@@ -1237,18 +1237,34 @@ private fun ApothSection(text: String, arabic: Boolean) {
 /** `د.` / `Dr.` in front of a professional's name. */
 @Composable
 private fun ApothPrefix(text: String, arabic: Boolean) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            text = text,
-            color = Apoth.Mint,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold,
-            fontFamily = if (arabic) CairoApoth else QuicksandApoth,
-            maxLines = 1,
-            softWrap = false,
-        )
-        Spacer(Modifier.width(6.dp))
+    // The Arabic prefix is laid out RTL on its own with room to spare: inside the LTR name field
+    // the lone glyph was measured against the wrong direction, came out a few sp small and was
+    // clipped on its left (main, 19 Dec 2026). The English one keeps its LTR line.
+    CompositionLocalProvider(
+        androidx.compose.ui.platform.LocalLayoutDirection provides
+            (if (arabic) androidx.compose.ui.unit.LayoutDirection.Rtl
+            else androidx.compose.ui.unit.LayoutDirection.Ltr)
+    ) {
+        Box(
+            Modifier.widthIn(min = if (arabic) 22.dp else 20.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = text,
+                color = Apoth.Mint,
+                fontSize = 13.sp,
+                lineHeight = 20.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = if (arabic) CairoApoth else QuicksandApoth,
+                maxLines = 1,
+                softWrap = false,
+                style = TextStyle(
+                    textDirection = if (arabic) TextDirection.Rtl else TextDirection.Ltr
+                ),
+            )
+        }
     }
+    Spacer(Modifier.width(6.dp))
 }
 
 /**
