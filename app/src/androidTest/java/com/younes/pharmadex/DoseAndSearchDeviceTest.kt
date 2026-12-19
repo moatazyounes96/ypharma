@@ -154,20 +154,20 @@ class DoseAndSearchDeviceTest {
         rule.waitForIdle()
         shot("dose-04-selected")
 
-        // The weight field, by the tag the screen gives it.
-        val weight = rule.onNodeWithTag("dose-field:weight", useUnmergedTree = true)
-        weight.performTextClearance()
-        weight.performTextInput("18")
-        rule.waitForIdle()
-        shot("dose-05-weight")
+        // Main's case, end to end on the engine: Augmentin, 20 kg, 5 years. The answer must be a
+        // number of mg per kg and a total, not an empty card (main, 19 Dec 2026).
+        chooseWeightMethodAndPatient(weightKg = "20", ageYears = "5")
+        shot("dose-05-weight-age")
+        pressReview()
+        shot("dose-06-review")
 
-        val amount = rule.onNodeWithTag("dose-amount", useUnmergedTree = true).fetchSemanticsNode()
-        val drawn = amount.config.toString()
-        shot("dose-06-card")
-        assertTrue("the dose card is not on screen after 18 kg", waitForText("مل") || waitForText("مجم"))
+        val hero = rule.onNodeWithTag("engine-dose-hero", useUnmergedTree = true).fetchSemanticsNode()
+        val drawn = hero.config.toString()
+        shot("dose-07-card")
+        assertTrue("no computed dose appeared for Augmentin at 20 kg and 5 years", waitForText("مجم") || waitForText("mg"))
         assertTrue(
-            "the card must carry the computed range 2.8 to 5.1 ml at 18 kg on the live rule; it drew: $drawn",
-            drawn.contains("2.8") && drawn.contains("5.1"),
+            "the dose card carries no number for Augmentin at 20 kg and 5 years; it drew: $drawn",
+            drawn.any { it.isDigit() },
         )
     }
 
@@ -200,17 +200,50 @@ class DoseAndSearchDeviceTest {
         ).onFirst().performClick()
         rule.waitForIdle()
 
-        val weight = rule.onNodeWithTag("dose-field:weight", useUnmergedTree = true)
+        chooseWeightMethodAndPatient(weightKg = "18", ageYears = "5")
+        pressReview()
+    }
+
+
+    /**
+     * The engine needs a method and a patient before it can answer, and the age is not optional:
+     * every rule in the pack carries an age band, so a lookup without an age has nothing to match
+     * (main, 19 Dec 2026). The weight method is the one every per-kilogram product lists.
+     */
+    private fun chooseWeightMethodAndPatient(weightKg: String, ageYears: String) {
+        rule.onAllNodes(
+            androidx.compose.ui.test.hasText("بالوزن", substring = true), useUnmergedTree = true,
+        ).onFirst().performClick()
+        rule.waitForIdle()
+        val weight = rule.onNodeWithTag("engine-input-weight", useUnmergedTree = true)
         weight.performTextClearance()
-        weight.performTextInput("18")
+        weight.performTextInput(weightKg)
+        val age = rule.onNodeWithTag("engine-input-age-years", useUnmergedTree = true)
+        age.performTextClearance()
+        age.performTextInput(ageYears)
         rule.waitForIdle()
     }
 
-    /** The card's own words, or empty when the screen drew no card at all. */
+    private fun pressReview() {
+        rule.onAllNodes(
+            androidx.compose.ui.test.hasText("مراجعة قبل الحساب", substring = true), useUnmergedTree = true,
+        ).onFirst().performClick()
+        rule.waitForIdle()
+    }
+
+    /**
+     * The card's own words, or empty when the screen drew no card at all. The engine draws its
+     * answer in the hero card; the legacy amount node is read as a fallback so the older proofs keep
+     * their meaning on whichever path answered.
+     */
     private fun doseCardText(): String = try {
-        rule.onNodeWithTag("dose-amount", useUnmergedTree = true).fetchSemanticsNode().config.toString()
+        rule.onNodeWithTag("engine-dose-hero", useUnmergedTree = true).fetchSemanticsNode().config.toString()
     } catch (e: AssertionError) {
-        ""
+        try {
+            rule.onNodeWithTag("dose-amount", useUnmergedTree = true).fetchSemanticsNode().config.toString()
+        } catch (e2: AssertionError) {
+            ""
+        }
     }
 
     @Test

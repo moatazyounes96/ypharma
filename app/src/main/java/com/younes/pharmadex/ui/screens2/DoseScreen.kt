@@ -599,21 +599,15 @@ fun DoseScreen(
     val sourceUnclassified = remember(sourceProduct) {
         sourceProduct?.shownRules.orEmpty().filter { !it.isAnsweredWithoutDose && sourceDoseMethod(it) == null }
     }
-    // Which methods the engine can actually run on the values entered. Every rule carries an age
-    // band, so without an age nothing matches; a per-kilogram, BSA or renal method also needs the
-    // weight. The list, and every card under it, come from this one map, so a method can never be
-    // offered without the inputs its own rules demand (main, 19 Dec 2026).
+    // The methods the pack states for this product, from its own coverage row. The list is not
+    // narrowed by the values entered: the patient fields appear under the method the reader picks,
+    // so hiding a method before the fields exist would leave nothing to pick and no way to type the
+    // age. What the entered values decide is the answer: a missing age or weight is reported by the
+    // engine cards, not by an empty list (main, 19 Dec 2026).
     val engineAgeReady = ageMonths != null
     val engineWeightReady = weight != null
     val methodCounts = if (engineActive) {
-        if (!engineAgeReady) emptyMap() else engineCoverage!!.availableMethods
-            .filter { m ->
-                when (m) {
-                    "weight", "renal", "bsa" -> engineWeightReady
-                    else -> true
-                }
-            }
-            .associateWith { m -> engineMethodCounts[m] ?: 1 }
+        engineCoverage!!.availableMethods.associateWith { m -> engineMethodCounts[m] ?: 1 }
     } else if (sourceOnly) {
         sourceMethods.mapValues { (_, rows) -> rows.size }
     } else buildMap {
