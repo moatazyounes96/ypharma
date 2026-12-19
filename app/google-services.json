@@ -1,13 +1,13 @@
 {
   "project_info": {
-    "project_number": "345015049348",
-    "project_id": "pharmadex",
-    "storage_bucket": "pharmadex.firebasestorage.app"
+    "project_number": "784955624776",
+    "project_id": "youpharma",
+    "storage_bucket": "youpharma.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:345015049348:android:d0b1f971e2264c0869b6d1",
+        "mobilesdk_app_id": "1:784955624776:android:ce629983046a61c2f5777d",
         "android_client_info": {
           "package_name": "com.pharmadex.app"
         }
@@ -15,7 +15,7 @@
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyC92_bydTD4LhvIp6d-u3K_mEGUD3-va5Y"
+          "current_key": "AIzaSyB8aCbImojWozq9zxCdQmXnS2fkziOuP3c"
         }
       ],
       "services": {
