@@ -456,6 +456,8 @@ object DeviceDb {
          * bytes written so far, "secure" with no count, and "done" at the end.
          */
         onPhase: (phase: String, done: Long, total: Long) -> Unit = { _, _, _ -> },
+        /** Internal: false on the one clean retry that follows a resumed file that would not verify. */
+        allowFreshRetry: Boolean = true,
     ): Download = withContext(Dispatchers.IO) {
         // The signature is checked before anything is fetched: a file we cannot prove is ours is not
         // worth a single byte of the user's data, and refusing here means a tampered version file
@@ -465,6 +467,13 @@ object DeviceDb {
             if (verdict != CatalogueManifest.Verdict.Trusted) return@withContext Download.Rejected(verdict)
         }
         val partFile = File(ctx.filesDir, part.partName)
+        // Which build the bytes in the .part belong to. A resume that appends to the head of a file
+        // that has since been replaced produces a digest over two different files, and that reads as
+        // a corrupted download even though nothing was corrupted (his report, 19 Dec: the doses file
+        // was republished under a download that was already part-way, and the card said "file
+        // integrity check failed"). The name is small and only meaningful while the .part exists.
+        val partShaFile = File(ctx.filesDir, part.partName + ".part.sha")
+        if (!partFile.isFile) partShaFile.delete()
         val target = File(ctx.filesDir, part.dbName)
         val codec = (meta.codec ?: part.codec).lowercase()
         // The version file names the file it describes; when it does not, the name is the part's own
@@ -485,8 +494,16 @@ object DeviceDb {
         var resumedFrom = 0L
         if (partFile.isFile) {
             val have = partFile.length()
-            if (have > 0L && (meta.bytes <= 0L || have < meta.bytes)) resumedFrom = have else partFile.delete()
+            val belongs = meta.sha256.isEmpty() || !partShaFile.isFile ||
+                runCatching { partShaFile.readText().trim() }.getOrNull() == meta.sha256.lowercase()
+            if (have > 0L && belongs && (meta.bytes <= 0L || have < meta.bytes)) {
+                resumedFrom = have
+            } else {
+                partFile.delete()
+                partShaFile.delete()
+            }
         }
+        if (meta.sha256.isNotEmpty()) runCatching { partShaFile.writeText(meta.sha256.lowercase()) }
         val digest = MessageDigest.getInstance("SHA-256")
         if (resumedFrom > 0L) {
             try {
@@ -594,6 +611,18 @@ object DeviceDb {
         val got = digest.digest().joinToString("") { "%02x".format(it) }
         if (meta.sha256.isNotEmpty() && got != meta.sha256.lowercase()) {
             partFile.delete()
+            partShaFile.delete()
+            // Bytes carried over from an older build can only be settled by fetching the file whole.
+            // One clean retry does that quietly; a second mismatch means the served file really is
+            // not the one the manifest names, and that is worth telling the user about.
+            if (resumedFrom > 0L && allowFreshRetry) {
+                return@withContext download(
+                    ctx = ctx, part = part, meta = meta, onProgress = onProgress,
+                    transport = transport, freeBytes = freeBytes, shouldStop = shouldStop,
+                    manifest = manifest, pinned = pinned, fileKey = fileKey, onPhase = onPhase,
+                    allowFreshRetry = false,
+                )
+            }
             return@withContext Download.HashMismatch
         }
         android.util.Log.i("PdDbPhase", "${part.key}: sha256 ${System.currentTimeMillis() - tVerify0}ms")
