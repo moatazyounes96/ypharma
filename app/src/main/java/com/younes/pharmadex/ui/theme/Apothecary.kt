@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.younes.pharmadex.R
+import com.younes.pharmadex.ui.components.PdBrandColors
 
 /**
  * Editorial Apothecary tokens: the forest-dark palette, the hairline borders and the four families
