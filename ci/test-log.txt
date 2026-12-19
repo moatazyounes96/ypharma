@@ -1,10 +1,9 @@
 test log
-run: 50416046306
-commit: fe207dd
+run: 50418780137
+commit: 829ddd3
 branch: pharmadex
-when: 2026-12-19T00:15:28Z
+when: 2026-12-19T00:37:05Z
 
-classes: 102  tests: 579  failures: 1  errors: 0  skipped: 0
+classes: 102  tests: 579  failures: 0  errors: 0  skipped: 0
 
-1 failing test case(s):
-  com.younes.pharmadex.SourceDoseMethodsTest.aPartialTypedDoseDoesNotOverrideTheSource  [failure]  java.lang.AssertionError: expected null, but was:<bsa>
+no failing test case
