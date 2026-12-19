@@ -643,7 +643,7 @@ object DeviceDb {
         android.util.Log.i("PdDbPhase", "${part.key}: sha256 ${System.currentTimeMillis() - tVerify0}ms")
         // The ciphertext is proven; now open it. A wrong key, a broken xz stream or a short
         // plaintext all end here with nothing swapped in.
-        var plain = File(ctx.filesDir, part.partName + ".plain")
+        val plain = File(ctx.filesDir, part.partName + ".plain")
         plain.delete()
         val dbDigest = MessageDigest.getInstance("SHA-256")
         try {
@@ -708,96 +708,62 @@ object DeviceDb {
             val enc = File(ctx.filesDir, part.partName + ".enc")
             val encBytes = plain.length()
             val freeNow = freeBytes()
-            // The encrypted copy is written beside the plaintext one, with the installed file still in
-            // place: the peak is the plaintext copy plus the encrypted one. Checking it here, before a
-            // single page is copied, turns a failure at the very last step of a long download into a
-            // sentence with a number in it - and leaves the reason where the card can read it.
+            // Two ways to an encrypted copy, and which one runs depends on the disk:
+            //  - the copy beside it (fast, and it needs another database's worth of free space),
+            //  - SQLCipher's rekey, which rewrites the file in place (slower, needs no extra space).
+            // The copy was what a phone short of space could not afford, which is how the encryption
+            // step failed after the bytes had already arrived. Whichever runs, the result is proven by
+            // opening it with the key before anything is put in place, and the reason it did not work
+            // is written beside the database for the card and the report to read.
             val needForCipher = encBytes + CIPHER_HEADROOM_BYTES
-            // The cheapest way to an encrypted copy is no copy at all: SQLCipher rekeys a plaintext
-            // database in place, so the install writes 464 MB once instead of twice and needs no
-            // second 464 MB of free space. It is tried first, and proven by opening the result with
-            // the key before anything is put in place. The copy beside it stays as the fallback for
-            // a SQLCipher build that will not rekey a plaintext file.
-            var rekeyed = false
-            val rekeyFailure: String? = if (pass != null) {
+            val copyFits = cipherSpaceShortfall(freeNow, encBytes) == null
+            var secured: File? = null
+            var note: String? = null
+            // A rekey rewrites the file it is given: once it has run, the plaintext copy can no longer
+            // be trusted, and the pack on disk is what a rebuild comes from.
+            var rekeyRan = false
+            if (pass == null) {
+                note = "no_passphrase"
+            } else if (copyFits) {
                 onPhase("secure", 0L, encBytes)
-                val f = rekeyInPlace(plain, pass)
-                if (f == null && proveCipherIsOurDatabase(plain, part, pass)) {
-                    staged = plain
-                    rekeyed = true
-                    android.util.Log.i("PdDbPhase", "${part.key}: secure via rekey")
-                    notePlainAtRest(ctx, part, null)
-                    onPhase("secure", encBytes, encBytes)
-                    null
-                } else {
-                    // A rekey that fails can leave the file half-rewritten: it goes, and the copy is
-                    // rebuilt from the sealed pack that is still on disk.
-                    android.util.Log.w("PdDbCipher", "${part.key}: rekey did not take (${f ?: "proof"}), rebuilding from the pack")
+                val copyNote = copyExport(plain, enc, part, pass, encBytes, onPhase)
+                if (copyNote == null) {
                     plain.delete()
-                    val rebuilt = rebuildPlain(ctx, partFile, part, sealed, fileKey, onPhase)
-                    if (rebuilt != null) {
-                        plain = rebuilt
-                        staged = rebuilt
-                    }
-                    f ?: "rekey_proof_failed"
+                    secured = enc
+                } else {
+                    // The copy failed with the space available: the in-place rewrite may still work.
+                    rekeyRan = true
+                    val rekeyNote = rekeyAttempt(plain, part, pass)
+                    if (rekeyNote == null) secured = plain
+                    else note = "cipher_export_failed:" + copyNote + " | " + rekeyNote
                 }
-            } else null
-            val plainIntact = plain.isFile && plain.length() > 0L
-            when {
-                pass == null -> notePlainAtRest(ctx, part, "no_passphrase")
-                rekeyed -> Unit // the rekey already produced the encrypted copy in place
-                !plainIntact -> {
-                    // Neither the rekey nor the rebuild left a usable copy: nothing is put in place and
-                    // the installed database stays exactly as it was.
-                    notePlainAtRest(ctx, part, "cipher_export_failed:" + (rekeyFailure ?: "unreadable"))
-                    partFile.delete()
-                    return@withContext Download.Failed
+            } else {
+                // No room for a copy: the rewrite is the only way, and it needs no second file.
+                rekeyRan = true
+                val rekeyNote = rekeyAttempt(plain, part, pass)
+                if (rekeyNote == null) secured = plain
+                else note = "no_space_for_cipher:$freeNow:$needForCipher"
+            }
+            if (secured == null) {
+                // Nothing was encrypted. The new build still lands: the plaintext is rebuilt from the
+                // pack when the rekey may have damaged it, so the phone gets the data it downloaded
+                // and the card says in one line why the copy is not encrypted.
+                val intact = !rekeyRan && plain.isFile && plain.length() > 0L
+                val installable = if (intact) plain else rebuildPlain(ctx, partFile, part, sealed, fileKey, onPhase)
+                if (installable != null) {
+                    secured = installable
+                    if (note == null) note = "cipher_export_failed:unknown"
                 }
-                cipherSpaceShortfall(freeNow, encBytes) != null -> {
-                    notePlainAtRest(ctx, part, "no_space_for_cipher:$freeNow:$needForCipher")
-                    android.util.Log.w(
-                        "PdDbCipher",
-                        "${part.key}: encryption deferred, needs $needForCipher bytes, $freeNow free",
-                    )
-                }
-                else -> {
-                    onPhase("secure", 0L, encBytes)
-                    // The export is one blocking SQL call, so the only honest progress is the file it
-                    // is writing: watch it grow. Stopped in the finally, so no thread outlives the step.
-                    val exporting = java.util.concurrent.atomic.AtomicBoolean(true)
-                    val watcher = Thread {
-                        while (exporting.get()) {
-                            try {
-                                onPhase("secure", enc.length(), encBytes)
-                            } catch (_: Throwable) {
-                            }
-                            try { Thread.sleep(250) } catch (_: InterruptedException) { break }
-                        }
-                    }
-                    watcher.isDaemon = true
-                    watcher.start()
-                    val failure = try {
-                        encryptPlainSqlite(plain, enc, pass)
-                    } finally {
-                        exporting.set(false)
-                        try { watcher.join(1000) } catch (_: Throwable) { }
-                    }
-                    if (failure == null && proveCipherIsOurDatabase(enc, part, pass)) {
-                        android.util.Log.i("PdDbPhase", "${part.key}: secure via copy export")
-                        plain.delete()
-                        staged = enc
-                        notePlainAtRest(ctx, part, null)
-                        onPhase("secure", encBytes, encBytes)
-                    } else {
-                        enc.delete()
-                        notePlainAtRest(
-                            ctx,
-                            part,
-                            if (failure != null) "cipher_export_failed:$failure" else "cipher_proof_failed",
-                        )
-                        android.util.Log.w("PdDbCipher", "${part.key}: ${failure ?: "the encrypted copy did not open"}")
-                    }
-                }
+            }
+            if (secured != null) {
+                staged = secured
+                notePlainAtRest(ctx, part, note)
+                if (note == null) onPhase("secure", encBytes, encBytes)
+            } else {
+                notePlainAtRest(ctx, part, note ?: "cipher_export_failed:unknown")
+                android.util.Log.w("PdDbCipher", "${part.key}: nothing to install after encryption failed")
+                partFile.delete()
+                return@withContext Download.Failed
             }
         }
         if (tSecure0 > 0L) {
@@ -1101,6 +1067,66 @@ object DeviceDb {
             return null
         }
         return "$first | $second"
+    }
+
+    /**
+     * Writes the encrypted copy beside the plaintext one, with the file growing in the bar.
+     *
+     * Returns null when the copy is written and opens with the key, or the reason it is not. The
+     * export is one blocking SQL call, so the only honest progress is the file it is writing.
+     */
+    private fun copyExport(
+        plain: File,
+        enc: File,
+        part: Part,
+        pass: String,
+        encBytes: Long,
+        onPhase: (phase: String, done: Long, total: Long) -> Unit,
+    ): String? {
+        val exporting = java.util.concurrent.atomic.AtomicBoolean(true)
+        val watcher = Thread {
+            while (exporting.get()) {
+                try {
+                    onPhase("secure", enc.length(), encBytes)
+                } catch (_: Throwable) {
+                }
+                try { Thread.sleep(250) } catch (_: InterruptedException) { break }
+            }
+        }
+        watcher.isDaemon = true
+        watcher.start()
+        val failure = try {
+            encryptPlainSqlite(plain, enc, pass)
+        } finally {
+            exporting.set(false)
+            try { watcher.join(1000) } catch (_: Throwable) { }
+        }
+        if (failure == null && proveCipherIsOurDatabase(enc, part, pass)) {
+            android.util.Log.i("PdDbPhase", "${part.key}: secure via copy export")
+            return null
+        }
+        enc.delete()
+        val reason = failure ?: "cipher_proof_failed"
+        android.util.Log.w("PdDbCipher", "${part.key}: copy export failed: $reason")
+        return reason
+    }
+
+    /**
+     * Rewrites the plaintext [file] under the key, in place, and proves the result opens.
+     *
+     * Returns null when the file is now an encrypted database, or the reason it is not. A failure can
+     * leave the file half-rewritten, so the caller rebuilds the plaintext from the pack rather than
+     * installing what is left.
+     */
+    private fun rekeyAttempt(file: File, part: Part, pass: String): String? {
+        val failure = rekeyInPlace(file, pass)
+        if (failure == null && proveCipherIsOurDatabase(file, part, pass)) {
+            android.util.Log.i("PdDbPhase", "${part.key}: secure via rekey")
+            return null
+        }
+        val reason = failure ?: "rekey_proof_failed"
+        android.util.Log.w("PdDbCipher", "${part.key}: rekey failed: $reason")
+        return reason
     }
 
     /**
