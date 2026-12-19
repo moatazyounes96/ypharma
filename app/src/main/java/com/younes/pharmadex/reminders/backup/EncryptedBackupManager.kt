@@ -169,9 +169,13 @@ object EncryptedBackupManager {
                 val tmp = File(context.cacheDir, "reminders-export-${System.currentTimeMillis()}.tmp")
                 plainTmp = tmp
                 val pass = com.younes.pharmadex.reminders.data.RemindersDatabase.getOrCreatePassphrase(context)
+                // Five arguments, like every other SQLCipher open in this app: the fifth is the
+                // database hook, and without it the compiler falls back to the (path, factory, flags)
+                // overload and refuses the passphrase as a CursorFactory (run 462).
                 val cipherDb = net.zetetic.database.sqlcipher.SQLiteDatabase.openDatabase(
                     db.absolutePath, pass, null,
-                    net.zetetic.database.sqlcipher.SQLiteDatabase.OPEN_READONLY
+                    net.zetetic.database.sqlcipher.SQLiteDatabase.OPEN_READONLY,
+                    null,
                 )
                 try {
                     val safeTmp = tmp.absolutePath.replace("'", "''")
