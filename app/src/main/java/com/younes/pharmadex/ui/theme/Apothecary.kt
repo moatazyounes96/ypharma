@@ -116,7 +116,8 @@ fun ApothWordmark(
             text = text,
             style = TextStyle(
                 fontFamily = QuicksandApoth,
-                fontWeight = FontWeight.Bold,
+                // Regular, the weight of the icon's letterforms (Moa, 19 Dec 2026).
+                fontWeight = FontWeight.Normal,
                 fontSize = sizeSp.sp,
                 lineHeight = (sizeSp * 1.02f).sp,
                 letterSpacing = (-0.03).em,
@@ -145,7 +146,8 @@ fun ApothWordmark(
                 },
                 style = TextStyle(
                     fontFamily = QuicksandApoth,
-                    fontWeight = FontWeight.Bold,
+                    // Regular, the weight of the icon's letterforms (Moa, 19 Dec 2026).
+                    fontWeight = FontWeight.Normal,
                     fontSize = sizeSp.sp,
                     lineHeight = sizeSp.sp,
                     letterSpacing = (-0.03).em,

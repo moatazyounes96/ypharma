@@ -1,10 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  pharmadex adaptive background: the solid plum of the owner's 1024 master (19 Dec 2026), sampled
-  between the two lines of the mark (#1D123A). The master's own tile is a vertical gradient in this
-  same family; the launcher tile is the flat colour so the white `Pharma` keeps its contrast under
-  every launcher mask.
+  pharmadex adaptive background: the radial gradient of the owner's SVG master (19 Dec 2026),
+  #27184F at 20%/15% fading through #1A1033 to #110924.
 -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="#1D123A"/>
-</shape>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:type="radial"
+                android:centerX="0.2"
+                android:centerY="0.15"
+                android:gradientRadius="0.85"
+                android:startColor="#27184F"
+                android:centerColor="#1A1033"
+                android:endColor="#110924"/>
+        </shape>
+    </item>
+</layer-list>
