@@ -802,8 +802,9 @@ fun LoginScreen(
                         ApothField(
                             value = nameAr,
                             onValueChange = { nameAr = NameTitle.strip(it).take(60) },
-                            placeholder = if (arabic) "الاسم الكامل" else "Full name",
+                            placeholder = "الاسم بالكامل",
                             arabic = arabic,
+                            rtl = true,
                             prefix = if (selectedPersona != UserPersona.PATIENT) {
                                 { ApothPrefix(NameTitle.AR, arabic = true) }
                             } else null,
@@ -1263,6 +1264,9 @@ private fun ApothField(
     arabic: Boolean,
     modifier: Modifier = Modifier,
     ltr: Boolean = false,
+    // The Arabic name field is RTL in both languages: Arabic is written from the right, and the
+    // cursor belongs on the right edge even when the rest of the screen is English (Moa, 20 Dec).
+    rtl: Boolean = false,
     password: Boolean = false,
     visible: Boolean = false,
     keyboardType: KeyboardType = KeyboardType.Text,
@@ -1271,8 +1275,11 @@ private fun ApothField(
 ) {
     val focus = remember { MutableInteractionSource() }
     val focused by focus.collectIsFocusedAsState()
-    val dir = if (ltr) androidx.compose.ui.unit.LayoutDirection.Ltr
-    else androidx.compose.ui.platform.LocalLayoutDirection.current
+    val dir = when {
+        ltr -> androidx.compose.ui.unit.LayoutDirection.Ltr
+        rtl -> androidx.compose.ui.unit.LayoutDirection.Rtl
+        else -> androidx.compose.ui.platform.LocalLayoutDirection.current
+    }
 
     CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides dir) {
         Row(
@@ -1298,7 +1305,16 @@ private fun ApothField(
                     color = Apoth.TextMain,
                     fontSize = 14.sp,
                     fontFamily = if (ltr) QuicksandApoth else CairoApoth,
-                    textDirection = if (ltr) TextDirection.Ltr else TextDirection.ContentOrRtl,
+                    textDirection = when {
+                        ltr -> TextDirection.Ltr
+                        rtl -> TextDirection.Rtl
+                        else -> TextDirection.ContentOrRtl
+                    },
+                    textAlign = when {
+                        ltr -> TextAlign.Start
+                        rtl -> TextAlign.End
+                        else -> TextAlign.Start
+                    },
                 ),
                 cursorBrush = SolidColor(Apoth.Mint),
                 visualTransformation = if (password && !visible) PasswordVisualTransformation() else VisualTransformation.None,
@@ -1314,7 +1330,11 @@ private fun ApothField(
                                 fontSize = 13.sp,
                                 fontFamily = if (ltr) QuicksandApoth else CairoApoth,
                                 style = TextStyle(
-                                    textDirection = if (ltr) TextDirection.Ltr else TextDirection.ContentOrRtl
+                                    textDirection = when {
+                                        ltr -> TextDirection.Ltr
+                                        rtl -> TextDirection.Rtl
+                                        else -> TextDirection.ContentOrRtl
+                                    }
                                 ),
                                 maxLines = 1,
                             )
