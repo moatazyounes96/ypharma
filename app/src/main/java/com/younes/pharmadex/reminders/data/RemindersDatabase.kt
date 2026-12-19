@@ -169,9 +169,12 @@ abstract class RemindersDatabase : RoomDatabase() {
             if (tmp.exists()) tmp.delete()
             var plainDb: net.zetetic.database.sqlcipher.SQLiteDatabase? = null
             try {
+                // Five arguments: the last one is the SQLCipher database hook. With four, the compiler
+                // falls back to (path, factory, flags) and reads the passphrase as a CursorFactory.
                 plainDb = net.zetetic.database.sqlcipher.SQLiteDatabase.openDatabase(
                     dbFile.absolutePath, "", null,
-                    net.zetetic.database.sqlcipher.SQLiteDatabase.OPEN_READWRITE
+                    net.zetetic.database.sqlcipher.SQLiteDatabase.OPEN_READWRITE,
+                    null,
                 )
                 val safeTmp = tmp.absolutePath.replace("'", "''")
                 val safePass = passphrase.replace("'", "''")
