@@ -150,7 +150,7 @@ class DoseEngineInputShotTest {
             stage = 2,
             coverage = coverage,
         )
-        AppThemeState.mode = AppThemeMode.LIGHT
+        AppThemeState.mode = ThemeMode.LIGHT
         rule.setContent {
             PharmadexTheme {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
