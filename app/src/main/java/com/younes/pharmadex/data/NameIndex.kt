@@ -157,30 +157,33 @@ object NameIndex {
      * The name index as a table inside the static pack. Empty when this pack predates it or the read
      * fails, which sends the caller down the older download path unchanged.
      */
-    private fun readFromPack(ctx: Context): List<Entry> = try {
-        val db = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: return emptyList()
-        db.rawQuery(
-            "SELECT db, category, row_no, name_en, name_ar, ing_en, ing_ar FROM name_index",
-            null,
-        ).use { c ->
-            val out = ArrayList<Entry>(c.count)
-            while (c.moveToNext()) {
-                out.add(
-                    Entry(
-                        en = c.getString(3) ?: "",
-                        ar = if (c.isNull(4)) null else c.getString(4)?.takeIf { it.isNotBlank() },
-                        category = c.getString(1) ?: "",
-                        rowNo = if (c.isNull(2)) 0L else c.getLong(2),
-                        sourceDb = c.getString(0) ?: "",
-                        ingEn = if (c.isNull(5)) null else c.getString(5)?.takeIf { it.isNotBlank() },
-                        ingAr = if (c.isNull(6)) null else c.getString(6)?.takeIf { it.isNotBlank() },
+    private fun readFromPack(ctx: Context): List<Entry> {
+        // Block body: the "no pack yet" answer is a return, which an expression body cannot carry.
+        return try {
+            val db = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: return emptyList()
+            db.rawQuery(
+                "SELECT db, category, row_no, name_en, name_ar, ing_en, ing_ar FROM name_index",
+                null,
+            ).use { c ->
+                val out = ArrayList<Entry>(c.count)
+                while (c.moveToNext()) {
+                    out.add(
+                        Entry(
+                            en = c.getString(3) ?: "",
+                            ar = if (c.isNull(4)) null else c.getString(4)?.takeIf { it.isNotBlank() },
+                            category = c.getString(1) ?: "",
+                            rowNo = if (c.isNull(2)) 0L else c.getLong(2),
+                            sourceDb = c.getString(0) ?: "",
+                            ingEn = if (c.isNull(5)) null else c.getString(5)?.takeIf { it.isNotBlank() },
+                            ingAr = if (c.isNull(6)) null else c.getString(6)?.takeIf { it.isNotBlank() },
+                        )
                     )
-                )
+                }
+                out
             }
-            out
+        } catch (_: Exception) {
+            emptyList()
         }
-    } catch (_: Exception) {
-        emptyList()
     }
 
     internal fun seedFromBytesForTest(gz: ByteArray) { entries = parse(gz) }
@@ -360,11 +363,13 @@ object NameIndex {
         null
     }
 
-    private fun remoteVersion(): Long? = try {
-        val body = httpGet(VERSION_URL, 10_000)?.toString(Charsets.UTF_8) ?: return null
-        org.json.JSONObject(body).optLong("version", 0L).takeIf { it > 0L }
-    } catch (_: Exception) {
-        null
+    private fun remoteVersion(): Long? {
+        return try {
+            val body = httpGet(VERSION_URL, 10_000)?.toString(Charsets.UTF_8) ?: return null
+            org.json.JSONObject(body).optLong("version", 0L).takeIf { it > 0L }
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun cachedVersion(ctx: Context): Long = try {

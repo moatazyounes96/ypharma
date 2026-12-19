@@ -203,27 +203,31 @@ object EncryptedBackupManager {
      * Replaces the reminders database with the contents of [backupFile] atomically after verifying
      * the SQLite header. Closes the open Room instance first to prevent live-file corruption.
      */
-    fun restoreEncryptedBackup(context: Context, passphrase: CharArray, backupFile: File): Boolean = try {
-        val bytes = FileInputStream(backupFile).use { decrypt(it, passphrase) } ?: return false
-        if (bytes.size < 100 || !bytes.copyOfRange(0, 16).contentEquals(SQLITE_MAGIC)) return false
-        com.younes.pharmadex.reminders.data.RemindersDatabase.closeInstance()
-        val dbFile = context.getDatabasePath("reminders.db")
-        val tmp = File(dbFile.parentFile, "reminders.db.restore.tmp")
-        FileOutputStream(tmp).use {
-            it.write(bytes)
-            it.fd.sync()
-        }
-        File(dbFile.path + "-wal").delete()
-        File(dbFile.path + "-shm").delete()
-        File(dbFile.path + "-journal").delete()
-        if (!tmp.renameTo(dbFile)) {
-            tmp.delete()
+    fun restoreEncryptedBackup(context: Context, passphrase: CharArray, backupFile: File): Boolean {
+        // A block body, not `= try {`: this function refuses a bad file with `return false`, and Kotlin
+        // forbids a return inside an expression body (run 463).
+        return try {
+            val bytes = FileInputStream(backupFile).use { decrypt(it, passphrase) } ?: return false
+            if (bytes.size < 100 || !bytes.copyOfRange(0, 16).contentEquals(SQLITE_MAGIC)) return false
+            com.younes.pharmadex.reminders.data.RemindersDatabase.closeInstance()
+            val dbFile = context.getDatabasePath("reminders.db")
+            val tmp = File(dbFile.parentFile, "reminders.db.restore.tmp")
+            FileOutputStream(tmp).use {
+                it.write(bytes)
+                it.fd.sync()
+            }
+            File(dbFile.path + "-wal").delete()
+            File(dbFile.path + "-shm").delete()
+            File(dbFile.path + "-journal").delete()
+            if (!tmp.renameTo(dbFile)) {
+                tmp.delete()
+                false
+            } else {
+                true
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
             false
-        } else {
-            true
         }
-    } catch (e: Exception) {
-        e.printStackTrace()
-        false
     }
 }

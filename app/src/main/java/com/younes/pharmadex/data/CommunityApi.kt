@@ -214,11 +214,15 @@ object CommunityApi {
     /** The signed-in user's id (sub claim), for telling my messages from the other side's. */
     fun currentUserId(): String? = userIdFromToken()
 
-    private fun userIdFromToken(): String? = try {
-        val part = AuthStore.accessToken?.split('.')?.getOrNull(1) ?: return null
-        val json = String(android.util.Base64.decode(part, android.util.Base64.URL_SAFE or android.util.Base64.NO_PADDING or android.util.Base64.NO_WRAP), Charsets.UTF_8)
-        JSONObject(json).optString("sub").takeIf { it.isNotBlank() }
-    } catch (_: Throwable) { null }
+    private fun userIdFromToken(): String? {
+        // A block body: this function answers "no id" with a return, and Kotlin forbids a return in
+        // an expression body (the same rule that stopped run 463 in the backup manager).
+        return try {
+            val part = AuthStore.accessToken?.split('.')?.getOrNull(1) ?: return null
+            val json = String(android.util.Base64.decode(part, android.util.Base64.URL_SAFE or android.util.Base64.NO_PADDING or android.util.Base64.NO_WRAP), Charsets.UTF_8)
+            JSONObject(json).optString("sub").takeIf { it.isNotBlank() }
+        } catch (_: Throwable) { null }
+    }
 
     const val MAX_DOC_BYTES = 5 * 1024 * 1024
     const val MAX_DOCS = 5
