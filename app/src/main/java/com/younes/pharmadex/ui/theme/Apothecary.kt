@@ -60,7 +60,10 @@ object Apoth {
 
 /** Arabic interface family: Cairo 400/500/600/700/800. */
 val CairoApoth = FontFamily(
-    Font(R.font.cairo_regular, FontWeight.W400),
+    // cairo_medium, not the cairo_regular file added with the intro fonts: a lone Arabic
+    // glyph set in that face was drawn with its ink outside the advance and looked cut
+    // (Moa, 19 Dec 2026). This is the same Cairo face the rest of the app already uses.
+    Font(R.font.cairo_medium, FontWeight.W400),
     Font(R.font.cairo_medium, FontWeight.W500),
     Font(R.font.cairo_semibold, FontWeight.W600),
     Font(R.font.cairo_bold, FontWeight.W700),

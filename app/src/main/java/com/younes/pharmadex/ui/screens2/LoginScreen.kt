@@ -537,12 +537,15 @@ fun LoginScreen(
                             .clickable { onToggleLanguage() },
                         contentAlignment = Alignment.Center
                     ) {
+                        // "AR" / "EN" in the Latin face, never a lone Arabic letter: the label is
+                        // the language you switch to, and two Latin capitals read at 11sp where a
+                        // single Arabic glyph was fragile (main, 19 Dec 2026).
                         Text(
-                            text = if (arabic) "EN" else "ع",
+                            text = if (arabic) "EN" else "AR",
                             color = Apoth.Sand,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            fontFamily = if (arabic) QuicksandApoth else CairoApoth,
+                            fontFamily = QuicksandApoth,
                         )
                     }
                 }
