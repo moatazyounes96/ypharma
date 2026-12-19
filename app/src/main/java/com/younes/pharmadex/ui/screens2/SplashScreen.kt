@@ -26,7 +26,6 @@ import androidx.compose.ui.unit.sp
 import com.younes.pharmadex.ui.components.PdTestStatusBarInset
 import com.younes.pharmadex.ui.theme.Apoth
 import com.younes.pharmadex.ui.theme.ApothSignature
-import com.younes.pharmadex.ui.theme.ApothWordmark
 import com.younes.pharmadex.ui.theme.CairoApoth
 import com.younes.pharmadex.ui.theme.CormorantApoth
 import com.younes.pharmadex.ui.theme.HeaderStatusBarColor
@@ -68,10 +67,9 @@ fun SplashScreen(
             )
         )
 
-        // The intro mark: `pharma` over `dex`, both on the same start line, sized from the screen
-        // width (Moa, 19 Dec 2026: about 125-130px on a 1170px screen, a little larger than the
-        // mockup). It sits 94dp under the status bar with a soft shadow so a lit leaf behind it
-        // never eats the letters.
+        // The mark: one line, centred, `pharmadex` with the sliding gradient on `dex` (Moa,
+        // 20 Dec 2026). It sits 94dp under the status bar with a soft shadow so a lit leaf behind
+        // it never eats the letters.
         BoxWithConstraints(
             Modifier
                 .align(Alignment.TopCenter)
@@ -81,19 +79,11 @@ fun SplashScreen(
                 )
                 .padding(top = 94.dp, start = 24.dp, end = 24.dp)
         ) {
-            val markSp = (maxWidth.value * 0.109f).coerceIn(40f, 64f)
-            ApothWordmark(
+            val markSp = (maxWidth.value * 0.125f).coerceIn(40f, 64f)
+            com.younes.pharmadex.ui.components.PdWordmark(
                 sizeSp = markSp,
-                twoLines = true,
-                // The splash is a photo under a forest scrim in every theme, so the mark is ivory
-                // here even when the app itself is on the ivory sheet.
-                ink = Apoth.TextMain,
-                modifier = Modifier.align(Alignment.TopStart),
-                shadow = Shadow(
-                    color = Color.Black.copy(alpha = 0.6f),
-                    offset = Offset(0f, 2f),
-                    blurRadius = 12f,
-                ),
+                onDark = true,
+                modifier = Modifier.align(Alignment.Center),
             )
         }
 

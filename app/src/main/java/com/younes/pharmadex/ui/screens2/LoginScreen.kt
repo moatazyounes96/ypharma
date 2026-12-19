@@ -57,7 +57,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import com.younes.pharmadex.ui.theme.Apoth
-import com.younes.pharmadex.ui.theme.ApothWordmark
 import com.younes.pharmadex.ui.theme.CairoApoth
 import com.younes.pharmadex.ui.theme.QuicksandApoth
 
@@ -521,11 +520,10 @@ fun LoginScreen(
                 // sit past the sheet's 22dp padding in English and clipped it at the screen edge
                 // (main, 19 Dec 2026).
                 Box(Modifier.fillMaxWidth().height(40.dp)) {
-                    ApothWordmark(
-                        sizeSp = if (selectedAuthMode == 1) 22f else 24f,
-                        modifier = Modifier.align(Alignment.CenterStart),
-                        // The hero banner is forest dark in both themes, so the mark is ivory on it.
-                        ink = Apoth.TextMain,
+                    com.younes.pharmadex.ui.components.PdWordmark(
+                        sizeSp = if (selectedAuthMode == 1) 24f else 26f,
+                        onDark = true,
+                        modifier = Modifier.align(Alignment.Center),
                     )
                     Box(
                         Modifier
@@ -1246,7 +1244,7 @@ private fun ApothPrefix(text: String, arabic: Boolean) {
         fontSize = 13.sp,
         lineHeight = 18.sp,
         fontWeight = FontWeight.Bold,
-        fontFamily = if (arabic) CairoApoth else QuicksandApoth,
+        fontFamily = if (arabic) PdFont.Cairo else QuicksandApoth,
         maxLines = 1,
         softWrap = false,
         modifier = Modifier.padding(end = 6.dp),

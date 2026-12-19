@@ -137,7 +137,8 @@ fun PdWordmark(
                 },
                 style = TextStyle(
                     fontFamily = PdFont.Wordmark,
-                    fontWeight = FontWeight.Bold,
+                    // Quicksand Regular, the weight of the icon's letterforms (Moa, 20 Dec 2026).
+                    fontWeight = FontWeight.Normal,
                     fontSize = sizeSp.sp,
                     lineHeight = sizeSp.sp,
                     letterSpacing = (-0.03).em,
