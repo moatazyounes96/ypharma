@@ -279,6 +279,13 @@ internal data class DoseFrameOverride(
     /** The calculation method a frame should open on, once one is chosen. */
     val method: String? = null,
     val sourceDoseId: String? = null,
+    /**
+     * The engine coverage a frame should open with. The engine path reads its methods, counts and
+     * bands from the pack on disk, and a frame has no phone: without this the preview returned
+     * before the coverage load and every engine frame rendered the legacy path instead (19 Dec 2026).
+     * Null in the app; only a frame sets it.
+     */
+    val coverage: com.younes.pharmadex.data.DoseCoverageProfile? = null,
 )
 internal var DosePreviewOverride: DoseFrameOverride? = null
 
@@ -440,7 +447,21 @@ fun DoseScreen(
         liverRisk = false
         leaflet = null
         val frame = DosePreviewOverride
-        if (frame != null) { lookup = frame.lookup; return@LaunchedEffect }
+        if (frame != null) {
+            lookup = frame.lookup
+            val cov = frame.coverage
+            if (cov != null) {
+                engineCoverage = cov
+                engineMethodCounts = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    DoseEngine.ruleCountsByMethod(ctx, cov)
+                }
+                engineMethodBands = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    DoseEngine.methodBands(ctx, cov)
+                }
+                engineInputMode = if (cov.availableMethods.any { it != "age" }) "weight" else "age"
+            }
+            return@LaunchedEffect
+        }
         chosenMethod = null
         chosenSourceDose = null
         engineCoverage = null
