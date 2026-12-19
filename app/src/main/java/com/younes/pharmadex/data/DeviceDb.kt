@@ -643,7 +643,7 @@ object DeviceDb {
         android.util.Log.i("PdDbPhase", "${part.key}: sha256 ${System.currentTimeMillis() - tVerify0}ms")
         // The ciphertext is proven; now open it. A wrong key, a broken xz stream or a short
         // plaintext all end here with nothing swapped in.
-        val plain = File(ctx.filesDir, part.partName + ".plain")
+        var plain = File(ctx.filesDir, part.partName + ".plain")
         plain.delete()
         val dbDigest = MessageDigest.getInstance("SHA-256")
         try {
@@ -681,14 +681,17 @@ object DeviceDb {
             partFile.delete()
             return@withContext Download.Failed
         }
-        partFile.delete()
+        // The sealed pack stays on disk until the copy on the phone is settled: a rekey that fails
+        // can then be redone from the same bytes instead of a second download over the user's data.
         val gotDbSha = dbDigest.digest().joinToString("") { "%02x".format(it) }
         if (meta.dbSha256.isNotEmpty() && gotDbSha != meta.dbSha256.lowercase()) {
             plain.delete()
+            partFile.delete()
             return@withContext Download.HashMismatch
         }
         if (!provePlainIsOurDatabase(plain, part)) {
             plain.delete()
+            partFile.delete()
             return@withContext Download.NotOurFile
         }
         // Encrypt at rest with SQLCipher (device-unique Keystore-wrapped key) on Android devices.
@@ -710,8 +713,45 @@ object DeviceDb {
             // single page is copied, turns a failure at the very last step of a long download into a
             // sentence with a number in it - and leaves the reason where the card can read it.
             val needForCipher = encBytes + CIPHER_HEADROOM_BYTES
+            // The cheapest way to an encrypted copy is no copy at all: SQLCipher rekeys a plaintext
+            // database in place, so the install writes 464 MB once instead of twice and needs no
+            // second 464 MB of free space. It is tried first, and proven by opening the result with
+            // the key before anything is put in place. The copy beside it stays as the fallback for
+            // a SQLCipher build that will not rekey a plaintext file.
+            var rekeyed = false
+            val rekeyFailure: String? = if (pass != null) {
+                onPhase("secure", 0L, encBytes)
+                val f = rekeyInPlace(plain, pass)
+                if (f == null && proveCipherIsOurDatabase(plain, part, pass)) {
+                    staged = plain
+                    rekeyed = true
+                    notePlainAtRest(ctx, part, null)
+                    onPhase("secure", encBytes, encBytes)
+                    null
+                } else {
+                    // A rekey that fails can leave the file half-rewritten: it goes, and the copy is
+                    // rebuilt from the sealed pack that is still on disk.
+                    android.util.Log.w("PdDbCipher", "${part.key}: rekey did not take (${f ?: "proof"}), rebuilding from the pack")
+                    plain.delete()
+                    val rebuilt = rebuildPlain(ctx, partFile, part, sealed, fileKey, onPhase)
+                    if (rebuilt != null) {
+                        plain = rebuilt
+                        staged = rebuilt
+                    }
+                    f ?: "rekey_proof_failed"
+                }
+            } else null
+            val plainIntact = plain.isFile && plain.length() > 0L
             when {
                 pass == null -> notePlainAtRest(ctx, part, "no_passphrase")
+                rekeyed -> Unit // the rekey already produced the encrypted copy in place
+                !plainIntact -> {
+                    // Neither the rekey nor the rebuild left a usable copy: nothing is put in place and
+                    // the installed database stays exactly as it was.
+                    notePlainAtRest(ctx, part, "cipher_export_failed:" + (rekeyFailure ?: "unreadable"))
+                    partFile.delete()
+                    return@withContext Download.Failed
+                }
                 cipherSpaceShortfall(freeNow, encBytes) != null -> {
                     notePlainAtRest(ctx, part, "no_space_for_cipher:$freeNow:$needForCipher")
                     android.util.Log.w(
@@ -779,6 +819,8 @@ object DeviceDb {
             }
             backup.delete()
         }
+        // The pack has done its job: the copy on the phone is settled, so its bytes go now.
+        partFile.delete()
         // Version and meta last: a phone that dies between the rename and this line re-downloads
         // the same build, which is harmless, while the reverse order would claim a copy it lacks.
         try {
@@ -1057,6 +1099,75 @@ object DeviceDb {
             return null
         }
         return "$first | $second"
+    }
+
+    /**
+     * Encrypts [file] in place, with SQLCipher's rekey.
+     *
+     * SQLCipher rewrites the pages of a plaintext database under a key without a second file, so the
+     * install writes the database once instead of twice and needs no extra space for a copy. The
+     * caller proves the result opens with the key before it is put in place; a rekey that fails can
+     * leave the file half-written, which is why the sealed pack is kept until this step is settled.
+     *
+     * Returns null when the statement ran, or the reason it did not.
+     */
+    private fun rekeyInPlace(file: File, hexPassphrase: String): String? {
+        var db: net.zetetic.database.sqlcipher.SQLiteDatabase? = null
+        return try {
+            db = net.zetetic.database.sqlcipher.SQLiteDatabase.openDatabase(
+                file.path,
+                "",
+                null,
+                net.zetetic.database.sqlcipher.SQLiteDatabase.OPEN_READWRITE,
+                null,
+            )
+            db.rawExecSQL("PRAGMA rekey = '$hexPassphrase'")
+            null
+        } catch (t: Throwable) {
+            t.javaClass.simpleName + (t.message?.let { ": " + it.take(120) } ?: "")
+        } finally {
+            try { db?.close() } catch (_: Throwable) { }
+        }
+    }
+
+    /**
+     * Unpacks the sealed pack again into the plaintext staging file.
+     *
+     * Used only when a rekey left the staged copy unusable: the pack is still on disk, so the file is
+     * rebuilt from the same bytes that were already verified rather than downloaded a second time.
+     */
+    private fun rebuildPlain(
+        ctx: Context,
+        partFile: File,
+        part: Part,
+        sealed: Boolean,
+        fileKey: ByteArray?,
+        onPhase: (phase: String, done: Long, total: Long) -> Unit,
+    ): File? {
+        if (!partFile.isFile || partFile.length() == 0L) return null
+        val out = File(ctx.filesDir, part.partName + ".plain")
+        out.delete()
+        return try {
+            val raw = partFile.inputStream()
+            val opened = if (sealed && fileKey != null) CatalogueSealing.open(raw, fileKey) else raw
+            var done = 0L
+            unpackStream(opened).use { body ->
+                out.outputStream().use { w ->
+                    val buf = ByteArray(64 * 1024)
+                    while (true) {
+                        val n = body.read(buf)
+                        if (n < 0) break
+                        w.write(buf, 0, n)
+                        done += n
+                        onPhase("unpack", done, 0L)
+                    }
+                }
+            }
+            if (out.length() > 0L) out else { out.delete(); null }
+        } catch (_: Throwable) {
+            out.delete()
+            null
+        }
     }
 
     /** SQLCipher's documented recipe: keyed destination, plaintext source attached with an empty key. */
