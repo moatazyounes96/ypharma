@@ -105,7 +105,9 @@ jobs:
         id: render
         run: |
           set -uo pipefail
-          classes="AuthFlowTest VerificationFourStateShotTest VerificationScreenShotTest SevenScreensScreenShotTest ScreensScreenShotTest RemindersDesignShotTest ToolsHubShotTest ToolsHubFourThemeShotTest DbUpdateShotTest DoseLayoutShotTest FormGlyphShotTest"
+          # The intro pass (1.0.13): the splash, sign-in and sign-up frames in both languages.
+          # Restore the general class list after the Editorial Apothecary screens are reviewed.
+          classes="SplashLoginShotEnTest SplashLoginShotArTest"
           : > render.log
           failed=""
           for c in $classes; do
