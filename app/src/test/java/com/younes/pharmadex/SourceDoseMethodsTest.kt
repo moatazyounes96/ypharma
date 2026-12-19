@@ -38,7 +38,11 @@ class SourceDoseMethodsTest {
         assertNull(sourceDoseFigure(r.copy(doseValue = DoseValue.Weight("18", "mg/kg/day", "kg"))))
         assertNull(sourceDoseFigure(r.copy(doseText = "9 to 18 mg", doseValue = DoseValue.Single("18", "mg"))))
         assertEquals("18 mg", sourceDoseFigure(r.copy(doseText = "18 mg", doseValue = DoseValue.Single("18", "mg"))))
-        assertNull(sourceDoseMethod(r.copy(calcMethod = "bsa")))
+        // bsa and renal are real methods in this engine (the card offers a Mosteller BSA field), so
+        // the guard here is about a method the pack never names, not about bsa.
+        assertEquals("bsa", sourceDoseMethod(r.copy(calcMethod = "bsa")))
+        assertEquals("renal", sourceDoseMethod(r.copy(calcMethod = "crcl")))
+        assertNull(sourceDoseMethod(r.copy(calcMethod = "body_fat")))
     }
     @Test fun structuredDailyTotalAndElementalAmountDoNotInventAMaximum() {
         val r = SourceDoseMethodFixtures.product(false).rules.first { it.doseId == "PD-DOSE-02443" }
