@@ -512,7 +512,18 @@ private fun AppNavHost(
                 com.google.firebase.messaging.FirebaseMessaging.getInstance().token
                     .addOnSuccessListener { t ->
                         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
-                            try { com.younes.pharmadex.data.CommunityApi.savePushToken(t) } catch (_: Throwable) { }
+                            try {
+                                com.younes.pharmadex.data.CommunityApi.savePushToken(t)
+                            } catch (e: Throwable) {
+                                // The call used to fail into an empty catch, so a rejected token
+                                // looked exactly like a saved one (main, 19 Dec 2026: the token was
+                                // never saved and nothing said why). It is reported now.
+                                com.younes.pharmadex.ErrorReporter.enqueue(
+                                    appCtx, "startup", "",
+                                    "save_push_token: " + (e.message ?: e.javaClass.simpleName),
+                                    "auto-error",
+                                )
+                            }
                         }
                     }
             } catch (_: Throwable) { }
