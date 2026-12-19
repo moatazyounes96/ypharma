@@ -492,6 +492,10 @@ object DeviceDb {
         // database name plus the codec's extension, which is how the build has always named them.
         val file = meta.file?.takeIf { it.isNotBlank() } ?: (part.dbName + "." + codec)
         val sealed = CatalogueSealing.isSealed(file)
+        // Stage timings, reported once per install (see the db_perf line at the end).
+        var tShaMs = 0L
+        var tUnpackMs = 0L
+        var tSecureMs = 0L
         // One query per build, never the bare name: a cached body from an older build under the same
         // path is the other half of the mismatch above, and the manifest version is what identifies
         // the bytes this download expects.
@@ -623,6 +627,7 @@ object DeviceDb {
             // Short of the stated length: keep what arrived and resume next time.
             return@withContext Download.Failed
         }
+        tShaMs = System.currentTimeMillis() - tVerify0
         val got = digest.digest().joinToString("") { "%02x".format(it) }
         if (meta.sha256.isNotEmpty() && got != meta.sha256.lowercase()) {
             partFile.delete()
@@ -675,7 +680,8 @@ object DeviceDb {
                 }
             }
             onPhase("unpack", plainDone, plainTotal)
-            android.util.Log.i("PdDbPhase", "${part.key}: unpack ${plainDone}B in ${System.currentTimeMillis() - tUnpack0}ms")
+            tUnpackMs = System.currentTimeMillis() - tUnpack0
+            android.util.Log.i("PdDbPhase", "${part.key}: unpack ${plainDone}B in ${tUnpackMs}ms")
         } catch (_: Exception) {
             plain.delete()
             partFile.delete()
@@ -719,6 +725,7 @@ object DeviceDb {
             val copyFits = cipherSpaceShortfall(freeNow, encBytes) == null
             var secured: File? = null
             var note: String? = null
+            var route = "none"
             // A rekey rewrites the file it is given: once it has run, the plaintext copy can no longer
             // be trusted, and the pack on disk is what a rebuild comes from.
             var rekeyRan = false
@@ -730,19 +737,24 @@ object DeviceDb {
                 if (copyNote == null) {
                     plain.delete()
                     secured = enc
+                    route = "copy"
                 } else {
                     // The copy failed with the space available: the in-place rewrite may still work.
                     rekeyRan = true
                     val rekeyNote = rekeyAttempt(plain, part, pass)
-                    if (rekeyNote == null) secured = plain
-                    else note = "cipher_export_failed:" + copyNote + " | " + rekeyNote
+                    if (rekeyNote == null) {
+                        secured = plain
+                        route = "rekey"
+                    } else note = "cipher_export_failed:" + copyNote + " | " + rekeyNote
                 }
             } else {
                 // No room for a copy: the rewrite is the only way, and it needs no second file.
                 rekeyRan = true
                 val rekeyNote = rekeyAttempt(plain, part, pass)
-                if (rekeyNote == null) secured = plain
-                else note = "no_space_for_cipher:$freeNow:$needForCipher"
+                if (rekeyNote == null) {
+                    secured = plain
+                    route = "rekey"
+                } else note = "no_space_for_cipher:$freeNow:$needForCipher"
             }
             if (secured == null) {
                 // Nothing was encrypted. The new build still lands: the plaintext is rebuilt from the
@@ -767,7 +779,8 @@ object DeviceDb {
             }
         }
         if (tSecure0 > 0L) {
-            android.util.Log.i("PdDbPhase", "${part.key}: secure ${System.currentTimeMillis() - tSecure0}ms")
+            tSecureMs = System.currentTimeMillis() - tSecure0
+            android.util.Log.i("PdDbPhase", "${part.key}: secure ${tSecureMs}ms")
         }
         if (!staged.renameTo(target)) {
             // Some filesystems refuse to rename over an existing file. Never delete the installed
@@ -799,6 +812,24 @@ object DeviceDb {
         }
         close(part)
         if (part == Part.Static) OfflineBundle.reset()
+        // One line per install, with the time each stage took and which way the copy was encrypted.
+        // The stage times were only in logcat, which is not readable from here, so every question
+        // about how long an install takes on a real phone was answered by guessing (main, 19 Dec).
+        try {
+            com.younes.pharmadex.ErrorReporter.enqueue(
+                ctx,
+                "updates",
+                "db_perf",
+                part.key + " bytes=" + target.length() +
+                    " sha=" + tShaMs + "ms" +
+                    " unpack=" + tUnpackMs + "ms" +
+                    " secure=" + tSecureMs + "ms" +
+                    " route=" + route +
+                    " encrypted=" + (note == null),
+                "auto-perf",
+            )
+        } catch (_: Throwable) {
+        }
         Download.Ready(meta.version)
     }
 
