@@ -125,8 +125,7 @@ internal object LocalDose {
             )
         }
 
-        return when (val gate = ClinicalReference.tierGate(chosen)) {
-            // The reviewed tiers decide what the screen may do with the rule that matched: calculate
+        return when (val gate = ClinicalReference.tierGate(chosen)) {            // The reviewed tiers decide what the screen may do with the rule that matched: calculate
             // it, calculate it with a renal or hepatic alert, show its sentence, or answer that no
             // dose applies. A rule with no reviewed row counts as calculable, so an older pack
             // behaves exactly as it does today.
@@ -137,17 +136,71 @@ internal object LocalDose {
                 gate.splitNote,
             )
             ClinicalReference.TierGate.NoDose -> DoseLookup.NoDose
-            is ClinicalReference.TierGate.Calculable -> DoseLookup.Rules(
-                key,
-                gate.rules.first().ingredientLabel,
-                gate.rules,
-                approval(changing, key, allRules),
-                concentration,
-                ingredientCount = if (profile.isNull("ingredient_count")) null else profile.optInt("ingredient_count"),
-                // The local profile carries the label's own amount text, not the view's named
-                // component, so the millilitre line keeps the same gate it has today.
-                concentrationComponent = null,
-            )
+            is ClinicalReference.TierGate.Calculable -> {
+                // A combination's concentration column carries the product's combined figure - Augmentin
+                // 457 mg / 5 ml is 400 mg amoxicillin + 57 mg clavulanate - and the rule doses on the
+                // active ingredient, so dividing a milligram dose by 457/5 makes the volume 12.5% low
+                // (his round of 20 Dec 2026). When the catalogue carries the split, the millilitre line
+                // is drawn on the first active ingredient's own mg per ml, and it says so. When it does
+                // not, both stay null and the card keeps the milligram figure with the reason.
+                val ingredientRows = if (profile.optInt("ingredient_count", 1) > 1) {
+                    splitConcentration(ctx, profile.optString("pd_med").ifBlank { null })
+                } else null
+                DoseLookup.Rules(
+                    key,
+                    gate.rules.first().ingredientLabel,
+                    gate.rules,
+                    approval(changing, key, allRules),
+                    concentration = ingredientRows?.mgPerMl ?: concentration,
+                    ingredientCount = if (profile.isNull("ingredient_count")) null else profile.optInt("ingredient_count"),
+                    // Named only when the number is the ingredient's own: that is the condition the
+                    // card uses to draw a millilitre line at all.
+                    concentrationComponent = ingredientRows?.label,
+                )
+            }
+        }
+    }
+
+    /** The first active ingredient's own concentration, from the catalogue's per-component split. */
+    private class SplitConcentration(val label: String, val mgPerMl: Double)
+
+    /**
+     * The active ingredient's mg per ml, when the catalogue carries the split for this combination.
+     *
+     * Combination doses are written on the primary ingredient - the one the product's own ingredient
+     * list puts first - so that is the row this reads. It returns null for every shape it does not
+     * fully understand (no split yet, a unit that is not mg per ml, a missing product), and null keeps
+     * the millilitre line off the card rather than putting a wrong volume on it.
+     */
+    private fun splitConcentration(ctx: Context, pdMed: String?): SplitConcentration? {
+        if (pdMed.isNullOrBlank()) return null
+        val catalogue = try { DeviceDb.catalogueDb(ctx) } catch (_: Exception) { null } ?: return null
+        return try {
+            catalogue.rawQuery(
+                "SELECT i.inn_name, pi.strength_value, pi.strength_unit, pi.per_amount, pi.per_unit " +
+                    "FROM product_ingredient pi JOIN ingredient i ON i.pd_ing = pi.pd_ing " +
+                    "WHERE pi.pd_med = ? ORDER BY pi.position LIMIT 1",
+                arrayOf(pdMed),
+            ).use { c ->
+                if (!c.moveToFirst()) return null
+                val name = c.getString(0)?.trim().orEmpty()
+                if (c.isNull(1) || c.isNull(3)) return null
+                val value = c.getDouble(1)
+                val unit = c.getString(2)?.trim()?.lowercase()
+                val per = c.getDouble(3)
+                val perUnit = c.getString(4)?.trim()?.lowercase()
+                if (name.isEmpty() || value <= 0.0 || per <= 0.0) return null
+                if (unit != "mg") return null
+                val ml = when (perUnit) {
+                    "ml" -> per
+                    "l" -> per * 1000.0
+                    else -> return null
+                }
+                SplitConcentration(name, value / ml)
+            }
+        } catch (e: Exception) {
+            android.util.Log.w("PdPackRead", "split concentration for $pdMed: ${e.message}")
+            null
         }
     }
 
