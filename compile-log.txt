@@ -1,25 +1,33 @@
-request: 1.0.31: the two sorted name arrays are built at catalogue load on the IO thread instead of on the first search, and every timing sample carries the case name
-commit: 793a2d6
+request: 1.0.31: substring search through the pack trigram index, the typo tier kept on top of it in both languages, and the did-you-mean line when the first result is a correction
+commit: b558457
 gradle exit: 1
 ---- errors ----
 > Task :app:compileDebugKotlin FAILED
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/data/OfflineBundle.kt:508:34 Argument type mismatch: actual type is 'kotlin.String', but 'kotlin.Int' was expected.
-BUILD FAILED in 1m 19s
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/data/OfflineBundle.kt:515:34 Argument type mismatch: actual type is 'kotlin.String', but 'kotlin.Int' was expected.
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/data/OfflineBundle.kt:633:41 Unresolved reference 'DbHandle'.
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/data/OfflineBundle.kt:696:13 Argument type mismatch: actual type is 'R', but 'K' was expected.
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/data/OfflineBundle.kt:696:16 Unresolved reference 'rawQuery'.
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/data/OfflineBundle.kt:699:15 Cannot infer type for this parameter. Please specify it explicitly.
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/data/OfflineBundle.kt:699:21 Cannot infer type for this parameter. Please specify it explicitly.
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/data/OfflineBundle.kt:700:26 Unresolved reference 'moveToNext'.
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/data/OfflineBundle.kt:701:32 Unresolved reference 'getString'.
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/data/OfflineBundle.kt:711:13 Argument type mismatch: actual type is 'kotlin.Nothing', but 'K' was expected.
+BUILD FAILED in 1m 3s
 ---- tail ----
-> Task :app:packageDebugResources
-> Task :app:createDebugCompatibleScreenManifests
-> Task :app:extractDeepLinksDebug
-> Task :app:mergeDebugResources
-> Task :app:parseDebugLocalResources
-> Task :app:processDebugMainManifest
-> Task :app:processDebugManifest
-> Task :app:processDebugManifestForPackage
 > Task :app:processDebugResources
 > Task :app:kspDebugKotlin
 
 > Task :app:compileDebugKotlin FAILED
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/data/OfflineBundle.kt:508:34 Argument type mismatch: actual type is 'kotlin.String', but 'kotlin.Int' was expected.
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1797797144279.json
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/data/OfflineBundle.kt:515:34 Argument type mismatch: actual type is 'kotlin.String', but 'kotlin.Int' was expected.
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/data/OfflineBundle.kt:633:41 Unresolved reference 'DbHandle'.
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/data/OfflineBundle.kt:696:13 Argument type mismatch: actual type is 'R', but 'K' was expected.
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/data/OfflineBundle.kt:696:16 Unresolved reference 'rawQuery'.
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/data/OfflineBundle.kt:699:15 Cannot infer type for this parameter. Please specify it explicitly.
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/data/OfflineBundle.kt:699:21 Cannot infer type for this parameter. Please specify it explicitly.
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/data/OfflineBundle.kt:700:26 Unresolved reference 'moveToNext'.
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/data/OfflineBundle.kt:701:32 Unresolved reference 'getString'.
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/data/OfflineBundle.kt:711:13 Argument type mismatch: actual type is 'kotlin.Nothing', but 'K' was expected.
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1797797776362.json
 
 FAILURE: Build failed with an exception.
 
@@ -34,5 +42,5 @@ Execution failed for task ':app:compileDebugKotlin'.
 > Run with --scan to get full insights.
 > Get more help at https://help.gradle.org.
 
-BUILD FAILED in 1m 19s
+BUILD FAILED in 1m 3s
 17 actionable tasks: 17 executed
