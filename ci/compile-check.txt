@@ -1,1 +1,1 @@
-1.0.31: substring search through the pack trigram index, the typo tier kept on top of it in both languages, and the did-you-mean line when the first result is a correction
+1.0.31 fix: the search timing notes carry numbers (length and script), which is what Perf accepts
