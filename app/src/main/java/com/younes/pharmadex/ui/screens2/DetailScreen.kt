@@ -246,7 +246,12 @@ internal fun extractFacts(p: PackageDetail, ar: Boolean): DrugFacts {
  * heterogeneous: a single token is already the total ("1 gm"); a per-dose token is the total
  * ("312.5 mg/5 ml"); the common 4-token salt chain (base + heavier salt + base + heavier salt,
  * same unit, salt 3-50% heavier, e.g. "875 mg + 1004.43 mg + 125 mg + 148.91 mg") totals to
- * tokens 1+3 ("875 mg + 125 mg"). Everything else falls back to the first token.
+ * tokens 1+3 ("875 mg + 125 mg"). Parts that share a unit and are not per-volume then add up.
+ *
+ * The last rule is what he caught on 20 Dec 2026: Augmentin 1 g capsules are 875 mg + 125 mg, and
+ * the chip read "875 mg" - the amoxicillin alone, not the product. Two same-unit parts now read
+ * "1000 mg"; a per-volume pair ("125 mg/5 ml + 31.25 mg/5 ml") is never added, and any mixture
+ * that cannot be added keeps every part instead of dropping all but the first.
  */
 internal fun totalStrength(raw: String?): String? {
     val firstLine = raw.orEmpty().lineSequence().firstOrNull()?.trim()?.trimStart('\u2022', '-', '\u2013', ' ').orEmpty()
@@ -256,14 +261,24 @@ internal fun totalStrength(raw: String?): String? {
     val unitRe = Regex("(?i)(mg|mcg|gm|g|ml|%|iu|meq|mmol|unit)\\b")
     fun numOf(t: String) = numRe.find(t)?.groupValues?.get(1)?.toDoubleOrNull()
     fun unitOf(t: String) = unitRe.find(t)?.groupValues?.get(1)?.lowercase()
-    var total = toks[0]
-    if (toks.size == 4) {
-        val u = toks.map(::unitOf); val n = toks.map(::numOf)
-        if (u.all { it != null && it == u[0] } && n.all { it != null } && n[0]!! > 0 && n[2]!! > 0) {
-            val r1 = n[1]!! / n[0]!!; val r2 = n[3]!! / n[2]!!
-            if (r1 in 1.03..1.5 && r2 in 1.03..1.5) total = toks[0] + " + " + toks[2]
+    val u = toks.map(::unitOf)
+    val n = toks.map(::numOf)
+    val sameUnit = u.all { it != null && it == u[0] }
+    val perVolume = toks.any { it.contains('/') }
+    var shown = toks
+    if (toks.size == 4 && sameUnit && n.all { it != null } && n[0]!! > 0 && n[2]!! > 0) {
+        val r1 = n[1]!! / n[0]!!; val r2 = n[3]!! / n[2]!!
+        if (r1 in 1.03..1.5 && r2 in 1.03..1.5) shown = listOf(toks[0], toks[2])
+    }
+    if (!perVolume && sameUnit && shown.size in 2..3 && shown.all { numOf(it) != null }) {
+        val sum = shown.sumOf { numOf(it) ?: 0.0 }
+        if (sum > 0.0) {
+            val number = if (sum % 1.0 == 0.0) sum.toLong().toString()
+            else java.math.BigDecimal.valueOf(sum).stripTrailingZeros().toPlainString()
+            shown = listOf("$number ${u[0]}")
         }
     }
+    var total = shown.joinToString(" + ")
     // One canonical written form for every strength, on every screen (owner, 16 Dec 2026):
     //   amount:        "<number> <unit>"            -> "1000 mg", "125 mg"
     //   concentration: "<amount> <unit> / <volume> <unit>" -> "120 mg / 5 ml", "3 g / 125 ml"

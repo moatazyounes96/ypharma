@@ -1,1 +1,1 @@
-1.0.24: search strength falls back to strength_value/unit when strength_display is empty
+1.0.24: combination strengths add up (Augmentin 1 g reads 1000 mg, not 875 mg)
