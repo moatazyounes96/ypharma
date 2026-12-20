@@ -165,8 +165,12 @@ object CatalogueAutoUpdate {
         val declined = prefs.getLong(K_DECLINED, 0L)
         // Two filters, both numeric: never offer what the phone already has or anything older, and
         // never re-offer a version the user declined.
+        // A part the phone does not hold at all is not an update: DeviceDb.check answers Newer for
+        // every file that is absent, so the retired static/changing files and the optional logos
+        // came back as a 29.9 MB "update" on a phone that was fully current (main, 20 Dec 2026).
         val fresh = pending.filter {
-            it.meta.version > declined && it.meta.version > DeviceDb.storedVersion(app, it.part)
+            it.meta.version > declined && it.meta.version > DeviceDb.storedVersion(app, it.part) &&
+                DeviceDb.hasDatabase(app, it.part)
         }
         val next = if (fresh.isEmpty()) null else Offer(fresh)
         offer = next

@@ -903,6 +903,14 @@ internal fun plainReasonText(reason: String?, arabic: Boolean): String? {
         "cipher_proof_failed" ->
             if (arabic) "النسخة المشفّرة مقدرتش تتفتح — هيتم تلقائيًا في المحاولة الجاية."
             else "The encrypted copy could not be opened; it will be tried again automatically."
+        // The two notes the database itself writes when the swap breaks. Without them the card fell
+        // through to the vague line below and said nothing the owner could act on (main, 20 Dec).
+        "migration_interrupted" ->
+            if (arabic) "التشفير اتقطع في النص — هيتعاد في التشغيل الجاي."
+            else "Encryption was interrupted; it will be retried on the next launch."
+        "migration_failed" ->
+            if (arabic) "التشفير فشل — هيتعاد في التشغيل الجاي."
+            else "Encryption failed; it will be retried on the next launch."
         else -> if (arabic) "التشفير هيتعاد تلقائيًا." else "Encryption will be retried automatically."
     }
 }

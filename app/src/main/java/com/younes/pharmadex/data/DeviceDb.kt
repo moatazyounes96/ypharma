@@ -1037,6 +1037,19 @@ object DeviceDb {
         for (part in Part.values()) {
             if (plainAtRest(ctx, part) == null) continue
             val f = File(ctx.filesDir, part.dbName)
+            // An interrupted in-place swap leaves the plaintext copy under the backup name and
+            // nothing at the real name. That case used to be skipped here for good, so the card
+            // promised a retry that never came (main, 20 Dec 2026). Put the backup back first, then
+            // encrypt it like any other plaintext file.
+            if (!f.isFile || f.length() == 0L) {
+                val backup = File(ctx.filesDir, part.dbName + PLAIN_BACKUP_SUFFIX)
+                if (backup.isFile && backup.length() > 0L) {
+                    synchronized(dbLock) { close(part) }
+                    if (backup.renameTo(f)) {
+                        android.util.Log.i("PdDbCipher", "${part.key}: interrupted swap restored from the backup name")
+                    }
+                }
+            }
             if (!f.isFile || f.length() == 0L || !isPlainSqliteHeader(f)) continue
             if (migrationRefusalReason(f, onMainThread = false, freeBytes = freeBytesOnDevice(ctx)) != null) continue
             synchronized(dbLock) { close(part) }
