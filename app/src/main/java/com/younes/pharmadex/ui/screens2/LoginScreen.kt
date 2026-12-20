@@ -517,7 +517,10 @@ fun LoginScreen(
         val sheetShape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)
 
         BoxWithConstraints(Modifier.fillMaxSize().background(Apoth.Bg)) {
-            val heroH = maxHeight * 0.34f
+            // On a short screen (a phone held sideways) the hero gives way so the sign-in form and
+            // its button stay on screen instead of falling below the fold (Moa, 20 Dec 2026).
+            val shortScreen = maxHeight < 480.dp
+            val heroH = if (shortScreen) maxHeight * 0.20f else maxHeight * 0.34f
 
             // 1. Botanical hero: the plant photo at 34%, under a forest gradient.
             Box(Modifier.fillMaxWidth().height(heroH)) {
@@ -617,7 +620,7 @@ fun LoginScreen(
                         .fillMaxSize()
                         .verticalScroll(formScroll)
                         .padding(horizontal = 20.dp)
-                        .padding(top = 18.dp, bottom = 26.dp)
+                        .padding(top = if (shortScreen) 12.dp else 18.dp, bottom = if (shortScreen) 16.dp else 26.dp)
                 ) {
                     // Pill switcher
                     Row(
