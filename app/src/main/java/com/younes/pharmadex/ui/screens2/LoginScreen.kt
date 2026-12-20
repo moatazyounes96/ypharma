@@ -227,7 +227,6 @@ fun SignupCropScreen(
 fun LoginScreen(
     arabic: Boolean = true,
     onLoginSuccess: () -> Unit = {},
-    onContinueAsGuest: () -> Unit = {},
     onToggleLanguage: () -> Unit = {},
     initialMode: Int = 0 // 0 = sign in, 1 = register (also used by screenshot tests)
 ) {
@@ -380,19 +379,7 @@ fun LoginScreen(
                     // "Remember me" is recorded here, at the moment the session is created, from the box
                     // as it stands: flipping the box alone must never touch an existing session.
                     com.younes.pharmadex.AppSettings.updateRememberMe(rememberMe)
-                    val act = ctx as? android.app.Activity
-                    val rt = AuthStore.refreshToken
-                    // Not remembering the session also means no biometric shortcut back into it.
-                    if (!rememberMe && act != null) {
-                        try { com.younes.pharmadex.data.BiometricVault.disable(act) } catch (_: Exception) {}
-                    }
-                    if (rememberMe && selectedAuthMode == 0 && act != null && rt != null && com.younes.pharmadex.data.BiometricVault.supported &&
-                        true) {
-                        com.younes.pharmadex.data.BiometricVault.enroll(act,
-                            if (arabic) "فعّل الدخول بالبصمة" else "Enable biometric sign-in",
-                            if (arabic) "لاحقًا" else "Not now",
-                            AuthStore.normalize(identifier), rt) { onLoginSuccess() }
-                    } else onLoginSuccess()
+                    onLoginSuccess()
                 }
                 AuthStore.Result.CONFIRM_EMAIL -> { busy = false; message = null; otpRecovery = false; otpEmail = AuthStore.normalize(identifier) }
                 AuthStore.Result.UNCONFIRMED -> {
@@ -1047,107 +1034,34 @@ fun LoginScreen(
 
                     Spacer(Modifier.height(16.dp))
 
-                    // Main action, with the fingerprint button beside it on sign-in.
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            Modifier
-                                .weight(1f)
-                                .height(48.dp)
-                                .clip(CircleShape)
-                                .background(Apoth.Mint)
-                                .clickable(enabled = !busy) { submit() },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (busy) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(20.dp),
-                                    color = Apoth.OnMint,
-                                    strokeWidth = 2.dp,
-                                )
-                            } else {
-                                Text(
-                                    text = when {
-                                        selectedAuthMode == 0 -> if (arabic) "تسجيل الدخول" else "Sign In"
-                                        else -> if (arabic) "إنشاء الحساب" else "Create Account"
-                                    },
-                                    color = Apoth.OnMint,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.W800,
-                                    fontFamily = if (arabic) CairoApoth else QuicksandApoth,
-                                )
-                            }
-                        }
-                        if (selectedAuthMode == 0) {
-                            Spacer(Modifier.width(8.dp))
-                            Box(
-                                Modifier
-                                    .size(48.dp)
-                                    .clip(CircleShape)
-                                    .background(Apoth.Field)
-                                    .border(1.5.dp, Apoth.Hair18, CircleShape)
-                                    .clickable(enabled = !busy) {
-                                        messageIsError = true
-                                        val act = ctx as? android.app.Activity
-                                        if (act == null || !com.younes.pharmadex.data.BiometricVault.supported) {
-                                            message = if (arabic) "جهازك لا يدعم الدخول بالبصمة." else "This device doesn't support biometric sign-in."
-                                        } else if (!com.younes.pharmadex.data.BiometricVault.isEnabled(act)) {
-                                            message = if (arabic) "سجّل الدخول بكلمة المرور مرة واحدة وفعّل البصمة، وبعدها تدخل بها." else "Sign in once with your password and enable biometrics. After that you can use your fingerprint."
-                                        } else {
-                                            com.younes.pharmadex.data.BiometricVault.unlock(act,
-                                                if (arabic) "الدخول بالبصمة" else "Biometric sign-in",
-                                                if (arabic) "إلغاء" else "Cancel") { cred ->
-                                                if (cred == null) {
-                                                    message = if (arabic) "تعذر التحقق بالبصمة. استخدم كلمة المرور." else "Biometric check failed. Use your password."
-                                                } else {
-                                                    busy = true
-                                                    scope.launch {
-                                                        val r = AuthStore.loginWithRefresh(cred.first, cred.second)
-                                                        busy = false
-                                                        if (r == AuthStore.Result.OK) {
-                                                            AuthStore.refreshToken?.let { com.younes.pharmadex.data.BiometricVault.update(act, cred.first, it) }
-                                                            onLoginSuccess()
-                                                        } else if (r == AuthStore.Result.NETWORK) {
-                                                            message = if (arabic) "تعذر الاتصال بالخادم. تأكد من الإنترنت وحاول مرة أخرى." else "Couldn't reach the server. Check your connection and try again."
-                                                        } else {
-                                                            com.younes.pharmadex.data.BiometricVault.disable(act)
-                                                            message = if (arabic) "انتهت الجلسة. سجّل الدخول بكلمة المرور مرة أخرى." else "Session expired. Sign in with your password again."
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                PdIcon(PdIcons.Fingerprint, contentDescription = if (arabic) "الدخول بالبصمة" else "Biometric sign-in", tint = Apoth.Mint, size = 22.dp)
-                            }
-                        }
-                    }
-
-                    Spacer(Modifier.height(14.dp))
-
-                    // Guest: the arrow follows the reading direction.
-                    Row(
+                    // Main action.
+                    Box(
                         Modifier
                             .fillMaxWidth()
+                            .height(48.dp)
                             .clip(CircleShape)
-                            .clickable { onContinueAsGuest() }
-                            .padding(vertical = 8.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
+                            .background(Apoth.Mint)
+                            .clickable(enabled = !busy) { submit() },
+                        contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = if (arabic) "الدخول كضيف" else "Continue as Guest",
-                            color = Apoth.Mint,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            fontFamily = if (arabic) CairoApoth else QuicksandApoth,
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        PdIcon(
-                            if (rtl) PdIcons.ChevronLeft else PdIcons.ChevronRight,
-                            contentDescription = null, tint = Apoth.Mint, size = 16.dp
-                        )
+                        if (busy) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                color = Apoth.OnMint,
+                                strokeWidth = 2.dp,
+                            )
+                        } else {
+                            Text(
+                                text = when {
+                                    selectedAuthMode == 0 -> if (arabic) "تسجيل الدخول" else "Sign In"
+                                    else -> if (arabic) "إنشاء الحساب" else "Create Account"
+                                },
+                                color = Apoth.OnMint,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.W800,
+                                fontFamily = if (arabic) CairoApoth else QuicksandApoth,
+                            )
+                        }
                     }
 
                     if (selectedAuthMode == 1) {

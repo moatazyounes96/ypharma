@@ -608,7 +608,6 @@ private fun AppNavHost(
         Box(Modifier.padding(padding)) {
             NavHost(navController = nav, startDestination = "splash") {
                 composable("splash") {
-                    val ctxGuest = androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("pd_guest", android.content.Context.MODE_PRIVATE)
                     // Keep the four-second brand minimum. A slow catalogue load can extend it
                     // only to the startup deadline; the artwork and its animation do not change.
                     val splashDisplayMs = com.younes.pharmadex.ui.screens2.SplashExit.DISPLAY_MS
@@ -629,8 +628,9 @@ private fun AppNavHost(
                         if (bundleReady() == null) Perf.mark("splash-bundle-timeout")
                         Perf.mark("splash-displayed-${waited}ms")
                         Perf.dump("launch")
-                        val loggedOrGuest = com.younes.pharmadex.data.AuthStore.signedInId != null || ctxGuest.getBoolean("guest", false)
-                        val nextRoute = if (!loggedOrGuest) {
+                        // Guest mode is gone: the only way past the login screen is a signed-in session.
+                        val signedIn = com.younes.pharmadex.data.AuthStore.signedInId != null
+                        val nextRoute = if (!signedIn) {
                             "login"
                         } else {
                             // Do not block again on SQLite's open lock after the deadline. If validation
@@ -650,9 +650,7 @@ private fun AppNavHost(
                 composable("login") {
                     val ctxApp = androidx.compose.ui.platform.LocalContext.current
                     val loginScope = rememberCoroutineScope()
-                    fun finishLogin(isGuest: Boolean) {
-                        ctxApp.getSharedPreferences("pd_guest", android.content.Context.MODE_PRIVATE)
-                            .edit().putBoolean("guest", isGuest).apply()
+                    fun finishLogin() {
                         loginScope.launch {
                             val hasCoreDb = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                                 com.younes.pharmadex.data.DeviceDb.isCoreDatabaseReady(appCtx)
@@ -663,8 +661,7 @@ private fun AppNavHost(
                     }
                     LoginScreen(
                         arabic = lang == AppLanguage.ARABIC,
-                        onLoginSuccess = { finishLogin(isGuest = false) },
-                        onContinueAsGuest = { finishLogin(isGuest = true) },
+                        onLoginSuccess = { finishLogin() },
                         onToggleLanguage = {
                             AppSettings.updateLanguage(
                                 if (lang == AppLanguage.ARABIC) AppLanguage.ENGLISH else AppLanguage.ARABIC

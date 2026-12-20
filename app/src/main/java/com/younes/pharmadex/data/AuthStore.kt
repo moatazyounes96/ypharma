@@ -64,8 +64,16 @@ object AuthStore {
         if (!remembered && tokens.getString("access") != null) {
             tokens.clear()
             prefs.edit().clear().apply()
-            try { com.younes.pharmadex.data.BiometricVault.disable(context) } catch (_: Exception) {}
         }
+        // Guest mode and biometric sign-in are gone. Wipe what earlier builds left behind: the
+        // pd_guest flag, and the pd_bio blob plus its keystore key that held an unlocked refresh
+        // token. Clearing them here means an upgraded device carries none of it forward.
+        context.applicationContext.getSharedPreferences("pd_guest", Context.MODE_PRIVATE).edit().clear().apply()
+        try {
+            context.applicationContext.getSharedPreferences("pd_bio", Context.MODE_PRIVATE).edit().clear().apply()
+            val ks = java.security.KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+            if (ks.containsAlias("pd_bio_key")) ks.deleteEntry("pd_bio_key")
+        } catch (_: Throwable) {}
     }
     private fun ready() = ::prefs.isInitialized && ::tokens.isInitialized
 
