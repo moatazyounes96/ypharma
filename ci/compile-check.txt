@@ -1,1 +1,1 @@
-1.0.27: result-card strength badge isolated LTR; weight and age are checked together so 20 kg at 20 months raises the existing confirmation
+1.0.27: strength badge isolated LTR and weight/age checked together; the dose-basis work is held back until the published-file test compiles again
