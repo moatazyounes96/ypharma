@@ -70,20 +70,13 @@ object PdBrandColors {
     val VioletLight = Color(0xFF64D262)
 }
 
-private val DexGradientLight = listOf(
-    PdBrandColors.DexBlue,
-    PdBrandColors.AquaCyan,
-    Color(0xFF23B3BE),
-    PdBrandColors.FreshLime,
-    PdBrandColors.DexBlue,
-)
-
-private val DexGradientDark = listOf(
-    PdBrandColors.DexBlueLight,
-    Color(0xFF22D3EE),
-    PdBrandColors.VitalityMint,
-    Color(0xFFA3E635),
-    PdBrandColors.DexBlueLight,
+// The charcoal kit's wordmark carries the gradient on `dex` only. Measured across that word in
+// pharmadex-wordmark-transparent-for-dark-bg.png: teal to lime (20 Dec 2026).
+private val DexGradient = listOf(
+    Color(0xFF2EB2BF),
+    Color(0xFF33C09D),
+    Color(0xFF53C766),
+    Color(0xFF91CB43),
 )
 
 /**
@@ -182,14 +175,16 @@ fun PdWordmark(
     onDark: Boolean = false,
     showTagline: Boolean = false,
     arabic: Boolean = false,
-    showMark: Boolean = true,
+    showMark: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val theme = LocalAppTheme.current
     val dark = onNavy || onDark || theme.isDark
-    // The charcoal kit's wordmark is a gradient `pd` mark beside the name set solid: the sliding
-    // gradient on "dex" belonged to the identity it replaces (kit measured 20 Dec 2026).
+    // The charcoal kit's wordmark: "pharma" in the theme ink and "dex" on the kit's teal-to-lime
+    // gradient, set still. The `pd` mark is not part of the wordmark any more - the splash is the
+    // only place that draws it, above the name (Moa, 20 Dec 2026).
     val ink = if (dark) Color.White else PdBrandColors.Obsidian
+    val dexBrush = Brush.linearGradient(DexGradient)
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Row(
@@ -202,7 +197,10 @@ fun PdWordmark(
                 Spacer(Modifier.width((sizeSp * 0.34f).dp))
             }
             Text(
-                text = "pharmadex",
+                text = buildAnnotatedString {
+                    withStyle(SpanStyle(color = ink)) { append("pharma") }
+                    withStyle(SpanStyle(brush = dexBrush)) { append("dex") }
+                },
                 style = TextStyle(
                     color = ink,
                     fontFamily = PdFont.Wordmark,
@@ -233,8 +231,6 @@ fun PdHeroLogo(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        PdMonogramMark(size = 54.dp)
-        Spacer(Modifier.height(14.dp))
         PdWordmark(
             sizeSp = 38f,
             onDark = onDark,

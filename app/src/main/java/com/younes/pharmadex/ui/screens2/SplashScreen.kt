@@ -67,9 +67,8 @@ fun SplashScreen(
             )
         )
 
-        // The mark: one line, centred, `pharmadex` with the sliding gradient on `dex` (Moa,
-        // 20 Dec 2026). It sits 94dp under the status bar with a soft shadow so a lit leaf behind
-        // it never eats the letters.
+        // The lockup: the `pd` mark large and centred with `pharmadex` under it (Moa, 20 Dec 2026).
+        // It sits 94dp under the status bar so a lit leaf behind it never eats the letters.
         BoxWithConstraints(
             Modifier
                 .align(Alignment.TopCenter)
@@ -80,11 +79,20 @@ fun SplashScreen(
                 .padding(top = 94.dp, start = 24.dp, end = 24.dp)
         ) {
             val markSp = (maxWidth.value * 0.105f).coerceIn(32f, 48f)
-            com.younes.pharmadex.ui.components.PdWordmark(
-                sizeSp = markSp,
-                onDark = true,
+            // The splash is the one place the `pd` mark stands alone: the transparent mark large in
+            // the middle, the wordmark under it (Moa, 20 Dec 2026). Every other screen sets the
+            // wordmark on its own.
+            Column(
                 modifier = Modifier.align(Alignment.Center),
-            )
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                com.younes.pharmadex.ui.components.PdMonogramMark(size = (markSp * 2.1f).dp)
+                Spacer(Modifier.height(14.dp))
+                com.younes.pharmadex.ui.components.PdWordmark(
+                    sizeSp = markSp,
+                    onDark = true,
+                )
+            }
         }
 
         // Everything below is set on the photo itself, aligned to the start of the line.
