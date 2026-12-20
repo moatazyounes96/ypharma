@@ -1,1 +1,1 @@
-1.0.33: alef folding for Arabic queries, and an empty interaction text says so
+1.0.33 fix: the handling fallback keeps one if/else

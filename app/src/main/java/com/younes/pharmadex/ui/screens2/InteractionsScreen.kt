@@ -1582,8 +1582,8 @@ internal fun InteractionDetailSheetBody(
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    partner.management ?: if (arabic) "لا يوجد نص في المصدر." else "No text in the source."
-                    else "The file states no handling for this interaction, so we do not write one.",
+                    partner.management ?: if (arabic) "لا يوجد نص في المصدر."
+                    else "No text in the source.",
                     style = ddSt(12f, FontWeight.Medium, tokens.textPrimary, lh = 19f),
                 )
                 // The wording is the source's own. When the source wrote it in another language, the
