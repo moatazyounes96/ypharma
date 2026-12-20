@@ -1,13 +1,12 @@
-request: 1.0.31: the install tap answers instead of dying — a refused installer opens the permission screen and says so, and the intent now tries ACTION_INSTALL_PACKAGE first
-commit: 1148455
+request: 1.0.31: the database card says «موثّقة ومشفّرة» once instead of two badges that repeat it, and no hash name on screen
+commit: ac50ee6
 gradle exit: 1
 ---- errors ----
-> Task :app:compileDebugKotlin FAILED
 e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/InteractionsScreen.kt:142:13 Unresolved reference 'step'.
 e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/InteractionsScreen.kt:142:25 Unresolved reference 'step'.
-BUILD FAILED in 1m 4s
+> Task :app:compileDebugKotlin FAILED
+BUILD FAILED in 1m 18s
 ---- tail ----
-> Task :app:createDebugCompatibleScreenManifests
 > Task :app:extractDeepLinksDebug
 > Task :app:parseDebugLocalResources
 > Task :app:mergeDebugResources
@@ -16,11 +15,12 @@ BUILD FAILED in 1m 4s
 > Task :app:processDebugManifestForPackage
 > Task :app:processDebugResources
 > Task :app:kspDebugKotlin
-
-> Task :app:compileDebugKotlin FAILED
+> Task :app:compileDebugKotlin
 e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/InteractionsScreen.kt:142:13 Unresolved reference 'step'.
 e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/InteractionsScreen.kt:142:25 Unresolved reference 'step'.
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1797794512335.json
+
+> Task :app:compileDebugKotlin FAILED
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1797796188886.json
 
 FAILURE: Build failed with an exception.
 
@@ -35,5 +35,5 @@ Execution failed for task ':app:compileDebugKotlin'.
 > Run with --scan to get full insights.
 > Get more help at https://help.gradle.org.
 
-BUILD FAILED in 1m 4s
+BUILD FAILED in 1m 18s
 17 actionable tasks: 17 executed
