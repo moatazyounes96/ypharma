@@ -1,1 +1,1 @@
-1.0.31: the install tap answers instead of dying — a refused installer opens the permission screen and says so, and the intent now tries ACTION_INSTALL_PACKAGE first
+1.0.31: the database card says «موثّقة ومشفّرة» once instead of two badges that repeat it, and no hash name on screen

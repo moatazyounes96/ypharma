@@ -857,22 +857,41 @@ private fun DbPartTile(
                 }
             }
 
-            DbSecurityPill(
-                icon = verifyIcon,
-                label = verifyLabel,
-                tint = verifyColor,
-                background = verifyBg,
-                border = verifyBorder,
-                modifier = Modifier.weight(1f),
-            )
-            DbSecurityPill(
-                icon = encIcon,
-                label = encLabel,
-                tint = encColor,
-                background = encBg,
-                border = encBorder,
-                modifier = Modifier.weight(1f),
-            )
+            // One pill when the file is both verified and encrypted: two badges saying the same
+            // thing twice, one of them with a hash name in it, is what he read as clutter (his
+            // twelve design notes, 20 Dec 2026). The SHA-256 word is gone either way: it is the
+            // method, not the state.
+            val verifiedNow = onDisk || doneNow || (active && phase == "secure")
+            val encryptedNow = (onDisk || doneNow) && !plainAtRest
+            if (verifiedNow && encryptedNow) {
+                DbSecurityPill(
+                    icon = PdIcons.ShieldCheck,
+                    label = if (arabic) "موثّقة ومشفّرة" else "Verified and encrypted",
+                    tint = tokens.emerald,
+                    background = SolidColor(tokens.emeraldSurface),
+                    border = tokens.emeraldBorder,
+                    modifier = Modifier.weight(1f),
+                )
+            } else {
+                DbSecurityPill(
+                    icon = verifyIcon,
+                    label = if (verifyLabel.contains("SHA-256")) {
+                        if (arabic) "موثّقة" else "Verified"
+                    } else verifyLabel,
+                    tint = verifyColor,
+                    background = verifyBg,
+                    border = verifyBorder,
+                    modifier = Modifier.weight(1f),
+                )
+                DbSecurityPill(
+                    icon = encIcon,
+                    label = encLabel,
+                    tint = encColor,
+                    background = encBg,
+                    border = encBorder,
+                    modifier = Modifier.weight(1f),
+                )
+            }
         }
         // A copy that is stored without encryption says why, in one line, with the numbers when the
         // reason is space: "Unencrypted" alone left the owner with no way to act on it (main, 19 Dec).
