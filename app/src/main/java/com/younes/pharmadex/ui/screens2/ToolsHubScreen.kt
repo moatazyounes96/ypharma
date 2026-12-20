@@ -91,6 +91,16 @@ private fun toolCards(arabic: Boolean, dosesToday: Int?, savedCount: Int?, newAl
         "بدائل متطابقة", "Matching alternatives",
         Color(0xFF0EA5E9), Color(0xFF38BDF8),
     ),
+    // The two the home grid already offered and this hub did not. Main's decision on 20 Dec 2026:
+    // the Tools tab is the one list of tools, so a working function on the home grid belongs here
+    // under the same name and the same route instead of living only on the home screen.
+    ToolCard(
+        "lasa", PdIcons.WarningTriangle,
+        "تنبيه التشابه", "Look-alike names",
+        "أدوية متشابهة الأسماء", "LASA alerts",
+        "أسماء متشابهة", "Similar names",
+        Color(0xFFF97316), Color(0xFFFDBA74),
+    ),
     ToolCard(
         "reminders", PdIcons.Schedule,
         "التذكيرات", "Reminders",
@@ -114,6 +124,14 @@ private fun toolCards(arabic: Boolean, dosesToday: Int?, savedCount: Int?, newAl
         "تنبيهات جديدة", "New alerts",
         Color(0xFFF59E0B), Color(0xFFFBBF24), badgeAlpha = 0.15f,
         count = newAlerts, countUnitAr = "جديدة", countUnitEn = "new", countDot = true,
+    ),
+    // Moved here from the home grid: it is a clinical tool, so it sits with them (main, 20 Dec 2026).
+    ToolCard(
+        "storage", PdIcons.Thermometer,
+        "التخزين", "Storage",
+        "درجات الحرارة وشروط الحفظ", "Temperature & stability conditions",
+        "شروط الحفظ", "Storage conditions",
+        Color(0xFF14B8A6), Color(0xFF5EEAD4),
     ),
 )
 

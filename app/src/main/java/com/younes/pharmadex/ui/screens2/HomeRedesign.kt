@@ -418,7 +418,7 @@ internal fun PdDepartmentRail(
  * failed at the door while home was on screen. A test that types its own copy of a label drifts the
  * moment the label changes; this is the label.
  */
-internal fun homeDoseTitle(ar: Boolean): String = if (ar) "حاسبة الجرعات" else "Dose calc"
+internal fun homeDoseTitle(ar: Boolean): String = if (ar) "حساب الجرعة" else "Dose calculator"
 
 @Composable
 internal fun homeQuickTools(
@@ -429,7 +429,7 @@ internal fun homeQuickTools(
 ): List<DdTool> = listOf(
     DdTool(
         title = homeDoseTitle(ar),
-        sub = if (ar) "حساب الجرعة بالوزن والعمر" else "Weight & age dosing",
+        sub = if (ar) "احسب الجرعة بدقة" else "Work the dose out precisely",
         accent = tokens.accentAlternatives,
         icon = PdIcons.Calculator,
         onClick = { onTool("dose") },
@@ -437,8 +437,8 @@ internal fun homeQuickTools(
         minHeight = 86.dp,
     ),
     DdTool(
-        title = if (ar) "التداخلات" else "Interactions",
-        sub = if (ar) "فحص الأمان الدوائي" else "Safety check",
+        title = if (ar) "التداخلات الدوائية" else "Drug interactions",
+        sub = if (ar) "ما تسجله النشرات الرسمية" else "What the official labels record",
         accent = tokens.accentInteractions,
         icon = PdIcons.Interactions,
         onClick = { onTool("interact") },
@@ -447,7 +447,7 @@ internal fun homeQuickTools(
     ),
     DdTool(
         title = if (ar) "البدائل" else "Alternatives",
-        sub = if (ar) "نفس المادة الفعالة" else "Same ingredient",
+        sub = if (ar) "نفس المادة الفعالة من شركات أخرى" else "Same active ingredient, other companies",
         accent = tokens.accentAvailability,
         icon = PdIcons.SwapArrows,
         onClick = { onTool("alternatives") },
@@ -472,11 +472,11 @@ internal fun homeQuickTools(
         tag = "pd-tool-storage",
         minHeight = 86.dp,
     ),
-    // Sixth tool (owner, 15:31). It opens the app's existing notifications screen through the same
-    // callback the bottom bar uses; there is no second alerts source and no unread count here.
+    // The same card the Tools tab draws for the same destination: one name, one route (main's
+    // decision on 20 Dec 2026 - the Tools tab is the source of truth for what a tool is called).
     DdTool(
-        title = if (ar) "التنبيهات" else "Alerts",
-        sub = if (ar) "إشعاراتك وتحديثاتك" else "Your notifications and updates",
+        title = if (ar) "الإشعارات" else "Notifications",
+        sub = if (ar) "تحديثات وإشعارات" else "Alerts and updates",
         accent = tokens.accentAlerts,
         icon = PdIcons.Bell,
         onClick = { onAlerts() },

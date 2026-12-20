@@ -751,7 +751,15 @@ private fun AppNavHost(
                 composable("dose_calc") {
                     com.younes.pharmadex.ui.screens2.DoseScreen(
                         arabic = lang == AppLanguage.ARABIC,
-                        onBack = { nav.popBackStack() },
+                        // Back from the calculator lands on the Tools tab it was opened from. It used to
+                        // pop the stack, which took him to Saved instead (Moa on 1.0.21, 20 Dec 2026).
+                        onBack = {
+                            nav.navigate("tools") {
+                                popUpTo("home") { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        },
                         onOpenUpdates = { nav.navigate("updates?setup=true") { launchSingleTop = true } },
                         onOpenReminders = { nav.navigate("add_reminder") { launchSingleTop = true } },
                         onSelectTab = { id ->

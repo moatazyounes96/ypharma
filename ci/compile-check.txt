@@ -1,1 +1,1 @@
-1.0.22 fixes: home search field, sign-out confirm, dose search states (86d5740 + detectTapGestures import)
+items 9 and 10: dose back to tools tab; one list of tools (lasa and storage added to the hub)
