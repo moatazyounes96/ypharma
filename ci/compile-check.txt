@@ -1,1 +1,1 @@
-1.0.27: strength badge isolated LTR and weight/age checked together; the dose-basis work is held back until the published-file test compiles again
+1.0.28: dose-basis work restored and compiling (concentrationMgPerMl, nullable renal/hepatic, severity default); next is typo-tolerant search
