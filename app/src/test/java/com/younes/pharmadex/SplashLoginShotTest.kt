@@ -27,11 +27,12 @@ class SplashLoginShotEnTest {
         rule.onRoot().captureRoboImage("sl-$name.png")
     }
     @Test fun splashChamomile() = shot("en-splash-chamomile", 0) { SplashScreen(arabic = false, plantIndex = 0, progressOverride = 0.72f) }
-    // The brand morph: the opening `pd` mark and the finished wordmark it holds on
-    // (Moa, 20 Dec 2026). The animation itself cannot run in a still, so the two ends are pinned.
+    // The brand morph from the higher-quality clip: the opening `pd` mark, the middle of the
+    // change and the finished wordmark it holds on (Moa, 20 Dec 2026). The animation itself
+    // cannot run in a still, so the three moments are pinned.
     @Test fun splashMorphFirst() = shot("en-splash-morph-first", 0) { SplashScreen(arabic = false, plantIndex = 0, progressOverride = 0.72f, morphFrameOverride = 0) }
-    @Test fun splashMorphMid() = shot("en-splash-morph-mid", 0) { SplashScreen(arabic = false, plantIndex = 0, progressOverride = 0.72f, morphFrameOverride = 36) }
-    @Test fun splashMorphLast() = shot("en-splash-morph-last", 0) { SplashScreen(arabic = false, plantIndex = 0, progressOverride = 0.72f, morphFrameOverride = 72) }
+    @Test fun splashMorphMid() = shot("en-splash-morph-mid", 0) { SplashScreen(arabic = false, plantIndex = 0, progressOverride = 0.72f, morphFrameOverride = 53) }
+    @Test fun splashMorphLast() = shot("en-splash-morph-last", 0) { SplashScreen(arabic = false, plantIndex = 0, progressOverride = 0.72f, morphFrameOverride = 106) }
     @Test fun splashLavender() = shot("en-splash-lavender", 2) { SplashScreen(arabic = false, plantIndex = 2, progressOverride = 0.72f) }
     // The two-line plant sentence, which used to be cut after the first break.
     @Test fun splashCumin() = shot("en-splash-cumin", 22) { SplashScreen(arabic = false, plantIndex = 22, progressOverride = 0.72f) }

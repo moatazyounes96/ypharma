@@ -34,25 +34,25 @@ import kotlinx.coroutines.withContext
  * always completes before the app moves on.
  */
 internal object MorphIntroSpec {
-    const val COUNT = 73
-    const val WIDTH = 800f
-    const val HEIGHT = 300f
+    const val COUNT = 107
+    const val WIDTH = 998f
+    const val HEIGHT = 244f
 
-    /** 24fps, the clip's own rate: 3.04s of playback. */
-    const val FRAME_MS = 1000.0 / 24.0
+    /** 30fps: the clip's morph, 107 frames, plays in 3.57s and then holds. */
+    const val FRAME_MS = 1000.0 / 30.0
 
     /** How many frames ahead of the playhead stay decoded. */
     const val LOOKAHEAD = 14
 
     /**
-     * The finished wordmark is 458 of the strip's 800px wide. Scaling the whole strip so that
+     * The finished wordmark is 944 of the strip's 998px wide. Scaling the whole strip so that
      * wordmark lands at 72% of the screen keeps the finished lockup the size the drawn wordmark
-     * had; the opening `pd` mark then reads at about 43%, its own proportion in the clip.
+     * had; the opening `pd` mark then reads at its own proportion in the clip.
      */
-    const val STRIP_SCALE = 0.72f * 800f / 458f
+    const val STRIP_SCALE = 0.72f * 998f / 944f
 
-    /** The first frame's mark starts 46px into the strip's 300px height. */
-    const val INK_TOP_FRACTION = 46f / 300f
+    /** The first frame's mark starts 8px into the strip's 244px height. */
+    const val INK_TOP_FRACTION = 8f / 244f
 
     fun assetName(index: Int): String = "morph/" + index.toString().padStart(3, '0') + ".webp"
 }
