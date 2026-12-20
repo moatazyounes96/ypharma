@@ -7,6 +7,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -26,7 +27,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.SpanStyle
@@ -40,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.younes.pharmadex.ui.theme.LocalAppTheme
+import com.younes.pharmadex.R
 import com.younes.pharmadex.ui.theme.PdFont
 
 /**
@@ -185,8 +189,8 @@ fun PdMonogramMark(
 }
 
 /**
- * The pharmadex wordmark with the preserved 6s sliding gradient animation on `dex`
- * and optional geometric `pd` monogram beside it.
+ * The pharmadex wordmark, drawn from the owner's own art: white on dark surfaces, ink on light ones.
+ * [sizeSp] sets its height, so a caller keeps working in the units it always used.
  */
 @Composable
 fun PdWordmark(
@@ -200,12 +204,10 @@ fun PdWordmark(
 ) {
     val theme = LocalAppTheme.current
     val dark = onNavy || onDark || theme.isDark
-    // The charcoal kit's wordmark: "pharma" in the theme ink and "dex" on the kit's teal-to-lime
-    // gradient, set still. The `pd` mark is not part of the wordmark any more - the splash is the
-    // only place that draws it, above the name (Moa, 20 Dec 2026).
-    val ink = if (dark) Color.White else PdBrandColors.Obsidian
-    val dexBrush = Brush.linearGradient(DexGradient)
-
+    // The owner's own wordmark files, not a drawn line: the white-on-navy art on dark surfaces and
+    // the ink art on light ones (Moa, 20 Dec 2026). Each is a real-alpha PNG at every density, so it
+    // stays crisp at any height the screen gives it.
+    val art = if (dark) R.drawable.pharmadex_wordmark_dark else R.drawable.pharmadex_wordmark_light
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Row(
             modifier = modifier,
@@ -216,22 +218,11 @@ fun PdWordmark(
                 PdMonogramMark(size = (sizeSp * 1.06f).dp)
                 Spacer(Modifier.width((sizeSp * 0.34f).dp))
             }
-            Text(
-                text = buildAnnotatedString {
-                    withStyle(SpanStyle(color = ink)) { append("pharma") }
-                    withStyle(SpanStyle(brush = dexBrush)) { append("dex") }
-                },
-                style = TextStyle(
-                    color = ink,
-                    fontFamily = PdFont.Wordmark,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = sizeSp.sp,
-                    lineHeight = sizeSp.sp,
-                    letterSpacing = (-0.03).em,
-                    platformStyle = PlatformTextStyle(includeFontPadding = false),
-                ),
-                maxLines = 1,
-                softWrap = false,
+            Image(
+                painter = painterResource(art),
+                contentDescription = "pharmadex",
+                modifier = Modifier.height((sizeSp * 0.94f).dp),
+                contentScale = ContentScale.Fit,
             )
         }
     }
