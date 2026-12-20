@@ -539,6 +539,20 @@ internal fun CatalogResultsList(
                 }
             }
             if (nearRows.isNotEmpty()) {
+                // When nothing matched literally, the first row is a correction of what he typed, so
+                // the list says so in one line instead of presenting a different spelling as if it
+                // were his (main, 20 Dec 2026, «بتدوّر على …؟»).
+                if (exactRows.isEmpty()) {
+                    item(key = "near-hint") {
+                        val top = nearRows.first()
+                        val name = (if (arabic) (top.tradeNameAr ?: top.tradeNameEn) else top.tradeNameEn).trim()
+                        Text(
+                            text = if (arabic) "بتدوّر على «$name»؟" else "Looking for \"$name\"?",
+                            style = ddSt(11.5f, FontWeight.Bold, tokens.textSecondary),
+                            modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+                        )
+                    }
+                }
                 item(key = "hdr-near") {
                     SearchGroupHeader(
                         label = if (arabic) "أسماء قريبة" else "Similar names",

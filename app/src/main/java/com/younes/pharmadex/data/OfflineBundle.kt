@@ -221,6 +221,13 @@ internal object OfflineBundle {
         val db = DeviceDb.openSearch(ctx) ?: return
         val loaded = try { readAll(db) } catch (_: Exception) { emptyList() }
         rows = loaded
+        searchHandle = db
+        ftsReady = try {
+            db.rawQuery("SELECT 1 FROM sqlite_master WHERE type='table' AND name='product_fts'", null)
+                .use { it.moveToFirst() }
+        } catch (_: Exception) {
+            false
+        }
         byId = null
         byRowNo = null
         // A new catalogue invalidates everything the last search knew about the old one.
@@ -520,8 +527,18 @@ internal object OfflineBundle {
             return built
         }
 
+        Perf.begin("search-fts")
+        val ftsHit = ftsRows(ql, target, limit)
+        Perf.end("search-fts")
+        Perf.note("search-fts-rows", ftsHit.size)
         Perf.begin("search-scan")
         val scored = ArrayList<Pair<Int, Row>>()
+        // The trigram index answers every non-prefix case it can, so the scan below only runs for a
+        // pack without the table or a query shorter than three characters.
+        for (r in ftsHit) {
+            val t = tier(ql, r) ?: 4
+            scored += t to r
+        }
         // Narrowing: the new query extends the previous one, so every row that matches it also
         // matched the previous one. Re-tier only the rows that survived, instead of the catalogue.
         val previous = lastCandidates
@@ -531,7 +548,7 @@ internal object OfflineBundle {
                 val t = tier(ql, r) ?: continue
                 scored += t to r
             }
-        } else {
+        } else if (ftsHit.isEmpty()) {
             for (r in current) {
                 if (target != null && r.dept != target) continue
                 val t = tier(ql, r) ?: continue
@@ -609,6 +626,19 @@ internal object OfflineBundle {
     @Volatile private var lastCandidates: List<Pair<Int, Row>>? = null
 
     /** Row indices sorted by the lowercase English name, and by the normalized Arabic name. */
+    /**
+     * The handle the catalogue was loaded from, kept so the trigram index in the medicines pack can
+     * be queried. Null when the pack predates it, which is the same thing as [ftsReady] being false.
+     */
+    @Volatile private var searchHandle: DbHandle? = null
+
+    /**
+     * True when the pack carries `product_fts`, the FTS5 trigram index over the normalised product
+     * and ingredient names. An install on an older pack answers false and keeps the scan path, so a
+     * build ships before the pack does (main, 20 Dec 2026).
+     */
+    @Volatile private var ftsReady: Boolean = false
+
     @Volatile private var sortedEnIdx: IntArray = IntArray(0)
     @Volatile private var sortedArIdx: IntArray = IntArray(0)
 
@@ -648,6 +678,41 @@ internal object OfflineBundle {
     }
 
     /** Tier 0 (the name is the query) and tier 1 (the name starts with it), from the sorted arrays. */
+    /**
+     * Rows the trigram index matches for [ql], best first, with no ranking of its own.
+     *
+     * The index is FTS5 with the trigram tokenizer, so a quoted query is a substring search and a
+     * mid-word fragment matches: "cillin" finds Amoxycillin, which the scan tier only reached by
+     * walking all 97,639 rows. Queries shorter than three characters cannot use it at all, and a
+     * pack without the table answers an empty list so the caller keeps the scan.
+     */
+    private fun ftsRows(ql: String, target: String?, limit: Int): List<Row> {
+        if (!ftsReady) return emptyList()
+        val db = searchHandle ?: return emptyList()
+        val q = ql.trim()
+        if (q.replace(" ", "").length < 3) return emptyList()
+        val out = ArrayList<Row>(limit)
+        try {
+            db.rawQuery(
+                "SELECT pd_med, dept FROM product_fts WHERE product_fts MATCH ? LIMIT ?",
+                arrayOf("\"" + q.replace("\"", "") + "\"", (limit * 4).toString()),
+            ).use { c ->
+                while (c.moveToNext()) {
+                    val id = c.getString(0) ?: continue
+                    val r = rowFor(id) ?: continue
+                    if (target != null && r.dept != target) continue
+                    out.add(r)
+                    if (out.size >= limit * 4) break
+                }
+            }
+        } catch (e: Exception) {
+            // A malformed MATCH is not a reason to lose the search: fall back to the scan.
+            android.util.Log.w("PdSearch", "product_fts: ${e.message}")
+            return emptyList()
+        }
+        return out
+    }
+
     private fun prefixCandidates(ql: String, target: String?, limit: Int): List<Pair<Int, Row>> {
         val current = rows
         val (byEn, byAr) = sortedArrays()

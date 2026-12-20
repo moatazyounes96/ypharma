@@ -1,1 +1,1 @@
-1.0.31: the two sorted name arrays are built at catalogue load on the IO thread instead of on the first search, and every timing sample carries the case name
+1.0.31: substring search through the pack trigram index, the typo tier kept on top of it in both languages, and the did-you-mean line when the first result is a correction
