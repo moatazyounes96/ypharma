@@ -71,6 +71,26 @@ internal object OfflineBundle {
         /** The name with its spaces removed, computed once, for the spelling tier. */
         val enSquash: String = nameEnLower.replace(" ", "")
         val arSquash: String? = nameArLower?.replace(" ", "")
+        /**
+         * The strings the spelling tier compares against: the name, and each ingredient on its own.
+         *
+         * A misspelling is as often an ingredient as a brand - his session on 20 Dec 2026 typed
+         * "paracetmol" and got nothing, because the tier only ever looked at the brand name. The
+         * ingredients are split here, once, rather than for every row on every keystroke.
+         */
+        val nearTokens: List<String> = run {
+            val out = ArrayList<String>(6)
+            if (enSquash.isNotEmpty()) out.add(enSquash)
+            arSquash?.let { if (it.isNotEmpty()) out.add(it) }
+            for (s in listOf(ingEnLower, ingArLower)) {
+                if (s == null) continue
+                for (t in s.split('|', ' ', ',', '/', '-')) {
+                    val x = t.replace(" ", "")
+                    if (x.length >= 3 && x != enSquash && !out.contains(x)) out.add(x)
+                }
+            }
+            out
+        }
     }
 
     private const val FILE = "bundle.v1.gz"
@@ -578,23 +598,32 @@ internal object OfflineBundle {
                 val grams = HashSet<String>(qs.length)
                 for (i in 0..qs.length - 3) grams.add(qs.substring(i, i + 3))
                 val cap = if (qs.length >= 5) 2 else 1
-                val near = ArrayList<Pair<Int, Row>>()
+                // Third value: 0 when the brand name carried the match, 1 when only an ingredient
+                // did. A paracetamol search should open with the products whose name says so before
+                // the ones that only list it in the composition, so the brand match sorts first.
+                val near = ArrayList<Triple<Int, Int, Row>>()
                 var scanned = 0
                 for (r in current) {
                     if (target != null && r.dept != target) continue
                     if (seen.contains(r.productId ?: r.rowNo.toString())) continue
-                    val a = r.enSquash
-                    val b = r.arSquash
-                    val inEn = Math.abs(a.length - qs.length) <= cap && sharesGram(a, grams)
-                    val inAr = b != null && b.isNotEmpty() && Math.abs(b.length - qs.length) <= cap && sharesGram(b, grams)
-                    if (!inEn && !inAr) continue
+                    val tokens = r.nearTokens
+                    var shares = false
+                    for (t in tokens) if (sharesGram(t, grams)) { shares = true; break }
+                    if (!shares) continue
                     if (++scanned > NEAR_SCAN_CAP) break
-                    var d = NameIndex.editDistance(qs, a, cap)
-                    if (b != null && b.isNotEmpty()) d = minOf(d, NameIndex.editDistance(qs, b, cap))
-                    if (d <= cap) near += d to r
+                    var best = cap + 1
+                    var nameHit = 0
+                    for (t in tokens) {
+                        val d = nearDistance(qs, t, cap)
+                        if (d < best) {
+                            best = d
+                            nameHit = if (t === r.enSquash || t == r.arSquash) 0 else 1
+                        }
+                    }
+                    if (best <= cap) near += Triple(best, nameHit, r)
                 }
-                near.sortWith(compareBy({ it.first }, { it.second.nameEn.length }, { it.second.nameEn }))
-                for ((_, r) in near) scored += 5 to r
+                near.sortWith(compareBy({ it.first }, { it.second }, { it.third.nameEn.length }, { it.third.nameEn }))
+                for (n in near) scored += 5 to n.third
             }
             Perf.end("search-near")
         }
@@ -755,6 +784,27 @@ internal object OfflineBundle {
      * misspelling at this cap).
      */
     private const val NEAR_SCAN_CAP = 40000
+
+    /**
+     * The edit distance from [qs] to [cand], or to the front of it.
+     *
+     * A catalogue name carries its strength and form after the brand ("Panadol 500 mg Tablets"), so a
+     * length window over the whole string rejected every row whose name is longer than the query - and
+     * that is why "panadoll" found nothing on his phone (20 Dec 2026). The front of the name is the
+     * brand, so every prefix inside the same window is tried, and the best distance wins.
+     */
+    private fun nearDistance(qs: String, cand: String, cap: Int): Int {
+        if (cand.isEmpty()) return cap + 1
+        var best = NameIndex.editDistance(qs, cand, cap)
+        if (best <= cap) return best
+        val lo = maxOf(1, qs.length - cap)
+        val hi = minOf(cand.length, qs.length + cap)
+        for (n in lo..hi) {
+            val d = NameIndex.editDistance(qs, cand.substring(0, n), cap)
+            if (d < best) best = d
+        }
+        return best
+    }
 
     /** True when [s] holds any of the query's three-letter runs; the filter before an edit distance. */
     private fun sharesGram(s: String, grams: Set<String>): Boolean {

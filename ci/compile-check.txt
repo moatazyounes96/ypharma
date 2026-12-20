@@ -1,1 +1,1 @@
-1.0.31 fix 2: the FTS handle is DeviceDb.DbHandle
+1.0.31 fix 3: the spelling tier compares the front of a name and the ingredients, and ranks a brand match first
