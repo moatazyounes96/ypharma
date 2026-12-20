@@ -1,0 +1,344 @@
+name: Detail frames
+
+# Renders one screenshot test class and hands the PNGs back as an artifact.
+#
+# Why this exists: the agent that built the DrugDetails redesign could not render its own frames
+# (its sandbox died twice at the 2 GB ceiling during compileDebugUnitTestKotlin), and the
+# render_all path in android.yml uploads only PNGs under app/build, while a captureRoboImage path
+# that does not start with build/ lands in the module directory (app/dd-*.png). This job renders the
+# class it is asked for and uploads every PNG it produced, wherever it landed. It publishes nothing:
+# no release, no signing, no upload to the site.
+on:
+  workflow_dispatch:
+    inputs:
+      test_filter:
+        description: 'Test class filter to render'
+        default: '*DrugDetailsRedesignShotTest*'
+      ref:
+        description: 'Branch to render'
+        default: 'v3/new-api'
+      repeats:
+        description: 'Run the same test class this many times, counting passes and failures per assertion (1 = once)'
+        default: '1'
+
+permissions:
+  contents: read
+
+jobs:
+  frames:
+    name: Render one shot test class
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out the branch to render
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Ensure Android SDK packages
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          SDKMANAGER="$(ls -d "$SDK"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)"
+          echo "Using sdkmanager: $SDKMANAGER (SDK: $SDK)"
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Set up Gradle (with build cache)
+        uses: gradle/actions/setup-gradle@v4
+
+      # The build reads these from local.properties and fails loudly if one is missing. They are
+      # NOT committed; they come from repository secrets and the CLINICAL_URL variable.
+      - name: Write local.properties
+        env:
+          SUPABASE_PRIMARY_URL: ${{ secrets.SUPABASE_PRIMARY_URL }}
+          SUPABASE_PRIMARY_ANON_KEY: ${{ secrets.SUPABASE_PRIMARY_ANON_KEY }}
+          SUPABASE_SECONDARY_URL: ${{ secrets.SUPABASE_SECONDARY_URL }}
+          SUPABASE_SECONDARY_ANON_KEY: ${{ secrets.SUPABASE_SECONDARY_ANON_KEY }}
+          AUTH_URL: ${{ secrets.AUTH_URL }}
+          AUTH_PUBLISHABLE_KEY: ${{ secrets.AUTH_PUBLISHABLE_KEY }}
+          CLINICAL_URL: ${{ vars.CLINICAL_URL }}
+          CLINICAL_ANON_KEY: ${{ secrets.CLINICAL_ANON_KEY }}
+          # TODO(pharmadex): the app reads PD_API_URL / PD_API_KEY / PD_LEAFLET_KEY from
+          # local.properties, but the repository only holds the ypharma values today, under
+          # YP_API_URL / YP_API_KEY / YP_LEAFLET_KEY. Substitute the secret names back to PD_*
+          # as soon as the pharmadex Supabase project exists and its secrets are set.
+          PD_API_URL: ${{ secrets.YP_API_URL }}
+          PD_API_KEY: ${{ secrets.YP_API_KEY }}
+          PD_LEAFLET_KEY: ${{ secrets.YP_LEAFLET_KEY }}
+        run: |
+          set -euo pipefail
+          missing=""
+          for name in SUPABASE_PRIMARY_URL SUPABASE_PRIMARY_ANON_KEY \
+                      SUPABASE_SECONDARY_URL SUPABASE_SECONDARY_ANON_KEY \
+                      AUTH_URL AUTH_PUBLISHABLE_KEY \
+                      CLINICAL_URL CLINICAL_ANON_KEY PD_API_URL PD_API_KEY PD_LEAFLET_KEY; do
+            if [ -z "${!name:-}" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secrets:$missing"
+            exit 1
+          fi
+          {
+            echo "sdk.dir=${ANDROID_SDK_ROOT}"
+            echo "SUPABASE_PRIMARY_URL=${SUPABASE_PRIMARY_URL}"
+            echo "SUPABASE_PRIMARY_ANON_KEY=${SUPABASE_PRIMARY_ANON_KEY}"
+            echo "SUPABASE_SECONDARY_URL=${SUPABASE_SECONDARY_URL}"
+            echo "SUPABASE_SECONDARY_ANON_KEY=${SUPABASE_SECONDARY_ANON_KEY}"
+            echo "AUTH_URL=${AUTH_URL}"
+            echo "AUTH_PUBLISHABLE_KEY=${AUTH_PUBLISHABLE_KEY}"
+            echo "CLINICAL_URL=${CLINICAL_URL}"
+            echo "CLINICAL_ANON_KEY=${CLINICAL_ANON_KEY}"
+            echo "PD_API_URL=${PD_API_URL}"
+            echo "PD_API_KEY=${PD_API_KEY}"
+            echo "PD_LEAFLET_KEY=${PD_LEAFLET_KEY}"
+          } > local.properties
+
+      - name: Make the Gradle wrapper executable
+        run: chmod +x gradlew
+
+      # Robolectric fetches its android-all jars from Maven during the test run. That fetch is the
+      # flaky part, not the test: a frame run on 11 Dec 2026 failed both of its tests with
+      # MavenArtifactFetcher / IOException, and the same network stall is the likely cause of the
+      # 25-minute 1.0.255 build whose visual tests all timed out. Cache the jars, warm them with
+      # retries before the suite runs, and fail loudly if they cannot be fetched at all, so a
+      # network fault never reads as a test failure again.
+      - name: Cache Robolectric android-all jars
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ runner.os }}-robo4.13-sdk33-34-v1
+          restore-keys: |
+            robolectric-${{ runner.os }}-robo4.13-
+
+      - name: Warm the Robolectric SDK jars
+        run: |
+          set -uo pipefail
+          ROBO="$HOME/.m2/repository/org/robolectric"
+          have_jars() { find "$ROBO" -name 'android-all*.jar' 2>/dev/null | grep -q .; }
+          if have_jars; then
+            echo "Robolectric jars already cached:"
+            find "$ROBO" -name 'android-all*.jar' | sed "s|$HOME|~|"
+            exit 0
+          fi
+          attempt=1
+          while [ "$attempt" -le 3 ]; do
+            echo "Robolectric warm-up attempt $attempt"
+            # The warm-up's own test result does not matter: the jars are the goal.
+            ./gradlew :app:testDebugUnitTest --tests 'com.younes.pharmadex.BackupRestoreTest' \
+              -Drobolectric.dependency.repo.url=https://repo1.maven.org/maven2 \
+              --stacktrace > warm.log 2>&1 || true
+            if have_jars; then
+              echo "Robolectric jars fetched on attempt $attempt:"
+              find "$ROBO" -name 'android-all*.jar' | sed "s|$HOME|~|"
+              exit 0
+            fi
+            grep -E "MavenArtifactFetcher|IOException|Could not (resolve|GET)|Connection" warm.log | head -5 || true
+            attempt=$((attempt+1))
+            sleep $((attempt * 10))
+          done
+          # Fail here, as a network problem. Continuing without the jars made the test run fetch them
+          # itself and report whatever came back as test failures - a Maven outage read as 279 broken
+          # tests, which is the one thing this warm-up exists to prevent. A missing jar is a network
+          # fault and says so, in this step, with the fetch's own error line.
+          echo "::error::Robolectric could not fetch its android-all jars from Maven after 3 attempts. This is a network failure, not a test failure."
+          grep -E "^e: |error: |MavenArtifactFetcher|Could not (resolve|GET)|Connection|timed out" warm.log | head -20 || true
+          tail -40 warm.log
+          exit 1
+
+      - name: Fetch the shipped name index (public, 3.2 MB) for the ranking proof
+        run: |
+          curl -sSf -o /tmp/names.v3.tsv.gz https://cdn.pharmadex.workers.dev/names.v3.tsv.gz
+          ls -l /tmp/names.v3.tsv.gz
+
+      - name: Render the test class
+        run: |
+          set -o pipefail
+          # Fail closed. This used to end in "|| true", so a Kotlin compile error or a failed
+          # assertion still reported the job green (run 48884081636: BUILD FAILED, job success,
+          # no frames in the artifact). The log is still grepped and printed on the way out, and
+          # the frames are still uploaded, because a red run is exactly when the picture matters.
+          status=0
+          # One --tests per class. Passing the whole comma list as a single --tests argument sends
+          # Gradle one pattern like "A,B", which matches no class at all and reports "No tests found"
+          # - that is what every multi-class frame run on this workflow has been doing.
+          FILTER_ARGS=""
+          for f in $(echo "${{ inputs.test_filter }}" | tr ',' ' '); do
+            FILTER_ARGS="$FILTER_ARGS --tests $f"
+          done
+          echo "filter arguments:$FILTER_ARGS"
+          repeats="${{ inputs.repeats }}"
+          case "$repeats" in ''|*[!0-9]*) repeats=1;; esac
+          [ "$repeats" -lt 1 ] && repeats=1
+          if [ "$repeats" = "1" ]; then
+            ./gradlew :app:testDebugUnitTest $FILTER_ARGS -Proborazzi.test.record=true --stacktrace 2>&1 | tee frames.log | tail -40 || status=$?
+            # A compile failure used to cost a whole run to discover because only the tail survived.
+            # Print the compiler's own lines and the test's printed diagnostics before anything else.
+            echo '--- compiler and test lines:'
+            grep -nE '^e: |Unresolved reference|error: |SEARCHPATH|DEPTPROOF|AssertionError' frames.log | head -40 || true
+          else
+            # A flake count, not a one-shot pass. Each repeat is a fresh gradle run of the same
+            # class with the task rerun, so a cached result can never be counted as a pass.
+            : > frames.log
+            i=1
+            passes=0
+            fails=0
+            while [ "$i" -le "$repeats" ]; do
+              echo "=== repeat $i of $repeats ===" | tee -a frames.log
+              if ./gradlew :app:testDebugUnitTest $FILTER_ARGS \
+                   -Proborazzi.test.record=true --rerun-tasks --stacktrace >> frames.log 2>&1; then
+                passes=$((passes+1))
+                echo "repeat $i: PASS"
+              else
+                fails=$((fails+1))
+                echo "repeat $i: FAIL"
+                grep -E "FAILED|AssertionError at|expected:" frames.log | tail -6
+              fi
+              # Which assertion each failure landed on, kept as one line per failure.
+              grep -E "AssertionError at" frames.log | sed "s/^/repeat $i: /" | tail -3 || true
+              i=$((i+1))
+            done
+            echo "=== $passes passed, $fails failed of $repeats ==="
+            {
+              echo "### Single-test loop: ${{ inputs.test_filter }}"
+              echo "- repeats: $repeats"
+              echo "- passed: $passes"
+              echo "- failed: $fails"
+            } >> "$GITHUB_STEP_SUMMARY"
+            [ "$fails" = "0" ] || status=1
+          fi
+          tail -40 frames.log
+          grep -E "^e: |error: " frames.log | head -20 || true
+          grep -E "FAILED|AssertionError|No node|ComposeTimeout|expected:|Caused by" frames.log | head -25 || true
+          echo '--- PNGs under app:'
+          find app -name '*.png' | sort | head -60
+          if [ "$status" != "0" ]; then
+            echo "::error::the test run failed (gradle exit $status); this job is red on purpose"
+            exit "$status"
+          fi
+
+      # Diagnostic, 12 Dec 2026: on this lineage a two-class `--tests` filter reports "No tests
+      # found" while each of the same classes alone is found, with identical build files on the
+      # branch where the same filter works. This prints what was actually compiled, so the next
+      # failing run says whether the classes are missing from the output or the filter cannot see
+      # them. Read-only.
+      - name: List the compiled unit-test classes
+        if: always()
+        run: |
+          set -uo pipefail
+          echo '--- directories that hold compiled unit-test classes:'
+          find app/build -type d -name 'debugUnitTest' 2>/dev/null | sort | head -20
+          echo '--- every *ShotTest.class on disk:'
+          find app/build -name '*ShotTest.class' 2>/dev/null | sort | head -40
+          echo "--- total .class files under a debugUnitTest path: $(find app/build -path '*debugUnitTest*' -name '*.class' 2>/dev/null | wc -l)"
+          echo "--- total .class files anywhere in app/build: $(find app/build -name '*.class' 2>/dev/null | wc -l)"
+
+      # A green test step can mean the filter matched nothing: gradle then exits 0 having run no
+      # test at all, and a frame from a previous run is what the artifact would carry. Same guard
+      # android.yml carries, for the same reason.
+      - name: Refuse a test run that executed nothing
+        if: always()
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(app/build/test-results/testDebugUnitTest/*.xml)
+          if [ "${#files[@]}" = "0" ]; then
+            # The bookkeeping line on its own sends the reader to the wrong place: the cause is the
+            # compiler's or the runner's own first error, already written to frames.log above. Name
+            # it in the annotation so the run says what broke instead of reporting its own paperwork.
+            cause=""
+            for log in frames.log warm.log; do
+              [ -f "$log" ] || continue
+              cause=$(grep -m1 -E '^e: |^error: |Unresolved reference|Could not (resolve|GET)|MavenArtifactFetcher|No tests found' "$log" || true)
+              if [ -n "$cause" ]; then break; fi
+            done
+            if [ -n "$cause" ]; then
+              echo "::error::no test result XML was written; the run's own first error was: $cause"
+            else
+              echo "::error::no test result XML was written: the filter matched nothing, or the run never executed a test"
+            fi
+            exit 1
+          fi
+          total=$(grep -ho 'tests="[0-9]*"' "${files[@]}" | grep -o '[0-9]*' | awk '{s+=$1} END {print s+0}')
+          echo "tests executed: $total across ${#files[@]} result files"
+          if [ "$total" = "0" ]; then
+            echo "::error::the run produced result files but executed zero tests"
+            exit 1
+          fi
+
+      - name: Upload the frames
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frames
+          if-no-files-found: warn
+          path: |
+            app/**/*.png
+            app/build/semantics-*.txt
+            app/build/**/*.png
+            frames.log
+            app/build/reports/tests/
+            app/build/test-results/
+
+  arabic-count:
+    # Read-only: sizes the Arabic-name gap on the catalogue the app ships on. Counts only.
+    runs-on: ubuntu-latest
+    steps:
+      - name: Count catalogue rows with no Arabic trade name
+        env:
+          PRIMARY_URL: ${{ secrets.SUPABASE_PRIMARY_URL }}
+          PRIMARY_KEY: ${{ secrets.SUPABASE_PRIMARY_ANON_KEY }}
+          SECONDARY_URL: ${{ secrets.SUPABASE_SECONDARY_URL }}
+          SECONDARY_KEY: ${{ secrets.SUPABASE_SECONDARY_ANON_KEY }}
+        run: |
+          cnt() {
+            if [ -z "$2" ] || [ -z "$3" ]; then echo "$1: endpoint not configured"; return; fi
+            hdr=$(curl -s -D - -o /dev/null --max-time 60 "$2/rest/v1/packages?select=row_no&$4" \
+              -H "apikey: $3" -H "Authorization: Bearer $3" \
+              -H "Prefer: count=exact" -H "Range: 0-0" || true)
+            code=$(printf '%s' "$hdr" | tr -d '\r' | awk '/^HTTP/ {c=$2} END {print c}')
+            n=$(printf '%s' "$hdr" | tr -d '\r' | awk -F/ 'tolower($1) ~ /^content-range/ {print $2}' | head -1)
+            echo "$1: http ${code:-none} rows ${n:-unknown}"
+          }
+          for base in primary secondary; do
+            if [ "$base" = primary ]; then U="$PRIMARY_URL"; K="$PRIMARY_KEY"; else U="$SECONDARY_URL"; K="$SECONDARY_KEY"; fi
+            cnt "$base packages total"        "$U" "$K" "row_no=not.is.null"
+            cnt "$base packages arabic null"  "$U" "$K" "trade_name_ar=is.null"
+            cnt "$base packages arabic empty" "$U" "$K" "trade_name_ar=eq."
+          done
+
+  saved-read-check:
+    # Read-only: runs the exact select the saved list sends, so the column list is proven against the
+    # live base and the two seeded saved medicines come back with their real price and manufacturer.
+    runs-on: ubuntu-latest
+    steps:
+      - name: Read the saved select for the two seeded medicines
+        env:
+          PRIMARY_URL: ${{ secrets.SUPABASE_PRIMARY_URL }}
+          PRIMARY_KEY: ${{ secrets.SUPABASE_PRIMARY_ANON_KEY }}
+          SECONDARY_URL: ${{ secrets.SUPABASE_SECONDARY_URL }}
+          SECONDARY_KEY: ${{ secrets.SUPABASE_SECONDARY_ANON_KEY }}
+        run: |
+          SEL="category,row_no,trade_name_en,trade_name_ar,form_manufacturer_en,form_manufacturer_ar,name_strength_en,name_strength_ar,price_egp,dosage_form_short_en,dosage_form_short_ar,active_ingredient_ar,packs_price_en,packs_price_ar"
+          for base in secondary primary; do
+            if [ "$base" = secondary ]; then U="$SECONDARY_URL"; K="$SECONDARY_KEY"; else U="$PRIMARY_URL"; K="$PRIMARY_KEY"; fi
+            [ -z "$U" ] && { echo "$base: not configured"; continue; }
+            for name in "Panadol Extra" "Augmentin"; do
+              q="$U/rest/v1/packages?select=$SEL&category=eq.drugs&trade_name_en=ilike.${name// /%20}*&limit=2"
+              echo "--- $base $name"
+              curl -s -w "\nhttp %{http_code}\n" --max-time 60 "$q" \
+                -H "apikey: $K" -H "Authorization: Bearer $K" | head -c 2500
+              echo
+            done
+            echo "--- $base with active_ingredient_en"
+            q="$U/rest/v1/packages?select=active_ingredient_en,$SEL&category=eq.drugs&trade_name_en=ilike.Panadol%20Extra*&limit=1"
+            curl -s -w "\nhttp %{http_code}\n" --max-time 60 "$q" \
+              -H "apikey: $K" -H "Authorization: Bearer $K" | head -c 1200
+            echo
+          done

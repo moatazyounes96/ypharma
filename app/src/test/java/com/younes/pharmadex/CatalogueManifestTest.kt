@@ -1,0 +1,120 @@
+package com.younes.pharmadex
+
+import com.younes.pharmadex.data.CatalogueManifest
+import com.younes.pharmadex.data.CatalogueManifest.Verdict
+import com.younes.pharmadex.data.DeviceDb
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/**
+ * The app-side half of the publisher signature, against the manifest that is actually published.
+ *
+ * [manifest] is `static.version.txt` exactly as the host serves it today (version 2026121801, built
+ * 2026-12-18, 21,420,160 compressed bytes, 192,626,688 unpacked). The signature was made by the
+ * release key over the 293 canonical bytes below.
+ *
+ * The key is not repeated here: it is read from [DeviceDb], the same pinned key the app verifies
+ * with, so this test cannot drift away from the build again. The first version of it carried a key
+ * of its own that the app never pinned, and a manifest signed by a third key - so it failed while the
+ * app itself was correct.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [33])
+class CatalogueManifestTest {
+
+    /** The manifest as the release tool wrote it, signature included. */
+    private val manifest = """{"alg":"ES256","built":"2026-12-18","bytes":21420160,"codec":"xz","db_bytes":192626688,"db_sha256":"d54b07442f48d920355b253eb71ab8f66bb236be54eab05514917c1c9d5110a1","file":"catalogue-static.v1.db.xz.pdenc","key_id":"pharmadex-db-2026a","part":"static","products":81091,"sha256":"55d60f793743644630b0a98e15111cc1f314af64b5b16d56d6fdad2343cd0837","sig":"MEQCICc7LmXboRH28UkZBkCzXxbq8MCBbatYMRZ5y_-OZ55OAiBcjh7HSfVZ7NtWYe9BgCneB2G0IW_kdFFL47VLZkeOeg","version":2026121801}"""
+
+    /** The key the build pins: the only one a manifest in this app can be signed by. */
+    private val pinned = CatalogueManifest.pinnedKey(DeviceDb.MANIFEST_KEY_ID, DeviceDb.MANIFEST_PUBLIC_KEY_B64)
+
+    /** The same manifest with one field changed, as a host that rewrites the file would send it. */
+    private fun rewritten(change: (JSONObject) -> Unit): String {
+        val o = JSONObject(manifest)
+        change(o)
+        return o.toString()
+    }
+
+    @Test
+    fun `the published manifest is accepted`() {
+        assertEquals(Verdict.Trusted, CatalogueManifest.verify(manifest, pinned, installedVersion = 2026121701L))
+    }
+
+    @Test
+    fun `a first install with nothing on the phone is accepted`() {
+        assertEquals(Verdict.Trusted, CatalogueManifest.verify(manifest, pinned, installedVersion = 0L))
+    }
+
+    @Test
+    fun `a changed version number breaks the signature`() {
+        // The whole point: the version, the sizes and both hashes are inside the signed bytes, so a
+        // host that rewrites "this is version 9" cannot keep the signature.
+        val edited = rewritten { it.put("version", 2026129999L) }
+        assertEquals(Verdict.BadSignature, CatalogueManifest.verify(edited, pinned, installedVersion = 0L))
+    }
+
+    @Test
+    fun `a swapped file digest breaks the signature`() {
+        val edited = rewritten { it.put("sha256", "0".repeat(64)) }
+        assertEquals(Verdict.BadSignature, CatalogueManifest.verify(edited, pinned, installedVersion = 0L))
+    }
+
+    @Test
+    fun `a flipped signature byte is refused`() {
+        val edited = rewritten { o ->
+            val sig = o.optString("sig").toCharArray()
+            sig[10] = if (sig[10] == 'A') 'B' else 'A'
+            o.put("sig", String(sig))
+        }
+        assertEquals(Verdict.BadSignature, CatalogueManifest.verify(edited, pinned, installedVersion = 0L))
+    }
+
+    @Test
+    fun `a manifest signed by another key is refused`() {
+        // Same key id, different key: what a lookalike publisher would look like.
+        val stranger = CatalogueManifest.pinnedKey(
+            DeviceDb.MANIFEST_KEY_ID,
+            "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEWrpUMKyHxLs95ZzmkucCJddL/8EOZO6+5juuG4Xx86hEdE1ETgYaJPI22t6/UQmGoADziHgnxPCQz3Rv5kRdHw==",
+        )
+        assertEquals(Verdict.BadSignature, CatalogueManifest.verify(manifest, stranger, installedVersion = 0L))
+    }
+
+    @Test
+    fun `an unknown key id is named as such, not as a bad signature`() {
+        val edited = rewritten { it.put("key_id", "somebody-else") }
+        assertEquals(Verdict.UnknownKey, CatalogueManifest.verify(edited, pinned, installedVersion = 0L))
+    }
+
+    @Test
+    fun `an older signed version is a rollback, not an update`() {
+        // A genuine file, correctly signed, replayed after a newer one is installed.
+        val v = CatalogueManifest.verify(manifest, pinned, installedVersion = 2026121901L)
+        assertTrue(v is Verdict.Rollback)
+        assertEquals(2026121801L, (v as Verdict.Rollback).version)
+    }
+
+    @Test
+    fun `an algorithm this build cannot check is refused rather than skipped`() {
+        val edited = rewritten { it.put("alg", "RS256") }
+        assertEquals(Verdict.UnsupportedAlgorithm, CatalogueManifest.verify(edited, pinned, installedVersion = 0L))
+    }
+
+    @Test
+    fun `a manifest with a field removed is malformed`() {
+        val edited = rewritten { it.remove("db_sha256") }
+        assertEquals(Verdict.Malformed, CatalogueManifest.verify(edited, pinned, installedVersion = 0L))
+    }
+
+    @Test
+    fun `the canonical bytes are the field list in order, and nothing else`() {
+        val text = String(CatalogueManifest.canonical(JSONObject(manifest)), Charsets.UTF_8)
+        assertEquals(293, text.toByteArray(Charsets.UTF_8).size)
+        assertTrue(text.startsWith("pd-db-manifest-v1\npart=static\nversion=2026121801\n"))
+        assertTrue(text.endsWith("db_sha256=d54b07442f48d920355b253eb71ab8f66bb236be54eab05514917c1c9d5110a1\n"))
+    }
+}

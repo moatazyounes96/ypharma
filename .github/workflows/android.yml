@@ -1,0 +1,486 @@
+# Place this file at .github/workflows/android.yml in the repository.
+# (The workspace tool policy refuses writes under .github/ from Mission runs, so it ships here.)
+name: Android build
+
+permissions:
+  contents: write
+
+# Manual runs from the Actions tab, plus every push to the main branches.
+on:
+  workflow_dispatch:
+    inputs:
+      render_all:
+        description: 'Upload every PNG the unit-test run left under app/. Frames are rendered by detail-frames.yml, not here'
+        type: boolean
+        default: false
+      universal_apk:
+        description: 'Also build the x86_64 emulator variant (-PuniversalApk)'
+        type: boolean
+        default: false
+      arm64_only:
+        description: 'Delivery build for an arm64 phone (-Parm64Only, drops the 32-bit library)'
+        type: boolean
+        default: false
+      version_code:
+        description: 'Force versionCode (empty = 1000 + run number). Refused unless it beats the highest published app_versions row.'
+        type: string
+        default: ''
+      version_name:
+        description: 'Force versionName (empty = 1.0.<run number>), e.g. 1.0.238'
+        type: string
+        default: ''
+      skip_screenshot_matrix:
+        description: 'Run the behaviour subset: exclude the five ScreenShotMatrix/Rtl classes that hang as a batch and are proven per class in matrix-class.yml'
+        type: boolean
+        default: false
+      dose_offline_frame:
+        description: 'Boot an emulator, cut its network, and prove a dose card answers from the catalogue on the phone'
+        type: boolean
+        default: false
+      publish:
+        description: 'Publish the signed APK to the release path on the site. Off by default, so a dispatch nobody thought about cannot deploy; a push to main keeps publishing as it always has'
+        type: boolean
+        default: false
+  push:
+    branches: [ main, master ]
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Ensure Android SDK packages
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          SDKMANAGER="$(ls -d "$SDK"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)"
+          echo "Using sdkmanager: $SDKMANAGER (SDK: $SDK)"
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+
+      # A cold runner asks Maven Central for every artifact, and a 429 there is a red leg that never
+      # ran a test (error_prone_annotations, run 48556196128). This cache is keyed on the gradle files
+      # and shared across jobs and workflows by restore-key, so a job that never warmed still finds the
+      # modules a previous run already fetched (main, 2026-12-10 15:28).
+      - name: Cache Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: gradle-deps-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle.properties') }}
+          restore-keys: |
+            gradle-deps-${{ runner.os }}-
+      - name: Set up Gradle (with build cache)
+        uses: gradle/actions/setup-gradle@v4
+
+      # The build reads these six values from local.properties and fails loudly if one is
+      # missing. They are NOT committed; they come from repository secrets.
+      - name: Write local.properties
+        env:
+          SUPABASE_PRIMARY_URL: ${{ secrets.SUPABASE_PRIMARY_URL }}
+          SUPABASE_PRIMARY_ANON_KEY: ${{ secrets.SUPABASE_PRIMARY_ANON_KEY }}
+          SUPABASE_SECONDARY_URL: ${{ secrets.SUPABASE_SECONDARY_URL }}
+          SUPABASE_SECONDARY_ANON_KEY: ${{ secrets.SUPABASE_SECONDARY_ANON_KEY }}
+          AUTH_URL: ${{ secrets.AUTH_URL }}
+          AUTH_PUBLISHABLE_KEY: ${{ secrets.AUTH_PUBLISHABLE_KEY }}
+          CLINICAL_URL: ${{ vars.CLINICAL_URL }}
+          CLINICAL_ANON_KEY: ${{ secrets.CLINICAL_ANON_KEY }}
+          # TODO(pharmadex): the app reads PD_API_URL / PD_API_KEY / PD_LEAFLET_KEY from
+          # local.properties, but the repository only holds the ypharma values today, under
+          # YP_API_URL / YP_API_KEY / YP_LEAFLET_KEY. Substitute the secret names back to PD_*
+          # as soon as the pharmadex Supabase project exists and its secrets are set.
+          PD_API_URL: ${{ secrets.YP_API_URL }}
+          PD_API_KEY: ${{ secrets.YP_API_KEY }}
+          PD_LEAFLET_KEY: ${{ secrets.YP_LEAFLET_KEY }}
+        run: |
+          set -euo pipefail
+          missing=""
+          for name in SUPABASE_PRIMARY_URL SUPABASE_PRIMARY_ANON_KEY \
+                      SUPABASE_SECONDARY_URL SUPABASE_SECONDARY_ANON_KEY \
+                      AUTH_URL AUTH_PUBLISHABLE_KEY \
+                      CLINICAL_URL CLINICAL_ANON_KEY PD_API_URL PD_API_KEY PD_LEAFLET_KEY; do
+            if [ -z "${!name:-}" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secrets:$missing"
+            echo "Add them in Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+          {
+            echo "sdk.dir=${ANDROID_SDK_ROOT}"
+            echo "SUPABASE_PRIMARY_URL=${SUPABASE_PRIMARY_URL}"
+            echo "SUPABASE_PRIMARY_ANON_KEY=${SUPABASE_PRIMARY_ANON_KEY}"
+            echo "SUPABASE_SECONDARY_URL=${SUPABASE_SECONDARY_URL}"
+            echo "SUPABASE_SECONDARY_ANON_KEY=${SUPABASE_SECONDARY_ANON_KEY}"
+            echo "AUTH_URL=${AUTH_URL}"
+            echo "AUTH_PUBLISHABLE_KEY=${AUTH_PUBLISHABLE_KEY}"
+            echo "CLINICAL_URL=${CLINICAL_URL}"
+            echo "CLINICAL_ANON_KEY=${CLINICAL_ANON_KEY}"
+            echo "PD_API_URL=${PD_API_URL}"
+            echo "PD_API_KEY=${PD_API_KEY}"
+            echo "PD_LEAFLET_KEY=${PD_LEAFLET_KEY}"
+          } > local.properties
+
+      # One fixed signing identity for every build, so APK updates install over the old version
+      # (Moa, msg 44162888; .github change approved in msg 44278480). Skipped when the secrets are absent.
+      - name: Decode the fixed signing keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "${KEYSTORE_B64:-}" ]; then
+            echo "No ANDROID_KEYSTORE_BASE64 secret: debug APK keeps the per-run debug key."
+            exit 0
+          fi
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/fixed.jks"
+          {
+            echo "PHARMADEX_KEYSTORE_FILE=$RUNNER_TEMP/fixed.jks"
+            echo "PHARMADEX_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+            echo "PHARMADEX_KEY_ALIAS=$KEY_ALIAS"
+            echo "PHARMADEX_KEY_PASSWORD=$KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+
+      # A manual version number is only safe if it cannot go backwards or collide: the in-app updater
+      # compares versionCode, so a code at or below the highest published row is invisible to every
+      # installed phone, and a duplicate of a shipped build is worse. Reads both projects because
+      # app_versions lives in pharmadex-users, not in the catalogue project.
+      - name: Refuse a forced version that is not newer than the published one
+        if: inputs.version_code != ''
+        env:
+          VC: ${{ inputs.version_code }}
+          VN: ${{ inputs.version_name }}
+          FIRST_RELEASE: ${{ vars.PHARMADEX_FIRST_RELEASE }}
+          USERS_URL: ${{ secrets.AUTH_URL }}
+          USERS_KEY: ${{ secrets.AUTH_PUBLISHABLE_KEY }}
+          PRIMARY_URL: ${{ secrets.SUPABASE_PRIMARY_URL }}
+          PRIMARY_KEY: ${{ secrets.SUPABASE_PRIMARY_ANON_KEY }}
+          SECONDARY_URL: ${{ secrets.SUPABASE_SECONDARY_URL }}
+          SECONDARY_KEY: ${{ secrets.SUPABASE_SECONDARY_ANON_KEY }}
+        run: |
+          set -euo pipefail
+          # One-shot opt-out for the first pharmadex release. It starts again at versionCode 1, and
+          # the table this guard reads still holds the ypharma numbering (1318), so the comparison
+          # is against the wrong series exactly once. The variable is unset after that build, which
+          # puts every later build back under the guard; it is never disabled in the file itself.
+          if [ "${FIRST_RELEASE:-}" = "true" ]; then
+            echo "::warning::PHARMADEX_FIRST_RELEASE=true: the published-version guard is skipped for this build only. Unset vars.PHARMADEX_FIRST_RELEASE now."
+            exit 0
+          fi
+          case "$VC" in
+            ''|*[!0-9]*) echo "::error::version_code must be a whole number, got '$VC'"; exit 1 ;;
+          esac
+          # app_versions lives in pharmadex-users (AUTH_URL), not in the catalogue shards. The shards are
+          # still probed as a fallback in case the table is ever mirrored there.
+          max=0
+          answered=0
+          for pair in "users|${USERS_URL}|${USERS_KEY}" "PRIMARY|${PRIMARY_URL}|${PRIMARY_KEY}" "SECONDARY|${SECONDARY_URL}|${SECONDARY_KEY}"; do
+            name="${pair%%|*}"; rest="${pair#*|}"; url="${rest%%|*}"; key="${rest##*|}"
+            if [ -z "$url" ] || [ -z "$key" ]; then echo "$name: no url or key, skipped"; continue; fi
+            for profile in api public; do
+              body=$(curl -sS --max-time 30 -w '\n%{http_code}' \
+                -H "apikey: $key" -H "Authorization: Bearer $key" -H "Accept-Profile: $profile" \
+                "$url/rest/v1/app_versions?select=version_code&order=version_code.desc&limit=1" || true)
+              status=$(printf '%s' "$body" | tail -n1)
+              payload=$(printf '%s' "$body" | sed '$d')
+              if [ "$status" = "200" ]; then
+                code=$(printf '%s' "$payload" | jq -r 'if type=="array" then (.[0].version_code // empty) else empty end' 2>/dev/null || true)
+                echo "$name ($profile): highest published version_code=${code:-none}"
+                answered=$((answered+1))
+                if [ -n "${code:-}" ] && [ "$code" -gt "$max" ]; then max=$code; fi
+                break
+              fi
+            done
+          done
+          # The published APK for this build must not exist yet: that file is what the app downloads, so
+          # finding it means this build is already out, whatever the database says.
+          #
+          # Two things made this guard blind until 18 Dec 2026. It asked the cPanel host, which answers
+          # 404 for every release because the files live in R2 behind the Worker, and it asked for
+          # pharmadex-<version_code>.apk while the publish step uploads pharmadex-<version_name>.apk. So the
+          # host is the Worker that serves the file and the name is the version name, defaulted the way
+          # the build defaults it (1.0.<run number>). A guard that cannot see an existing file is not a
+          # guard, and a duplicate version code is worse than a late release.
+          VN_EFFECTIVE="${VN:-1.0.${GITHUB_RUN_NUMBER}}"
+          APK_URL="https://cdn.pharmadex.workers.dev/releases/pharmadex-${VN_EFFECTIVE}.apk"
+          published=$(curl -sS -o /dev/null --max-time 30 -w '%{http_code}' "$APK_URL" || true)
+          echo "$APK_URL -> HTTP $published"
+          if [ "$published" = "200" ]; then
+            echo "::error::$APK_URL is already published, so this build is not new"
+            exit 1
+          fi
+          if [ "$answered" -eq 0 ]; then
+            echo "::error::could not read app_versions from any project, so a forced version_code cannot be checked"
+            exit 1
+          fi
+          echo "Highest published version_code: $max. Forcing $VC."
+          if [ "$VC" -le "$max" ]; then
+            echo "::error::version_code $VC is not greater than the highest published version_code $max"
+            exit 1
+          fi
+
+      - name: Real published file (network)
+        timeout-minutes: 8
+        run: |
+          set -o pipefail
+          # Reads the sealed file that is actually published, through the app's own reader. It is
+          # excluded from the unit-test task by category and runs here on every build, so a network
+          # failure is a red step and never a silent gap.
+          ./gradlew :app:testDebugUnitTest -PnetworkTests --tests "com.younes.pharmadex.RealPublishedFileTest" --stacktrace 2>&1 | tee -a real-file-test.log
+          xml=app/build/test-results/testDebugUnitTest/TEST-com.younes.pharmadex.RealPublishedFileTest.xml
+          if [ ! -f "$xml" ]; then
+            echo "::error::the published-file test produced no result - it did not run"
+            exit 1
+          fi
+          grep -q 'failures="0"' "$xml" || { echo "::error::the published-file test failed"; exit 1; }
+          echo "published-file test passed: $(grep -o 'tests="[0-9]*"' "$xml" | head -1)"
+
+      # Frames are rendered by detail-frames.yml, not here: that job takes a ref and a test filter,
+      # checks out fresh, runs the task once, and uploads every PNG under app/. The record step this
+      # replaces re-ran testDebugUnitTest with only -Proborazzi.test.record=true added, which Gradle
+      # read as up to date, so the tests never ran again and the step reported success while writing
+      # no image. A render also has no business failing a release job.
+      - name: Upload every PNG under app
+        if: always() && inputs.render_all
+        uses: actions/upload-artifact@v4
+        with:
+          name: rendered-shots
+          path: |
+            app/**/*.png
+          if-no-files-found: warn
+
+      - name: Assemble debug APK
+        run: |
+          set -o pipefail
+          ./gradlew assembleDebug --stacktrace 2>&1 | tee -a gradle-build.log
+
+      - name: Assemble release APK (unsigned)
+        env:
+          VC: ${{ inputs.version_code }}
+          VN: ${{ inputs.version_name }}
+        run: |
+          set -o pipefail
+          args=()
+          if [ "${{ inputs.arm64_only }}" = "true" ]; then args+=("-Parm64Only"); fi
+          if [ -n "${VC:-}" ]; then args+=("-PpharmadexVersionCode=$VC"); fi
+          if [ -n "${VN:-}" ]; then args+=("-PpharmadexVersionName=$VN"); fi
+          echo "assembleRelease ${args[*]:-}"
+          ./gradlew assembleRelease "${args[@]}" --stacktrace 2>&1 | tee -a gradle-build.log
+
+      # Surfaces compiler/test errors on the run page: step logs get truncated, the summary does not.
+      - name: Show build errors in the job summary
+        if: failure()
+        run: |
+          set +e
+          {
+            echo "### Build errors"
+            echo '```'
+            grep -E "^e: |^w: .*error|error:|Unresolved reference|Execution failed|What went wrong|Caused by|^FAILED|FAILURE:" -A2 gradle-build.log 2>/dev/null | head -250
+            echo '```'
+            echo "### Last 40 log lines"
+            echo '```'
+            tail -n 40 gradle-build.log 2>/dev/null
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Sign the release APK (only when the keystore secret exists)
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "${KEYSTORE_B64:-}" ]; then
+            echo "No ANDROID_KEYSTORE_BASE64 secret: leaving the release APK unsigned."
+            exit 0
+          fi
+          if [ -z "${KEYSTORE_PASSWORD:-}" ] || [ -z "${KEY_ALIAS:-}" ] || [ -z "${KEY_PASSWORD:-}" ]; then
+            echo "::error::Keystore secret present but password/alias secrets are missing."
+            exit 1
+          fi
+          unsigned=app/build/outputs/apk/release/app-release-unsigned.apk
+          if [ ! -f "$unsigned" ]; then
+            echo "::error::$unsigned not found; did assembleRelease change its output name?"
+            exit 1
+          fi
+          printf '%s' "$KEYSTORE_B64" | base64 -d > release.jks
+          build_tools="$(ls -d "${ANDROID_SDK_ROOT}"/build-tools/* | sort -V | tail -1)"
+          "$build_tools/zipalign" -f -p 4 "$unsigned" app-release-aligned.apk
+          "$build_tools/apksigner" sign \
+            --ks release.jks \
+            --ks-pass "pass:$KEYSTORE_PASSWORD" \
+            --ks-key-alias "$KEY_ALIAS" \
+            --key-pass "pass:$KEY_PASSWORD" \
+            --out app-release-signed.apk \
+            app-release-aligned.apk
+          "$build_tools/apksigner" verify --print-certs app-release-signed.apk
+          rm -f release.jks
+
+      - name: Publish guard - must pass the signed APK and refuse the unsigned one
+        run: |
+          set -euo pipefail
+          python3 tools/apk_guard.py --apk app-release-signed.apk --expect-version-code "${{ inputs.version_code }}"
+          if python3 tools/apk_guard.py \
+               --apk app/build/outputs/apk/release/app-release-unsigned.apk \
+               --expect-version-code "${{ inputs.version_code }}" \
+               --expect-name app-release-unsigned.apk; then
+            echo "::error::the guard accepted an unsigned APK; it is not a guard"
+            exit 1
+          fi
+          echo "guard refused the unsigned APK, which is the behaviour the publish depends on"
+
+      - name: Publish the signed APK to R2
+        if: ${{ inputs.publish }}
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+        run: |
+          set -euo pipefail
+          aws s3 cp app-release-signed.apk \
+            "s3://${{ secrets.R2_BUCKET }}/releases/pharmadex-${{ inputs.version_name }}.apk" \
+            --endpoint-url "https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com" \
+            --content-type application/vnd.android.package-archive \
+            --checksum-algorithm CRC32
+
+      - name: Optional x86_64 emulator APK
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.universal_apk }}
+        run: ./gradlew assembleDebug -PuniversalApk --stacktrace
+
+      # Room schema export: commit what this produces so a future migration is reviewable.
+      - name: Upload APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: pharmadex-apks
+          if-no-files-found: error
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/release/*.apk
+            app-release-signed.apk
+
+      - name: Upload Room schemas
+        uses: actions/upload-artifact@v4
+        with:
+          if-no-files-found: warn
+          name: room-schemas
+          path: app/schemas/
+
+
+  form-vocabulary:
+    # A form_filter the app does not map is silent: the rule exists in the data, no rule matches it,
+    # and the screen says there is no reviewed dosing rule. This asks the host which values exist and
+    # reads the app's own mapping, so a new value fails here by name instead of going dark.
+    name: Dose form vocabulary guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+      - name: Every form_filter in dose_rule_public is mapped by the app
+        env:
+          CLINICAL_URL: ${{ vars.CLINICAL_URL }}
+          PD_API_KEY: ${{ secrets.YP_API_KEY }}
+          CLINICAL_ANON_KEY: ${{ secrets.CLINICAL_ANON_KEY }}
+        run: python3 ci/form_guard.py
+
+  dose-offline:
+    # The one proof that cannot be faked from a laptop: a real emulator, the catalogue files in the
+    # app's own directory, the radio off, and a screenshot of a dose card with a number on it.
+    name: Dose card with the radio off
+    if: ${{ github.event.inputs.dose_offline_frame == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Make the Gradle wrapper executable
+        run: chmod +x gradlew
+      - name: Python cryptography for the sealed file
+        run: python3 -m pip install --quiet cryptography
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      # The app refuses to build without these; they are the same repository secrets the build job
+      # writes, and this job needs them for the same reason.
+      - name: Write local.properties
+        env:
+          SUPABASE_PRIMARY_URL: ${{ secrets.SUPABASE_PRIMARY_URL }}
+          SUPABASE_PRIMARY_ANON_KEY: ${{ secrets.SUPABASE_PRIMARY_ANON_KEY }}
+          SUPABASE_SECONDARY_URL: ${{ secrets.SUPABASE_SECONDARY_URL }}
+          SUPABASE_SECONDARY_ANON_KEY: ${{ secrets.SUPABASE_SECONDARY_ANON_KEY }}
+          AUTH_URL: ${{ secrets.AUTH_URL }}
+          AUTH_PUBLISHABLE_KEY: ${{ secrets.AUTH_PUBLISHABLE_KEY }}
+          CLINICAL_URL: ${{ vars.CLINICAL_URL }}
+          CLINICAL_ANON_KEY: ${{ secrets.CLINICAL_ANON_KEY }}
+          PD_API_URL: ${{ secrets.YP_API_URL }}
+          PD_API_KEY: ${{ secrets.YP_API_KEY }}
+          PD_LEAFLET_KEY: ${{ secrets.YP_LEAFLET_KEY }}
+        run: |
+          set -euo pipefail
+          {
+            echo "sdk.dir=${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+            echo "SUPABASE_PRIMARY_URL=${SUPABASE_PRIMARY_URL}"
+            echo "SUPABASE_PRIMARY_ANON_KEY=${SUPABASE_PRIMARY_ANON_KEY}"
+            echo "SUPABASE_SECONDARY_URL=${SUPABASE_SECONDARY_URL}"
+            echo "SUPABASE_SECONDARY_ANON_KEY=${SUPABASE_SECONDARY_ANON_KEY}"
+            echo "AUTH_URL=${AUTH_URL}"
+            echo "AUTH_PUBLISHABLE_KEY=${AUTH_PUBLISHABLE_KEY}"
+            echo "CLINICAL_URL=${CLINICAL_URL}"
+            echo "CLINICAL_ANON_KEY=${CLINICAL_ANON_KEY}"
+            echo "PD_API_URL=${PD_API_URL}"
+            echo "PD_API_KEY=${PD_API_KEY}"
+            echo "PD_LEAFLET_KEY=${PD_LEAFLET_KEY}"
+          } > local.properties
+      - name: Build the debug APK
+        run: ./gradlew :app:assembleDebug --stacktrace
+      - name: Boot the emulator and prove the offline dose card
+        env:
+          PD_FILE_KEY_B64: lzDk+mRW6P/YDEiP9mNAUkqljX8p9wDUf7a+f8xZim8=
+          PHARMADEX_QA_EMAIL: ${{ secrets.PHARMADEX_QA_EMAIL }}
+          PHARMADEX_QA_PASSWORD: ${{ secrets.PHARMADEX_QA_PASSWORD }}
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: |
+            adb install -r -d app/build/outputs/apk/debug/app-debug.apk
+            python3 ci/dose_offline_frame.py \
+              https://cdn.pharmadex.workers.dev/catalogue-changing.v1.db.xz.pdenc \
+              https://cdn.pharmadex.workers.dev/catalogue-static.v1.db.xz.pdenc \
+              https://cdn.pharmadex.workers.dev \
+              out
+      - name: Upload the frames
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dose-offline-frames
+          path: out/*.png
+          if-no-files-found: warn

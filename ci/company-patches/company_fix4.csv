@@ -1,0 +1,2 @@
+company_id,name_en_before,name_en_after,products,action,reason,evidence
+23170,Toll Test Box,,1,blank,"EDA page returned for this value is a regulatory test entry, not a company: the string is an EDA test box, so there is no manufacturer to keep",https://edaegypt.gov.eg/media/apjjmpld/regulatory-guidelines-of-decree-no-505-of-en-2026.pdf

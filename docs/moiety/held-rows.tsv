@@ -1,0 +1,75 @@
+c40c69b6-4d54-4d10-bc16-8cec81088390	iron	bare_element	Iron oxalate	1
+93fd3bba-9be9-4bc5-ab12-0c41240531e6	iron	bare_element	Iron	63
+1cae50ad-43ba-438c-831a-027ee886f6bb	iron	bare_element	Iron Oxide	1
+7ae1ceca-1aad-4d99-b925-7a2d860efb72	iron	bare_element	Iron fumarate	1
+43e06e45-b8dd-4e31-aa8f-40d671dc7eb7	stannous	anion_only	Stannous Fluoride	1
+74c1fab3-3e85-471d-8a85-4352447ba3a7	stannous	anion_only	Stannous Chloride	3
+ee6989fe-a2eb-458f-8817-df1a43415112	dimethicone	oxide_form	Dimethicone	837
+77053d1e-ac15-42dc-b7f9-d063d43cbbb7	dimethicone	oxide_form	Dimethicone Potassium Hydroxide	1
+8e716af6-d72f-4ed7-9963-f583fa77c269	dimethicone	oxide_form	Dimeticone	2
+f0c4ca58-64c4-4a88-b17c-502fe3c99a99	dimethicone	oxide_form	Dimethicon	6
+9702cf61-eb86-4ccf-a6ad-d3ce1a49c353	silicone	negation_word	Silicone-free	1
+018148b2-375a-4a9b-bdc6-c9089df7e240	silicone	negation_word	Silicone	13
+259733da-b8fb-48cd-bcfa-2d217bacde8e	silicone	negation_word	Silicones	2
+ed720117-3b1f-416b-850b-415144205d11	silicone	negation_word	Silicon	3
+539b840e-d403-4dfe-8df3-350010f58c21	tea	anion_only	Tea-Lactate	2
+720e77c9-0c97-4fe1-88d4-30b20832f2a1	tea	anion_only	TEA-Sulfate	2
+ecc91db7-ae07-47ff-b95c-b7a5faed14cd	di c12 13 alkyl	anion_only	Di-C12-13 Alkyl Tartrate	1
+91b728d7-f741-48c3-921c-43d78cd9fc92	di c12 13 alkyl	anion_only	DI C12-13 Alkyl Malate	11
+2142d7ff-bf20-4012-b1cc-a88d8a39fbec	cetyl	anion_only	Cetyl Lactate	3
+8826e1d1-5931-4c4c-8ac7-1fa2deada13e	cetyl	anion_only	Cetyl Phosphate	4
+21863278-31e9-472e-9c63-d565125d8f9f	cetyl	anion_only	Cetyl Acetate	7
+69f473ac-e091-4903-8972-f79d5cc832d6	ethyl	anion_only	Ethyl Lactate	3
+3b69333f-a559-4b2b-b379-778da746f708	ethyl	anion_only	Ethyl Chloride	2
+fc84b45d-4563-429f-9e8c-0f7780349642	ethyl	anion_only	Ethyl Acetate	14
+6b75f048-3571-4c65-aea7-9432dc3cda2a	copper	bare_element	Copper-zinc sulphate	1
+c6a6162f-bbb2-4f44-8cc7-59fa965944a1	copper	bare_element	Copper chloride dihydrate	0
+84d4fe8e-b542-40ff-aaef-7f778b83095c	copper	bare_element	Copper	262
+dd77d063-c0f6-4e5f-9c68-9e50b31d02a1	electrolytes	member_form_word	Electrolytes	2
+aab896bd-8473-4701-899f-733573440dc5	electrolytes	member_form_word	Electrolyte Solution	1
+2e2a1f08-bfda-4d2b-bd8a-853370a080a1	sunitinib	anion_only	Sunitinib maleate	1
+ca092c27-4164-4563-8fc3-74d66cb8afe9	sunitinib	anion_only	Sunitinib malate	1
+49adc978-c948-4b96-a67c-7df9c380391c	manganese	bare_element	Manganesa	1
+f63f089d-1827-4077-8dd7-2b6c3b220020	manganese	bare_element	Manganese Gluconate	3
+2a2803cb-03e9-451a-874e-ddf6a873cc92	manganese	bare_element	Manganese sulphate monohydrate	2
+f265d9f7-d7d1-4693-9220-6ac99b0d0646	manganese	bare_element	Manganese	127
+d6d6d67e-c022-4c9e-b854-41282d3933d9	manganese	bare_element	Manganese Sulfate	5
+bdee1d9c-3ff4-4687-a381-c264de2bae6d	manganese	bare_element	Manganesr	1
+25c559a7-0eb8-469c-8450-046a7d99dee6	manganese	bare_element	Manganese chloride tetrahydrate	1
+c1b78a93-8df2-4238-9ee7-c9e3e45e9a6a	olive oil	oxide_form	Olive Oil	151
+477577b1-027a-4ccd-9f41-c7726cfd630c	olive oil	oxide_form	Olive oil-Zinc Oxide	1
+20c2a585-90ed-4b93-8b7e-b625dd6004e4	olive oil	oxide_form	Olive Oils	1
+263fbcd2-eb15-4875-a3fa-1f2a7172688d	saline	member_form_word	Saline	1
+08eb0502-528c-418d-ae4b-a147ae09be56	saline	member_form_word	Saline Solution	2
+e2825ac7-acd5-446a-bb0c-e8cfd4fb09c5	strontium	bare_element	Strontium chloride	2
+5b913861-73fd-4727-9450-dbd852fc0810	strontium	bare_element	Stronium Chloride	1
+a6d5c7eb-94bd-455b-a1a8-9512fe6d4f27	zink	bare_element	Zink Oxide	1
+2f310615-2c42-4b87-ab85-806212e73552	zink	bare_element	Zink	3
+fa4cf660-6303-4531-b4b4-affcfc2969e4	gadolinium	bare_element	Gadolinium oxide	1
+f891ff6e-fc5f-45c3-a5cf-33d2d2db2825	gadolinium	bare_element	Gadolinium	1
+6fa4092d-3ea8-4ce9-97cf-275f0285f7c8	diethylhexyl	anion_only	Diethylhexyl Carbonate	6
+289a645e-a31e-48ab-85ca-b42c57a4151c	diethylhexyl	anion_only	Diethylhexyl Maleate	3
+082a51ff-eb6b-491f-81ba-9f2e223406bc	diethylhexyl	anion_only	Diethylhexyl Succinate	1
+b64872d8-9219-402f-a9f9-addec7ceb961	hydroxypropyl guar hydroxypropyltrimonium	anion_only	Hydroxypropyl Guar Hydroxypropyltrimonium Chloride	25
+2caf7419-306e-468e-9161-18d9d24c8e3a	hydroxypropyl guar hydroxypropyltrimonium	anion_only	Hydroxypropyl Guar Hydroxypropyl Trimonium Chloride	1
+66bed607-de9e-40db-8acb-3ab1f610360e	sorbitol	member_form_word	Sorbitol	137
+c6ad1246-b949-4527-8212-1cb583f0c8f9	sorbitol	member_form_word	Sorbitol solution	1
+50c578fc-d799-42bf-8d94-e9462d125d32	panthenyl hydroxypropyl steardimonium	anion_only	Panthenyl Hydroxypropyl Steardimonium Chloride	3
+44787cdd-90a2-4273-905e-f7d8b8cad74d	panthenyl hydroxypropyl steardimonium	anion_only	Panthenyl hydroxypropylsteardimonium chloride	1
+3f93a9d4-affc-41aa-ada4-0e0ddd4e147f	sodium stearyl	anion_only	Sodium Stearyl Sulfate	2
+13256238-a6e6-4318-90a6-b5316744fb1b	sodium stearyl	anion_only	Sodium stearyl fumarate	2
+f9b259e8-4049-4db9-80b1-a3f52153b6fa	methylene	anion_only	Methylene dichloride	0
+bb9dcbc7-f94e-4a30-a447-8d47876f5763	methylene	anion_only	Methylene chloride	0
+854209a6-35b6-4ea6-9ae6-8e06211cb647	silver	bare_element	Silver	2
+ec1dbd9d-9c0b-48bb-935a-7a3efe16b40b	silver	bare_element	Silver Chloride	2
+ceadacb6-df33-4fbf-bf40-6fd815791836	silver	bare_element	Silver Nitrate	4
+0b8a6f57-53b8-407e-b0c3-dbdf72e2f1b5	benzalkonium	member_form_word	Benzalkonium chloride solution	0
+43626713-af60-4e53-b10d-039c8a475618	benzalkonium	member_form_word	Benzalkonium Chloride	13
+0c13355f-ab5b-4304-b73d-a5e9b72b7ef1	benzalkonium	member_form_word	benzalkonium	32
+bd680961-529d-43aa-b978-3e1afadeec0c	polyethylene	oxide_form	Polyethylene	82
+54242776-5a2e-4f1c-afee-2ed087ae0b91	polyethylene	oxide_form	Polyethylene oxide	0
+80a42066-7513-494a-bb1e-4debe751f959	4 diaminophenoxyethanol	anion_only	4-Diaminophenoxyethanol HCl	5
+e94ba075-1ae5-42d7-b742-7952615a42cf	4 diaminophenoxyethanol	anion_only	4-Diaminophenoxyethanol Sulfate	1
+6c3ccb0c-171c-4903-bb3b-271d160360bd	4 diaminophenoxyethanol	anion_only	4-Diaminophenoxyethanol Dihydrochloride	1
+cc1c5ce7-b612-4872-a222-1688fb1d59db	selenium	bare_element	Selenium	243
+a58eac64-8625-4f97-ad50-7748555f7155	selenium	bare_element	Selenium Sulphide	1

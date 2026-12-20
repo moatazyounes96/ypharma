@@ -1,0 +1,17 @@
+id,trade_name_en,when,field,value,basis
+1714,Xithrone®,before,dosage_form_short_en,F.C. Tab. + Pwd. for Oral Susp.,suspension half keeps this row
+1714,Xithrone®,after,dosage_form_short_en,Pwd. for Oral Susp.,form narrowed to the half the strength and composition describe
+1714,Xithrone®,before,dosage_form_en,"Film-coated tablets and powder for oral suspension (with solvent), oral",
+1714,Xithrone®,after,dosage_form_en,"Powder for oral suspension (with solvent), oral",
+1714,Xithrone®,before,dosage_form_ar,أقراص مغلفة + بودرة لمعلق فموي,
+1714,Xithrone®,after,dosage_form_ar,بودرة لمعلق فموي,
+87395,Xithrone®,new,dosage_form_en,"Film-coated tablets, oral","hand-assigned id and seq: max(seq) was 87394 when chosen, 2026-12-08"
+87395,Xithrone®,new,dosage_form_ar,أقراص مغلفة,
+87395,Xithrone®,new,dosage_form_short_en,F.C. Tab.,
+87395,Xithrone®,new,dosage_form_short_ar,أقراص مغلفة,
+87395,Xithrone®,new,strength_text_en,,the row states no tablet strength; nothing invented
+87395,Xithrone®,new,strength_text_ar,,
+87395,Xithrone®,new,composition_text_en,,the only composition on 1714 describes the suspension
+87395,Xithrone®,new,composition_text_ar,,
+87395,Xithrone®,new,registration_no,,1714 carries none to copy
+87395,Xithrone®,new,price_egp,,89 belongs to the row as it stood; no tablet price stated

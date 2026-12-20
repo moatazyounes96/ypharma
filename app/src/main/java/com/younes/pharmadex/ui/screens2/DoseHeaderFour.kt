@@ -1,0 +1,211 @@
+package com.younes.pharmadex.ui.screens2
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.younes.pharmadex.ui.components.PdIcon
+import com.younes.pharmadex.ui.components.PdIcons
+import com.younes.pharmadex.ui.theme.FourTokens
+import com.younes.pharmadex.ui.theme.HeaderStatusBarColor
+import com.younes.pharmadex.ui.theme.fourStyle
+
+/**
+ * The dose calculator's header, drawn from the four-theme token set ([FourTokens]) instead of the
+ * older screen tokens, so the screen follows the appearance the person picked in Appearance:
+ * LIGHT, DARK, GLASS_DARK and GLASS_LIGHT all resolve here through rememberFourThemeTokens().
+ *
+ * The values are the ones already in FourTheme.kt (canvas #F2F5FA / #09090B, header #141926 /
+ * #1C1C20→#121215), not new colours invented for this screen.
+ */
+@Composable
+internal fun DoseHeaderFour(
+    tokens: FourTokens,
+    ar: Boolean,
+    title: String,
+    subtitle: String?,
+    step: Int,
+    steps: Int = 4,
+    /** The calculation methods this product's own rules offer, in the order they should read. */
+    methods: List<String> = emptyList(),
+    onBack: (() -> Unit)? = null,
+    /** Called with the 1-based stage a tap on an already-completed segment asks for. */
+    onStepClick: ((Int) -> Unit)? = null,
+) {
+    HeaderStatusBarColor(tokens.header, tokens.headerTop)
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
+            .background(tokens.header),
+    ) {
+        // Tilted (-12°) subtle precision-drop watermark at 11% white: never a medical cross (+).
+        Canvas(
+            Modifier
+                .size(100.dp)
+                .align(Alignment.TopEnd)
+                .offset(x = (-10).dp, y = 6.dp)
+                .rotate(-12f),
+        ) {
+            val s = size.width / 100f
+            val ink = Color.White.copy(alpha = 0.11f)
+            val fillInk = Color.White.copy(alpha = 0.032f)
+            drawRoundRect(
+                color = ink,
+                topLeft = Offset(18f * s, 14f * s),
+                size = androidx.compose.ui.geometry.Size(64f * s, 72f * s),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(16f * s, 16f * s),
+                style = Stroke(width = 4.5f * s),
+            )
+            drawRoundRect(
+                color = fillInk,
+                topLeft = Offset(30f * s, 26f * s),
+                size = androidx.compose.ui.geometry.Size(40f * s, 14f * s),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(6f * s, 6f * s),
+            )
+            drawLine(ink, Offset(32f * s, 54f * s), Offset(68f * s, 54f * s), strokeWidth = 4.5f * s, cap = StrokeCap.Round)
+            drawLine(ink, Offset(32f * s, 69f * s), Offset(54f * s, 69f * s), strokeWidth = 4.5f * s, cap = StrokeCap.Round)
+        }
+        // 6dp, not 12: the stepper below carries 48dp targets, and taking the header's own
+        // vertical padding down is how that costs as few dp as possible on screen.
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (onBack != null) {
+                    Box(
+                        Modifier
+                            .size(36.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color.White.copy(alpha = 0.10f))
+                            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(12.dp))
+                            .clickable(onClick = onBack),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        PdIcon(
+                            if (ar) PdIcons.ArrowRight else PdIcons.ArrowLeft,
+                            if (ar) "رجوع" else "Back",
+                            tokens.onHeader,
+                            size = 20.dp,
+                        )
+                    }
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        title,
+                        style = fourStyle(ar, 16.5f, FontWeight.ExtraBold, Color.White),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (!subtitle.isNullOrBlank()) {
+                        Text(
+                            subtitle,
+                            style = fourStyle(ar, 11f, FontWeight.SemiBold, tokens.onHeaderMuted),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+            DoseStepper(step = step, steps = steps, tokens = tokens, ar = ar, onStepClick = onStepClick)
+            if (methods.isNotEmpty()) {
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    methods.forEach { m ->
+                        Text(
+                            m,
+                            style = fourStyle(ar, 10f, FontWeight.Bold, Color.White),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(Color.White.copy(alpha = 0.12f))
+                                .padding(horizontal = 9.dp, vertical = 3.dp),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The progress dashes: one per stage of the calculator, the reached ones filled in the brand
+ * crimson, the rest held at a low-contrast track colour so the count never has to be read as text.
+ *
+ * Stages: 1 medicine, 2 patient, 3 method, 4 result. [step] is 1-based and is clamped, so a state
+ * the screen cannot name yet simply leaves the last dashes empty.
+ */
+/** The platform minimum touch target, in dp: the bar is 4dp inside it, centred. */
+private const val STEP_TARGET_DP = 48
+
+@Composable
+internal fun DoseStepper(
+    step: Int,
+    steps: Int,
+    tokens: FourTokens,
+    ar: Boolean,
+    modifier: Modifier = Modifier,
+    onStepClick: ((Int) -> Unit)? = null,
+) {
+    val reached = step.coerceIn(0, steps)
+    Row(
+        modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        for (i in 0 until steps) {
+            val on = i < reached
+            // A completed segment goes back to the stage it stands for. The bar itself stays 4dp
+            // tall and in the same place; the row it sits in is 48dp so the target meets the
+            // platform minimum. Unfinished segments are inert.
+            val target = i + 1
+            val tappable = on && onStepClick != null && target < reached
+            Box(
+                Modifier
+                    .weight(1f)
+                    .height(STEP_TARGET_DP.dp)
+                    .then(if (tappable) Modifier.clickable { onStepClick!!(target) } else Modifier)
+                    .testTag("dose-step-$target"),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(
+                            if (on) tokens.accent(Color(0xFF0284C7), Color(0xFFFB7185))
+                            else Color.White.copy(alpha = if (tokens.isDark || tokens.isGlass) 0.18f else 0.28f)
+                        ),
+                )
+            }
+        }
+    }
+}

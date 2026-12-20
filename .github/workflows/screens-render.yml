@@ -1,0 +1,204 @@
+name: Screens render
+
+# Renders the screenshot tests for the screens the emulator walk never reaches, so they can be
+# looked at instead of only read. Nothing here ships: no release, no signing, no upload to the site.
+#
+# Triggered by touching ci/render-frames.flag (a push that changes only that file) or by hand. The
+# frames are published to their own branch, ci/rendered-frames, so they never race the device sweep's
+# ci/frames push.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'ci/render-frames.flag'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: screens-render-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  render:
+    name: Render the screenshot tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Ensure Android SDK packages
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          SDKMANAGER="$(ls -d "$SDK"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)"
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+
+      # Placeholders, not secrets: these tests draw screens, they do not call the server.
+      - name: Configure the build
+        run: bash ci/write-local-properties.sh
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Cache Gradle modules
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: gradle-deps-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle.properties') }}
+          restore-keys: |
+            gradle-deps-${{ runner.os }}-
+
+      - name: Cache Robolectric android-all jars
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ runner.os }}-robo4.13-sdk33-34-v1
+          restore-keys: |
+            robolectric-${{ runner.os }}-robo4.13-
+
+      - name: Cache Robolectric android-all jars
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ runner.os }}-robo4.13-sdk33-34-v1
+          restore-keys: |
+            robolectric-${{ runner.os }}-robo4.13-
+
+      - name: Make the Gradle wrapper executable
+        run: chmod +x gradlew
+
+      # Robolectric downloads its android-all jars on first use, and on a cold runner that fetch is
+      # the flaky part, not the test: the first run of this job failed all 108 tests with
+      # MavenArtifactFetcher / IOException and produced no frames at all. Cache the jars and warm them
+      # with retries before rendering, exactly as detail-frames.yml does.
+      - name: Warm the Robolectric SDK jars
+        run: |
+          set -uo pipefail
+          ROBO="$HOME/.m2/repository/org/robolectric"
+          have_jars() { find "$ROBO" -name 'android-all*.jar' 2>/dev/null | grep -q .; }
+          if have_jars; then
+            echo "Robolectric jars already cached"; exit 0
+          fi
+          attempt=1
+          while [ "$attempt" -le 4 ]; do
+            echo "warm-up attempt $attempt"
+            ./gradlew :app:testDebugUnitTest --tests 'com.younes.pharmadex.BackupRestoreTest' \
+              -Drobolectric.dependency.repo.url=https://repo1.maven.org/maven2 \
+              --stacktrace > warm.log 2>&1 || true
+            if have_jars; then echo "jars fetched on attempt $attempt"; exit 0; fi
+            grep -E "MavenArtifactFetcher|IOException" warm.log | head -3 || true
+            attempt=$((attempt+1)); sleep $((attempt * 10))
+          done
+          echo "::warning::Robolectric jars still not warm; the render will try to fetch them itself."
+
+      # One --tests per class: passing a comma list as a single argument matches nothing (that is
+      # what every multi-class frame run on the other workflow was doing).
+      - name: Render the classes
+        id: render
+        run: |
+          set -uo pipefail
+          classes="AuthFlowTest VerificationFourStateShotTest VerificationScreenShotTest SevenScreensScreenShotTest ScreensScreenShotTest RemindersDesignShotTest ToolsHubShotTest ToolsHubFourThemeShotTest DbUpdateShotTest DoseLayoutShotTest FormGlyphShotTest"
+          : > render.log
+          failed=""
+          for c in $classes; do
+            echo "=== $c" | tee -a render.log
+            if ./gradlew :app:testDebugUnitTest --tests "com.younes.pharmadex.$c" \
+                 -Proborazzi.test.record=true --stacktrace >> render.log 2>&1; then
+              echo "  rendered" | tee -a render.log
+            else
+              failed="$failed $c"
+              echo "  FAILED (its frames, if any, are still collected)" | tee -a render.log
+              grep -E "AssertionError at|^e: |error: |FAILED" render.log | tail -8 || true
+            fi
+          done
+          echo "classes that failed:$failed" | tee -a render.log
+          echo '--- PNGs produced:'
+          find app -name '*.png' -newer gradlew | sort | head -80 || true
+          # A failing class is reported, not fatal: the point of this job is the pictures.
+          if [ -n "$failed" ]; then
+            echo "::warning::these classes failed: $failed"
+          fi
+
+      - name: Collect the frames
+        if: always()
+        run: |
+          set -uo pipefail
+          mkdir -p /tmp/rendered
+          find app -name '*.png' -newer gradlew -print0 2>/dev/null \
+            | while IFS= read -r -d '' f; do
+                cp "$f" "/tmp/rendered/$(basename "$f")" 2>/dev/null || true
+              done
+          cp render.log /tmp/rendered/render.log 2>/dev/null || true
+          ls -l /tmp/rendered | head -60
+          echo "frames collected: $(find /tmp/rendered -name '*.png' | wc -l)"
+
+      - name: Count the frames
+        id: frames
+        if: always()
+        run: |
+          set -uo pipefail
+          n=$(find /tmp/rendered -name '*.png' 2>/dev/null | wc -l | tr -d ' ')
+          echo "count=$n" >> "$GITHUB_OUTPUT"
+          if [ "$n" -ge 20 ]; then echo "ok=true" >> "$GITHUB_OUTPUT"; else echo "ok=false" >> "$GITHUB_OUTPUT"; fi
+          echo "frames produced: $n"
+          # A compile failure produces render.log and nothing else. Publishing that would force-push an
+          # empty frames directory over the last good set, which is what happened on 14 Dec 2026 (run
+          # 49344480432): every frame on ci/rendered-frames became a 404 while the log looked normal.
+          # The branch is reviewed against, so a red run must leave it exactly as it was.
+          if [ "$n" -lt 20 ]; then
+            echo "::warning::only $n frames produced; ci/rendered-frames is left untouched so the last good set survives"
+          fi
+
+      - name: Publish the frames to a branch
+        if: always() && steps.render.outcome == 'success' && steps.frames.outputs.ok == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [ -d /tmp/rendered ] || { echo "nothing to publish"; exit 0; }
+          cd /tmp/rendered
+          git init -q
+          git config user.name "Instinct Agent"
+          git config user.email "agent@instinct.com"
+          git add -A
+          git commit -qm "rendered screens for ${GITHUB_SHA}" || { echo "nothing to publish"; exit 0; }
+          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
+            HEAD:refs/heads/ci/rendered-frames
+          echo "frames: https://github.com/${GITHUB_REPOSITORY}/tree/ci/rendered-frames"
+
+      # The guard above is right to leave the branch alone, but it also hid the reason: a compile
+      # error produces render.log and nothing else, and the log was only inside the artifact. So when
+      # the frames are too few to publish, the log goes to its own branch, where it can be read.
+      - name: Publish the log when the frames were too few to publish
+        if: always() && steps.frames.outputs.ok != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [ -f render.log ] || { echo "no render.log"; exit 0; }
+          mkdir -p /tmp/logbranch && cd /tmp/logbranch
+          git init -q
+          cp "$GITHUB_WORKSPACE/render.log" render.log
+          git config user.name "Instinct Agent"
+          git config user.email "agent@instinct.com"
+          git add -A
+          git commit -qm "render log for ${GITHUB_SHA}" || { echo "nothing to publish"; exit 0; }
+          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
+            HEAD:refs/heads/ci/render-log
+          echo "log: https://github.com/${GITHUB_REPOSITORY}/blob/ci/render-log/render.log"
+
+      - name: Upload the frames as an artifact too
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rendered-screens
+          path: /tmp/rendered
+          if-no-files-found: warn

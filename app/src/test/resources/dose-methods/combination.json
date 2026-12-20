@@ -1,0 +1,14 @@
+[
+  {
+    "population": "unspecified",
+    "calc_method": "unspecified",
+    "source_name": "Drugs.com (2nd pass)",
+    "is_dose_text_usable": "0",
+    "status": "no_source",
+    "dose_id": "PD-CDOSE-04755",
+    "ingredient_code": "PD-ING-1146 + PD-ING-1526",
+    "ingredient_name_ar": "فومارات الحديدوز + حديد",
+    "ingredient_name_en": "Ferrous fumarate + Iron",
+    "from_combination": true
+  }
+]

@@ -1,0 +1,75 @@
+# Uploads the sealed changing file and its signed version file to the R2 bucket behind the Worker.
+# The two go up in one job, file first, manifest second, because the file name never changes: a phone
+# that downloads between the two would hash-mismatch against the old manifest and keep what it has.
+name: Changing upload
+
+on:
+  # Same pattern as the app publish: the request file is the switch, so a push can start it and the
+  # sandbox needs no API token to dispatch. It fires only when that file changes.
+  push:
+    paths:
+      - ci/changing/upload-request.txt
+  workflow_dispatch:
+
+jobs:
+  upload:
+    name: Upload the sealed changing file and its version file
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      R2_ACCOUNT_ID: 752593f8494c46a50929481eb5c3369d
+      R2_BUCKET: pharmadex-leaflet
+      WORKER_BASE: https://cdn.pharmadex.workers.dev
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Refuse to upload without a signature, or on a hash that does not match
+        run: |
+          set -euo pipefail
+          f=ci/changing/catalogue-changing.v1.db.xz.ypenc
+          m=ci/changing/changing.version.txt
+          test -f "$f" || { echo "missing $f"; exit 1; }
+          test -f "$m" || { echo "missing $m - the signed version file is not committed"; exit 1; }
+          grep -q '"sig"' "$m" || { echo "version file has no sig"; exit 1; }
+          bytes=$(stat -c%s "$f")
+          sha=$(sha256sum "$f" | cut -d' ' -f1)
+          echo "file bytes: $bytes"
+          echo "file sha256: $sha"
+          python3 - "$m" "$bytes" "$sha" <<'PY'
+          import json, sys
+          m = json.load(open(sys.argv[1]))
+          assert m["bytes"] == int(sys.argv[2]), (m["bytes"], sys.argv[2])
+          assert m["sha256"] == sys.argv[3], (m["sha256"], sys.argv[3])
+          assert m["file"] == "catalogue-changing.v1.db.xz.ypenc", m["file"]
+          print("version file agrees with the committed file:", m["version"])
+          PY
+          version=$(python3 -c "import json;print(json.load(open('$m'))['version'])")
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "version file version: $version"
+
+      - name: Upload the file, then the manifest
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+        run: |
+          set -euo pipefail
+          aws s3 cp ci/changing/catalogue-changing.v1.db.xz.ypenc "s3://${R2_BUCKET}/catalogue-changing.v1.db.xz.ypenc" \
+            --endpoint-url "https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com" --region auto --only-show-errors
+          aws s3 cp ci/changing/changing.version.txt "s3://${R2_BUCKET}/changing.version.txt" \
+            --endpoint-url "https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com" --region auto --only-show-errors
+
+      - name: Read both back from the Worker
+        run: |
+          set -euo pipefail
+          curl -sS -o /tmp/back.ypenc "${WORKER_BASE}/catalogue-changing.v1.db.xz.ypenc"
+          curl -sS -o /tmp/back.version.txt "${WORKER_BASE}/changing.version.txt"
+          echo "served bytes: $(stat -c%s /tmp/back.ypenc)"
+          echo "served sha256: $(sha256sum /tmp/back.ypenc | cut -d' ' -f1)"
+          served=$(python3 -c "import json;print(json.load(open('/tmp/back.version.txt'))['version'])")
+          echo "served version: $served"
+          test "$(stat -c%s /tmp/back.ypenc)" = "$(stat -c%s ci/changing/catalogue-changing.v1.db.xz.ypenc)"
+          test "$(sha256sum /tmp/back.ypenc | cut -d' ' -f1)" = "$(sha256sum ci/changing/catalogue-changing.v1.db.xz.ypenc | cut -d' ' -f1)"
+          test "$served" = "$VERSION"
+          echo "public readback matches"

@@ -1,0 +1,123 @@
+name: Device proofs (calculator and search retention)
+
+# The two things he reported by voice on 11 Dec, proven on the shipped build with a picture beside
+# the assertion: the calculator's Augmentin dose at 18 kg, and the search still being there after a
+# detail page. Both run on a real emulator because the dose comes from the live clinical project and
+# the retention comes from the real navigation stack.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch to build and test
+        required: true
+        default: qa/device-1262
+      proof:
+        description: 'One proof class per run. Two classes in one job hung twice (49111134776, 49113523868); one class per dispatch never has.'
+        required: true
+        default: com.younes.pharmadex.DoseAndSearchDeviceTest
+        type: choice
+        options:
+          - com.younes.pharmadex.DoseAndSearchDeviceTest
+          - com.younes.pharmadex.SevenDepartmentsDeviceTest
+  push:
+    paths:
+      - '.github/workflows/device-1262.yml'
+      - 'app/src/androidTest/java/com/younes/pharmadex/DoseAndSearchDeviceTest.kt'
+
+permissions:
+  contents: read
+
+jobs:
+  device:
+    name: Calculator and search retention on an emulator
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Ensure Android SDK packages
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          SDKMANAGER="$(ls -d "$SDK"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)"
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-34" "build-tools;34.0.0" "system-images;android-34;google_apis;x86_64"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Write local.properties
+        env:
+          SUPABASE_PRIMARY_URL: ${{ secrets.SUPABASE_PRIMARY_URL }}
+          SUPABASE_PRIMARY_ANON_KEY: ${{ secrets.SUPABASE_PRIMARY_ANON_KEY }}
+          SUPABASE_SECONDARY_URL: ${{ secrets.SUPABASE_SECONDARY_URL }}
+          SUPABASE_SECONDARY_ANON_KEY: ${{ secrets.SUPABASE_SECONDARY_ANON_KEY }}
+          AUTH_URL: ${{ secrets.AUTH_URL }}
+          AUTH_PUBLISHABLE_KEY: ${{ secrets.AUTH_PUBLISHABLE_KEY }}
+          CLINICAL_URL: ${{ vars.CLINICAL_URL }}
+          CLINICAL_ANON_KEY: ${{ secrets.CLINICAL_ANON_KEY }}
+          # TODO(pharmadex): the app reads PD_API_URL / PD_API_KEY / PD_LEAFLET_KEY from
+          # local.properties, but the repository only holds the ypharma values today, under
+          # YP_API_URL / YP_API_KEY / YP_LEAFLET_KEY. Substitute the secret names back to PD_*
+          # as soon as the pharmadex Supabase project exists and its secrets are set.
+          PD_API_URL: ${{ secrets.YP_API_URL }}
+          PD_API_KEY: ${{ secrets.YP_API_KEY }}
+          PD_LEAFLET_KEY: ${{ secrets.YP_LEAFLET_KEY }}
+        run: |
+          set -euo pipefail
+          {
+            echo "sdk.dir=${ANDROID_SDK_ROOT}"
+            echo "SUPABASE_PRIMARY_URL=${SUPABASE_PRIMARY_URL}"
+            echo "SUPABASE_PRIMARY_ANON_KEY=${SUPABASE_PRIMARY_ANON_KEY}"
+            echo "SUPABASE_SECONDARY_URL=${SUPABASE_SECONDARY_URL}"
+            echo "SUPABASE_SECONDARY_ANON_KEY=${SUPABASE_SECONDARY_ANON_KEY}"
+            echo "AUTH_URL=${AUTH_URL}"
+            echo "AUTH_PUBLISHABLE_KEY=${AUTH_PUBLISHABLE_KEY}"
+            echo "CLINICAL_URL=${CLINICAL_URL}"
+            echo "CLINICAL_ANON_KEY=${CLINICAL_ANON_KEY}"
+            echo "PD_API_URL=${PD_API_URL}"
+            echo "PD_API_KEY=${PD_API_KEY}"
+            echo "PD_LEAFLET_KEY=${PD_LEAFLET_KEY}"
+          } > local.properties
+
+      - name: Make the Gradle wrapper executable
+        run: chmod +x gradlew
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run one device proof class
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          PROOF_CLASS: ${{ inputs.proof || 'com.younes.pharmadex.DoseAndSearchDeviceTest' }}
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          disable-animations: true
+          script: PROOF_CLASS="$PROOF_CLASS" bash .github/device-proofs.sh
+      - name: Upload the device frames and the log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: device-frames-${{ strategy.job-index || 'proof' }}
+          if-no-files-found: warn
+          path: |
+            device-frames/
+            device-frames-external/
+            results-*/
+            device-*.log
+            app/build/reports/androidTests/
+            app/build/outputs/androidTest-results/
+            app/build/test-results/androidTest/

@@ -1,0 +1,112 @@
+name: Interactions render
+
+# Frames for the redesigned interactions screen, on their own workflow so they never collide with
+# the dose work's render job or with the device sweep's ci/frames push. Nothing here ships: no
+# release, no signing, no upload to the site. Frames land on ci/interactions-frames.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'app/src/main/java/com/younes/pharmadex/ui/screens2/InteractionsScreen.kt'
+      - 'app/src/main/java/com/younes/pharmadex/ui/screens2/InteractionSeverity.kt'
+      - 'app/src/test/java/com/younes/pharmadex/InteractionsRedesignShotTest.kt'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: interactions-render-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  render:
+    name: Render the interactions frames
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Ensure Android SDK packages
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          SDKMANAGER="$(ls -d "$SDK"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)"
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+      - name: Configure the build
+        run: bash ci/write-local-properties.sh
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Cache Robolectric android-all jars
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ runner.os }}-robo4.13-sdk33-34-v1
+          restore-keys: robolectric-${{ runner.os }}-robo4.13-
+      - name: Make the Gradle wrapper executable
+        run: chmod +x gradlew
+      - name: Render the interactions classes
+        run: |
+          set -uo pipefail
+          # No `|| true` here: a render that fails must fail the job. On 17 Dec this step ran
+          # green in 1m38s and produced no frames at all, and the workflow reported success
+          # because the failure was swallowed here and the publish step below only warns.
+          set -o pipefail
+          ./gradlew :app:testDebugUnitTest --tests 'com.younes.pharmadex.InteractionsRedesignShotTest' \
+            -Proborazzi.test.record=true --stacktrace > render.log 2>&1
+          tail -40 render.log || true
+      - name: Collect the frames
+        if: always()
+        run: |
+          set -uo pipefail
+          mkdir -p /tmp/rendered
+          find app -name 'int-*.png' -print0 | while IFS= read -r -d '' f; do
+            cp "$f" "/tmp/rendered/$(basename "$f")" || true
+          done
+          cp render.log /tmp/rendered/render.log 2>/dev/null || true
+          ls -l /tmp/rendered | head -30
+      - name: Publish the frames to a branch
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          n=$(find /tmp/rendered -name '*.png' | wc -l | tr -d ' ')
+          echo "frames: $n"
+          if [ "$n" -lt 4 ]; then
+            echo "::error::only $n frames produced; the render step produced no usable output"
+            tail -60 render.log 2>/dev/null || true
+            exit 1
+          fi
+          cd /tmp/rendered
+          git init -q
+          git config user.name "Instinct Agent"
+          git config user.email "agent@instinct.com"
+          git add -A
+          git commit -qm "interactions frames for ${GITHUB_SHA}" || { echo "nothing to publish"; exit 0; }
+          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
+            HEAD:refs/heads/ci/interactions-frames
+      # A red run leaves ci/interactions-frames untouched, which is right, but it also hides the
+      # reason: a compile error produces render.log and nothing else. Publish the log on its own
+      # branch so it can be read without repository admin rights (the job-log API needs them, and
+      # the run page is the only other place it exists).
+      - name: Publish the log when the frames were too few to publish
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [ -f render.log ] || { echo "no render.log"; exit 0; }
+          n=$(find /tmp/rendered -name '*.png' 2>/dev/null | wc -l | tr -d ' ')
+          if [ "$n" -ge 4 ]; then echo "frames published, no log needed"; exit 0; fi
+          mkdir -p /tmp/logbranch && cd /tmp/logbranch
+          git init -q
+          cp "$GITHUB_WORKSPACE/render.log" render.log
+          git config user.name "Instinct Agent"
+          git config user.email "agent@instinct.com"
+          git add -A
+          git commit -qm "interactions render log for ${GITHUB_SHA}" || { echo "nothing to publish"; exit 0; }
+          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
+            HEAD:refs/heads/ci/interactions-log

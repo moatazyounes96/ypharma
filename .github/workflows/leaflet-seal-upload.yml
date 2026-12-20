@@ -1,0 +1,77 @@
+# Seals the published leaflet and uploads it to the R2 bucket behind the Worker,
+# which serves /leaflet.v1.db.gz.ypenc and /leaflet.version.txt.
+# Fires only when ci/seal-request.txt changes, because the file is 316 MB.
+name: Leaflet seal
+
+on:
+  push:
+    paths: [ 'ci/seal-request-r2.txt' ]
+  workflow_dispatch:
+
+jobs:
+  seal:
+    name: Seal the leaflet and upload it to R2
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      R2_ACCOUNT_ID: 752593f8494c46a50929481eb5c3369d
+      R2_BUCKET: pharmadex-leaflet
+      WORKER_BASE: https://cdn.pharmadex.workers.dev
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Python cryptography
+        run: python3 -m pip install --quiet cryptography
+
+      - name: Fetch the published leaflet
+        run: |
+          set -euo pipefail
+          curl -sS -o /tmp/leaflet.v1.db.gz https://pharmadex.kineticegypt.com/db/leaflet.v1.db.gz
+          ls -l /tmp/leaflet.v1.db.gz
+          sha256sum /tmp/leaflet.v1.db.gz
+
+      - name: Seal it with the app's file key
+        env:
+          PD_FILE_KEY_B64: lzDk+mRW6P/YDEiP9mNAUkqljX8p9wDUf7a+f8xZim8=
+        run: |
+          set -euo pipefail
+          keyhex=$(python3 -c "import base64,os;print(base64.b64decode(os.environ['PD_FILE_KEY_B64']).hex())")
+          python3 ci/pack_file.py enc /tmp/leaflet.v1.db.gz /tmp/leaflet.v1.db.gz.ypenc "$keyhex"
+          ls -l /tmp/leaflet.v1.db.gz.ypenc
+          sha256sum /tmp/leaflet.v1.db.gz.ypenc
+          echo "SEALED_SHA256=$(sha256sum /tmp/leaflet.v1.db.gz.ypenc | cut -d' ' -f1)" >> "$GITHUB_ENV"
+          echo "SEALED_BYTES=$(stat -c%s /tmp/leaflet.v1.db.gz.ypenc)" >> "$GITHUB_ENV"
+
+      - name: Upload the sealed leaflet to R2
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+        run: |
+          set -euo pipefail
+          aws configure set default.s3.multipart_threshold 64MB
+          aws configure set default.s3.multipart_chunksize 64MB
+          aws s3 cp /tmp/leaflet.v1.db.gz.ypenc "s3://${R2_BUCKET}/leaflet.v1.db.gz.ypenc" \
+            --endpoint-url "https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com" --region auto --only-show-errors
+          echo "uploaded sealed leaflet"
+          curl -sSI "${WORKER_BASE}/leaflet.v1.db.gz.ypenc" | sed -n '1,12p'
+
+      - name: Read it back from the Worker and hash it
+        run: |
+          set -euo pipefail
+          curl -sS -o /tmp/back.ypenc "${WORKER_BASE}/leaflet.v1.db.gz.ypenc"
+          echo "public bytes: $(stat -c%s /tmp/back.ypenc)"
+          echo "public sha256: $(sha256sum /tmp/back.ypenc | cut -d' ' -f1)"
+          echo "sealed bytes: $SEALED_BYTES"
+          echo "sealed sha256: $SEALED_SHA256"
+          test "$(stat -c%s /tmp/back.ypenc)" = "$SEALED_BYTES"
+          test "$(sha256sum /tmp/back.ypenc | cut -d' ' -f1)" = "$SEALED_SHA256"
+          echo "readback matches the sealed file"
+
+      - name: What to sign
+        run: |
+          echo "sealed file: leaflet.v1.db.gz.ypenc"
+          echo "bytes: $SEALED_BYTES"
+          echo "sha256: $SEALED_SHA256"
+          echo "Sign leaflet.version.txt with the catalogue key pharmadex-db-2026a and upload it to the bucket."

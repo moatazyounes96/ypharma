@@ -1,0 +1,83 @@
+request: five-pack schema 2 2026-12-17T13:08:23Z
+dead-code-and-gate: gate run at 2026-12-17T18:26Z on branch feat/dead-code-and-gate
+dead-code sweep at 2026-12-17T18:33Z
+gate request for 8e64620 at 2026-12-17T19:00Z
+gate request for the dosage-form icon fix at 2026-12-17T19:08Z
+be5074a catalogue statement over three packs
+fallback commit
+form code plumbing
+form rule flip
+publish gate
+gate after revert
+attach hardening
+shot settle fix
+test triage round 1
+test logging
+gate 756c5b1 2026-12-17T19:46:54Z
+gate e468e9a 2026-12-17T20:10:50Z
+gate 181907e 2026-12-17T20:20:44Z
+gate 6c27e1f 2026-12-17T20:47:25Z
+gate d00e48f 2026-12-17T21:29:24Z
+gate 21aa8cb 2026-12-17T21:30:44Z
+gate cc9dbee 2026-12-17T21:31:56Z
+gate 3dd93db 2026-12-17T21:33:03Z
+gate d7a904f 2026-12-17T21:33:22Z
+gate eb581d4 2026-12-17T21:36:37Z
+gate b8a1392 2026-12-17T21:36:49Z
+gate d80668e 2026-12-17T21:37:04Z
+gate 72dde4d 2026-12-17T21:40:14Z
+gate a06c94f 2026-12-17T21:40:53Z
+gate 0947b6d 2026-12-17T21:43:01Z
+gate 2acc9e7 2026-12-17T21:55:01Z
+gate 35ede60 2026-12-17T21:56:11Z
+gate e0a8a1f 2026-12-17T22:12:10Z
+gate 5874c11 2026-12-17T22:18:58Z
+gate 8807182 2026-12-17T22:20:44Z
+gate ad50c51 2026-12-17T22:29:06Z
+gate 470d28c 2026-12-17T22:51:00Z
+gate 2665899 2026-12-17T23:11:51Z
+gate c745238 2026-12-17T23:46:19Z
+gate 9cbbc75 2026-12-17T23:48:41Z
+gate 83940ac 2026-12-17T23:51:16Z
+gate 07869e2 2026-12-17T23:53:28Z
+gate 59fa7b8 2026-12-17T23:55:35Z
+1.0.6 interactions provenance line at 2026-12-19T12:53Z
+1.0.6 slider clamp at 2026-12-19T13:11Z
+1.0.6 push token error report at 2026-12-19T13:30Z
+1.0.7 sign-in state at 2026-12-19T14:47Z
+1.0.8 no clamp at 2026-12-19T15:15Z
+1.0.8 fcm diagnostics at 2026-12-19T15:17Z
+commit: bef0583
+gradle exit: 0
+---- errors ----
+BUILD SUCCESSFUL in 1m 55s
+---- tail ----
+Starting a Gradle Daemon (subsequent builds will be faster)
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:generateDebugBuildConfig
+> Task :app:generateDebugResValues FROM-CACHE
+> Task :app:checkDebugAarMetadata
+> Task :app:processDebugGoogleServices
+> Task :app:mapDebugSourceSetPaths
+> Task :app:generateDebugResources
+> Task :app:packageDebugResources
+> Task :app:mergeDebugResources
+> Task :app:createDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksDebug FROM-CACHE
+> Task :app:parseDebugLocalResources
+> Task :app:processDebugMainManifest
+> Task :app:processDebugManifest
+> Task :app:processDebugManifestForPackage
+> Task :app:processDebugResources
+> Task :app:kspDebugKotlin
+> Task :app:compileDebugKotlin
+w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/reminders/ui/BatteryOptimizationGuideScreen.kt:48:55 'val LocalLifecycleOwner: ProvidableCompositionLocal<LifecycleOwner>' is deprecated. Moved to lifecycle-runtime-compose library in androidx.lifecycle.compose package.
+w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/DbUpdateBar.kt:142:55 Java type mismatch: inferred type is 'com.younes.pharmadex.data.DeviceDb.Part?', but 'com.younes.pharmadex.data.DeviceDb.Part' was expected.
+w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/DoseScreen.kt:2878:25 Condition is always 'true'.
+w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/SettingsScreen.kt:166:55 'val LocalLifecycleOwner: ProvidableCompositionLocal<LifecycleOwner>' is deprecated. Moved to lifecycle-runtime-compose library in androidx.lifecycle.compose package.
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1797686282485.json
+
+BUILD SUCCESSFUL in 1m 55s
+17 actionable tasks: 15 executed, 2 from cache

@@ -1,0 +1,13 @@
+local.properties
+*.jks
+*.base64
+build/
+.gradle/
+ci/__pycache__/
+
+# Kotlin compiler session files
+.kotlin/
+
+# Python bytecode (a committed cache disagrees with its source the first time either changes)
+__pycache__/
+*.pyc

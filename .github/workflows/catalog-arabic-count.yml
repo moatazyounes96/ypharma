@@ -1,0 +1,35 @@
+name: Catalog Arabic name coverage
+
+# Read-only. Counts catalogue rows with no Arabic trade name so the Arabic-name gap can be sized
+# against the data the app ships on. It never writes: only HEAD requests with count=exact.
+on:
+  workflow_dispatch:
+
+jobs:
+  count:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Count blank trade_name_ar
+        env:
+          PRIMARY_URL: ${{ secrets.SUPABASE_PRIMARY_URL }}
+          PRIMARY_KEY: ${{ secrets.SUPABASE_PRIMARY_ANON_KEY }}
+          SECONDARY_URL: ${{ secrets.SUPABASE_SECONDARY_URL }}
+          SECONDARY_KEY: ${{ secrets.SUPABASE_SECONDARY_ANON_KEY }}
+        run: |
+          count() {
+            # $1 label, $2 base url, $3 apikey, $4 filter
+            if [ -z "$2" ] || [ -z "$3" ]; then echo "$1: endpoint not configured"; return; fi
+            hdr=$(curl -s -o /dev/null -D - -X HEAD \
+              "$2/rest/v1/products?select=id&$4" \
+              -H "apikey: $3" -H "Authorization: Bearer $3" \
+              -H "Prefer: count=exact" -H "Range: 0-0" || true)
+            n=$(printf '%s' "$hdr" | tr -d '\r' | awk -F'/' '/^content-range:/ {print $2}' | head -1)
+            echo "$1: ${n:-unknown}"
+          }
+          echo "products table, rows matching each filter (count only, no data read):"
+          count "primary   all rows"        "$PRIMARY_URL"   "$PRIMARY_KEY"   "id=not.is.null"
+          count "primary   arabic is null"  "$PRIMARY_URL"   "$PRIMARY_KEY"   "trade_name_ar=is.null"
+          count "primary   arabic is empty" "$PRIMARY_URL"   "$PRIMARY_KEY"   "trade_name_ar=eq."
+          count "secondary all rows"        "$SECONDARY_URL" "$SECONDARY_KEY" "id=not.is.null"
+          count "secondary arabic is null"  "$SECONDARY_URL" "$SECONDARY_KEY" "trade_name_ar=is.null"
+          count "secondary arabic is empty" "$SECONDARY_URL" "$SECONDARY_KEY" "trade_name_ar=eq."

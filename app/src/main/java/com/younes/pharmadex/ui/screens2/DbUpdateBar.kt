@@ -1,0 +1,611 @@
+package com.younes.pharmadex.ui.screens2
+
+import android.content.Context
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.younes.pharmadex.data.CatalogueAutoUpdate
+import com.younes.pharmadex.data.DeviceDb
+import com.younes.pharmadex.isolateNumbers
+import com.younes.pharmadex.rtlRun
+import com.younes.pharmadex.ui.theme.LocalAppTheme
+import com.younes.pharmadex.ui.theme.PdRadius
+import com.younes.pharmadex.ui.theme.PdSpace
+import com.younes.pharmadex.ui.theme.PdType
+import com.younes.pharmadex.ui.theme.ar
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import java.util.Locale
+
+internal enum class DbStage { Idle, Checking, Available, Downloading, Ready, Failed, NoSpace, BadFile, Stopped, Untrusted }
+
+/** Where one of the database files stands inside a run: what the updates & settings cards draw on its row. */
+internal enum class PartStage { Waiting, Active, Done, Failed, Stopped }
+
+/** Specific failure reason for a single database part so each row reports its exact verification/download error. */
+internal enum class PartError { NoSpace, BadFile, Untrusted, Failed }
+
+/**
+ * One database file's own independent progress, live phase ("unpack" = verifying/unpacking, "secure" = encrypting),
+ * and outcome error if failed. Default arguments preserve full compatibility with existing tests.
+ */
+internal data class PartProgress(
+    val stage: PartStage,
+    val done: Long = 0L,
+    val total: Long = 0L,
+    val phase: String? = null,
+    val phaseDone: Long = 0L,
+    val phaseTotal: Long = 0L,
+    val error: PartError? = null,
+)
+
+/**
+ * Process-scoped concurrent database downloader.
+ *
+ * Each [DeviceDb.Part] runs in its own independent coroutine job and maintains its own [PartProgress]
+ * (bytes, percentage, live verification/encryption phase, stop flag, and outcome). Starting a new
+ * part never blocks or cancels other parts already transferring, and stopping one part leaves the
+ * others running untouched.
+ */
+internal object DbRun {
+    // Anything that escapes a download job is logged with its class and message before it is lost.
+    // The first-run download failed with no line anywhere, which is the one place in this app that
+    // said nothing at all (main, 18 Dec 2026). Same tag family as the pack readers, so a logcat
+    // filter on PdPackRead finds it without knowing the code.
+    private val scope = CoroutineScope(
+        SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, t ->
+            android.util.Log.e("PdPackRead", "DbRun job failed: ${t.javaClass.name}: ${t.message}", t)
+        },
+    )
+    private val stateLock = Any()
+
+    var stage by mutableStateOf(DbStage.Idle)
+    var done by mutableStateOf(0L)
+    var total by mutableStateOf(0L)
+    var part by mutableStateOf<DeviceDb.Part?>(null)
+    var partIndex by mutableStateOf(0)
+    var partCount by mutableStateOf(0)
+    var staticGeneration by mutableStateOf(0)
+        private set
+    var anyGeneration by mutableStateOf(0)
+        private set
+
+    /** The context the current run was started with, for the notification clear after a pack lands. */
+    private var runCtx: Context? = null
+
+    /** Every file transferring right now. Each one is its own job: one file never waits for another. */
+    private val activeParts = java.util.concurrent.ConcurrentHashMap.newKeySet<DeviceDb.Part>()
+    val running: Boolean get() = activeParts.isNotEmpty()
+    val activeCount: Int get() = activeParts.size
+
+    /** True while this specific file is transferring. */
+    fun isRunning(p: DeviceDb.Part): Boolean = activeParts.contains(p)
+
+    /** Global latest phase mirror (kept for legacy callers; per-part phase lives in [PartProgress.phase]). */
+    var phase by mutableStateOf<String?>(null)
+        private set
+    var phaseDone by mutableStateOf(0L)
+        private set
+    var phaseTotal by mutableStateOf(0L)
+        private set
+
+    /** Every file touched in the current session, with its own independent progress & phase. */
+    var parts by mutableStateOf<Map<DeviceDb.Part, PartProgress>>(emptyMap())
+        private set
+
+    /** Per file stop flag, so stopping one leaves the others running. */
+    private val stopRequested = java.util.concurrent.ConcurrentHashMap.newKeySet<DeviceDb.Part>()
+
+    fun progressOf(p: DeviceDb.Part): PartProgress? = parts[p]
+
+    private fun updatePart(p: DeviceDb.Part, transform: (PartProgress?) -> PartProgress) {
+        synchronized(stateLock) {
+            val nextMap = parts.toMutableMap()
+            nextMap[p] = transform(nextMap[p])
+            parts = nextMap
+
+            // Aggregate progress across all currently active parts for the compact search progress bar.
+            var aggDone = 0L
+            var aggTotal = 0L
+            for (ap in activeParts) {
+                val prog = nextMap[ap]
+                if (prog != null) {
+                    aggDone += prog.done
+                    aggTotal += prog.total
+                }
+            }
+            done = aggDone
+            total = aggTotal
+            partCount = activeParts.size
+            if (part == null || !activeParts.contains(part)) {
+                part = activeParts.firstOrNull()
+            }
+        }
+    }
+
+    /**
+     * Starts each of [parts] as its own concurrent job, skipping any file already transferring.
+     * Safe to invoke while one or more other database files are already downloading.
+     */
+    fun start(ctx: Context, parts: List<DeviceDb.Part>) {
+        val todo = synchronized(stateLock) {
+            parts.distinct().filter { activeParts.add(it) }
+        }
+        if (todo.isEmpty()) {
+            android.util.Log.w(
+                "PdPackRead",
+                "DbRun.start: nothing to start - asked for " + parts.joinToString(",") { it.partName } +
+                    "; already transferring " + activeParts.joinToString(",") { it.partName },
+            )
+            return
+        }
+        android.util.Log.i(
+            "PdPackRead",
+            "DbRun.start: asked for " + parts.joinToString(",") { it.partName } +
+                "; starting " + todo.joinToString(",") { it.partName },
+        )
+        val app = ctx.applicationContext
+        runCtx = app
+        todo.forEach { p ->
+            stopRequested.remove(p)
+            updatePart(p) { prev ->
+                PartProgress(
+                    stage = PartStage.Active,
+                    done = if (prev?.stage == PartStage.Stopped) prev.done else 0L,
+                    total = if (prev?.stage == PartStage.Stopped) prev.total else 0L,
+                    phase = null,
+                    error = null,
+                )
+            }
+        }
+        synchronized(stateLock) {
+            partCount = activeParts.size
+            if (part == null) part = todo.first()
+            stage = DbStage.Downloading
+        }
+
+        todo.forEach { p ->
+            scope.launch {
+                val results = DeviceDb.syncAll(
+                    ctx = app,
+                    parts = listOf(p),
+                    onPart = { _, _, started ->
+                        updatePart(started) { prev ->
+                            PartProgress(
+                                stage = PartStage.Active,
+                                done = prev?.done ?: 0L,
+                                total = prev?.total ?: 0L,
+                                phase = null,
+                                error = null,
+                            )
+                        }
+                    },
+                    onProgress = { partItem, d, t ->
+                        updatePart(partItem) { prev ->
+                            PartProgress(
+                                stage = PartStage.Active,
+                                done = d,
+                                total = if (t > 0L) t else (prev?.total ?: 0L),
+                                phase = null,
+                                error = null,
+                            )
+                        }
+                    },
+                    onPhase = { partItem, ph, d, t ->
+                        this@DbRun.phase = ph
+                        this@DbRun.phaseDone = d
+                        this@DbRun.phaseTotal = t
+                        updatePart(partItem) { prev ->
+                            val finalTotal = prev?.total ?: 0L
+                            PartProgress(
+                                stage = PartStage.Active,
+                                done = if (finalTotal > 0L) finalTotal else (prev?.done ?: 0L),
+                                total = finalTotal,
+                                phase = ph,
+                                phaseDone = d,
+                                phaseTotal = t,
+                                error = null,
+                            )
+                        }
+                    },
+                    onResult = { result ->
+                        if (result.download is DeviceDb.Download.Ready) {
+                            if (result.part == DeviceDb.Part.Medicines) {
+                                com.younes.pharmadex.data.OfflineBundle.load(app)
+                                staticGeneration++
+                            }
+                            anyGeneration++
+                        }
+                        (result.download as? DeviceDb.Download.Ready)?.let {
+                            CatalogueAutoUpdate.recordInstalled(app, result.part, it.version)
+                        }
+                        if (result.download is DeviceDb.Download.Ready) {
+                            // The reason travels with the report: the part, and what the note beside the
+                            // database says (space with both numbers, a missing key, a failed export).
+                            // "at_rest_encryption_failed" alone named nothing the next build could act
+                            // on, which is how every release since 1.0.0 carried the same line.
+                            val why = DeviceDb.plainAtRest(app, result.part)
+                            if (why != null) {
+                                com.younes.pharmadex.ErrorReporter.enqueue(
+                                    app, "updates", result.part.key, "at_rest_encryption_failed:" + why, "auto-error",
+                                )
+                            }
+                        }
+                        updatePart(result.part) { prev ->
+                            val prevDone = prev?.done ?: 0L
+                            val prevTotal = prev?.total ?: 0L
+                            when (result.download) {
+                                is DeviceDb.Download.Ready -> PartProgress(
+                                    stage = PartStage.Done,
+                                    done = prevTotal,
+                                    total = prevTotal,
+                                    phase = null,
+                                    error = null,
+                                )
+                                DeviceDb.Download.Cancelled -> PartProgress(
+                                    stage = PartStage.Stopped,
+                                    // A stop throws the part away, so there is nothing to resume and
+                                    // the bar must not keep showing the percentage it reached.
+                                    done = 0L,
+                                    total = prevTotal,
+                                    phase = null,
+                                    error = null,
+                                )
+                                DeviceDb.Download.NoSpace -> PartProgress(
+                                    stage = PartStage.Failed,
+                                    done = prevDone,
+                                    total = prevTotal,
+                                    error = PartError.NoSpace,
+                                )
+                                DeviceDb.Download.HashMismatch, DeviceDb.Download.NotOurFile -> PartProgress(
+                                    stage = PartStage.Failed,
+                                    done = prevDone,
+                                    total = prevTotal,
+                                    error = PartError.BadFile,
+                                )
+                                is DeviceDb.Download.Rejected -> PartProgress(
+                                    stage = PartStage.Failed,
+                                    done = prevDone,
+                                    total = prevTotal,
+                                    error = PartError.Untrusted,
+                                )
+                                DeviceDb.Download.Failed -> PartProgress(
+                                    stage = PartStage.Failed,
+                                    done = prevDone,
+                                    total = prevTotal,
+                                    error = PartError.Failed,
+                                )
+                                null -> if (result.check is DeviceDb.Check.UpToDate) {
+                                    PartProgress(stage = PartStage.Done, done = prevTotal, total = prevTotal)
+                                } else {
+                                    PartProgress(stage = PartStage.Failed, error = PartError.Failed)
+                                }
+                            }
+                        }
+                    },
+                    shouldStop = { stopRequested.contains(p) },
+                )
+
+                val one = results.firstOrNull()
+                synchronized(stateLock) {
+                    activeParts.remove(p)
+                    partCount = activeParts.size
+                    if (activeParts.isNotEmpty()) {
+                        // Other databases are still transferring concurrently: keep global stage Downloading.
+                        stage = DbStage.Downloading
+                        part = activeParts.firstOrNull()
+                    } else {
+                        // All concurrent transfers have settled: determine final summary stage.
+                        phase = null
+                        phaseDone = 0L
+                        phaseTotal = 0L
+                        val allProgress = this@DbRun.parts.values
+                        stage = when {
+                            allProgress.any { it.error == PartError.NoSpace } -> DbStage.NoSpace
+                            allProgress.any { it.error == PartError.Untrusted } -> DbStage.Untrusted
+                            allProgress.any { it.error == PartError.BadFile } -> DbStage.BadFile
+                            allProgress.any { it.error == PartError.Failed } -> DbStage.Failed
+                            allProgress.any { it.stage == PartStage.Stopped } -> DbStage.Stopped
+                            one?.check is DeviceDb.Check.Newer && one.download == null -> DbStage.Available
+                            else -> DbStage.Ready
+                        }
+                        android.util.Log.i(
+                            "PdPackRead",
+                            "DbRun settled: stage=" + stage.name + " parts=" +
+                                this@DbRun.parts.entries.joinToString(",") { (k, v) ->
+                                    k.partName + ":" + v.stage.name + (v.error?.let { e -> "/" + e.name } ?: "")
+                                },
+                        )
+                        runningDoneLocked()
+                    }
+                }
+            }
+        }
+    }
+
+    private fun runningDoneLocked() {
+        part = null
+        done = 0L
+        total = 0L
+        val ctx = runCtx ?: return
+        if (stage != DbStage.Ready) return
+        // The notification for a pack goes away as soon as the pack is on the phone, not at the next
+        // launch (main, 19 Dec 2026). Read back from disk, so only a version that really landed is used.
+        val landed = parts.filterValues { it.stage == PartStage.Done }
+            .mapNotNull { (p, _) -> DeviceDb.storedVersion(ctx, p).takeIf { it > 0L } }
+        if (landed.isEmpty()) return
+        scope.launch {
+            for (v in landed) {
+                try {
+                    com.younes.pharmadex.data.clearPackNotificationsAfterApply(ctx, v)
+                } catch (t: Throwable) {
+                    android.util.Log.w("PdPackRead", "notification clear after apply failed: " + t.javaClass.name)
+                }
+            }
+        }
+    }
+
+    /** Stops only [p]; any other databases transferring concurrently keep going. */
+    fun stop(p: DeviceDb.Part) {
+        if (!activeParts.contains(p)) return
+        stopRequested.add(p)
+    }
+
+    /** Stops every database file currently transferring. */
+    fun stop() {
+        activeParts.forEach { stopRequested.add(it) }
+    }
+
+    /** Clears finished or stopped state when no transfers are running. */
+    fun clear() {
+        synchronized(stateLock) {
+            if (running) return
+            stage = DbStage.Idle
+            parts = emptyMap()
+            done = 0L
+            total = 0L
+            part = null
+            phase = null
+            phaseDone = 0L
+            phaseTotal = 0L
+        }
+    }
+}
+
+/** Search observes active transfers started on Updates or Settings; it never writes files directly. */
+@Composable
+internal fun DbSearchProgress(arabic: Boolean, onOpenUpdates: () -> Unit) {
+    DbUpdateBar(
+        stage = DbRun.stage,
+        meta = null,
+        done = DbRun.done,
+        total = DbRun.total,
+        arabic = arabic,
+        part = DbRun.part,
+        partIndex = DbRun.partIndex,
+        partCount = DbRun.partCount,
+        onStart = onOpenUpdates,
+        onRetry = onOpenUpdates,
+    )
+}
+
+@Composable
+internal fun DbUpdateBar(
+    stage: DbStage,
+    meta: DeviceDb.Meta?,
+    done: Long,
+    total: Long,
+    arabic: Boolean,
+    part: DeviceDb.Part? = null,
+    partIndex: Int = 0,
+    partCount: Int = 0,
+    onStart: () -> Unit = {},
+    onRetry: () -> Unit = {},
+) {
+    val theme = LocalAppTheme.current
+    val onAccent = if (theme.accent.luminance() > 0.55f) Color(0xFF1A1A1A) else Color.White
+    val sizeText = mb(if (total > 0L) total else (meta?.bytes ?: 0L), arabic)
+    val partName = part?.let { if (arabic) it.labelAr else it.labelEn }
+
+    val message: String = when (stage) {
+        DbStage.Idle, DbStage.Checking -> null
+        DbStage.Available -> if (arabic) "تحميل قاعدة البيانات ($sizeText) على بياناتك؟"
+        else "Download the database ($sizeText) on mobile data?"
+        DbStage.Downloading -> when {
+            partCount > 1 -> if (arabic) isolateNumbers("جارٍ تحديث $partCount قواعد بيانات في نفس الوقت...")
+            else "Updating $partCount databases simultaneously..."
+            partName != null -> (if (arabic) "جارٍ تحميل " else "Downloading ") + partName
+            else -> if (arabic) "جارٍ تحميل قاعدة البيانات..." else "Downloading the database..."
+        }
+        DbStage.Ready -> if (arabic) "قاعدة البيانات جاهزة، البحث أسرع وأكمل" else "Database ready, search is complete offline"
+        DbStage.Failed -> if (arabic) "تعذر تحميل قاعدة البيانات. يمكنك المحاولة من صفحة التحديثات."
+        else "The database download failed. Try again from Updates."
+        DbStage.NoSpace -> if (arabic) "المساحة غير كافية لتحميل قاعدة البيانات." else "Not enough space for the database."
+        DbStage.Stopped -> if (arabic) "تم إيقاف التحميل. النسخة الحالية كما هي." else "Download stopped. The copy on the phone is unchanged."
+        DbStage.BadFile -> if (arabic) "الملف الذي وصل لا يصلح. النسخة الحالية كما هي."
+        else "The file that arrived was not valid. The current copy is untouched."
+        DbStage.Untrusted -> if (arabic) "تعذر التأكد أن الملف من عندنا. لم يتم تحميله، والنسخة الحالية كما هي."
+        else "This file could not be verified as ours. Nothing was downloaded and the copy on the phone is unchanged."
+    } ?: return
+
+    val action: String? = when (stage) {
+        DbStage.Available -> if (arabic) "تحميل" else "Download"
+        DbStage.Failed, DbStage.NoSpace, DbStage.BadFile, DbStage.Untrusted -> if (arabic) "إعادة المحاولة" else "Retry"
+        DbStage.Stopped -> if (arabic) "استئناف" else "Resume"
+        else -> null
+    }
+
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(PdRadius.Input))
+            .background(if (theme.isDark) theme.bgCard else Color.White)
+            .padding(horizontal = PdSpace.S14, vertical = 10.dp)
+            .testTag("db-update-bar"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                message,
+                style = if (arabic) PdType.Body.ar().copy(color = theme.textMain)
+                else PdType.Body.copy(color = theme.textMain),
+                fontWeight = FontWeight.Medium,
+            )
+            if (stage == DbStage.Downloading) {
+                val fraction = if (total > 0) (done.toFloat() / total).coerceIn(0f, 1f) else 0f
+                Spacer(Modifier.height(6.dp))
+                LinearProgressIndicator(
+                    progress = { fraction },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(5.dp)
+                        .clip(RoundedCornerShape(999.dp)),
+                    color = theme.accent,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    progressLine(fraction, if (total > 0L) total else (meta?.bytes ?: 0L), arabic),
+                    style = if (arabic) PdType.Caption.ar().copy(color = theme.textMuted)
+                    else PdType.Caption.copy(color = theme.textMuted),
+                )
+            }
+        }
+        if (action != null) {
+            Spacer(Modifier.width(PdSpace.S8))
+            Row(
+                Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(theme.accent)
+                    .clickable { if (stage == DbStage.Available) onStart() else onRetry() }
+                    .padding(horizontal = 14.dp, vertical = 7.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    action,
+                    style = if (arabic) PdType.Caption.ar().copy(color = onAccent)
+                    else PdType.Caption.copy(color = onAccent),
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Progress summary line: "34% من 59.5 ميجابايت" in Arabic, "34% of 59.5 MB" in English.
+ * Uses clean BiDi isolation so Western digits, `%`, and Arabic units always read in natural order.
+ */
+internal fun progressLine(fraction: Float, bytes: Long, arabic: Boolean): String {
+    val pct = "${(fraction * 100).toInt().coerceIn(0, 100)}%"
+    val sizeNum = String.format(Locale.US, "%.1f", bytes / 1048576.0)
+    return if (arabic) {
+        val unit = ArNum.unit("MB", true)
+        "${rtlRun(pct)} من ${rtlRun("$sizeNum\u00A0$unit")}"
+    } else {
+        "$pct of $sizeNum MB"
+    }
+}
+
+/** Bytes formatted with Western digits and localized unit. */
+internal fun mb(bytes: Long, arabic: Boolean): String =
+    ArNum.measure(String.format(Locale.US, "%.1f", bytes / 1048576.0), "MB", arabic)
+
+/**
+ * The offer bar: a newer data file exists and waits for explicit user confirmation.
+ */
+@Composable
+internal fun DbOfferBar(
+    offer: CatalogueAutoUpdate.Offer,
+    arabic: Boolean,
+    onDownload: () -> Unit,
+    onLater: () -> Unit,
+) {
+    val theme = LocalAppTheme.current
+    val onAccent = if (theme.accent.luminance() > 0.55f) Color(0xFF1A1A1A) else Color.White
+    val names = offer.pending.joinToString(if (arabic) " و" else " and ") {
+        if (arabic) it.part.labelAr else it.part.labelEn
+    }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(PdRadius.Input))
+            .background(if (theme.isDark) theme.bgCard else Color.White)
+            .padding(horizontal = PdSpace.S14, vertical = 10.dp)
+            .testTag("db-offer-bar"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                (if (arabic) "تحديث بيانات متاح: " else "Data update available: ") + names,
+                style = if (arabic) PdType.Body.ar().copy(color = theme.textMain)
+                else PdType.Body.copy(color = theme.textMain),
+                fontWeight = FontWeight.Medium,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                (if (arabic) "الحجم " else "Size ") + mb(offer.bytes, arabic) +
+                    (if (arabic) " · لا شيء يُنزَّل قبل موافقتك" else " · nothing downloads until you agree"),
+                style = if (arabic) PdType.Caption.ar().copy(color = theme.textMuted)
+                else PdType.Caption.copy(color = theme.textMuted),
+            )
+        }
+        Spacer(Modifier.width(PdSpace.S8))
+        Row(
+            Modifier
+                .clip(RoundedCornerShape(999.dp))
+                .clickable { onLater() }
+                .padding(horizontal = 10.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                if (arabic) "لاحقاً" else "Later",
+                style = if (arabic) PdType.Caption.ar().copy(color = theme.textMuted)
+                else PdType.Caption.copy(color = theme.textMuted),
+                fontWeight = FontWeight.Medium,
+            )
+        }
+        Spacer(Modifier.width(6.dp))
+        Row(
+            Modifier
+                .clip(RoundedCornerShape(999.dp))
+                .background(theme.accent)
+                .clickable { onDownload() }
+                .padding(horizontal = 14.dp, vertical = 7.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                if (arabic) "تنزيل" else "Download",
+                style = if (arabic) PdType.Caption.ar().copy(color = onAccent)
+                else PdType.Caption.copy(color = onAccent),
+                fontWeight = FontWeight.Bold,
+            )
+        }
+    }
+}

@@ -1,0 +1,25 @@
+# Copy this file to local.properties (never committed) and fill in the real values.
+# The build fails with a clear message when any of these is missing, because the values
+# that used to be hard-coded in app/build.gradle.kts shipped in every APK and are public.
+#
+# ROTATE the Supabase anon/publishable keys before the next release: the old ones are still
+# readable in this repository's history.
+
+SUPABASE_PRIMARY_URL=https://<primary-project-ref>.supabase.co
+SUPABASE_PRIMARY_ANON_KEY=<rotated primary anon key>
+SUPABASE_SECONDARY_URL=https://<secondary-project-ref>.supabase.co
+SUPABASE_SECONDARY_ANON_KEY=<rotated secondary anon key>
+# Optional: project with the full leaflet sections (view package_details)
+DETAILS_URL=https://<details-project-ref>.supabase.co
+DETAILS_ANON_KEY=<details publishable key>
+AUTH_URL=https://<auth-project-ref>.supabase.co
+AUTH_PUBLISHABLE_KEY=<rotated auth publishable key>
+
+# Required: the project that holds dose rules and interaction pairs. No fallback: a build without
+# it stops at configure time and names the property, because a silent fallback is how the clinical
+# reads would drift back to the catalogue project while its old clinical tables are dropped.
+CLINICAL_URL=https://<clinical-project-ref>.supabase.co
+CLINICAL_ANON_KEY=<clinical anon key>
+
+# Required by the Android Gradle plugin as well:
+sdk.dir=/path/to/Android/sdk

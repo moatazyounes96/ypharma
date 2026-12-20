@@ -1,0 +1,9 @@
+# Edit-distance-1 key pairs that ARE the same substance, overriding the block list.
+# Each entry is a statement about the substance, not a way around the guard.
+tocopherol	tocopheryl	tocopheryl is the ester form of tocopherol; tocopheryl acetate and tocopheryl succinate hydrolyse to the same vitamin E activity
+
+# Name synonyms (not spelling, not edit distance): same substance, different name.
+# vitamin e -> tocopherol: vitamin E is the generic name for the tocopherols and their
+# esters; the interaction rows for the moiety are recorded on the row named "Vitamin E"
+# while products carry the tocopherol and tocopheryl forms.
+vitamin e	tocopherol

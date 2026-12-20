@@ -1,0 +1,12 @@
+pharmadex source archive
+=======================
+
+Commit: 098988b (branch pharmadex, tree of de49e4a "screens-render: back to the general class list and the 20-frame gate")
+
+Left out of this archive, on purpose:
+  app/google-services.json                                  Firebase client config; it carries a live API key.
+  ci/static/catalogue-static.v1.db.xz.pdenc                 20.4 MB compiled + encrypted catalogue database, generated, not source.
+  ci/changing/catalogue-changing.v1.db.xz.pdenc             1.6 MB compiled + encrypted catalogue database, generated, not source.
+  build outputs, signing keys, keystores, .env files        never tracked in the repository, so nothing to strip.
+
+Everything else the branch tracks is here: app/ (Kotlin + Compose sources, resources, tests), db/ (migrations and SQL), server/, docs/, ci/ (minus the two database blobs), the Gradle files, and the GitHub workflows.

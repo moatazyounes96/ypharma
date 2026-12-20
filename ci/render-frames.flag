@@ -1,0 +1,17 @@
+intro render for 1.0.13 — 2026-12-19T21:25:41Z
+2026-12-19T21:25:49Z intro render for 1.0.13
+2026-12-19T21:30:28Z intro render retry
+2026-12-19T21:36:27Z intro render after the language-button fix
+2026-12-19T21:41:40Z render after the two-line intro mark
+2026-12-19T21:43:53Z render after the glyph fix
+2026-12-19T21:47:42Z render after the import fix
+2026-12-19T21:52:06Z render after the intro mark ink fix
+2026-12-19T21:58:21Z render after the icon and prefix fixes
+2026-12-19T21:59:32Z render after the SVG icon and Regular wordmark
+2026-12-19T22:02:09Z render after removing the icon dot
+2026-12-19T22:02:57Z adaptive icon uses the vector foreground
+2026-12-19T22:06:12Z render after fixing the vector xml
+2026-12-19T22:22:23Z render after the prefix bidi fix
+2026-12-19T22:26:59Z render after the single-line logo
+2026-12-19T22:29:36Z render after the RTL name field
+2026-12-19T22:36:26Z

@@ -1,0 +1,12 @@
+company_id,name_en_before,name_en_after,name_ar_before,name_ar_after,how,products
+15879,,Fedo Pharma,Fedo Pharma,فيدو فارما,established (already in the file: same company on row 25349),1
+14699,,Delta Grand Pharma For Pharmaceutical Industries,Delta grand pharma for pharmaceutical industries - DGP and manufactured by,دلتا جراند فارما للصناعات الدوائية,established (already in the file: same company on row 14397),1
+14416,,,License Holder And Manufacturer,,"blank: ""License Holder And Manufacturer"" is a label, not a name",1
+15971,,,For Pharmaceuticals And Chemical Industries,,"blank: ""For Pharmaceuticals And Chemical Industries"" is a label fragment",1
+20014,,,Pharmaceutical Form And Contents,,"blank: ""Pharmaceutical Form And Contents"" is leaflet text",1
+20016,,,Pharmaceutical Form . : Monodose Eye Drops,,"blank: ""Pharmaceutical Form . : Monodose Eye Drops"" is leaflet text",1
+20018,,,Pharmaceutical Form & Physical Characters,,"blank: ""Pharmaceutical Form & Physical Characters"" is leaflet text",1
+20019,,,Pharmaceutical Form& Physical Form,,"blank: ""Pharmaceutical Form& Physical Form"" is leaflet text",1
+20020,,,Pharmaceutical Form & Physical Properities,,"blank: ""Pharmaceutical Form & Physical Properities"" is leaflet text",3
+20021,,,Pharmaceutical Form & Physical Properties,,"blank: ""Pharmaceutical Form & Physical Properties"" is leaflet text",1
+23170,,,Toll Test Box,,"blank: ""Toll Test Box"" is an EDA test entry, not a company",22

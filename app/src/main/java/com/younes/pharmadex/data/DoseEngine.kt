@@ -1,0 +1,622 @@
+package com.younes.pharmadex.data
+
+import android.content.Context
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+import kotlin.math.sqrt
+
+data class DoseCoverageProfile(
+    val keyCode: String,
+    val routeNorm: String,
+    val formNorm: String,
+    val releaseType: String,
+    val availableMethods: List<String>,
+    val defaultMethod: String,
+    val coversInfant: Boolean,
+    val coversChild: Boolean,
+    val coversAdolescent: Boolean,
+    val coversAdult: Boolean,
+    val hasRenalRule: Boolean,
+    val hasHepaticRule: Boolean,
+    val needsIndicationPick: Boolean,
+    val needsSeverityPick: Boolean,
+)
+
+data class MatchedEngineRule(
+    val ruleId: String,
+    val keyCode: String,
+    val nameAr: String?,
+    val nameEn: String?,
+    val computabilityTier: String,
+    val calcMethodSlot: String,
+    val routeNorm: String,
+    val formNorm: String,
+    val population: String,
+    val indicationGroup: String,
+    val severityTier: String,
+    val calcBasis: String,
+    val doseMin: Double?,
+    val doseMax: Double?,
+    val doseUnitNorm: String?,
+    val dosePeriod: String?,
+    val intervalHoursMin: Double?,
+    val intervalHoursMax: Double?,
+    val dosesPerDayMin: Double?,
+    val dosesPerDayMax: Double?,
+    val maxSingleVal: Double?,
+    val maxSingleUnit: String?,
+    val maxDailyVal: Double?,
+    val maxDailyUnit: String?,
+    val renalFlag: Boolean,
+    val hepaticFlag: Boolean,
+    val rewrittenAr: String?,
+    val rewrittenEn: String?,
+    val sourceDoseText: String?,
+    val sourceFreqText: String?,
+    val sourceNote: String?,
+)
+
+data class PatientCalcInput(
+    val method: String,
+    val ageMonths: Double?,
+    val weightKg: Double?,
+    val heightCm: Double?,
+    val serumCreatinine: Double?,
+    val isFemale: Boolean = false,
+    val indicationGroup: String? = null,
+    val severityTier: String? = null,
+    val hasRenalImpairment: Boolean? = null,
+    val hasHepaticImpairment: Boolean? = null,
+)
+
+sealed class SingleDoseResult {
+    data class Computed(
+        val rule: MatchedEngineRule,
+        val singleDoseLow: Double,
+        val singleDoseHigh: Double,
+        val unit: String,
+        val intervalHours: Double?,
+        val dosesPerDay: Double,
+        val dailyTotalLow: Double,
+        val dailyTotalHigh: Double,
+        val maxDailyCap: Double?,
+        val safetyPct: Int?,
+        val capped: Boolean,
+        val bsaM2: Double?,
+        val crclMlMin: Double?,
+        val formulaStepsAr: List<String>,
+        val formulaStepsEn: List<String>,
+        val clinicalWarningAr: String?,
+        val clinicalWarningEn: String?,
+    ) : SingleDoseResult()
+
+    data class TextOnly(val rule: MatchedEngineRule) : SingleDoseResult()
+    data class OutOfCoverage(val coverage: DoseCoverageProfile) : SingleDoseResult()
+    data object MissingWeight : SingleDoseResult()
+    /**
+     * The age was never entered. It used to be replaced with 300 months, which made every
+     * age-banded rule fail its own band and the screen say "no verified dose for this age group"
+     * while the same card listed every age group as covered (reported from the phone, 19 Dec 2026).
+     */
+    data object MissingAge : SingleDoseResult()
+    data object MissingHeight : SingleDoseResult()
+    data object MissingCreatinine : SingleDoseResult()
+    data object EngineNotInstalled : SingleDoseResult()
+}
+
+internal object DoseEngine {
+
+    fun hasEngineTables(doses: DeviceDb.DbHandle): Boolean = try {
+        doses.rawQuery(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='dose_rule_engine' LIMIT 1",
+            null,
+        ).use { it.moveToFirst() }
+    } catch (_: Exception) {
+        false
+    }
+
+    fun loadCoverageByLegacyRow(ctx: Context, legacyRow: Long): DoseCoverageProfile? {
+        val medicines = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: DeviceDb.open(ctx, DeviceDb.Part.Static)
+            ?: return null
+        val pdMed = LocalDoseGeneric.pdMedForRow(medicines, legacyRow) ?: return null
+        return loadCoverage(ctx, pdMed)
+    }
+
+    fun loadCoverage(ctx: Context, pdMed: String): DoseCoverageProfile? {
+        val doses = DeviceDb.dosesDb(ctx) ?: return null
+        if (!hasEngineTables(doses)) return null
+
+        var keyCode: String? = null
+        var routeNorm = "oral"
+        var formNorm = "other"
+        var releaseType = "IR"
+
+        val profileCols = columnsOf(doses, "product_calc_profile")
+        if (profileCols.isNotEmpty()) {
+            val medCol = if ("pd_med" in profileCols) "pd_med" else "yp_med"
+            try {
+                doses.rawQuery(
+                    "SELECT key_code, route_norm, form_norm, release_type FROM product_calc_profile WHERE $medCol = ? LIMIT 1",
+                    arrayOf(pdMed),
+                ).use { c ->
+                    if (c.moveToFirst()) {
+                        keyCode = c.getString(0)
+                        routeNorm = c.getString(1) ?: "oral"
+                        formNorm = c.getString(2) ?: "other"
+                        releaseType = c.getString(3) ?: "IR"
+                    }
+                }
+            } catch (_: Exception) {
+                // Fall through to product_dose_link
+            }
+        }
+        if (keyCode.isNullOrBlank() && profileCols.isNotEmpty()) {
+            // The same profile table again, not the retired product_dose_link: this pack carries
+            // product_calc_profile and nothing else, so the old fallback threw and took the whole
+            // coverage read down with it.
+            val medCol = if ("pd_med" in profileCols) "pd_med" else "yp_med"
+            try {
+                doses.rawQuery(
+                    "SELECT COALESCE(NULLIF(key_code,''), set_key) FROM product_calc_profile WHERE $medCol = ? LIMIT 1",
+                    arrayOf(pdMed),
+                ).use { c ->
+                    if (c.moveToFirst()) keyCode = c.getString(0)
+                }
+            } catch (_: Exception) {
+                return null
+            }
+        }
+        val key = keyCode?.takeIf { it.isNotBlank() } ?: return null
+
+        return try {
+            doses.rawQuery(
+                """
+                SELECT route_norm, release_type, available_methods, default_method,
+                       covers_infant, covers_child, covers_adolescent, covers_adult,
+                       has_renal_rule, has_hepatic_rule, needs_indication_pick, needs_severity_pick
+                FROM dose_coverage_cache
+                WHERE key_code = ?
+                ORDER BY CASE WHEN route_norm = ? AND release_type = ? THEN 0 ELSE 1 END,
+                         computable_rule_count DESC
+                LIMIT 1
+                """.trimIndent(),
+                arrayOf(key, routeNorm, releaseType),
+            ).use { c ->
+                if (!c.moveToFirst()) return@use null
+                val methods = (c.getString(2) ?: "")
+                    .split(',')
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
+                DoseCoverageProfile(
+                    keyCode = key,
+                    routeNorm = c.getString(0) ?: routeNorm,
+                    formNorm = formNorm,
+                    releaseType = c.getString(1) ?: releaseType,
+                    availableMethods = methods,
+                    defaultMethod = c.getString(3) ?: methods.firstOrNull() ?: "none",
+                    coversInfant = c.getInt(4) != 0,
+                    coversChild = c.getInt(5) != 0,
+                    coversAdolescent = c.getInt(6) != 0,
+                    coversAdult = c.getInt(7) != 0,
+                    hasRenalRule = c.getInt(8) != 0,
+                    hasHepaticRule = c.getInt(9) != 0,
+                    needsIndicationPick = c.getInt(10) != 0,
+                    needsSeverityPick = c.getInt(11) != 0,
+                )
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    fun methodKeysByRow(ctx: Context, legacyRows: List<Long>): Map<Long, List<String>>? {
+        if (legacyRows.isEmpty()) return emptyMap()
+        val medicines = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: DeviceDb.open(ctx, DeviceDb.Part.Static)
+            ?: return null
+        val doses = DeviceDb.dosesDb(ctx) ?: return null
+        if (!hasEngineTables(doses)) return null
+        val out = HashMap<Long, List<String>>()
+        for (row in legacyRows.distinct()) {
+            val pdMed = LocalDoseGeneric.pdMedForRow(medicines, row) ?: continue
+            val cov = loadCoverage(ctx, pdMed) ?: continue
+            if (cov.availableMethods.isNotEmpty()) {
+                out[row] = cov.availableMethods
+            }
+        }
+        return out
+    }
+
+    fun ruleCountsByMethod(ctx: Context, cov: DoseCoverageProfile): Map<String, Int> {
+        val doses = DeviceDb.dosesDb(ctx) ?: return emptyMap()
+        if (!hasEngineTables(doses)) return emptyMap()
+        return try {
+            doses.rawQuery(
+                """
+                SELECT calc_method_slot, COUNT(*)
+                FROM dose_rule_engine
+                WHERE key_code = ? AND route_norm = ? AND release_type = ?
+                  AND calc_method_slot IN ('weight', 'age', 'bsa', 'renal', 'fixed')
+                GROUP BY calc_method_slot
+                """.trimIndent(),
+                arrayOf(cov.keyCode, cov.routeNorm, cov.releaseType),
+            ).use { c ->
+                buildMap {
+                    while (c.moveToNext()) {
+                        val slot = c.getString(0) ?: continue
+                        put(slot, c.getInt(1))
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            emptyMap()
+        }
+    }
+
+    /**
+     * One rule's own bounds, as the pack states them: the age band it applies to and the weight band
+     * it was written for. The screen turns these into the range it shows beside the input, so the
+     * limits come from dose_rule_engine and are never a number typed into the app (main, 19 Dec 2026).
+     */
+    data class MethodBand(
+        val method: String,
+        val ageMinMonths: Double?,
+        val ageMaxMonths: Double?,
+        val weightMinKg: Double?,
+        val weightMaxKg: Double?,
+    )
+
+    fun methodBands(ctx: Context, cov: DoseCoverageProfile): List<MethodBand> {
+        val doses = DeviceDb.dosesDb(ctx) ?: return emptyList()
+        if (!hasEngineTables(doses)) return emptyList()
+        return try {
+            doses.rawQuery(
+                """
+                SELECT calc_method_slot, eff_age_min_m, eff_age_max_m,
+                       eff_weight_min_kg, eff_weight_max_kg
+                FROM dose_rule_engine
+                WHERE key_code = ? AND route_norm = ? AND release_type = ?
+                  AND calc_method_slot IN ('weight', 'age', 'bsa', 'renal', 'fixed')
+                """.trimIndent(),
+                arrayOf(cov.keyCode, cov.routeNorm, cov.releaseType),
+            ).use { c ->
+                buildList {
+                    while (c.moveToNext()) {
+                        val slot = c.getString(0) ?: continue
+                        add(
+                            MethodBand(
+                                method = slot,
+                                ageMinMonths = if (c.isNull(1)) null else c.getDouble(1),
+                                ageMaxMonths = if (c.isNull(2)) null else c.getDouble(2),
+                                weightMinKg = if (c.isNull(3)) null else c.getDouble(3),
+                                weightMaxKg = if (c.isNull(4)) null else c.getDouble(4),
+                            )
+                        )
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    fun availableIndications(ctx: Context, cov: DoseCoverageProfile, method: String, ageMonths: Double?): List<String> {
+        val doses = DeviceDb.dosesDb(ctx) ?: return emptyList()
+        if (!hasEngineTables(doses)) return emptyList()
+        // No age, no list: an indication offered for an invented 25-year-old is a wrong choice on
+        // screen. The screen asks for the age first (19 Dec 2026).
+        val age = ageMonths ?: return emptyList()
+        return try {
+            doses.rawQuery(
+                """
+                SELECT DISTINCT indication_group
+                FROM dose_rule_engine
+                WHERE key_code = ? AND route_norm = ? AND release_type = ? AND calc_method_slot = ?
+                  AND ? BETWEEN eff_age_min_m AND eff_age_max_m
+                ORDER BY specificity_score DESC, is_default_rule DESC
+                LIMIT 12
+                """.trimIndent(),
+                arrayOf(cov.keyCode, cov.routeNorm, cov.releaseType, method, age.toString()),
+            ).use { c ->
+                buildList { while (c.moveToNext()) c.getString(0)?.takeIf { it.isNotBlank() }?.let(::add) }
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    internal fun toBaseMg(value: Double, unit: String?): Double? =
+        when (unit?.trim()?.lowercase(java.util.Locale.US)) {
+            "mg" -> value
+            "g" -> value * 1_000.0
+            "mcg", "µg", "ug" -> value / 1_000.0
+            else -> null
+        }
+
+    internal fun convertUnit(value: Double, from: String?, to: String?): Double? {
+        if (from != null && to != null && from.trim().equals(to.trim(), ignoreCase = true)) return value
+        val mg = toBaseMg(value, from) ?: return null
+        return when (to?.trim()?.lowercase(java.util.Locale.US)) {
+            "mg" -> mg
+            "g" -> mg / 1_000.0
+            "mcg", "µg", "ug" -> mg * 1_000.0
+            else -> null
+        }
+    }
+
+    fun mostellerBsa(heightCm: Double, weightKg: Double): Double? =
+        if (heightCm > 0.0 && weightKg > 0.0) sqrt((heightCm * weightKg) / 3600.0) else null
+
+    fun cockcroftGaultCrCl(ageYears: Double, weightKg: Double, scrMgDl: Double, isFemale: Boolean): Double? {
+        if (ageYears <= 0.0 || weightKg <= 0.0 || scrMgDl <= 0.0) return null
+        var v = ((140.0 - ageYears) * weightKg) / (72.0 * scrMgDl)
+        if (isFemale) v *= 0.85
+        return max(5.0, min(180.0, v))
+    }
+
+    fun matchAndCalculate(ctx: Context, cov: DoseCoverageProfile, input: PatientCalcInput): SingleDoseResult {
+        val doses = DeviceDb.dosesDb(ctx) ?: return SingleDoseResult.EngineNotInstalled
+        if (!hasEngineTables(doses)) return SingleDoseResult.EngineNotInstalled
+
+        if (input.method in listOf("weight", "bsa", "renal") && (input.weightKg == null || input.weightKg <= 0.0)) {
+            return SingleDoseResult.MissingWeight
+        }
+        if (input.method == "bsa" && (input.heightCm == null || input.heightCm <= 0.0)) {
+            return SingleDoseResult.MissingHeight
+        }
+        if (input.method == "renal" && (input.serumCreatinine == null || input.serumCreatinine <= 0.0)) {
+            return SingleDoseResult.MissingCreatinine
+        }
+
+        // No invented patient. Every rule in the engine carries an age band, so a lookup without
+        // an age cannot answer: it returns MissingAge and the screen asks for the age instead of
+        // reporting the medicine as uncovered.
+        val ageM = input.ageMonths ?: return SingleDoseResult.MissingAge
+        val wKg = input.weightKg ?: 70.0
+        val bsa = if (input.method == "bsa") mostellerBsa(input.heightCm!!, wKg) else null
+        val crcl = if (input.method == "renal") {
+            cockcroftGaultCrCl(ageM / 12.0, wKg, input.serumCreatinine!!, input.isFemale)
+        } else null
+
+        val args = arrayListOf(
+            cov.keyCode, cov.routeNorm, cov.releaseType, input.method,
+            ageM.toString(), wKg.toString(),
+        )
+        val extraWhere = StringBuilder()
+        if (!input.indicationGroup.isNullOrBlank()) {
+            extraWhere.append(" AND indication_group = ?")
+            args.add(input.indicationGroup)
+        }
+        if (!input.severityTier.isNullOrBlank() && input.severityTier != "standard") {
+            extraWhere.append(" AND severity_tier = ?")
+            args.add(input.severityTier)
+        }
+        if (crcl != null) {
+            extraWhere.append(" AND (crcl_min IS NULL OR ? >= crcl_min) AND (crcl_max IS NULL OR ? <= crcl_max)")
+            args.add(crcl.toString())
+            args.add(crcl.toString())
+        }
+
+        val rule = queryTopRule(doses, extraWhere.toString(), args)
+            ?: if (crcl == null && extraWhere.isNotEmpty() && !input.severityTier.isNullOrBlank() && input.severityTier != "standard") {
+                // Only relax non-default severity_tier when NOT performing renal dosing.
+                // Never drop CrCl constraints: a renal patient outside defined bands must get OutOfCoverage.
+                queryTopRule(
+                    doses,
+                    if (!input.indicationGroup.isNullOrBlank()) " AND indication_group = ?" else "",
+                    arrayListOf(
+                        cov.keyCode, cov.routeNorm, cov.releaseType, input.method,
+                        ageM.toString(), wKg.toString(),
+                    ).apply { if (!input.indicationGroup.isNullOrBlank()) add(input.indicationGroup) },
+                )
+            } else null
+
+        if (rule == null) return SingleDoseResult.OutOfCoverage(cov)
+
+        if (rule.computabilityTier.startsWith("Tier 3") || rule.doseMin == null || rule.doseUnitNorm == null) {
+            return SingleDoseResult.TextOnly(rule)
+        }
+
+        val dLowBase = rule.doseMin
+        val dHighBase = rule.doseMax ?: rule.doseMin
+        val unit = rule.doseUnitNorm
+        val dosesPerDay = rule.dosesPerDayMin ?: rule.intervalHoursMin?.takeIf { it > 0.0 }?.let { 24.0 / it } ?: 1.0
+        val isPerDayRule = rule.dosePeriod == "per_day"
+
+        val stepsAr = mutableListOf<String>()
+        val stepsEn = mutableListOf<String>()
+
+        val rawLow: Double
+        val rawHigh: Double
+        when (rule.calcBasis) {
+            "per_kg" -> {
+                rawLow = dLowBase * wKg
+                rawHigh = dHighBase * wKg
+                val rangeStr = if (dHighBase != dLowBase) "${fmtClean(dLowBase)}–${fmtClean(dHighBase)}" else fmtClean(dLowBase)
+                stepsAr += "${fmtClean(wKg)} كجم × $rangeStr $unit/كجم = ${fmtClean(rawLow)}${if (rawHigh != rawLow) "–${fmtClean(rawHigh)}" else ""} $unit"
+                stepsEn += "${fmtClean(wKg)} kg × $rangeStr $unit/kg = ${fmtClean(rawLow)}${if (rawHigh != rawLow) "–${fmtClean(rawHigh)}" else ""} $unit"
+            }
+            "per_m2" -> {
+                val b = bsa ?: 1.0
+                rawLow = dLowBase * b
+                rawHigh = dHighBase * b
+                val rangeStr = if (dHighBase != dLowBase) "${fmtClean(dLowBase)}–${fmtClean(dHighBase)}" else fmtClean(dLowBase)
+                stepsAr += "مسطح الجسم BSA (Mosteller) = ${"%.2f".format(b)} م² × $rangeStr $unit/م²"
+                stepsEn += "BSA (Mosteller) = ${"%.2f".format(b)} m² × $rangeStr $unit/m²"
+            }
+            else -> {
+                rawLow = dLowBase
+                rawHigh = dHighBase
+                val rangeStr = if (dHighBase != dLowBase) "${fmtClean(dLowBase)}–${fmtClean(dHighBase)}" else fmtClean(dLowBase)
+                stepsAr += "الجرعة القياسية الموثّقة: $rangeStr $unit"
+                stepsEn += "Verified standard dose: $rangeStr $unit"
+            }
+        }
+
+        var singleLow = if (isPerDayRule && dosesPerDay > 1.0) rawLow / dosesPerDay else rawLow
+        var singleHigh = if (isPerDayRule && dosesPerDay > 1.0) rawHigh / dosesPerDay else rawHigh
+        if (isPerDayRule && dosesPerDay > 1.0) {
+            stepsAr += "مقسّمة على ${fmtClean(dosesPerDay)} جرعات يوميًا للجرعة الواحدة"
+            stepsEn += "Divided across ${fmtClean(dosesPerDay)} doses per day"
+        }
+        if (crcl != null) {
+            stepsAr += "تصفية الكرياتينين CrCl (Cockcroft-Gault) = ${crcl.roundToInt()} مل/دقيقة"
+            stepsEn += "CrCl (Cockcroft-Gault) = ${crcl.roundToInt()} mL/min"
+        }
+
+        var capped = false
+        if (rule.maxSingleVal != null) {
+            val singleCap = convertUnit(rule.maxSingleVal, rule.maxSingleUnit, unit)
+                ?: return SingleDoseResult.TextOnly(rule)
+            if (singleLow > singleCap) { singleLow = singleCap; capped = true }
+            if (singleHigh > singleCap) { singleHigh = singleCap; capped = true }
+            if (capped) {
+                stepsAr += "تم تطبيق سقف الجرعة الواحدة الآمن (${fmtClean(singleCap)} $unit)"
+                stepsEn += "Applied single-dose safety cap (${fmtClean(singleCap)} $unit)"
+            }
+        }
+
+        var dailyLow = singleLow * dosesPerDay
+        var dailyHigh = singleHigh * dosesPerDay
+        val maxDailyCap: Double? = if (rule.maxDailyVal != null) {
+            convertUnit(rule.maxDailyVal, rule.maxDailyUnit, unit)
+                ?: return SingleDoseResult.TextOnly(rule)
+        } else null
+
+        if (maxDailyCap != null && dailyHigh > maxDailyCap) {
+            dailyHigh = maxDailyCap
+            if (dailyLow > maxDailyCap) dailyLow = maxDailyCap
+            singleHigh = dailyHigh / dosesPerDay
+            singleLow = dailyLow / dosesPerDay
+            capped = true
+            stepsAr += "تم تقييد الجرعة عند الحد اليومي الأقصى (${fmtClean(maxDailyCap)} $unit/يوم)"
+            stepsEn += "Capped at maximum daily limit (${fmtClean(maxDailyCap)} $unit/day)"
+        }
+
+        val safetyPct = maxDailyCap?.takeIf { it > 0.0 }?.let { min(100, ((dailyHigh / it) * 100.0).roundToInt()) }
+
+        val warnAr = buildList {
+            if (rule.renalFlag && input.hasRenalImpairment != false) {
+                add(
+                    if (input.hasRenalImpairment == true) "تنبيه: يوجد قصور كلوي — راجع تعديل الجرعة أو الفاصل الزمني."
+                    else "تنبيه سريري: حالة الكلى غير معروفة، وتوجد قاعدة تعديل كلوي لهذا الدواء.",
+                )
+            }
+            if (rule.hepaticFlag && input.hasHepaticImpairment != false) {
+                add(
+                    if (input.hasHepaticImpairment == true) "تنبيه: يوجد قصور كبدي — راجع تعديل الجرعة والحد اليومي."
+                    else "تنبيه سريري: حالة الكبد غير معروفة، وتوجد قاعدة تعديل كبدي لهذا الدواء.",
+                )
+            }
+        }.joinToString(" ").ifBlank { null }
+
+        val warnEn = buildList {
+            if (rule.renalFlag && input.hasRenalImpairment != false) {
+                add(
+                    if (input.hasRenalImpairment == true) "Caution: renal impairment reported — review dose or interval."
+                    else "Clinical caution: renal status unknown; a renal adjustment rule exists.",
+                )
+            }
+            if (rule.hepaticFlag && input.hasHepaticImpairment != false) {
+                add(
+                    if (input.hasHepaticImpairment == true) "Caution: hepatic impairment reported — review dose and daily cap."
+                    else "Clinical caution: hepatic status unknown; a hepatic adjustment rule exists.",
+                )
+            }
+        }.joinToString(" ").ifBlank { null }
+
+        return SingleDoseResult.Computed(
+            rule = rule,
+            singleDoseLow = singleLow,
+            singleDoseHigh = singleHigh,
+            unit = unit,
+            intervalHours = rule.intervalHoursMin,
+            dosesPerDay = dosesPerDay,
+            dailyTotalLow = dailyLow,
+            dailyTotalHigh = dailyHigh,
+            maxDailyCap = maxDailyCap,
+            safetyPct = safetyPct,
+            capped = capped,
+            bsaM2 = bsa,
+            crclMlMin = crcl,
+            formulaStepsAr = stepsAr,
+            formulaStepsEn = stepsEn,
+            clinicalWarningAr = warnAr,
+            clinicalWarningEn = warnEn,
+        )
+    }
+
+    private fun queryTopRule(doses: DeviceDb.DbHandle, extraWhere: String, args: List<String>): MatchedEngineRule? = try {
+        doses.rawQuery(
+            """
+            SELECT rule_id, key_code, name_ar, name_en, computability_tier, calc_method_slot,
+                   route_norm, form_norm, population, indication_group, severity_tier, calc_basis,
+                   dose_min, dose_max, dose_unit_norm, dose_period,
+                   interval_hours_min, interval_hours_max, doses_per_day_min, doses_per_day_max,
+                   max_single_val, max_single_unit, max_daily_val, max_daily_unit,
+                   renal_flag, hepatic_flag, rewritten_ar, rewritten_en,
+                   source_dose_text, source_freq_text, source_note
+            FROM dose_rule_engine
+            WHERE key_code = ?
+              AND route_norm = ?
+              AND release_type = ?
+              AND calc_method_slot = ?
+              AND ? BETWEEN eff_age_min_m AND eff_age_max_m
+              AND ? BETWEEN eff_weight_min_kg AND eff_weight_max_kg
+              $extraWhere
+            ORDER BY specificity_score DESC, is_default_rule DESC
+            LIMIT 1
+            """.trimIndent(),
+            args.toTypedArray(),
+        ).use { c ->
+            if (!c.moveToFirst()) null else MatchedEngineRule(
+                ruleId = c.getString(0) ?: "",
+                keyCode = c.getString(1) ?: "",
+                nameAr = c.getString(2),
+                nameEn = c.getString(3),
+                computabilityTier = c.getString(4) ?: "",
+                calcMethodSlot = c.getString(5) ?: "",
+                routeNorm = c.getString(6) ?: "oral",
+                formNorm = c.getString(7) ?: "other",
+                population = c.getString(8) ?: "",
+                indicationGroup = c.getString(9) ?: "",
+                severityTier = c.getString(10) ?: "standard",
+                calcBasis = c.getString(11) ?: "fixed",
+                doseMin = if (c.isNull(12)) null else c.getDouble(12),
+                doseMax = if (c.isNull(13)) null else c.getDouble(13),
+                doseUnitNorm = c.getString(14),
+                dosePeriod = c.getString(15),
+                intervalHoursMin = if (c.isNull(16)) null else c.getDouble(16),
+                intervalHoursMax = if (c.isNull(17)) null else c.getDouble(17),
+                dosesPerDayMin = if (c.isNull(18)) null else c.getDouble(18),
+                dosesPerDayMax = if (c.isNull(19)) null else c.getDouble(19),
+                maxSingleVal = if (c.isNull(20)) null else c.getDouble(20),
+                maxSingleUnit = c.getString(21),
+                maxDailyVal = if (c.isNull(22)) null else c.getDouble(22),
+                maxDailyUnit = c.getString(23),
+                renalFlag = c.getInt(24) != 0,
+                hepaticFlag = c.getInt(25) != 0,
+                rewrittenAr = c.getString(26),
+                rewrittenEn = c.getString(27),
+                sourceDoseText = c.getString(28),
+                sourceFreqText = c.getString(29),
+                sourceNote = c.getString(30),
+            )
+        }
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun columnsOf(doses: DeviceDb.DbHandle, table: String): Set<String> = try {
+        doses.rawQuery("PRAGMA table_info($table)", null).use { c ->
+            buildSet { while (c.moveToNext()) c.getString(1)?.let { add(it) } }
+        }
+    } catch (_: Exception) {
+        emptySet()
+    }
+
+    private fun fmtClean(v: Double): String {
+        val r = (v * 100.0).roundToInt() / 100.0
+        return if (r == r.toLong().toDouble()) r.toLong().toString() else r.toString()
+    }
+}

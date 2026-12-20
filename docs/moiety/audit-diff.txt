@@ -1,0 +1,475 @@
+CURRENT groups 252 rows 559
+NEW     groups 549 rows 1231
+HELD new rows 75 groups 28
+
+=== CURRENT GROUPS NOT INTACT IN NEW ===
+  12 (2): 12 | 12- Sodium Chloride
+      '12' -> x:68de1370-caf1-47fb-8dec-ab88015ba4f7
+      '12- Sodium Chloride' -> x:f59900ee-fe01-4f16-bdad-5303c833868c
+  15 (2): 15 | 15- Sodium Chloride
+      '15' -> x:46ff0adb-7ada-4f72-ba2b-e9058e158342
+      '15- Sodium Chloride' -> x:26bdd6bc-da97-4cb7-86a7-5c45c91da965
+  19 (2): 19 | 19- Magnesium Sulfate
+      '19' -> x:a4b257e5-6016-4a7e-b9a0-c4db21a7a206
+      '19- Magnesium Sulfate' -> x:f4a538d3-c2f2-4fab-ae65-705779f5412f
+  20 (2): 20 | 20- Aluminum Hydroxide
+      '20' -> x:b6420036-1dc3-439e-8e2b-58ecbc6bb164
+      '20- Aluminum Hydroxide' -> x:70f8ade1-2652-41d2-ae41-c78fdbf68ae3
+  about (2): About | About sodium
+      'About' -> x:fbbeef87-3bd2-40d9-a750-fb4e27a325df
+      'About sodium' -> x:6856b50f-9e31-475a-b4d7-b9905ab8a701
+  amount (2): Amount | Amount phosphate
+      'Amount' -> x:ca8cf529-9613-4993-a5e6-cc729ca74180
+      'Amount phosphate' -> x:7046821f-303e-4689-a2b1-2b65ef51c559
+  amoxycillin (3): Amoxycillin | Amoxycillin sodium | Amoxycillin trihydrate
+      'Amoxycillin' -> amoxicillin
+      'Amoxycillin sodium' -> amoxicillin
+      'Amoxycillin trihydrate' -> amoxicillin
+  benzalkonium (3): benzalkonium | Benzalkonium Chloride | Benzalkonium chloride solution
+      'benzalkonium' -> x:0c13355f-ab5b-4304-b73d-a5e9b72b7ef1
+      'Benzalkonium Chloride' -> x:43626713-af60-4e53-b10d-039c8a475618
+      'Benzalkonium chloride solution' -> x:0b8a6f57-53b8-407e-b0c3-dbdf72e2f1b5
+  ceftriaxone hemiheptahydrate (2): Ceftriaxone hemiheptahydrate disodium | Ceftriaxone hemiheptahydrate sodium
+      'Ceftriaxone hemiheptahydrate disodium' -> ceftriaxone
+      'Ceftriaxone hemiheptahydrate sodium' -> ceftriaxone
+  ceramide (2): Ceramide | Ceramide AS
+      'Ceramide' -> ceramide
+      'Ceramide AS' -> x:2b3350b3-7367-4ea7-aa99-7c1c4e8e9767
+  chlorohexidine (2): Chlorohexidine | Chlorohexidine gluconate
+      'Chlorohexidine' -> chlorhexidine
+      'Chlorohexidine gluconate' -> chlorhexidine
+  controlled (2): Controlled | Controlled-release
+      'Controlled' -> x:684f29e4-4d0d-4150-a0f8-caa5bd4fe204
+      'Controlled-release' -> x:da734aec-420b-4d6a-b8af-f042f8765534
+  dimethicone (2): Dimethicone | Dimethicone Potassium Hydroxide
+      'Dimethicone' -> x:ee6989fe-a2eb-458f-8817-df1a43415112
+      'Dimethicone Potassium Hydroxide' -> x:77053d1e-ac15-42dc-b7f9-d063d43cbbb7
+  dl alpha tocopherol (2): DL-alpha-tocopherol | DL-alpha-tocopherol acetate
+      'DL-alpha-tocopherol' -> dl alpha tocopheryl
+      'DL-alpha-tocopherol acetate' -> dl alpha tocopheryl
+  from (2): From | From sodium acetate trihydrate
+      'From' -> x:bef5c4ac-2b71-4e42-8ed9-0038ffa53bec
+      'From sodium acetate trihydrate' -> x:20645e41-49a0-4959-97f4-e8e266db22d7
+  gadolinium (2): Gadolinium | Gadolinium oxide
+      'Gadolinium' -> x:f891ff6e-fc5f-45c3-a5cf-33d2d2db2825
+      'Gadolinium oxide' -> x:fa4cf660-6303-4531-b4b4-affcfc2969e4
+  gentamycin (2): Gentamycin sulfate | Gentamycin sulphate
+      'Gentamycin sulfate' -> gentamicin
+      'Gentamycin sulphate' -> gentamicin
+  glucosamin (2): Glucosamin | Glucosamin Sulfate
+      'Glucosamin' -> glucosamine
+      'Glucosamin Sulfate' -> glucosamine
+  heavy (2): Heavy | heavy magnesium carbonate
+      'Heavy' -> x:22a00ecc-218a-4e15-b7da-fef3732a9a06
+      'heavy magnesium carbonate' -> x:acad4d49-3c54-4192-a493-ab830ee341b2
+  l-lysine (2): L-Lysine | L-Lysine acetate
+      'L-Lysine' -> l lysine
+      'L-Lysine acetate' -> l lysine
+  light (2): Light Magnesium Oxide | Light oxide magnesium
+      'Light Magnesium Oxide' -> x:eb87ba1c-50d6-414e-8e00-85aa253bc493
+      'Light oxide magnesium' -> x:de20b023-80bb-4688-9f6f-2a7f05f850fb
+  olive oil (2): Olive Oil | Olive oil-Zinc Oxide
+      'Olive Oil' -> x:c1b78a93-8df2-4238-9ee7-c9e3e45e9a6a
+      'Olive oil-Zinc Oxide' -> x:477577b1-027a-4ccd-9f41-c7726cfd630c
+  polyethylene (2): Polyethylene | Polyethylene oxide
+      'Polyethylene' -> x:bd680961-529d-43aa-b978-3e1afadeec0c
+      'Polyethylene oxide' -> x:54242776-5a2e-4f1c-afee-2ed087ae0b91
+  riboflavine (3): Riboflavine | Riboflavine sodium phosphate dihydrate | Riboflavine-Zinc
+      'Riboflavine' -> riboflavin
+      'Riboflavine sodium phosphate dihydrate' -> riboflavin
+      'Riboflavine-Zinc' -> riboflavin
+  saline (2): Saline | Saline Solution
+      'Saline' -> x:263fbcd2-eb15-4875-a3fa-1f2a7172688d
+      'Saline Solution' -> x:08eb0502-528c-418d-ae4b-a147ae09be56
+  salt (2): Salt | Salt calcium
+      'Salt' -> x:ae2196a6-b89e-43ee-9107-2729875a685a
+      'Salt calcium' -> x:38a7b871-99af-4d17-a11b-ba904389810d
+  silicone (2): Silicone | Silicone-free
+      'Silicone' -> x:018148b2-375a-4a9b-bdc6-c9089df7e240
+      'Silicone-free' -> x:9702cf61-eb86-4ccf-a6ad-d3ce1a49c353
+  silver (3): Silver | Silver Chloride | Silver Nitrate
+      'Silver' -> x:854209a6-35b6-4ea6-9ae6-8e06211cb647
+      'Silver Chloride' -> x:ec1dbd9d-9c0b-48bb-935a-7a3efe16b40b
+      'Silver Nitrate' -> x:ceadacb6-df33-4fbf-bf40-6fd815791836
+  sorbitol (2): Sorbitol | Sorbitol solution
+      'Sorbitol' -> x:66bed607-de9e-40db-8acb-3ab1f610360e
+      'Sorbitol solution' -> x:c6ad1246-b949-4527-8212-1cb583f0c8f9
+  sugar coated (2): Sugar-coated | Sugar-coated sustained
+      'Sugar-coated' -> x:ff9aadad-f68c-424e-b34e-9cd47153f3df
+      'Sugar-coated sustained' -> x:5704893b-ee9f-4dd9-b172-ebd30dab1f34
+  sunitinib (2): Sunitinib malate | Sunitinib maleate
+      'Sunitinib malate' -> x:ca092c27-4164-4563-8fc3-74d66cb8afe9
+      'Sunitinib maleate' -> x:2e2a1f08-bfda-4d2b-bd8a-853370a080a1
+  tocopheryl (3): Tocopheryl | Tocopheryl Acetate | Tocopheryl Succinate
+      'Tocopheryl' -> tocopherol
+      'Tocopheryl Acetate' -> tocopherol
+      'Tocopheryl Succinate' -> tocopherol
+  trisodium (3): Trisodium citrate | Trisodium citrate dihydrate | Trisodium Phosphate
+      'Trisodium citrate' -> x:9d6016b9-3c66-4ef8-8102-2863ff787548
+      'Trisodium citrate dihydrate' -> x:39e43d65-f2cc-4ef2-8b3d-7a4cc85360db
+      'Trisodium Phosphate' -> x:0ffc7f15-bbc5-4f20-9780-567a52470888
+  vitamin e (2): Vitamin E | Vitamin E Acetate
+      'Vitamin E' -> tocopherol
+      'Vitamin E Acetate' -> tocopherol
+  zink (2): Zink | Zink Oxide
+      'Zink' -> x:2f310615-2c42-4b87-ab85-806212e73552
+      'Zink Oxide' -> x:a6d5c7eb-94bd-455b-a1a8-9512fe6d4f27
+
+=== NEW GROUPS ABSENT OR DIFFERENT IN CURRENT ===
+  acetyl cedrene (2): Acetyl Cedrene | Acetylcedrene
+  acetyl salicylate (2): Acetylsalicylic Acid | Acetyl Salicylic Acid
+  acetylcysteine (3): Acetylcesteine | Acetylcysteine | Acetyl Cysteine
+  acrylates copolymer (2): Acrylates Copolymer | Acrylate copolymer
+  activated dimeticone (2): Activated dimethicone | Activated dimeticone
+  aescin (2): Aescin | Aescine
+  almond oil (2): Almound Oil | Almond Oil
+  aloe barbadensis (2): Aloe Barbdensis | Aloe Barbadensis
+  aloe barbadensis leaf extract (2): Aloe Barbadensis Leaf Extract | Aloe Barbadenisis Leaf Extract
+  aloe vera (2): Aloevera | Aloe Vera
+  aloe vera ext (4): Aloe Vera Extr | Aloe Vera Ex | Aloe Vera Ext | Aloevera Ext
+  aloe vera extract (2): Aloevera Extract | Aloe Vera Extract
+  alpha amylase (2): Alpha Amylase | Alph Amylase
+  alpha isomethyl ionone (2): Alphaisomethyl Ionone | Alpha Isomethyl Ionone
+  alpha lipoate (2): Alphalipoic acid | Alpha Lipoic Acid
+  aluminum starch octenylsuccinate (2): Aluminium Starch Octenylsuccinate | Aluminum Starch Octenylsuccinate
+  aluminum stearate (2): Aluminum Stearates | Aluminum Stearate
+  aminomethyl propanol (2): Aminomethyl Propanol | Aminomethylpropanol
+  amlodipine (2): Amlodipine | Amlodipine besylate salt
+  amoxicillin (5): Amoxycillin | Amoxicillin | Amoxycillin trihydrate | Amoxycillin sodium | Amoxicillin Trihydrate
+  anethole (2): Anethole | Anethol
+  anise fruit (2): Anise fruits | Anise fruit
+  anise seed (2): Anise Seeds | Anise Seed
+  anthraquinone glycoside (2): Anthraquinone Glycoside | Anthraquinone glycosides
+  antioxidants (2): Antioxidants | Antioxidant
+  apricot (2): Apricote | Apricot
+  arctostaphylos uva ursi leaf extract (2): Arctostaphylos Uvaursi Leaf Extract | Arctostaphylos Uva Ursi Leaf Extract
+  argania spinosa kernel oil (2): Argania Spinosa Kernel Oil | Argania Spinosa Kerneloil
+  atorvastatin (3): Atorvastatin | Atorvastatin calcium trihydrate | Atorvastatin calcium salt
+  beclometasone dipropionate (2): Beclometasone dipropionate | Beclomethasone Dipropionate
+  beeswax (2): Beeswax | Bees Wax
+  belladonna (2): Belladona | Belladonna
+  beta carotene (2): Beta Carotene | Betacarotene
+  beta glucan (2): Betaglucan | Beta Glucan
+  beta sitosterol (2): Betasitosterol | Beta Sitosterol
+  biotin (2): Biotin | Bioten
+  biperidene (2): Biperidene | Biperiden hydrochloride
+  bis ethylhexyloxyphenol methoxyphenyl triazine (2): Bis-Ethylhexyloxyphenol Methoxyphenyl Triazine | Bis-Ethylhexyloxyphenol Methoxyphenyltriazine
+  boswellia (2): Boswellin | Boswellia
+  boswellia serrata extract (2): Boswellia Serrata Extract | Boswellia Serrate Extract
+  bottle (2): Bottle | Bottles
+  butyl methoxydibenzoylmethane (4): Butyl methoxy dibenzoylmethane | Butyl Methoxydibenzoylmethane | Butyl Ethoxydibenzoylmethane | Butylmethoxydibenzoylmethane
+  butylated hydroxytoluene (3): Butylated Hydroxy Toluene | Butylated Hydroxytoluene | Butylatedhydroxytoluene
+  caffeine (2): Caffeine | Caffeined
+  calendula ext (2): Calendula Ext | Calendula ex
+  camphor (3): Campher | Camphore | Camphor
+  camphor bark oil (2): Camphor bark oil | Camphora Bark Oil
+  capryl capramidopropyl betaine (2): Capryl/Capramidopropyl Betaine | Capryl/capramidopropylbetaine
+  caprylic capric triglyceride (2): Caprylic/Capric Triglycerides | Caprylic / Capric Triglyceride
+  capryloyl methionine silk amino acids methyl esters (2): Capryloyl Methionine/Silf Amino Acids Methyl Esters | Capryloyl Methionine/Silk Amino Acids Methyl Esters
+  caprylyl glycol (2): Caprilyl Glycol | Caprylyl Glycol
+  capsicum annium (2): Capsicum Annium | Capsicum annuum
+  caraway (2): Carawy | Caraway
+  caraway seed (2): Carawy Seed | Caraway Seed
+  carbocisteine (2): Carbocisteine | Carbocysteine
+  carbohydrates (2): Carbohydrates | Carbohydrate
+  carbomer (2): carbomers | Carbomer
+  carboxy methyl beta glucan (2): Carboxy Methyl Beta Glucan | Carboxymethyl Beta Glucan
+  carboxymethylcellulose (3): Carboxymethylcellulose | Carboxymethyl cellulose sodium | Carboxymethylcellulose Sodium
+  carnosine (2): Carnosune | Carnosine
+  cassia angustifolia seed polysaccaride (2): Cassia Angustifolia Seed Polysaccaride | Cassia Angustifolia Seed Polysaccharide
+  cefotaxime (2): Cefotaxime sodium salt | Cefotaxime
+  ceftaroline fosamil (2): Ceftaroline fosamil monoacetate monohydrate | Ceftaroline fosamil
+  ceftriaxone (3): Ceftriaxone | Ceftriaxone hemiheptahydrate disodium | Ceftriaxone hemiheptahydrate sodium
+  celery seeds (2): Celery Seed | Celery Seeds
+  ceramide (2): Ceramides | Ceramide
+  cereals (2): Cereals | Cereal
+  cetyl myristoleate (2): Cetylmyristoleate | Cetyl Myristoleate
+  cetyl palmitate (2): Cetyl Palmitate | Cetylpalmitate
+  chamomile (5): Chamommile | Chamomil | Chamomile | Chammile | Chammomile
+  chamomile ext (2): Chamomil ext | Chamomile Ext
+  chamomile extract (4): Chamomile Extract | Chammomile Extract | Chamomile Extrac | Chamomil Extract
+  chamomilla recutita flower extract (2): Chamomilla Recutita Flowerextract | Chamomilla Recutita Flower Extract
+  chlorhexidine (10): Chlorohexidine gluconate | Chlorhexidin | CHLORHEXIDINE HCl | Chlorhexidine Dihydrochloride | Chlorhexidine acetate | Chlorohexidine | Chlorhexdine | Chlorhexidine hydrochloride | Chlorhexidine Gluconate | Chlorhexidine
+  chlorhexidine digluconate (2): Chlorhexidine Digluconate | Chlorohexidine digluconate
+  chlorohexidine (2): Chlorohexedine | Chlorohexidin
+  chlorphenesin (2): Chlorphenesin | Chlorophenesin
+  chlorpheniramine (3): Chlorpheniramine | Chloropheniramine maleate | Chlorpheneramine
+  cholecalciferol (3): Cholecalciferol | Cholecaclciferol | Cholicalciferol
+  cholorohexidin (2): Cholorohexidin | Cholorohexidine
+  chondroitin (5): Chondrotin | Chondrointin Sulphate | Chondroitin | Chondroitin Sulphate | Chondroitin Sulfate
+  chromium picolinate (2): Chromium Picolinate | Chromium picolonate
+  cineol (2): Cineole | Cineol
+  cinnamomum camphora oil (2): Cinnamonum Camphora Oil | Cinnamomum Camphora Oil
+  citicoline (3): Citicoline | Citicoline sodium salt | Citicoline Sodium
+  citrus lemon fruit extract (2): Citrus Limon Fruit Extract | Citrus Lemon Fruit Extract
+  climbazole (2): Climbazole | Climbazol
+  cocamidopropyl betaine (2): Cocamidoprpyl Betaine | Cocamidopropyl Betaine
+  cocos nucifera oil (2): Cocos Nucifera Oil | Cocos nuclfera oil
+  compher (2): Comphor | Compher
+  compher oil (2): Compher Oil | Comphor Oil
+  cromoglicate (2): Cromoglicate sodium | cromoglycate Sodium
+  cucumber ext (2): Cucumber Ex | Cucumber Ext
+  cyclopentasiloxane (4): Cyclopentasiloxan | Cyclopentasyloxane | Cyclopentadiloxane | Cyclopentasiloxane
+  cyclosporin (2): Cyclosporine | Cyclosporin
+  d alpha tocopherol (2): D-Alpha Tocopheryl Acetate | D-Alpha Tocopherol
+  damiana (2): Damiana | Damiania
+  dantrolene (2): Dantrolene | Dantrolene hemiheptahydrate sodium
+  dapagliflozin propandiol (2): dapagliflozin propanediol | Dapagliflozin propandiol monohydrate
+  desloratadine (2): Desloratidine | Desloratadine
+  desvenlafaxine (2): Desvenlafaxine | Desvenlafaxine succinate salt
+  dexamethasone (3): Dexamethasone | Dexamethazone Acetate | Dexamethasone acetate
+  diacerein (2): Diacerhein | Diacerein
+  diazolidinyl urea (2): Diazolidinyl Urea | Diazolidinyleurea
+  dicloxacillin (2): Dicloxacillin | Dicloxacillin sodium salt
+  digoxine (2): Digoxin | Digoxine
+  diiodohydroxyquinoline (2): Diiodohydroxyquinoline | Diiodohydroxy quinoline
+  dilute (2): Dilute | Diluted
+  dimethyl phenethyl (2): Dimethylphenethyl Acetate | Dimethyl Phenethyl Acetate
+  dimethylpolysiloxane (2): Dimethylpolysiloxane | Dimethylpolysiloxan
+  dimetindene (2): Dimethindene maleate | Dimetindene Maleate
+  diosmin (2): Diosmin | Diosmine
+  disodium cocoamphodiacetate (2): Disodium Cocoamphadiacetate | Disodium Cocoamphodiacetate
+  dl alpha tocopheryl (4): Dl-Alpha Tocopheryl | DL-alpha-tocopherol acetate | DL Alpha tocopheryl acetate | DL-alpha-tocopherol
+  dmdm hydantoin (2): Dmdm hydanthoin | DMDM Hydantoin
+  echinacea purpurea (2): Echinacea purpurea | Echinaceae purpurea
+  ectoin (2): Ectoine | Ectoin
+  equisetum hiemale extract (2): Equisetum Hyemale Extract | Equisetum Hiemale Extract
+  equleptus oil (2): Equleptus Oil | Equlyptus Oil
+  essential oil (2): Essential oil | Essential oils
+  ethinylestradiol (2): Ethinyl Estradiol | Ethinylestradiol
+  ethyl alcohol (2): Ethyle Alcohol | Ethyl Alcohol
+  ethyl macadamate (2): Ethyl Macadamate | Ethyl Macadamiate
+  ethylhexyl methoxycinnamate (2): Ethylhexyl Methoxycinnamate | Ethylhexyl methoxy cinnamate
+  ethylhexyl palmitate (3): Ethylhexyl Palmitate | Ethyl Hexyl Palmitate | Ethylhexylpalmitate
+  ethylhexylglycerin (2): Ethylhexylglycerin | Ethylhexyl Glycerin
+  eucalyptus oil (4): Eucalyptusoil | Eucalptus Oil | Eucalytus Oil | Eucalyptus Oil
+  eugenia caryophyllus flower oil (2): Eugenia Caryophyllus Flower Oil | Eugenia Caryphyllus Flower Oil
+  fennel seed (2): Fennel Seed | Fennel Seeds
+  fennel seed extract (2): Fennel Seeds Extract | Fennel Seed Extract
+  fenugreek seed (2): Fenugreek Seed | Fenugreek Seeds
+  fenugreek seed extract (2): Fenugreek Seeds Extract | Fenugreek Seed Extract
+  ferrous bisglycinate (2): Ferrous Bisglycinates | Ferrous Bisglycinate
+  fire up (2): Fire Up | Fired Up
+  flavor (3): Flavor | Flavour | Flavors
+  flumetasone pivalate (2): Flumetasone Pivalate | Flumethasone pivalate
+  fosfomycin (2): Fosfamycin calcium | Fosfomycin
+  fragrance (2): Fragance | Fragrance
+  fructooligosaccharides (2): Fructooligosaccharides | Fructo-oligosaccharides
+  galactoarabinan (2): Galactoarabinan | Galactoarbinan
+  garcinia (3): Garcinia anhydrous | Garcinia | Garcenia
+  garcinia cambogia (2): Garcinia Cambodia | Garcinia Cambogia
+  garcinia cambogia extract (2): Garcinia Camboga Extract | Garcinia Cambogia Extract
+  gardenia taitensis flower (2): Gardenia Tahitensis Flower | Gardenia Taitensis Flower
+  gelatin (2): Gelatin | Gelatine
+  gentamicin (3): Gentamicin | Gentamycin sulphate | Gentamycin sulfate
+  ginger root (2): Ginger Root | Ginger Roots
+  gingerol (2): Gingerol | Gingerols
+  ginkgo biloba (3): Ginkgo Biloba | Ginkgobiloba | Ginko Biloba
+  ginkgo biloba extract (2): Ginko Biloba Extract | Ginkgo Biloba Extract
+  ginkgo biloba leaf extract (2): Ginkgo Biloba Leaf Extract | Ginko Biloba Leaf Extract
+  glucosamine (6): Glucosamine Sulphate Potassium Chloride | Glucosamin | Glucoseamine | Glucosamine Sulfate | Glucosamin Sulfate | Glucosamine sulfate potassium chloride
+  glucuronate (2): Glucoronic Acid | Glucuronic Acid
+  glycerin (2): Glycerine | Glycerin
+  glyceryl dibehenate (2): Glycerol dibehenate | Glyceryl Dibehenate
+  glyceryl distearate (2): Glyceryl Distearate | Glycerol distearate
+  glyceryl monostearate (2): Glyceryl Monostearate | Glycerol monostearate
+  glyceryl stearate (3): Glyceryl Stearates | Glyceryl Stearate Citrate | Glyceryl Stearate
+  glyoxal (2): Glyoxal | Glyoxol
+  grape seed (2): Grape Seeds | Grape Seed
+  grape seed ex (2): Grape Seed Ext | Grape Seed Ex
+  grape seed extract (2): Grape Seed Extract | Grape Seeds Extract
+  grapefruit (2): Grapefruit | Grape Fruit
+  green coffee (2): Green Coffe | Green Coffee
+  green coffee bean (2): Green Coffee Bean | Green Coffee Beans
+  green coffee bean extract (2): Green Coffee Bean Extract | Green Coffee Beans Extract
+  green coffee extract (3): Green Coffee Extract | Green caffee extract | Green coffee exttact
+  green tea ext (2): Green Tea Ext | Green Tea Ex
+  group w polysaccharide (2): group Y polysaccharide | group W polysaccharide
+  guaiphenesin (2): Guaiphenesin | Guaiphensin
+  hesperidin (2): Hesperidin | Hesperdin
+  hyaluronan (2): Hyaluronan | Hyaluronan Sodium Salt
+  hyaluronate (4): Hyalouronic Acid | Hyaluronate sodium | Hyaloronic Acid | Hyaluronic Acid
+  hyaluronic (3): Hyaluronic Acid Sodium Salt | Hyaluronic | Hyaluronic acid salt sodium
+  hydrogenated palm glycerides (3): Hydrogenated Palm Glycerides Citrate | Hydrogenated Palm Glycerides | Hydrogenated palm glyceride citrate
+  hydrolyzed elastin (2): Hydrolyzed Elastin | Hydrolysed elastin
+  hydrolyzed lupine protein (2): Hydrolysed Lupine Protein | Hydrolyzed Lupine Protein
+  hydrolyzed quinoa (2): Hydrolysed Quinoa | Hydrolyzed Quinoa
+  hydrolyzed rice protein (2): Hydrolysed Rice Protein | Hydrolyzed Rice Protein
+  hydrolyzed wheat protein (2): Hydrolyzed Wheat Protein | Hydrolysed Wheat Protein
+  hydrolyzed wheat starch (2): Hydrolysed Wheat Starch | Hydrolyzed Wheat Starch
+  hydroxycitronellal (2): Hydroxycitronella | Hydroxycitronellal
+  hydroxyethylcellulose (2): Hydroxyethyl Cellulose | Hydroxyethylcellulose
+  hydroxypropyl cellulose (2): Hydroxypropyl cellulose | Hydroxypropylcellulose
+  hydroxypropyl methylcellulose (2): Hydroxypropyl Methylcellulose | Hydroxypropylmethylcellulose
+  hydroxypropylgluconamide (2): Hydroxypropylgluconamide | Hydroxypropyl Gluconamide
+  hyoscine n butylbromide (2): Hyoscin-N-Butylbromide | Hyoscine-N-butylbromide
+  hypertonic seawater (2): Hypertonic Sea Water | Hypertonic Seawater
+  ichtammol (2): Ichthammol | Ichtammol
+  iodochlorhydroxyquin (2): Iodochlorhydroxyquin | Iodochlorohydroxyquin
+  isohexadecane (2): Isohexadeccane | Isohexadecane
+  isotonic seawater (2): Isotonic Sea Water | Isotonic Seawater
+  jasmine oil (2): Jasmin Oil | Jasmine Oil
+  l carnitine (5): L-carnitine tartrate | L Carnitine Hcl | L carnitin | L-carnitine fumarate | L Carnitine
+  l cysteine (4): L-cysteine hydrate hydrochloride | L-Cystein | L-Cysteine | L-Cysteine hydrochloride monohydrate
+  l lysine (3): L-Lysine acetate | L-Lysine | L-Lysine monoacetate
+  l methylfolate (2): L-Methyl folate | L-Methylfolate
+  lactobacillus plantarum (2): Lactobacillus Plantarum | Lactobacillus plantarium
+  lactobacillus reuteri (2): Lactobacillus Reutri | Lactobacillus Reuteri
+  lactoferrin (2): Lactoferin | Lactoferrin
+  lanolin (4): Lanolin Anhydrous | Lanoline | Lanolin | Lanoloin
+  lecithin (2): Lecithins | Lecithin
+  levocetirizine (2): Levocetirizine | Levocetrizine
+  levothyroxine (2): Levo-thyroxine sodium | Levothyroxine Sodium
+  licorice (3): Licorice | Licoric | Licorice acid
+  licorice ext (2): Licorice Ext | Licorice Ex
+  licorice root (2): Licorice Root | Licorice roots
+  licorice root extract (2): Licorice Root Extract | Licoric Root Extract
+  linalool (2): Linalol | Linalool
+  liposom (2): Liposome | Liposom
+  liquorice ext (2): Liquorice Ext | Liquorice Extr
+  liquorice extract (3): Liquorice Extact | Liquorice Extract | Liqurice Extract
+  low substituted hydroxypropyl cellulose (2): Low substituted hydroxypropylcellulose | Low-substituted hydroxypropyl cellulose
+  maca root extract (2): Maca Root Extract | Maca Root Exract
+  macrogol (2): Macrogols | Macrogol
+  magnesium bisglycinate (2): Magnesium Bisglycinate | Magnesium Bisglycenate
+  meclizine (2): Meclizine | Meclozine hydrochloride
+  melaleuca alternifolia leaf (2): Melaleuca Alternifolia Leafs | Melaleuca Alternifolia Leaf
+  melaleuca leucadendron cajaput oil (2): Melaleuca Leucadendron Cajaputi Oil | Melaleuca Leucadendron Cajaput Oil
+  melatonin (2): Melatonine | Melatonin
+  melissa (2): Melissa | Melisse
+  menotrophin (2): Menotropin | Menotrophin
+  menthol (2): Mentol | MENTHOL
+  menthol crystal (2): Mentol Crystal | Menthol Crystal
+  menthol extract (2): Menthol extract | Mentol Extract
+  menthol oil (2): Mentol Oil | Menthol Oil
+  mesalazine (2): Mesalamine | Mesalazine
+  methotrexate (2): Methotrexate | Methotrexate sodium salt
+  methyel (2): Methyl Lactate | Methyel
+  methyl cobalamin (2): Methyl Cobalmin | Methyl combALAmin
+  methyl folate (2): Methyl Folate | Methylfolate
+  methyl p hydroxybenzoate (2): Methyl-p-hydroxybenzoate sodium salt | Methyl p-hydroxybenzoate
+  methyl parahydroxybenzoate (2): Methyl parahydroxybenzoate | Methylparahydroxybenzoate
+  methyl salicylate (3): Methyl Sallcylate | Methyl Salicylate | Methylsalicylate
+  methyl sulphonyl methane (2): Methylsulphonyl Methane | Methyl Sulphonyl Methane
+  methylchloroisothiazolinone (2): Methylchloroisothiazolinone | Methyichloroisothiazolinone
+  methylcobalamin (2): Methyl Cobalamin | Methylcobalamin
+  methylene blue (2): Methylene blue | Methlene blue
+  methylparaben (2): Methyl Paraben | Methylparaben
+  micrograms (2): Micrograms | Microgram
+  micronised alpha d glucosamine (2): Micronised alpha-D-glucosamine | Micronized alpha-D-glucosamine sulfate
+  moisturizes (2): Moisturizes | Moisturizers
+  mono and di glycerides (2): Mono- and di-glycerides | Mono and diglycerides
+  montelukast (2): Montelukast | Montelokast
+  n acetylcysteine (2): N Acetyl Cysteine | N-Acetylcysteine
+  n bis(2 hydroxyethyl) p phenylenediamine (2): N-Bis(2-Hydroxyethyl)-P-Phenylenediamine Sulphate | N-BIS(2-HYDROXYETHYL)-p-PHENYLENEDIAMINE SULFATE
+  naga kesara (2): Naga kesara | Nagakesara
+  niacinamide (2): Niacinamide | Niacenamide
+  nitroglycerin (2): Nitroglycerin | Nitroglycerine
+  nonoxynol (2): Nonoxinol- | Nonoxynol
+  norethisterone enanthate (2): Norethisterone enanthate | Norethisterone enantate
+  olea europaea fruit oil (2): Olea Europaea Fruit Oil | Olea Europea Fruit Oil
+  olea europaea leaf extract (2): Olea Europaea Leaf Extract | Olea Europea Leaf Extract
+  orphenadrine (2): Orphenadrine citrate | Orphenadrin
+  oxeladin (2): Oxeladine | Oxeladin
+  oxethazine (2): Oxethazine | Oxethazaine
+  panthenol (4): Panthnol | Panthenol | Panthenole | Panthinol
+  paracetamol microfine (3): Paracetamol microfine | Paracetamol microfined | Paracetamolmicrofine
+  paraffinum liquidum (2): Paraffinum Liquidum | Paraffinium Liquidum
+  peppermint (2): Peppermint | Pepperment
+  peppermint oil (4): Pepperment Oil | Pepper mint oil | Peppermintoil | Peppermint Oil
+  phenoxyethanol (3): Phenoxy Ethanol | Phenoxythanol | Phenoxyethanol
+  phenoxymethyl penicillin (2): Phenoxymethyl Penicillin | Phenoxymethylpenicillin Potassium
+  phenyl trimethicone (2): Phenyl Trimethicone | Phenyltrimethicone
+  phenylephrine (2): Phenylephrine | Phenylepherine
+  phthalyl sulphathiazole (2): Phthalylsulphathiazole | Phthalyl sulphathiazole
+  phthalylsulfathiazol (2): Phthalylsulfathiazol | Phthalylsulfathiazole
+  phytosterols (2): Phytosterols | Phytosterol
+  piperacillin (2): Piperacillin sodium salt | Piperacillin
+  piperine (2): Piperin | Piperine
+  pitavastatin (2): Pitavastatin calcium salt | Pitavastatin
+  policresulen (2): Policresulen | Policresulin
+  polydimethylsiloxane (2): Polydimethylsiloxane | Polydimethylsiloxanes
+  polyglutamate (2): Poly Glutamic Acid | Polyglutamic Acid
+  polymethylsilsesquioxane (2): Polymethylsilsesquioxane | Polymethylsilsesquoxane
+  polysiloxane (2): Polysiloxanes | Polysiloxane
+  pramipexol (2): Pramipexol | Pramipexole
+  prebiotic (2): Prebiotic | Prebiotics
+  pregelatinised corn starch (2): Pregelatinised cornstarch | Pregelatinised corn starch
+  pregelatinized starch (2): Pregelatinized starch | Pregelatinised starch
+  presentation (2): Presentation | Presentations
+  probiotic (2): Probiotics | Probiotic
+  propamidine isethionate (2): Propamidine Isethionate | Propamidine isetionate
+  propolis extract (2): Proplis Extract | Propolis Extract
+  propyl p hydroxybenzoate (2): Propyl p-hydroxybenzoate | Propyl-p-hydroxybenzoate sodium salt
+  propylene glycol (2): Propylen glycol | Propylene Glycol
+  propylparaben (2): Propyl Paraben | Propylparaben
+  propyphenazone (2): Propyphenazone | Propylphenazone
+  protease (2): Protase | Protease
+  protein (2): Proteins | Protein
+  prunus amygdalus dulcis oil (2): Prunus Amygdalis Dulcis Oil | Prunus Amygdalus Dulcis Oil
+  psyllium husk (2): Psyllium Husks | Psyllium Husk
+  psyllium husk powder (3): Psyllium Husk Powder | Psyllium Husk Poeder | Psyllium Husks Powder
+  quercetin (4): Quercetin | Quercitin | Quercetin dihydrate | Quercetine
+  raspberry ketone (2): Raspberry Ketone | Raspberry Ketones
+  retinal (2): Retinal | Retinyl Acetate
+  riboflavin (4): Riboflavin | Riboflavine | Riboflavine-Zinc | Riboflavine sodium phosphate dihydrate
+  rose water (2): Rosewater | Rose Water
+  rosehip extract (2): Rose Hip Extract | Rosehip Extract
+  rosuvastatin (2): Rosuvastatin | Rosuvastatin calcium salt
+  rubia tinctorum root extract (2): Rubia Tinctorium Root Extract | Rubia Tinctorum Root Extract
+  rutoside (3): Rutoside | Rutosid | Rutoside Trihydrate
+  salicylate (4): Salicylate | Salicylate sodium | Salicylates | Salicylic Acid
+  saponins (2): Saponin | Saponins
+  sennoside (2): Sennosides | Sennoside
+  sesame oil (2): Sesame Oil | Sesameoil
+  simethicone (2): Simeticone | Simethicone
+  simmondsia chinensis seed oil (2): Simmondesia chinensis seed oil | Simmondsia Chinensis Seed Oil
+  sodium alginate (2): Sodium Algenate | Sodium Alginate
+  sodium benzoate (2): Sodium Benzoate | Sodium Benzoat
+  sodium cromoglycate (2): Sodium cromoglicate | Sodium cromoglycate
+  sodium hyaluronate (2): Sodium Hyalouronate | Sodium Hyaluronate
+  sodium hydroxypropylsulfonate lauryl glucoside crosspolymer (2): Sodium Hydroxypropylsulfonate Laurylglucoside Crosspolymer | Sodium Hydroxypropylsulfonate Lauryl Glucoside Crosspolymer
+  sodium saccharin (2): Sodium Saccharine | Sodium Saccharin
+  sodium starch glycolate (2): Sodium starch glycollate | Sodium starch glycolate
+  soy isoflavone (2): Soy Isoflavone | Soy Isoflavones
+  soya bean oil (2): Soyabean Oil | Soya Bean Oil
+  soya lecithin (2): Soya lecithin | Soyalecithin
+  spearment oil (2): Spearment Oil | Spearmint Oil
+  steviol glycosides (2): Steviol Glycosides | Steviol Glycoside
+  strawberry flavor (2): Strawberry Flavor | Strawberry flavour
+  sulfated (2): Sulfated | Sulfates
+  sulphur (2): Sulphur | Sulpher
+  sweet almond oil (2): Sweet Almond Oll | Sweet Almond Oil
+  tazobactam (2): Tazobactam sodium salt | Tazobactam
+  tea tree extract (2): Tea Tree Extract | Tea Trea Extract
+  tea tree oil (3): Tea Treee Oil | Tea Trea Oil | Tea Tree Oil
+  tego betain (2): Tegobetain | Tego Betain
+  terpin (2): Terpine | Terpin hydrate
+  testosterone enantate (2): Testosterone enanthate | Testosterone enantate
+  tetramethyl acetyloctahydronaphthalenes (3): Tetramethyl Acetyloctahydronaphthalene | Tetramethyl Acetyloctahydronaphthalenes | Tetramethyl Acetyloctahydronapthalenes
+  tetrasodium edta (2): Tetra Sodium EDTA | Tetrasodium EDTA
+  tetrasodium etidronate (2): Tetra Sodium Etidronate | Tetrasodium Etidronate
+  tetryzoline (2): Tetrazoline hydrochloride | Tetryzoline hydrochloride
+  thiamine (3): Thiamine Diphosphate | Thiamine | Thiamin
+  thyme ext (2): Thyme Ext | Thyme Ex
+  thyme extract (3): Thyme Extrat | Thyme Extrsct | Thyme Extract
+  tilia flower (2): Tilia Flowers | Tilia Flower
+  titanium dioxide (2): Titanium Dioxide | Titanum Dioxide
+  tocopherol (8): Vitamin E Acetate | Tocopherol Acetate | Tocopheryl | Tocopheryl Acetate | Tocopherol | Tocopheryl Succinate | Tocopheral | Vitamin E
+  tranexamate (2): Tranxamic Acid | Tranexamic Acid
+  triclosan (2): Triclosan | Triclusan
+  triethanolamine (3): Triethanolamin | Triethanol Amine | Triethanolamine
+  triethoxycaprylylsilane (2): Triethoxycaprylylsilane | Triethoxycaprylyl Silane
+  triglyceride (2): Triglyceride | Triglycerides
+  trimethylbenzenepropanol (2): Trimethylbenzenopropanol | Trimethylbenzenepropanol
+  triticum vulgare germ extract (2): Triticum Vulgare Germ Extract | Tritium Vulgare Germ Extract
+  vaccinium myrtillum (2): Vaccinium Myrtillum | Vaccinium myrtillus
+  valacyclovir (3): Valacyclovir | Valaciclovir hydrochloride | Valacyclovir hydrochloride
+  valproate (3): Valpoic Acid | Valproic Acid | valproate
+  vegetable glycerin (2): Vegetable Glycerine | Vegetable glycerin
+  vegetable oil (2): Vegetable Oil | Vegetable Oils
+  water for injection (2): Water for Injection | Water for Injections
+  wheat germ oil (2): Wheatgerm Oil | Wheat Germ Oil
+  white bees wax (2): White beeswax | White Bees Wax
+  xanthan gum (3): Xanthangum | Xantham Gum | Xanthan Gum
+  zinc ion (2): Zinc ion | Zinc ions

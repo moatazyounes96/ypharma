@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <filter id="y-shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#000000" flood-opacity="0.20"/>
+    </filter>
+    <filter id="bandage-shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#000000" flood-opacity="0.25"/>
+    </filter>
+    <pattern id="fabric" width="14" height="14" patternUnits="userSpaceOnUse">
+      <circle cx="3" cy="3" r="1.2" fill="#b98d5f" opacity="0.35"/>
+      <circle cx="10" cy="10" r="1.2" fill="#b98d5f" opacity="0.35"/>
+    </pattern>
+    <linearGradient id="bandage-grad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e3c19a"/>
+      <stop offset="1" stop-color="#d3ac7d"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Background: white, light border -->
+  <rect x="4" y="4" width="1016" height="1016" rx="228" fill="#ffffff" stroke="#e6e8ec" stroke-width="6"/>
+
+  <!-- Letter y, Quicksand, dark navy, light shadow -->
+  <text x="512" y="790" text-anchor="middle" font-family="Quicksand, 'Quicksand Bold', Arial, sans-serif" font-size="680" font-weight="700" fill="#132A4E" filter="url(#y-shadow)">y</text>
+
+  <!-- Realistic bandage, top side, holding the y -->
+  <g transform="translate(690 250) rotate(-45)" filter="url(#bandage-shadow)">
+    <rect x="-215" y="-72" width="430" height="144" rx="68" fill="url(#bandage-grad)"/>
+    <rect x="-215" y="-72" width="430" height="144" rx="68" fill="url(#fabric)"/>
+    <rect x="-75" y="-48" width="150" height="96" rx="18" fill="#ecd0ab"/>
+    <rect x="-75" y="-48" width="150" height="96" rx="18" fill="url(#fabric)"/>
+    <line x1="-165" y1="-62" x2="-165" y2="62" stroke="#c99f6e" stroke-width="5" opacity="0.55"/>
+    <line x1="165" y1="-62" x2="165" y2="62" stroke="#c99f6e" stroke-width="5" opacity="0.55"/>
+  </g>
+</svg>

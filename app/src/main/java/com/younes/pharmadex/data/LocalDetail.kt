@@ -1,0 +1,736 @@
+package com.younes.pharmadex.data
+
+import android.content.Context
+
+/**
+ * The medicine page assembled from the files on the phone.
+ *
+ * The owner's rule (15 Dec 2026): the app reaches only the users database, Talk and the price/stock
+ * script. Everything a medicine page shows therefore comes from the catalogue files - the product
+ * row, its company, its form and route, its ingredients, its packs and their prices, its leaflet -
+ * and the alternatives come from the ATC code in the same file. Nothing here opens a socket.
+ *
+ * What is deliberately absent: per-pharmacy stock. That is live data from the price script; the
+ * page hides the tile rather than assert an absence it cannot know.
+ */
+internal object LocalDetail {
+
+    /** One pack as the price list shows it: what it is, what it costs, and when that price was read. */
+    class Pack(
+        val packId: Long,
+        val descriptionEn: String?,
+        val descriptionAr: String?,
+        val priceEgp: Double?,
+        val priceDate: String?,
+    )
+
+    /** Every current pack of one product, priced ones first and cheapest first within those. */
+    fun packs(ctx: Context, productId: String): List<Pack> {
+        // The packs and their prices live in the prices pack now, keyed by the medicine code.
+        val db = DeviceDb.openSearch(ctx) ?: return emptyList()
+        return try {
+            db.rawQuery(
+                "SELECT pk.pack_id, pk.pack_description_en, pk.pack_description_ar, pk.price_egp, pk.price_date " +
+                    "FROM product p JOIN prices.product_pack_price pk ON pk.pd_med = p.pd_med " +
+                    "WHERE p.pd_med = ? AND pk.is_current = 1 " +
+                    "ORDER BY pk.price_egp IS NULL, pk.price_egp, pk.pack_id",
+                arrayOf(productId),
+            ).use { c ->
+                buildList {
+                    while (c.moveToNext()) {
+                        add(
+                            Pack(
+                                packId = c.getLong(0),
+                                descriptionEn = if (c.isNull(1)) null else c.getString(1),
+                                descriptionAr = if (c.isNull(2)) null else c.getString(2),
+                                priceEgp = if (c.isNull(3)) null else c.getDouble(3),
+                                priceDate = if (c.isNull(4)) null else c.getString(4),
+                            )
+                        )
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    /** The cheapest priced pack, with the date that price was read. Null when nothing is priced. */
+    fun lowestPrice(ctx: Context, productId: String): Pack? =
+        packs(ctx, productId).firstOrNull { it.priceEgp != null }
+
+    /**
+     * Products sharing this one's ATC code, same strength first, the product itself excluded.
+     * Empty when the product carries no code: that is "no basis to compare", not "no peers".
+     */
+    fun alternativeIds(ctx: Context, productId: String, limit: Int = 24): List<String> {
+        val db = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: return emptyList()
+        val atc: String
+        val strength: String?
+        val form: String?
+        try {
+            db.rawQuery(
+                "SELECT atc_code, strength_display, COALESCE(NULLIF(trim(dosage_form_std_en), ''), '') " +
+                    "FROM product WHERE pd_med = ? LIMIT 1",
+                arrayOf(productId),
+            ).use { c ->
+                if (!c.moveToFirst()) return emptyList()
+                atc = if (c.isNull(0)) "" else (c.getString(0) ?: "")
+                strength = if (c.isNull(1)) null else c.getString(1)
+                form = if (c.isNull(2)) null else c.getString(2)
+            }
+        } catch (_: Exception) {
+            return emptyList()
+        }
+        // The order is the review's: the exact code first, then the level-3 group that code belongs
+        // to, then the same active ingredient. Each stage fills only what the one before it left
+        // empty, and the list stops at `limit`, so a product with many exact peers never pushes the
+        // group or the ingredient match out of the list. Within a stage the same form comes first:
+        // a tablet is a better alternative to a tablet than a syrup is.
+        val out = LinkedHashSet<String>(limit)
+        if (atc.isNotBlank()) {
+            collectInto(
+                out, db,
+                "SELECT pd_med FROM product WHERE atc_code = ? AND pd_med <> ? " +
+                    "ORDER BY (COALESCE(NULLIF(trim(dosage_form_std_en), ''), '') = ?) DESC, " +
+                    "(strength_display IS ?) DESC, trade_name_en LIMIT ?",
+                arrayOf(atc, productId, form ?: "", strength ?: "", limit.toString()),
+                limit,
+            )
+            val prefix = atc.take(4)
+            val upper = prefixUpperBound(prefix)
+            if (out.size < limit && upper != null) {
+                collectInto(
+                    out, db,
+                    "SELECT pd_med FROM product WHERE atc_code >= ? AND atc_code < ? AND pd_med <> ? " +
+                        "ORDER BY (COALESCE(NULLIF(trim(dosage_form_std_en), ''), '') = ?) DESC, trade_name_en LIMIT ?",
+                    arrayOf(prefix, upper, productId, form ?: "", limit.toString()),
+                    limit,
+                )
+            }
+        }
+        if (out.size < limit) {
+            sameIngredientIds(db, productId, strength, limit).forEach { id ->
+                if (out.size < limit) out.add(id)
+            }
+        }
+        return out.toList()
+    }
+
+    /**
+     * The first code after [prefix], for a half-open range.
+     *
+     * `LIKE 'C07A%'` does not use the pack's index on atc_code unless case_sensitive_like is on, so
+     * the same match written as `>= prefix AND < bound` is what makes it a lookup instead of a scan
+     * of the whole catalogue (main, 18 Dec 2026). Null only when every character is already at the
+     * top of the range, which no ATC code is.
+     */
+    private fun prefixUpperBound(prefix: String): String? {
+        if (prefix.isEmpty()) return null
+        val chars = prefix.toCharArray()
+        var i = chars.size - 1
+        while (i >= 0) {
+            if (chars[i] < 'Z') {
+                chars[i] = chars[i] + 1
+                return String(chars, 0, i + 1)
+            }
+            i--
+        }
+        return null
+    }
+
+    /** Runs one id query and adds what it returns, stopping at [limit] ids in total. */
+    private fun collectInto(
+        out: MutableSet<String>,
+        db: DeviceDb.DbHandle,
+        sql: String,
+        args: Array<String>,
+        limit: Int,
+    ) {
+        if (out.size >= limit) return
+        try {
+            db.rawQuery(sql, args).use { c ->
+                while (c.moveToNext() && out.size < limit) c.getString(0)?.let { out.add(it) }
+            }
+        } catch (_: Exception) {
+            // A pack without atc_code or dosage_form_std_en leaves this stage empty; the next one
+            // still runs, which is why the stages are separate statements.
+        }
+    }
+
+    /** Products sharing the exact same set of active ingredient IDs (offline fallback when ATC is absent). */
+    private fun sameIngredientIds(
+        db: DeviceDb.DbHandle,
+        productId: String,
+        strength: String?,
+        limit: Int,
+    ): List<String> {
+        val ingIds = try {
+            db.rawQuery(
+                "SELECT DISTINCT pd_ing FROM product_ingredient " +
+                    "WHERE pd_med = ?",
+                arrayOf(productId),
+            ).use { c ->
+                buildList { while (c.moveToNext()) c.getString(0)?.let { add(it) } }
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+        if (ingIds.isEmpty()) return emptyList()
+        val marks = ingIds.joinToString(",") { "?" }
+        return try {
+            db.rawQuery(
+                "SELECT p.pd_med FROM product_ingredient pi " +
+                    "JOIN product p ON p.pd_med = pi.pd_med " +
+                    "WHERE pi.pd_med <> ? " +
+                    "GROUP BY p.pd_med " +
+                    "HAVING COUNT(DISTINCT pi.pd_ing) = ? " +
+                    "AND COUNT(DISTINCT CASE WHEN pi.pd_ing IN ($marks) THEN pi.pd_ing END) = ? " +
+                    "ORDER BY (p.strength_display IS ?) DESC, p.trade_name_en LIMIT ?",
+                (listOf(productId, ingIds.size.toString()) + ingIds + listOf(ingIds.size.toString(), strength ?: "", limit.toString())).toTypedArray(),
+            ).use { c ->
+                buildList { while (c.moveToNext()) c.getString(0)?.let { add(it) } }
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    /**
+     * One product as the page needs it, from the phone alone.
+     *
+     * The leaflet sections are not copied in here: [LocalLeaflet.load] reads them straight from the
+     * leaflet file, and the screen asks for them itself, so a page without that file still shows the
+     * product and simply says the leaflet is not downloaded.
+     */
+    fun detail(ctx: Context, productId: String, category: String, rowNo: Long, lang: String = "en"): PackageDetail? {
+        val db = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: return null
+        var nameEn = ""
+        var nameAr: String? = null
+        var strength: String? = null
+        var companyId: String? = null
+        try {
+            db.rawQuery(
+                "SELECT trade_name_en, trade_name_ar, strength_display, company_id FROM product " +
+                    "WHERE pd_med = ? LIMIT 1",
+                arrayOf(productId),
+            ).use { c ->
+                if (!c.moveToFirst()) return null
+                nameEn = c.getString(0) ?: ""
+                nameAr = if (c.isNull(1)) null else c.getString(1)
+                strength = if (c.isNull(2)) null else c.getString(2)
+                companyId = if (c.isNull(3)) null else c.getString(3)
+            }
+        } catch (_: Exception) {
+            return null
+        }
+        if (nameEn.isBlank()) return null
+
+        var companyEn: String? = null
+        var companyAr: String? = null
+        if (companyId != null) {
+            try {
+                db.rawQuery("SELECT name_en, name_ar FROM company WHERE company_id = ? LIMIT 1", arrayOf(companyId)).use { c ->
+                    if (c.moveToFirst()) {
+                        companyEn = if (c.isNull(0)) null else c.getString(0)
+                        companyAr = if (c.isNull(1)) null else c.getString(1)
+                    }
+                }
+            } catch (_: Exception) {
+                // A missing company row is not a reason to lose the page.
+            }
+        }
+
+        var formEn: String? = null
+        var formAr: String? = null
+        var formCode: String? = null
+        try {
+            db.rawQuery(
+                "SELECT df.code FROM product p LEFT JOIN dosage_form df ON df.dosage_form_id = p.dosage_form_id " +
+                    "WHERE p.pd_med = ? LIMIT 1",
+                arrayOf(productId),
+            ).use { c ->
+                if (c.moveToFirst() && !c.isNull(0)) formCode = c.getString(0)
+            }
+        } catch (_: Exception) {
+            // No code on the row: the glyph falls back to the form text.
+        }
+        try {
+            db.rawQuery(
+                "SELECT dosage_form_std_en, dosage_form_std_ar FROM product WHERE pd_med = ? LIMIT 1",
+                arrayOf(productId),
+            ).use { c ->
+                if (c.moveToFirst()) {
+                    formEn = if (c.isNull(0)) null else c.getString(0)
+                    // The Arabic column is empty on 13% of rows. Carrying the English form into the
+                    // Arabic slot lets the screen map it to its Arabic name through the form kind,
+                    // instead of dropping the field; a Latin form is still never printed as-is.
+                    formAr = if (c.isNull(1)) formEn else c.getString(1)
+                }
+            }
+        } catch (_: Exception) {
+        }
+
+        // The standardised route, which the pack keeps on the product row (product.route_std_en /
+        // route_std_ar, 27.6% / 27.3% filled in medicines 2026121832). product.route_id is empty on
+        // every row and there is no product_form_route or route table in the pack, so neither is
+        // read here. Its own try/catch keeps a pack without those columns from costing the form.
+        var routeEn: String? = null
+        var routeAr: String? = null
+        try {
+            db.rawQuery(
+                "SELECT route_std_en, route_std_ar FROM product WHERE pd_med = ? LIMIT 1",
+                arrayOf(productId),
+            ).use { c ->
+                if (c.moveToFirst()) {
+                    routeEn = if (c.isNull(0)) null else c.getString(0)
+                    routeAr = if (c.isNull(1)) null else c.getString(1)
+                }
+            }
+        } catch (_: Exception) {
+        }
+
+        // The product row's own pack size, filled on 14,500 of 96,929 products. Its own statement and
+        // its own try/catch: a pack built before those columns existed answers null and the screen
+        // falls back to the prices-pack description, which is parsed rather than printed.
+        var packSizeEn: String? = null
+        var packSizeAr: String? = null
+        try {
+            db.rawQuery(
+                "SELECT pack_size_en, pack_size_ar FROM product WHERE pd_med = ? LIMIT 1",
+                arrayOf(productId),
+            ).use { c ->
+                if (c.moveToFirst()) {
+                    packSizeEn = if (c.isNull(0)) null else c.getString(0)
+                    packSizeAr = if (c.isNull(1)) null else c.getString(1)
+                }
+            }
+        } catch (_: Exception) {
+        }
+
+        // The ATC line. The pack carries the code and the plain-language group, and the detail page
+        // read neither, so the section never appeared on a phone row. Each part is cleaned before the
+        // join: cleanAtc strips bullets only at the start of a line, so cleaning the joined string
+        // would leave a stray bullet in the middle of it. A row with a code and no group word prints
+        // the code alone, never a dangling separator (main, 18 Dec 2026).
+        var atcCode: String? = null
+        var atcGroupEn: String? = null
+        var atcGroupAr: String? = null
+        try {
+            db.rawQuery(
+                "SELECT atc_code, atc_group_en, atc_group_ar FROM product WHERE pd_med = ? LIMIT 1",
+                arrayOf(productId),
+            ).use { c ->
+                if (c.moveToFirst()) {
+                    atcCode = if (c.isNull(0)) null else c.getString(0)
+                    atcGroupEn = if (c.isNull(1)) null else c.getString(1)
+                    atcGroupAr = if (c.isNull(2)) null else c.getString(2)
+                }
+            }
+        } catch (_: Exception) {
+            // A pack built before the group columns existed answers null and the line is the code
+            // alone; the code column is older and its own try/catch keeps it readable.
+            try {
+                db.rawQuery(
+                    "SELECT atc_code FROM product WHERE pd_med = ? LIMIT 1",
+                    arrayOf(productId),
+                ).use { c -> if (c.moveToFirst() && !c.isNull(0)) atcCode = c.getString(0) }
+            } catch (_: Exception) {
+            }
+        }
+        val atcLineEn = listOfNotNull(
+            LeafletText.cleanAtc(atcCode),
+            LeafletText.cleanAtc(atcGroupEn),
+        ).joinToString(" - ").ifBlank { null }
+        val atcLineAr = listOfNotNull(
+            LeafletText.cleanAtc(atcCode),
+            LeafletText.cleanAtc(atcGroupAr),
+        ).joinToString(" - ").ifBlank { null }
+
+        val ingredients = ArrayList<Pair<String?, String?>>()
+        try {
+            db.rawQuery(
+                "SELECT i.inn_name, i.inn_name_ar FROM product_ingredient pi " +
+                    "LEFT JOIN ingredient i ON i.pd_ing = pi.pd_ing " +
+                    "WHERE pi.pd_med = ? ORDER BY pi.position",
+                arrayOf(productId),
+            ).use { c ->
+                while (c.moveToNext()) {
+                    val en = if (c.isNull(0)) null else c.getString(0)
+                    val ar = if (c.isNull(1)) null else c.getString(1)
+                    if (en != null || ar != null) ingredients.add(en to ar)
+                }
+            }
+        } catch (_: Exception) {
+        }
+        val ingEn = ingredients.mapNotNull { it.first }.distinct().joinToString(" | ").ifBlank { null }
+        val ingAr = ingredients.mapNotNull { it.second }.distinct().joinToString(" | ").ifBlank { null }
+
+        // The leaflet, from the optional leaflet file. When it is not downloaded every section is
+        // null and the page says the leaflet file is not downloaded - it does not reach for a server.
+        val enSections = LocalLeaflet.load(ctx, productId, "en")
+        val arSections = if (lang.equals("ar", true)) LocalLeaflet.load(ctx, productId, "ar") else null
+        fun sect(list: List<com.younes.pharmadex.data.v3.LeafletSection>?, code: String): String? {
+            val s = list?.firstOrNull { it.code == code } ?: return null
+            return s.blocks.joinToString("\n") { it.text }.trim().takeIf { it.isNotEmpty() }
+        }
+
+        // packs() puts the cheapest priced pack first, then unpriced packs by id.
+        val displayPack = packs(ctx, productId).firstOrNull()
+        return PackageDetail(
+            category = category,
+            rowNo = rowNo,
+            productId = productId,
+            indicationsEn = sect(enSections, "indications"),
+            indicationsAr = sect(arSections, "indications"),
+            dosageEn = sect(enSections, "dosage"),
+            dosageAr = sect(arSections, "dosage"),
+            contraindicationsEn = sect(enSections, "contraindications"),
+            contraindicationsAr = sect(arSections, "contraindications"),
+            warningsEn = sect(enSections, "warnings"),
+            warningsAr = sect(arSections, "warnings"),
+            adverseEffectsEn = sect(enSections, "side_effects"),
+            adverseEffectsAr = sect(arSections, "side_effects"),
+            interactionsEn = sect(enSections, "interactions"),
+            interactionsAr = sect(arSections, "interactions"),
+            pregnancyLactationEn = sect(enSections, "pregnancy"),
+            pregnancyLactationAr = sect(arSections, "pregnancy"),
+            overdoseEn = sect(enSections, "overdose"),
+            overdoseAr = sect(arSections, "overdose"),
+            storageShelfLifeEn = sect(enSections, "storage"),
+            storageShelfLifeAr = sect(arSections, "storage"),
+            drivingMachinesEn = sect(enSections, "driving_machines"),
+            drivingMachinesAr = sect(arSections, "driving_machines"),
+            tradeNameEn = nameEn,
+            tradeNameAr = nameAr,
+            nameStrengthEn = strength,
+            nameStrengthAr = strength,
+            activeIngredientEn = ingEn,
+            activeIngredientAr = ingAr,
+            ingredientsSummaryEn = ingEn,
+            ingredientsSummaryAr = ingAr,
+            dosageFormShortEn = formEn,
+            dosageFormShortAr = formAr,
+            // The same two columns are the standardised form the hero prefers, so it is set here too
+            // rather than left null for the screen to rediscover from the short form.
+            dosageFormStd = formEn,
+            dosageFormStdAr = formAr,
+            routeStd = routeEn,
+            routeStdAr = routeAr,
+            formCode = formCode,
+            manufacturerEn = companyEn,
+            manufacturerAr = companyAr,
+            priceEgp = displayPack?.priceEgp,
+            displayPackDescriptionEn = displayPack?.descriptionEn,
+            displayPackDescriptionAr = displayPack?.descriptionAr,
+            packSizeEn = packSizeEn,
+            packSizeAr = packSizeAr,
+            // The ATC section is built inside PackageDetail, so the detail screen needs no change to
+            // draw it: setting the two fields is the whole of it.
+            atcEn = atcLineEn,
+            atcAr = atcLineAr,
+        )
+    }
+
+    /** The product id behind an old numeric row id or SQLite rowid, read offline from Part.Medicines. */
+    fun productIdForLegacyRow(ctx: Context, rowNo: Long): String? {
+        if (rowNo <= 0L) return null
+        val db = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: return null
+        // product_identifier has no product_id column (it keys by pd_med) and product is WITHOUT
+        // ROWID, so both reads this replaces threw and this answered null for every row. Resolve
+        // through the columns the pack has and still hand the caller the product_id it expects.
+        val viaLegacy = try {
+            db.rawQuery(
+                "SELECT p.pd_med FROM product_identifier pi JOIN product p ON p.pd_med = pi.pd_med " +
+                    "WHERE pi.scheme = 'legacy_row_id' AND pi.value = ? LIMIT 1",
+                arrayOf(rowNo.toString()),
+            ).use { c -> if (c.moveToFirst()) c.getString(0) else null }
+        } catch (e: Exception) {
+            android.util.Log.w("PdPackRead", "product id for legacy row $rowNo: ${e.message}")
+            null
+        }
+        if (!viaLegacy.isNullOrBlank()) return viaLegacy
+        return try {
+            db.rawQuery(
+                "SELECT pd_med FROM product WHERE CAST(legacy_row_id AS TEXT) = ? LIMIT 1",
+                arrayOf(rowNo.toString()),
+            ).use { c -> if (c.moveToFirst()) c.getString(0) else null }
+        } catch (e: Exception) {
+            android.util.Log.w("PdPackRead", "product row for legacy row $rowNo: ${e.message}")
+            null
+        }
+    }
+
+    /** The numeric id for a product (legacy_row_id when present, otherwise SQLite rowid). */
+    fun legacyRowFor(ctx: Context, productId: String): Long? {
+        val db = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: return null
+        val viaLegacy = try {
+            db.rawQuery(
+                "SELECT pi.value FROM product_identifier pi JOIN product p ON p.pd_med = pi.pd_med " +
+                    "WHERE pi.scheme = 'legacy_row_id' AND p.pd_med = ? LIMIT 1",
+                arrayOf(productId),
+            ).use { c -> if (c.moveToFirst()) c.getString(0)?.toLongOrNull() else null }
+        } catch (e: Exception) {
+            android.util.Log.w("PdPackRead", "legacy row for $productId: ${e.message}")
+            null
+        }
+        if (viaLegacy != null && viaLegacy > 0L) return viaLegacy
+        return try {
+            db.rawQuery(
+                "SELECT legacy_row_id FROM product WHERE pd_med = ? LIMIT 1",
+                arrayOf(productId),
+            ).use { c -> if (c.moveToFirst() && !c.isNull(0)) c.getString(0)?.toLongOrNull()?.takeIf { it > 0L } else null }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /**
+     * The alternatives sheet, built from the file: same ATC code, same strength first, each with its
+     * own cheapest local price. Empty when the product carries no code - the sheet says so rather
+     * than implying there are no peers.
+     */
+    fun altRows(ctx: Context, productId: String, category: String, limit: Int = 24): List<CloudCatalogRepository.AltRow>? {
+        // Null means the medicines pack is not open on this phone, which is a read that could not be
+        // made. An empty list means the pack was read and has nothing to show. The screen says
+        // different things for the two, and before this it could not tell them apart: every failure
+        // arrived as "no alternatives" (main, 18 Dec 2026).
+        if (DeviceDb.open(ctx, DeviceDb.Part.Medicines) == null) return null
+        val reference = StaticCatalog.rowFor(ctx, productId) ?: return emptyList()
+        return alternativeIds(ctx, productId, limit).mapNotNull { id ->
+            val row = StaticCatalog.rowFor(ctx, id) ?: return@mapNotNull null
+            val price = lowestPrice(ctx, id)?.priceEgp
+            CloudCatalogRepository.AltRow(
+                rowNo = legacyRowFor(ctx, id) ?: 0L,
+                nameEn = row.nameEn,
+                nameAr = row.nameAr,
+                formEn = row.formEn,
+                formAr = row.formAr,
+                price = price,
+                availability = null,
+                sameForm = row.formEn != null && row.formEn.equals(reference.formEn, true),
+                strengthEn = row.strength,
+                strengthAr = row.strength,
+                badge = false,
+                productId = id,
+            )
+        }
+    }
+
+    /**
+     * True when this product has anything to compare on: an ATC code or at least one ingredient.
+     *
+     * The screen needs this to keep three answers apart: nothing to compare with, a read that failed,
+     * and a real answer of none. Without it the third sentence claims a comparison that never
+     * happened (main, 18 Dec 2026).
+     */
+    fun hasAlternativeBasis(ctx: Context, productId: String): Boolean {
+        val db = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: return false
+        return try {
+            db.rawQuery(
+                "SELECT (SELECT atc_code FROM product WHERE pd_med = ? LIMIT 1), " +
+                    "(SELECT COUNT(*) FROM product_ingredient WHERE pd_med = ?)",
+                arrayOf(productId, productId),
+            ).use { c ->
+                if (!c.moveToFirst()) return false
+                val atc = if (c.isNull(0)) null else c.getString(0)
+                val ingredients = if (c.isNull(1)) 0 else c.getInt(1)
+                !atc.isNullOrBlank() || ingredients > 0
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /**
+     * The ATC group this product belongs to and its peers in it, read from the phone. [prefixLen] 4
+     * is ATC level 3, the group the Alternatives screen shows. Null only when the static pack is not
+     * installed; a product with no code comes back with a null [CloudCatalogRepository.AtcAlternatives.atcCode],
+     * which the screen renders as "no classification recorded", not as a failure.
+     */
+    fun atcAlternatives(
+        ctx: Context,
+        productId: String,
+        prefixLen: Int = 4,
+        limit: Int = 24,
+    ): CloudCatalogRepository.AtcAlternatives? {
+        val db = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: return null
+        val raw = try {
+            db.rawQuery("SELECT atc_code FROM product WHERE pd_med = ? LIMIT 1", arrayOf(productId))
+                .use { c -> if (c.moveToFirst()) c.getString(0) else null }
+        } catch (_: Exception) {
+            null
+        }
+        val code = raw?.trim()?.takeIf { it.isNotEmpty() && !it.equals("null", true) }
+        if (code == null) return CloudCatalogRepository.AtcAlternatives(null, null, emptyList())
+        val prefix = code.take(prefixLen.coerceAtLeast(1))
+        // The product itself is excluded by its own id, not by its code: two products that share a
+        // code are exactly the peers this list exists to show, and excluding the code excluded all
+        // of them (main, 18 Dec 2026). The range replaces LIKE for the same reason it does above.
+        val upper = prefixUpperBound(prefix)
+        val ids = try {
+            if (upper == null) {
+                emptyList()
+            } else {
+                db.rawQuery(
+                    "SELECT pd_med FROM product WHERE atc_code >= ? AND atc_code < ? AND pd_med <> ? LIMIT ?",
+                    arrayOf(prefix, upper, productId, limit.toString()),
+                ).use { c ->
+                    val out = ArrayList<String>()
+                    while (c.moveToNext()) c.getString(0)?.let { out.add(it) }
+                    out
+                }
+            }
+        } catch (_: Exception) {
+            emptyList<String>()
+        }
+        val reference = StaticCatalog.rowFor(ctx, productId)
+        val rows = ids.mapNotNull { id ->
+            val row = StaticCatalog.rowFor(ctx, id) ?: return@mapNotNull null
+            CloudCatalogRepository.AltRow(
+                rowNo = legacyRowFor(ctx, id) ?: 0L,
+                nameEn = row.nameEn,
+                nameAr = row.nameAr,
+                formEn = row.formEn,
+                formAr = row.formAr,
+                price = lowestPrice(ctx, id)?.priceEgp,
+                availability = null,
+                sameForm = row.formEn != null && row.formEn.equals(reference?.formEn, true),
+                strengthEn = row.strength,
+                strengthAr = row.strength,
+                badge = false,
+                productId = id,
+            )
+        }
+        return CloudCatalogRepository.AtcAlternatives(code, prefix, rows)
+    }
+
+    /**
+     * The cheapest current pack price on the phone, or null when no pack is priced. The search card
+     * shows a price only when this answers: no dash, no zero, no placeholder.
+     */
+    fun cheapestPrice(productId: String?): Double? {
+        val c = app ?: return null
+        if (productId.isNullOrBlank()) return null
+        return try {
+            lowestPrice(c, productId)?.priceEgp
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /** The price sheet: one row per priced pack, the date that price was read beside it. */
+    fun pharmacyPrices(ctx: Context, productId: String): List<CloudCatalogRepository.PharmacyPrice> =
+        packs(ctx, productId).filter { it.priceEgp != null }.map { pack ->
+            CloudCatalogRepository.PharmacyPrice(
+                source = pack.descriptionEn?.takeIf { it.isNotBlank() } ?: pack.descriptionAr.orEmpty(),
+                url = null,
+                price = pack.priceEgp,
+                inStock = null,
+                checkedAt = pack.priceDate,
+                imageUrl = null,
+            )
+        }
+
+    /**
+     * How many interaction pairs the changing file records for this product's own ingredients.
+     * Null when the changing file is not on the phone (so the tile can say it is not downloaded),
+     * 0 when the file is there and the product has no pair recorded.
+     */
+    fun interactionPairCount(ctx: Context, productId: String): Int? {
+        val static = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: return null
+        val changing = DeviceDb.interactionsDb(ctx) ?: return null
+        val ids = try {
+            static.rawQuery(
+                "SELECT DISTINCT pd_ing FROM product_ingredient " +
+                    "WHERE pd_med = ?",
+                arrayOf(productId),
+            ).use { c -> buildList { while (c.moveToNext()) c.getString(0)?.let { add(it) } } }
+        } catch (e: Exception) {
+            android.util.Log.w("PdPackRead", "product_ingredient keys for $productId: ${e.message}")
+            emptyList()
+        }
+        if (ids.isEmpty()) return 0
+        val marks = ids.joinToString(",") { "?" }
+        // The pair table is (pd_ing_a, pd_ing_b, text_id, severity_rank, low_evidence, is_external).
+        // It carries no pair_id, no status and no ingredient_a_id / ingredient_b_id, so the query
+        // this replaces threw on its first column and the catch turned that into null, which the
+        // tile reads as "not downloaded" even with the pack on the phone. One pair is one
+        // (pd_ing_a, pd_ing_b) row; the two ids are matched against the product's own ingredient
+        // keys, the same column pair the interactions screen reads.
+        return try {
+            changing.rawQuery(
+                "SELECT count(DISTINCT pd_ing_a || '|' || pd_ing_b) FROM interaction_pair " +
+                    "WHERE pd_ing_a IN ($marks) OR pd_ing_b IN ($marks)",
+                (ids + ids).toTypedArray(),
+            ).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
+        } catch (e: Exception) {
+            // A shape mismatch must not look like "no interactions": say so where a sweep can see it.
+            android.util.Log.w("PdPackRead", "interaction_pair count for $productId: ${e.message}")
+            null
+        }
+    }
+
+    /**
+     * The home slider, from the catalogue file's own home_slide table: visible rows only, in the
+     * order the table gives. Null when the file is not on the phone, so the caller keeps its cache.
+     */
+    fun homeSlides(ctx: Context): List<CloudCatalogRepository.HomeSlide>? {
+        val db = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: return null
+        return try {
+            db.rawQuery(
+                "SELECT slide_id, sort_order, title_en, title_ar, body_en, body_ar, image_url, target " +
+                    "FROM home_slide WHERE COALESCE(is_hidden, 0) = 0 ORDER BY sort_order",
+                null,
+            ).use { c ->
+                buildList {
+                    while (c.moveToNext()) {
+                        add(
+                            CloudCatalogRepository.HomeSlide(
+                                id = c.getString(0) ?: "",
+                                sortOrder = c.getInt(1),
+                                titleEn = if (c.isNull(2)) "" else c.getString(2),
+                                titleAr = if (c.isNull(3)) "" else c.getString(3),
+                                bodyEn = if (c.isNull(4)) null else c.getString(4),
+                                bodyAr = if (c.isNull(5)) null else c.getString(5),
+                                imageUrl = if (c.isNull(6)) null else c.getString(6),
+                                target = if (c.isNull(7)) null else c.getString(7),
+                            )
+                        )
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /** The application context, for the few call sites that only have a row number and no Context. */
+    @Volatile private var app: Context? = null
+
+    fun init(ctx: Context) { app = ctx.applicationContext }
+
+    /**
+     * Both names for an old numeric row id, from the file. Null when the file is not there or the id
+     * is unknown, which is the caller's cue to leave the name as it was.
+     */
+    /** Same lookup for callers that have no Context at hand (a compose state block, a worker). */
+    fun productIdForLegacyRow(rowNo: Long): String? {
+        val ctx = app ?: return null
+        return productIdForLegacyRow(ctx, rowNo)
+    }
+
+    fun nameForLegacyRow(rowNo: Long): Pair<String?, String?>? {
+        val ctx = app ?: return null
+        val id = productIdForLegacyRow(ctx, rowNo) ?: return null
+        val row = StaticCatalog.rowFor(ctx, id) ?: return null
+        return row.nameEn to row.nameAr
+    }
+
+    /** Both names for a product id, from the file. */
+    fun nameForProduct(productId: String): Pair<String?, String?>? {
+        val ctx = app ?: return null
+        val row = StaticCatalog.rowFor(ctx, productId) ?: return null
+        return row.nameEn to row.nameAr
+    }
+}

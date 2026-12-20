@@ -1,0 +1,85 @@
+company_id,name_en_before,name_en_after,products,name_ar,merge_reason,canonical_was_verified
+15172,Egyptian Company For Cosmetics,Egyptian Co. for Cosmetics,426,Egyptian Company For Cosmetics,"identical tokens ignoring case, punctuation, spacing and legal suffix",yes
+13582,"Bath & Body Works, Inc.",Bath & Body Works,245,باث آند بودي ووركس إنك,"identical tokens ignoring case, punctuation, spacing and legal suffix",yes
+22937,the Arab Drug,Arab Drug,109,العربية للأدوية,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+15864,"Farouk Systems, Inc.",Farouk Systems,81,فاروك سيستمز,"identical tokens ignoring case, punctuation, spacing and legal suffix",yes
+15383,El-helou Perfumes & Cosmetics,El Helou Perfumes and Cosmetics,48,إل حلو للعطور ومستحضرات التجميل,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+22966,The Egyptian Company for Cosmetics,Egyptian Co. for Cosmetics,18,الشركة المصرية لمستحضرات التجميل,"identical tokens ignoring case, punctuation, spacing and legal suffix",yes
+19602,Ottoman (royal Herbs),Ottoman (Royal For Herbs),17,,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+18913,Nestle,Nestlé,16,,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+15316,Egyseven for Trade & Development Co,Egyseven for Trade & Development,13,إيجي سيفن للتجارة والتنمية,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+17172,Ivatherm Srl,Ivatherm,11,يفاثرم سرل,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+15438,El-nile Company For Pharmaceuticals And Chemical Industries,El Nile Co. for Pharmaceuticals and Chemical Industries,10,شركة النيل للأدوية والصناعات الكيميائية (النيل),"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+15189,Egyptian Company For Cosmetics > Derma Sun,Egyptian Co. For Cosmetics > Derma Sun,8,,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+15380,El Helou for Perfumes & Cosmetics,El Helou Perfumes and Cosmetics,7,الحلو للعطور ومستحضرات التجميل,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+17136,italian co. for cosmetics,Italian Cosmetics,6,الشركة الإيطالية لمستحضرات التجميل,"identical tokens ignoring case, punctuation, spacing and legal suffix",yes
+17155,Italian Cosmetics Company,Italian Cosmetics,6,الشركة الإيطالية لمستحضرات التجميل,"identical tokens ignoring case, punctuation, spacing and legal suffix",yes
+22453,"Strength of Nature, LLC",Strength of Nature,6,سترينجث أوف نيتشر,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+15218,Egyptian Company For Cosmetics > Kmt Pharma,Egyptian Co. For Cosmetics > Kmt Pharma,5,,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+18011,Marcyrl co,Marcyrl,5,,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+15224,Egyptian Company For Cosmetics > Pharaohs,Egyptian Co. For Cosmetics > Pharaohs,4,,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+15428,El-nasr For Pharmaceutical Chemicals,El-nasr Pharmaceutical Chemicals,4,El-nasr For Pharmaceutical Chemicals,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+15968,For Pharco Pharmaceuticals,Pharco Pharmaceuticals,4,الشركة الإسلامية للأدوية والكيماويات والمستلزمات الطبية (فاركو),"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+21521,Serum Institute of India Pvt. Ltd.,Serum Institute of India,4,معهد سيروم الهند الخاصة المحدودة,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+23500,Tulip For Nutritional Supplements,Tulip Nutritional Supplements,4,Tulip For Nutritional Supplements,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+12964,Alexandria Company for Pharmaceuticals & Chemical Industries,Alexandria Co. For Pharmaceuticals and Chemical Industries,3,,"identical tokens ignoring case, punctuation, spacing and legal suffix",yes
+15255,Egyptian Company of Cosmetics,Egyptian Co. for Cosmetics,3,شركة المصرية لمستحضرات التجميل,"identical tokens ignoring case, punctuation, spacing and legal suffix",yes
+15226,Egyptian Company for Cosmetics > Pharma Zone,Egyptian Co. For Cosmetics > Pharma Zone,3,الشركة المصرية لمستحضرات التجميل > فارما زون,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+17081,Interpharm For Import And Export And Medical Industries,"Interpharm For Import, Export And Medical Industries",3,Interpharm For Import And Export And Medical Industries,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+17263,Johnson & Johnson Consumer Inc.,Johnson & Johnson Consumer,3,جونسون آند جونسون للمنتجات الاستهلاكية,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+17651,Leader Cosmetics & Perfumes,Leader For Cosmetics And Perfumes,3,لادر لمستحضرات التجميل أند برفومس,"identical tokens ignoring case, punctuation, spacing and legal suffix",yes
+18550,Minapharm company for pharmaceuticals and chemical industries,Minapharm Company For Pharmaceuticals & Chemical Industries,3,مينا فارم للأدوية والصناعات الكيماوية,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+22912,Tetracare Limited,Tetracare,3,,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+14402,Company: Universal Pharmaceutical Industries (unipharma),Universal Pharmaceutical Industries (Unipharma),2,الخصائص الدوائية 4-3 بيانات الأمن قبل الإكلينيكية: لا شيء 5- طبيعة ومحتوى العبوة لقرص,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+14814,Diamond Pharma Company,Diamond pharma,2,,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+15220,Egyptian Company For Cosmetics > Medinza Pharm,Egyptian Co. For Cosmetics > Medinza Pharm,2,,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+18983,nig nutritionals limited,NIG Nutritionals,2,,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+21361,See the Outer Pack,See Outer Pack,2,س أووتر باك,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+23676,Unipharma Co,Unipharma,2,,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+12585,AbbVie Ltd,Abbvie,1,,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+12747,AIMS For Health Care,AIMS Health CARE,1,AIMS For Health Care,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+12787,Al Ansar for Marketing,Al Ansar Marketing,1,أل أنسار ماركتينج,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+12806,al delta pharmaceuticals trading co.,AL Delta Pharmaceuticals Trading,1,,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+12893,al rowad pharmaceutical industrial co.,Al Rowad Pharmaceutical Industrial,1,,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+12962,Alexandria Co. For Pharmaceuticals & Chemical Industries,Alexandria Co. For Pharmaceuticals and Chemical Industries,1,For Pharmaceuticals And Chemical Industries,"identical tokens ignoring case, punctuation, spacing and legal suffix",yes
+13034,Alpha group company,Alpha Group,1,Alpha group company,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+14262,"Chemical Industries Development (cid) Company, Giza, A.r.e - G.c.r","Chemical Industries Development (CID), Giza, A.R.E., G.C.R",1,شركة تنمية الصناعات الكيماوية (سيد) - الجيزة، ج.م.ع - س.ت. ١٩٧١٧,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+14396,Company: Merck,Merck,1,Company: Merck,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+14446,Copad Egypt > Trendy Company,Copad Egypt > Trendy,1,,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+14665,Debeiky > Golden Queen Company,Debeiky > Golden Queen,1,,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+14845,DJO Consumer LLC,Djo Consumer,1,دي جي أو كونسيومر,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+15180,Egyptian Company For Cosmetics > Biocare,Egyptian Co. For Cosmetics > Biocare,1,,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+15181,Egyptian Company For Cosmetics > Biohealth Company For Medicines,Egyptian Co. For Cosmetics > Biohealth Company For Medicines,1,,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+15210,Egyptian Company For Cosmetics > Heaven Pharma Group,Egyptian Co. For Cosmetics > Heaven Pharma Group,1,,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+15221,Egyptian Company For Cosmetics > Mg Pharma,Egyptian Co. For Cosmetics > Mg Pharma,1,,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+15267,Egyptian Group For Pharmaceutical Industries (egpi) For Imedal Group,Egyptian Group For Pharmaceutical Industries (egpi) Imedal Group,1,المجموعة المصرية للصناعات الدوائية (egpi) لصالح Imedal Group,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+15541,Eli Lilly and,Eli Lilly,1,إلي ليلي و,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+15702,Eureka Pharma Llc,Eureka Pharma,1,,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+16561,Healthy Supplement Company,Healthy Supplement,1,,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+17144,Italian Cosmetics Co.,Italian Cosmetics,1,الشركة الإيطالية لمستحضرات التجميل,"identical tokens ignoring case, punctuation, spacing and legal suffix",yes
+17164,Italian for Cosmetic,Italian Cosmetic,1,يتاليان لمستحضرات التجميل,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+17156,Italian Cosmetics Company > Alwadi Pharma,Italian Cosmetics Co. > Alwadi Pharma,1,,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+17157,Italian Cosmetics Company > Core Pharm,Italian Cosmetics Co. > Core Pharm,1,,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+17159,Italian Cosmetics Company > Hexa Group,Italian Cosmetics Co. > Hexa Group,1,,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+17264,Johnson & Johnson Consumer NV/,Johnson & Johnson Consumer,1,مينا فارم للأدوية والصناعات الكيماوية,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+17340,Kahira Pharmaceuticals and Chemical Industries Co.,kahira pharmaceuticals and chemical industries,1,القاهرة للأدوية والصناعات الكيماوية,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+17341,"Kahira Pharmaceuticals And Chemical Industries Co., Cairo, Egypt","Kahira Pharmaceuticals And Chemical Industries, Cairo, Egypt",1,القاهرة للأدوية والصناعات الكيماوية، القاهرة، مصر,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+18047,Marketing Authorisation Holder and,Marketing Authorisation Holder,1,ماركتينج أوثوريساشن هولدر و,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+18580,Misr Pharma For Pharmaceuical Industries,Misr Pharma Pharmaceuical Industries,1,Misr Pharma For Pharmaceuical Industries,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+18986,Nikim Co.,Nikim,1,نيكيم,"identical tokens ignoring case, punctuation, spacing and legal suffix",yes
+19229,Nutrixia > Infnil Company,Nutrixia > Infnil,1,,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+19665,P and C Labs - Pellets and CR Products,P&C Labs Pellets & CR Products,1,بي و سي لابز - بلتس و كر للمنتجات,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+19832,Pfizer NV/,Pfizer,1,بفيزر نف/,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+20319,Prestige Pharm Co,Prestige Pharm,1,,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+21930,Sinzacure Company,Sinzacure,1,سينزاكيور,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+22012,Smartec for Pharmaceuticals and Cosmetics,Smartec Pharmaceuticals And Cosmetics,1,سمارتك للأدوية ومستحضرات التجميل,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+22684,T AND S Cosmetics,T&S Cosmetics,1,T AND S Cosmetics,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+23711,United Pharma Company and,United Pharma,1,ونيتد فارما شركة و,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+25612,Alexandria Co. For Pharmaceuticals & Chemical Industries,Alexandria Co. For Pharmaceuticals and Chemical Industries,0,,"identical tokens ignoring case, punctuation, spacing and legal suffix",yes
+25206,El-nasr For Pharmaceutical Chemicals,El-nasr Pharmaceutical Chemicals,0,,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+25038,El-nile Company For Pharmaceuticals And Chemical Industries,El Nile Co. for Pharmaceuticals and Chemical Industries,0,شركة النيل للأدوية والصناعات الكيميائية (النيل),"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+25131,El Nile Co. For Pharmaceuticals & Chemical Industries,El Nile Co. for Pharmaceuticals and Chemical Industries,0,,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+25389,> Glenmark Pharmaceuticals,Glenmark Pharmaceuticals,0,Glenmark Pharmaceuticals Egypt,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+25533,The National,National,0,,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+25083,P & C Labs,P&C Labs,0,,"identical tokens ignoring case, punctuation, spacing and legal suffix",no
+25159,R-G For Import And Export,R G For Import And Export,0,R-G For Import And Export,"identical tokens ignoring case, punctuation, spacing and legal suffix",no

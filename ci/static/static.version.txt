@@ -1,0 +1,15 @@
+{
+ "alg": "ES256",
+ "built": "2026-12-18",
+ "bytes": 21420160,
+ "codec": "xz",
+ "db_bytes": 192626688,
+ "db_sha256": "d54b07442f48d920355b253eb71ab8f66bb236be54eab05514917c1c9d5110a1",
+ "file": "catalogue-static.v1.db.xz.pdenc",
+ "key_id": "pharmadex-db-2026a",
+ "part": "static",
+ "products": 81091,
+ "sha256": "55d60f793743644630b0a98e15111cc1f314af64b5b16d56d6fdad2343cd0837",
+ "sig": "MEQCICc7LmXboRH28UkZBkCzXxbq8MCBbatYMRZ5y_-OZ55OAiBcjh7HSfVZ7NtWYe9BgCneB2G0IW_kdFFL47VLZkeOeg",
+ "version": 2026121801
+}

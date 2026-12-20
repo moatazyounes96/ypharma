@@ -1,0 +1,4 @@
+# Cosmetics exclusion list for the dose pipeline (see cosmetic_guard.py).
+# Source of truth: the catalogue's own category field, exported by the junk audit.
+# One product id per line. A refresh = overwrite this file; the guard re-reads it on the next check.
+# Empty until the audit's export lands.
