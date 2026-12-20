@@ -228,6 +228,16 @@ internal object OfflineBundle {
         sortedArIdx = IntArray(0)
         lastQuery = ""
         lastCandidates = null
+        // Build the two sorted name arrays here, on the IO thread that is already loading the
+        // catalogue, instead of on the first search. He sees search sometimes fast and sometimes
+        // slow (his report of 20 Dec 2026), and this is one of the two one-off costs the first
+        // keystroke was paying: two sorts of 97,639 rows, measured at about 78 ms on a desktop
+        // core, which is several times that on a phone.
+        if (rows.isNotEmpty()) {
+            Perf.begin("bundle-sort")
+            sortedArrays()
+            Perf.end("bundle-sort")
+        }
     }
 
     /**
@@ -493,6 +503,9 @@ internal object OfflineBundle {
         // never walks the catalogue. When that is enough to fill the list, the scan below is skipped
         // entirely, and the result is the same list the scan produced: tiers 0 and 1 always come
         // before every other tier (his 1.0.26 plan, 20 Dec 2026).
+        // The timing points carry the case, so a session on his phone tells us which kind of query
+        // was slow instead of only that something was (main, 20 Dec 2026).
+        Perf.note("search-case", searchCase(ql))
         Perf.begin("search-prefix")
         val prefix = prefixCandidates(ql, target, limit)
         Perf.end("search-prefix")
@@ -575,6 +588,20 @@ internal object OfflineBundle {
         val built = scored.take(limit).map { (t, r) -> toSearchIdxRow(r).apply { nearMatch = t >= 2 } }
         Perf.end("search-build")
         return built
+    }
+
+    /**
+     * The name a timing sample carries: the script, the length, and whether a near stage ran. Short
+     * enough to read in a log, specific enough to compare two sessions.
+     */
+    private fun searchCase(ql: String): String {
+        val arabic = ql.any { it.code in 0x0600..0x06FF }
+        val kind = when {
+            ql.length <= 1 -> "one-letter"
+            ql.length == 2 -> "two-letter"
+            else -> if (arabic) "ar" else "en"
+        }
+        return "$kind-len${ql.length}"
     }
 
     /** The previous query's matches, so a keystroke that extends it narrows instead of rescanning. */

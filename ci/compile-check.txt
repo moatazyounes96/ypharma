@@ -1,1 +1,1 @@
-1.0.30 fix: the interactions Back handler sits after the state it reads, so the app compiles
+1.0.31: the two sorted name arrays are built at catalogue load on the IO thread instead of on the first search, and every timing sample carries the case name
