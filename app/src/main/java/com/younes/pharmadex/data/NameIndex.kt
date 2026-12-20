@@ -85,7 +85,12 @@ object NameIndex {
     // 3,240,348), which is why the shipped seed was never found when it was called names.v1.tsv.gz.
     // A neutral suffix leaves the gzip stream alone.
     private const val MAX_AGE_MS = 7L * 24 * 3600 * 1000
-    private const val NEAR_CANDIDATES = 1500
+    /**
+     * How many candidates the spelling stage may examine. A scan cap, not a hit cap: it only stops
+     * a pathological query from walking the whole index twice (host measurement, 20 Dec 2026:
+     * 97,639 rows, 2-11 ms per misspelling at this cap).
+     */
+    private const val NEAR_SCAN_CAP = 40000
 
     /**
      * Where the current index lives: one tiny version file, then one compressed download when that
@@ -418,8 +423,9 @@ object NameIndex {
 
     /**
      * Ranked matches, best first. Literal tiers run in one pass over the index; the spelling tier runs
-     * only when nothing literal matched, over the rows whose first letter and length are close enough
-     * to be a typo of the query.
+     * when the literal tiers left room under [limit], over the rows that share a three-letter run with
+     * the query and whose length is within one or two edits of it, and it labels every hit it adds as
+     * a near match.
      */
     fun ranked(query: String, limit: Int = 12): List<Hit> {
         val q = query.trim()
@@ -458,24 +464,35 @@ object NameIndex {
                 if (out.size >= limit) return out
             }
         }
-        if (out.isNotEmpty() || qsn.length < 4) return out
-        // Nothing literal: offer the closest spellings, always labelled as near matches.
-        // The head is two characters, not one: a typo rarely changes both of the first two letters,
-        // so this skips the names that could never be close while keeping the real candidates, and
-        // the scan stops sooner (his 1.0.26 plan, 20 Dec 2026).
-        val head = qsn.take(2)
+        if (out.size >= limit || qsn.length < 4) return out
+        // A misspelling is not a prefix, so the literal tiers above cannot answer it. This stage
+        // does, and every hit it adds is tier 5: the screen shows those as near matches, never as
+        // exact ones (his requirement of 20 Dec 2026, «كمان عاوز البحث يتقبل اخطاء الكتابه»).
+        //
+        // It runs whenever the literal tiers left room, not only when they found nothing: a typo
+        // that still matches a shorter name literally used to hide the name he meant.
+        //
+        // The candidate filter is shared three-letter runs, not a fixed head. The earlier head of
+        // the first two characters assumed a typo never touches them, so بنادل could never reach
+        // بنادول, and a typo in letter one reached nothing at all. A name one or two edits away
+        // always keeps at least one three-letter run of the query.
+        val grams = HashSet<String>(qsn.length)
+        if (qsn.length < 3) grams.add(qsn) else for (i in 0..qsn.length - 3) grams.add(qsn.substring(i, i + 3))
+        val cap = if (qsn.length >= 5) 2 else 1
+        val seen = out.mapTo(HashSet<Entry>(out.size * 2)) { it.entry }
         val scored = ArrayList<Pair<Int, Entry>>()
         var scanned = 0
         for (e in entries) {
+            if (seen.contains(e)) continue
             val a = e.enSquash
             val b = e.arSquash
-            val matchEn = a.length >= head.length && a.startsWith(head) && Math.abs(a.length - qsn.length) <= 3
-            val matchAr = b != null && b.length >= head.length && b.startsWith(head) && Math.abs(b.length - qsn.length) <= 3
-            if (!matchEn && !matchAr) continue
-            if (++scanned > NEAR_CANDIDATES) break
-            var d = editDistance(qsn, a, 2)
-            if (b != null && b.isNotEmpty()) d = minOf(d, editDistance(qsn, b, 2))
-            if (d <= 2) scored.add(d to e)
+            val inEn = Math.abs(a.length - qsn.length) <= cap && sharesGram(a, grams)
+            val inAr = b != null && b.isNotEmpty() && Math.abs(b.length - qsn.length) <= cap && sharesGram(b, grams)
+            if (!inEn && !inAr) continue
+            if (++scanned > NEAR_SCAN_CAP) break
+            var d = editDistance(qsn, a, cap)
+            if (b != null && b.isNotEmpty()) d = minOf(d, editDistance(qsn, b, cap))
+            if (d <= cap) scored.add(d to e)
         }
         scored.sortBy { it.first }
         for ((_, e) in scored) {
@@ -483,6 +500,14 @@ object NameIndex {
             if (out.size >= limit) break
         }
         return out
+    }
+
+    /** True when [s] holds any of the query's three-letter runs; the filter before an edit distance. */
+    private fun sharesGram(s: String, grams: Set<String>): Boolean {
+        if (grams.isEmpty()) return false
+        if (s.length < 3) return grams.contains(s)
+        for (i in 0..s.length - 3) if (grams.contains(s.substring(i, i + 3))) return true
+        return false
     }
 
     /** Damerau-Levenshtein distance capped at [cap]; returns cap + 1 as soon as it is known to be worse. */

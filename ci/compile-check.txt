@@ -1,1 +1,1 @@
-1.0.28: dose-basis work restored and compiling (concentrationMgPerMl, nullable renal/hepatic, severity default); next is typo-tolerant search
+1.0.29: typo-tolerant search — the spelling stage runs whenever literal hits leave room, filters on shared three-letter runs instead of a fixed two-letter head, and allows one edit at four letters and two from five up
