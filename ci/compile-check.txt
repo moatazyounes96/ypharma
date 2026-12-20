@@ -1,1 +1,1 @@
-1.0.30: the patient number is typed first and the slider sits under it as a shortcut, in both the weight and the age flow, with the bounds still taken from the pack rule for that product
+1.0.30: the patient number is typed first with the slider under it, the settings badge says the licence is not verified (not the email), and Back on the interactions tool closes the keyboard then steps back instead of throwing the search away

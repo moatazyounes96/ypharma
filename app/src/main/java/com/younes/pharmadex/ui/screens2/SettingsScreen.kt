@@ -511,6 +511,15 @@ private fun SettingsProfileCard(
                 }
                 Spacer(Modifier.height(6.dp))
                 SettingsVerifiedPill(arabic = arabic, tokens = tokens, verified = verified, role = role)
+                if (!verified) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        if (arabic) "تأكيد البريد لا يفعّل شارة النقابة؛ ارفع كارنيه النقابة من صفحة التوثيق."
+                        else "Confirming your email does not verify the licence; upload your syndicate ID from the verification page.",
+                        style = ddSt(10f, FontWeight.Medium, tokens.textSecondary),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             }
         }
         SettingsDivider(tokens)
@@ -568,7 +577,10 @@ private fun SettingsVerifiedPill(arabic: Boolean, tokens: DdTokens, verified: Bo
             }
         }
     } else {
-        if (arabic) "غير موثق" else "Not verified"
+        // The pill is about the syndicate licence, not the email address. He confirmed his email
+        // and still read «غير موثق» as a verification he had already done (his round of 20 Dec
+        // 2026), so it names the thing it is waiting for.
+        if (arabic) "القيد غير موثّق" else "Licence not verified"
     }
     Row(
         Modifier

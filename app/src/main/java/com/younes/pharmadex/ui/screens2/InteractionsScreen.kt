@@ -12,6 +12,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -129,6 +130,17 @@ fun InteractionsScreen(
             InteractionsFrameChosen
                 ?: initialProductId?.let { ChosenDrug(it, initialProductName) },
         )
+    }
+    // Back closes the keyboard first, then steps back inside the tool, and only then leaves it.
+    // Before this, Back on the interactions screen took the whole tool away and threw out the
+    // search he had typed (his round of 20 Dec 2026).
+    val imeVisible = WindowInsets.isImeVisible
+    androidx.activity.compose.BackHandler {
+        when {
+            imeVisible -> focus.clearFocus()
+            step > 1 -> step = 1
+            else -> onBack()
+        }
     }
     var step by remember { mutableIntStateOf(if (chosen != null) 2 else 1) }
     var query by remember { mutableStateOf("") }
