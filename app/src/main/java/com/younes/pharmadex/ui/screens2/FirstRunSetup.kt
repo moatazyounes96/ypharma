@@ -41,8 +41,8 @@ import java.util.Locale
  * it runs, and with the connection lost. Everything the user reads about size and progress comes
  * from the served manifests and the bytes on disk, never from a number written into the layout.
  *
- * The three parts are the medicine data, the interactions and doses file, and the company logos.
- * A part that is not served yet has no size and is left out rather than shown as zero.
+ * The parts are the required medicine data and the company logos. A part that is not served yet has
+ * no size and is left out rather than shown as zero.
  */
 private enum class FirstRunState { Before, Downloading, Paused, Lost, NotStarted }
 
@@ -54,13 +54,15 @@ internal fun FirstRunSetupScreen(
     onReady: () -> Unit,
 ) {
     val ctx = LocalContext.current
-    // The parts the first run installs: the required ones, and nothing else. It used to add the logo
-    // pack by name as well, and that part is retired - optional, unread, and its object is gone from
-    // the bucket - so the first run asked for a file that could only 404 and drew a row for it. Every
-    // row and the total below still come from the parts that answer their manifest, so a part the
-    // Worker does not serve is absent rather than "waiting", and nothing outside the served packs can
-    // appear here at all.
-    val parts = remember { DeviceDb.Part.values().filter { !it.optional } }
+    // The parts the first run installs: the required ones, plus the company logos. Logos is marked
+    // optional so a build without it still starts, but it is served (8.3 MB, 623 logos, its manifest
+    // answers) and it is the only source of the company logos, so the first run has to bring it -
+    // without it a fresh install showed no company logo at all (main, 20 Dec 2026). Every row and
+    // the total below still come from the parts that answer their manifest, so a part the Worker
+    // does not serve is absent rather than "waiting".
+    val parts = remember {
+        DeviceDb.Part.values().filter { !it.optional || it == DeviceDb.Part.Logos }
+    }
     var sizes by remember { mutableStateOf<Map<DeviceDb.Part, Long>>(emptyMap()) }
     var served by remember { mutableStateOf<List<DeviceDb.Part>>(emptyList()) }
 

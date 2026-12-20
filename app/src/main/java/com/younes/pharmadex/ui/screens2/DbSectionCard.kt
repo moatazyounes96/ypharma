@@ -58,14 +58,17 @@ import java.util.Locale
  *   verification (SHA-256 / signature) and encryption (SQLCipher at-rest) status badges.
  */
 /**
- * The parts this screen draws and checks: the five packs that are served. Static, Changing, Logos and
- * the old single Leaflet file are optional and unread since 17 Dec 2026 and their objects are gone
- * from the bucket, so a tile for them offered a download that could only 404 - and Static and
- * Medicines share the label "Medicine data", which is why the page showed that name twice.
+ * The parts this screen draws and checks: the packs that are served. Static, Changing and the old
+ * single Leaflet file are optional and unread since 17 Dec 2026 and their objects are gone from the
+ * bucket, so a tile for them offered a download that could only 404 - and Static and Medicines share
+ * the label "Medicine data", which is why the page showed that name twice. Logos is served (8.3 MB,
+ * 623 logos, its manifest answers) and is the only source of the company logos, so it belongs here
+ * (main, 20 Dec 2026).
  */
 private val LIVE_PARTS = listOf(
     DeviceDb.Part.Medicines,
     DeviceDb.Part.Leaflets,
+    DeviceDb.Part.Logos,
     DeviceDb.Part.Interactions,
     DeviceDb.Part.Doses,
     DeviceDb.Part.Prices,
