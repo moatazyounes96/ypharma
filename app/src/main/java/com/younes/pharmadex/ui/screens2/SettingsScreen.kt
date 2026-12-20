@@ -4,6 +4,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.selectable
@@ -1404,7 +1405,7 @@ private fun SignOutConfirm(
                 .clip(RoundedCornerShape(20.dp))
                 .background(if (tokens.isDark) Color(0xFF18181B) else Color.White)
                 // Swallows a tap on the card itself, so only the scrim dismisses.
-                .pointerInput(Unit) { androidx.compose.foundation.gestures.detectTapGestures { } }
+                .pointerInput(Unit) { detectTapGestures { } }
                 .padding(20.dp)
         ) {
             Text(
