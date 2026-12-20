@@ -618,7 +618,7 @@ internal object OfflineBundle {
      * The handle the catalogue was loaded from, kept so the trigram index in the medicines pack can
      * be queried. Null when the pack predates it, which is the same thing as [ftsReady] being false.
      */
-    @Volatile private var searchHandle: DbHandle? = null
+    @Volatile private var searchHandle: DeviceDb.DbHandle? = null
 
     /**
      * True when the pack carries `product_fts`, the FTS5 trigram index over the normalised product

@@ -1,1 +1,1 @@
-1.0.31 fix: the search timing notes carry numbers (length and script), which is what Perf accepts
+1.0.31 fix 2: the FTS handle is DeviceDb.DbHandle
