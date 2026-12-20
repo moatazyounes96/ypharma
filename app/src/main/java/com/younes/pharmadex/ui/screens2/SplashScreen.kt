@@ -86,10 +86,12 @@ fun SplashScreen(
                 modifier = Modifier.align(Alignment.Center),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                com.younes.pharmadex.ui.components.PdMonogramMark(size = (markSp * 2.1f).dp)
-                Spacer(Modifier.height(14.dp))
+                com.younes.pharmadex.ui.components.PdMonogramMark(size = (markSp * 1.9f).dp)
+                Spacer(Modifier.height(18.dp))
                 com.younes.pharmadex.ui.components.PdWordmark(
-                    sizeSp = markSp,
+                    // The name reads as the second half of the lockup, not a caption under it
+                    // (Moa, 20 Dec 2026).
+                    sizeSp = markSp * 1.55f,
                     onDark = true,
                 )
             }

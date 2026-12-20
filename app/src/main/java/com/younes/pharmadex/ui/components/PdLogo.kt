@@ -208,6 +208,10 @@ fun PdWordmark(
     // the ink art on light ones (Moa, 20 Dec 2026). Each is a real-alpha PNG at every density, so it
     // stays crisp at any height the screen gives it.
     val art = if (dark) R.drawable.pharmadex_wordmark_dark else R.drawable.pharmadex_wordmark_light
+    // Each art keeps its own width-to-height ratio, so the box the image is drawn in has exactly the
+    // art's shape: the wordmark can never be stretched, at any height a screen asks for.
+    val artRatio = if (dark) 1588f / 253f else 1196f / 223f
+    val artHeight = (sizeSp * 0.94f).dp
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Row(
             modifier = modifier,
@@ -221,7 +225,7 @@ fun PdWordmark(
             Image(
                 painter = painterResource(art),
                 contentDescription = "pharmadex",
-                modifier = Modifier.height((sizeSp * 0.94f).dp),
+                modifier = Modifier.height(artHeight).width(artHeight * artRatio),
                 contentScale = ContentScale.Fit,
             )
         }

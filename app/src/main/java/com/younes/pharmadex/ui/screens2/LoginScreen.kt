@@ -521,7 +521,7 @@ fun LoginScreen(
                 // (main, 19 Dec 2026).
                 Box(Modifier.fillMaxWidth().height(40.dp)) {
                     com.younes.pharmadex.ui.components.PdWordmark(
-                        sizeSp = if (selectedAuthMode == 1) 24f else 26f,
+                        sizeSp = if (selectedAuthMode == 1) 32f else 36f,
                         onDark = true,
                         modifier = Modifier.align(Alignment.Center),
                     )
