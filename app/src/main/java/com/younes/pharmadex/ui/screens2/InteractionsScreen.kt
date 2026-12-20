@@ -1557,7 +1557,10 @@ internal fun InteractionDetailSheetBody(
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    partner.mechanism ?: if (arabic) "الملف لا يذكر آلية لهذا التداخل." else "The file states no mechanism for this interaction.",
+                    // An empty text in the source is a fact about the source, not a broken panel.
+                    // It says so in the same words everywhere (main, 20 Dec 2026), so the reader never
+                    // has to guess whether the screen failed to load or the file simply has nothing.
+                    partner.mechanism ?: if (arabic) "لا يوجد نص في المصدر." else "No text in the source.",
                     style = ddSt(12f, FontWeight.Medium, tokens.textPrimary, lh = 19f),
                 )
                 // DDInter ships a severity-level definition, not a sentence written for this pair.
@@ -1579,7 +1582,7 @@ internal fun InteractionDetailSheetBody(
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    partner.management ?: if (arabic) "الملف لا يذكر تصرّفًا لهذا التداخل، فلا نكتب واحدًا من عندنا."
+                    partner.management ?: if (arabic) "لا يوجد نص في المصدر." else "No text in the source."
                     else "The file states no handling for this interaction, so we do not write one.",
                     style = ddSt(12f, FontWeight.Medium, tokens.textPrimary, lh = 19f),
                 )

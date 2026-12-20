@@ -1,1 +1,1 @@
-1.0.33: unnamed substances sort last and carry the source wording
+1.0.33: alef folding for Arabic queries, and an empty interaction text says so

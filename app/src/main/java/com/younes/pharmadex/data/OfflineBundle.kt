@@ -72,6 +72,16 @@ internal object OfflineBundle {
         val enSquash: String = nameEnLower.replace(" ", "")
         val arSquash: String? = nameArLower?.replace(" ", "")
         /**
+         * The same Arabic name with every alef removed.
+         *
+         * The catalogue spells Panadol «بانادول» and he types «بنادول»; one letter of difference that
+         * no exact, prefix or contains test forgives, and it matched one unrelated product instead of
+         * Panadol (his QA pass, 20 Dec 2026). Arabic writes the long alef in the middle of a word or
+         * leaves it out, and the two spellings are the same word, so both sides are compared with it
+         * removed. Computed once, here, like the other folded forms.
+         */
+        val arFold: String? = arSquash?.replace("ا", "")
+        /**
          * The strings the spelling tier compares against: the name, and each ingredient on its own.
          *
          * A misspelling is as often an ingredient as a brand - his session on 20 Dec 2026 typed
@@ -761,6 +771,8 @@ internal object OfflineBundle {
     internal fun tier(ql: String, r: Row): Int? {
         val en = r.nameEnLower
         val ar = r.nameArLower
+        // Only Arabic queries can match a folded Arabic name, and only when they carry an alef.
+        val qlFold = if (ql.indexOf('ا') >= 0) ql.replace(" ", "").replace("ا", "") else null
         return when {
             en == ql -> 0
             // An Arabic exact match ranks with an English one. Before this, the Arabic name was only
@@ -774,6 +786,9 @@ internal object OfflineBundle {
             r.ingEnLower?.contains(ql) == true || r.ingArLower?.contains(ql) == true -> 3
             en.contains(ql) -> 4
             ar?.contains(ql) == true -> 4
+            // The same word with the internal alef dropped: «بنادول» for «بانادول». Ranked with a
+            // contains match, so an exact or prefix hit still comes first.
+            qlFold != null && r.arFold?.contains(qlFold) == true -> 4
             else -> null
         }
     }
