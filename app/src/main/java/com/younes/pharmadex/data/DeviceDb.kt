@@ -946,6 +946,11 @@ object DeviceDb {
         fun rawQuery(sql: String, selectionArgs: Array<String>? = null): Cursor =
             cipherDb?.rawQuery(sql, selectionArgs) ?: plainDb!!.rawQuery(sql, selectionArgs)
 
+        /** A statement with no result set, such as a PRAGMA that tunes the connection. */
+        fun execSql(sql: String) {
+            cipherDb?.execSQL(sql) ?: plainDb!!.execSQL(sql)
+        }
+
         override fun close() {
             try { cipherDb?.close() } catch (_: Exception) {}
             try { plainDb?.close() } catch (_: Exception) {}
@@ -1353,6 +1358,10 @@ object DeviceDb {
         // rather than an older copy.
         val base = open(ctx, Part.Medicines) ?: return null
         attach(base, ctx, Part.Prices)
+        // The catalogue is 130 MB and the connection's default page cache is 2 MB, so a scan over
+        // every product re-reads and re-decrypts the same pages from the start (his 1.0.26 plan,
+        // 20 Dec 2026). 16 MB of pages keeps the hot tables resident for the session.
+        try { base.execSql("PRAGMA cache_size = -16384") } catch (_: Exception) {}
         base
     }
 

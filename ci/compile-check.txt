@@ -1,1 +1,1 @@
-1.0.25: universal release (arm64 + x86_64) behind a universal_release dispatch flag, the guard accepts extra ABIs only then, and the update banner names both versions
+1.0.26: search is answered by a binary search over sorted names, narrows inside the previous result, runs one debounced job, and the fuzzy stage looks at two leading characters; SQLCipher page cache 16 MB

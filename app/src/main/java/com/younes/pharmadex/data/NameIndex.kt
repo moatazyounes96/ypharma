@@ -85,7 +85,7 @@ object NameIndex {
     // 3,240,348), which is why the shipped seed was never found when it was called names.v1.tsv.gz.
     // A neutral suffix leaves the gzip stream alone.
     private const val MAX_AGE_MS = 7L * 24 * 3600 * 1000
-    private const val NEAR_CANDIDATES = 8000
+    private const val NEAR_CANDIDATES = 1500
 
     /**
      * Where the current index lives: one tiny version file, then one compressed download when that
@@ -460,14 +460,17 @@ object NameIndex {
         }
         if (out.isNotEmpty() || qsn.length < 4) return out
         // Nothing literal: offer the closest spellings, always labelled as near matches.
-        val first = qsn[0]
+        // The head is two characters, not one: a typo rarely changes both of the first two letters,
+        // so this skips the names that could never be close while keeping the real candidates, and
+        // the scan stops sooner (his 1.0.26 plan, 20 Dec 2026).
+        val head = qsn.take(2)
         val scored = ArrayList<Pair<Int, Entry>>()
         var scanned = 0
         for (e in entries) {
             val a = e.enSquash
             val b = e.arSquash
-            val matchEn = a.isNotEmpty() && a[0] == first && Math.abs(a.length - qsn.length) <= 3
-            val matchAr = b != null && b.isNotEmpty() && b[0] == first && Math.abs(b.length - qsn.length) <= 3
+            val matchEn = a.length >= head.length && a.startsWith(head) && Math.abs(a.length - qsn.length) <= 3
+            val matchAr = b != null && b.length >= head.length && b.startsWith(head) && Math.abs(b.length - qsn.length) <= 3
             if (!matchEn && !matchAr) continue
             if (++scanned > NEAR_CANDIDATES) break
             var d = editDistance(qsn, a, 2)

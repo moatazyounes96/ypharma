@@ -162,39 +162,36 @@ fun HomeScreen(
                 // panel opens as soon as there is a character, and the existing "type at least two
                 // letters" card explains itself.
                 val showResults = term.isNotEmpty() || category != null
-                val hits by key(term, category, refresh, staticGeneration) {
-                    produceState<Resource<List<SearchIdxRow>>>(Resource.Loading) {
-                        value = if (term.isEmpty() || (robolectricRuntime && SearchPreviewOverride == null)) {
-                            Resource.Success(emptyList())
-                        } else {
-                            Perf.end("search-dispatch")
-                            delay(180)
-                            // The wait is the debounce plus whatever the state change costs; the
-                            // search itself is timed inside OfflineBundle.search.
-                            Perf.end("search-wait")
-                            val rowsFound = kotlinx.coroutines.withTimeoutOrNull(20_000) {
-                                loadCatalogResults(term, category, localContext = dbCtx)
-                            } ?: Resource.Error("search timed out", isOffline = true)
-                            Perf.begin("results-to-row")
-                            rowsFound
-                        }
-                    }
+                // One debounced block for the search and the suggestions. The old pair ran two timers
+                // at once: a keystroke could have a catalogue search in flight while a rank was still
+                // queued behind it, and neither cancelled the other. A LaunchedEffect cancels its own
+                // previous coroutine when the term changes, so the last keystroke is the only work left
+                // running (his 1.0.26 plan, 20 Dec 2026).
+                var hits by remember(term, category, refresh, staticGeneration) {
+                    mutableStateOf<Resource<List<SearchIdxRow>>>(Resource.Loading)
                 }
-                // The suggestion list is ranked in the debounced block, off the frame thread.
-                //
-                // It used to run inside a remember during composition: a rank over the whole name
-                // index, on the frame thread, once per character typed. That is the wrong place for it
-                // whatever it costs, and on the emulator it cost the keystroke ~440 ms before the
-                // search even started (search-dispatch, run 49223997819). The list is the same list;
-                // only where and when it is computed changed.
                 var rankedSuggestions by remember { mutableStateOf(emptyList<String>()) }
-                LaunchedEffect(term, ar) {
-                    if (HomeSuggestionOverride != null || term.length < 2) {
-                        rankedSuggestions = emptyList()
+                LaunchedEffect(term, ar, category, refresh, staticGeneration) {
+                    if (HomeSuggestionOverride != null || term.length < 2) rankedSuggestions = emptyList()
+                    if (term.isEmpty() || (robolectricRuntime && SearchPreviewOverride == null)) {
+                        hits = Resource.Success(emptyList())
                         return@LaunchedEffect
                     }
-                    delay(280)
-                    rankedSuggestions = withContext(Dispatchers.Default) { homeSuggestions(term, ar) }
+                    Perf.end("search-dispatch")
+                    delay(180)
+                    // The wait is the debounce plus whatever the state change costs; the search itself
+                    // is timed inside OfflineBundle.search.
+                    Perf.end("search-wait")
+                    val rowsFound = kotlinx.coroutines.withTimeoutOrNull(20_000) {
+                        loadCatalogResults(term, category, localContext = dbCtx)
+                    } ?: Resource.Error("search timed out", isOffline = true)
+                    Perf.begin("results-to-row")
+                    hits = rowsFound
+                    // The suggestions share the same debounce and the same cancelled job, off the
+                    // frame thread; the list is the same list the separate effect produced.
+                    if (HomeSuggestionOverride == null && term.length >= 2) {
+                        rankedSuggestions = withContext(Dispatchers.Default) { homeSuggestions(term, ar) }
+                    }
                 }
                 // The test hook stays synchronous: the screenshot tests set it and expect a frame with
                 // the dropdown already drawn.

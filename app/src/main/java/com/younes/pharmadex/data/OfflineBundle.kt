@@ -220,6 +220,11 @@ internal object OfflineBundle {
         rows = loaded
         byId = null
         byRowNo = null
+        // A new catalogue invalidates everything the last search knew about the old one.
+        sortedEnIdx = IntArray(0)
+        sortedArIdx = IntArray(0)
+        lastQuery = ""
+        lastCandidates = null
     }
 
     /**
@@ -478,26 +483,131 @@ internal object OfflineBundle {
         if (q.isEmpty()) return null
         val ql = normalizeAr(q)
         val target = dept?.let { CategoryLabels.normalizeDepartment(it) }
-        val scored = ArrayList<Pair<Int, Row>>()
-        // The breakdown the owner asked for on 14 Dec 2026: how long the scan over every row takes,
-        // how long the sort takes, and how long building the result objects takes, kept apart so the
-        // fix follows the measurement instead of a guess.
+        val current = rows
+
+        // The exact and prefix tiers are answered by a binary search over two sorted arrays of row
+        // indices, one per language, so the common case - a name that starts with what he typed -
+        // never walks the catalogue. When that is enough to fill the list, the scan below is skipped
+        // entirely, and the result is the same list the scan produced: tiers 0 and 1 always come
+        // before every other tier (his 1.0.26 plan, 20 Dec 2026).
+        Perf.begin("search-prefix")
+        val prefix = prefixCandidates(ql, target, limit)
+        Perf.end("search-prefix")
+        if (prefix.size >= limit) {
+            Perf.note("search-rows", 0)
+            Perf.note("search-hits", prefix.size)
+            Perf.begin("search-build")
+            val built = prefix.take(limit).map { (t, r) -> toSearchIdxRow(r).apply { nearMatch = t >= 2 } }
+            Perf.end("search-build")
+            lastQuery = ql
+            lastCandidates = prefix
+            return built
+        }
+
         Perf.begin("search-scan")
-        for (r in rows) {
-            if (target != null && r.dept != target) continue
-            val tier = tier(ql, r) ?: continue
-            scored += tier to r
+        val scored = ArrayList<Pair<Int, Row>>()
+        // Narrowing: the new query extends the previous one, so every row that matches it also
+        // matched the previous one. Re-tier only the rows that survived, instead of the catalogue.
+        val previous = lastCandidates
+        if (previous != null && ql.length > lastQuery.length && ql.startsWith(lastQuery)) {
+            for ((_, r) in previous) {
+                if (target != null && r.dept != target) continue
+                val t = tier(ql, r) ?: continue
+                scored += t to r
+            }
+        } else {
+            for (r in current) {
+                if (target != null && r.dept != target) continue
+                val t = tier(ql, r) ?: continue
+                scored += t to r
+            }
         }
         Perf.end("search-scan")
-        Perf.note("search-rows", rows.size)
+        Perf.note("search-rows", if (previous != null && ql.length > lastQuery.length && ql.startsWith(lastQuery)) previous.size else current.size)
         Perf.note("search-hits", scored.size)
+        // The prefix pass may have found rows the scan also matched; keep one of each.
+        val seen = HashSet<String>(scored.size + prefix.size)
+        for ((_, r) in scored) seen.add(r.productId ?: r.rowNo.toString())
+        for ((t, r) in prefix) {
+            if (seen.add(r.productId ?: r.rowNo.toString())) scored += t to r
+        }
         Perf.begin("search-sort")
         scored.sortWith(compareBy({ it.first }, { it.second.nameEn.length }))
         Perf.end("search-sort")
+        lastQuery = ql
+        lastCandidates = scored.toList()
         Perf.begin("search-build")
         val built = scored.take(limit).map { (t, r) -> toSearchIdxRow(r).apply { nearMatch = t >= 2 } }
         Perf.end("search-build")
         return built
+    }
+
+    /** The previous query's matches, so a keystroke that extends it narrows instead of rescanning. */
+    @Volatile private var lastQuery: String = ""
+    @Volatile private var lastCandidates: List<Pair<Int, Row>>? = null
+
+    /** Row indices sorted by the lowercase English name, and by the normalized Arabic name. */
+    @Volatile private var sortedEnIdx: IntArray = IntArray(0)
+    @Volatile private var sortedArIdx: IntArray = IntArray(0)
+
+    /** Built once per loaded catalogue, off the frame thread, on the first search that needs it. */
+    private fun sortedArrays(): Pair<IntArray, IntArray> {
+        val current = rows
+        if (current.isEmpty()) return IntArray(0) to IntArray(0)
+        if (sortedEnIdx.size == current.size) return sortedEnIdx to sortedArIdx
+        synchronized(this) {
+            if (sortedEnIdx.size != current.size) {
+                val byEn = (0 until current.size).sortedWith(
+                    compareBy({ current[it].nameEnLower }, { current[it].nameArLower ?: "" }),
+                )
+                val byAr = (0 until current.size)
+                    .filter { current[it].nameArLower != null }
+                    .sortedWith(compareBy({ current[it].nameArLower ?: "" }, { current[it].nameEnLower }))
+                sortedEnIdx = byEn.toIntArray()
+                sortedArIdx = byAr.toIntArray()
+                lastCandidates = null
+                lastQuery = ""
+            }
+            return sortedEnIdx to sortedArIdx
+        }
+    }
+
+    /** The first position in [sorted] whose key is not less than [key]. */
+    private fun lowerBound(sorted: IntArray, key: String, arabic: Boolean): Int {
+        val current = rows
+        var lo = 0
+        var hi = sorted.size
+        while (lo < hi) {
+            val mid = (lo + hi) ushr 1
+            val s = if (arabic) current[sorted[mid]].nameArLower ?: "" else current[sorted[mid]].nameEnLower
+            if (s < key) lo = mid + 1 else hi = mid
+        }
+        return lo
+    }
+
+    /** Tier 0 (the name is the query) and tier 1 (the name starts with it), from the sorted arrays. */
+    private fun prefixCandidates(ql: String, target: String?, limit: Int): List<Pair<Int, Row>> {
+        val current = rows
+        val (byEn, byAr) = sortedArrays()
+        val out = ArrayList<Pair<Int, Row>>(limit * 2)
+        val seen = HashSet<Int>(limit * 4)
+        fun walk(sorted: IntArray, arabic: Boolean) {
+            var i = lowerBound(sorted, ql, arabic)
+            while (i < sorted.size) {
+                val idx = sorted[i]
+                val s = if (arabic) current[idx].nameArLower ?: "" else current[idx].nameEnLower
+                if (!s.startsWith(ql)) break
+                val r = current[idx]
+                if ((target == null || r.dept == target) && seen.add(idx)) {
+                    out += (if (s == ql) 0 else 1) to r
+                }
+                i++
+            }
+        }
+        walk(byEn, false)
+        walk(byAr, true)
+        out.sortWith(compareBy({ it.first }, { it.second.nameEn.length }))
+        return out
     }
 
     /** The same five literal tiers the name index uses, and nothing else. */
