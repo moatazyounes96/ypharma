@@ -73,6 +73,14 @@ jobs:
           fi
           echo "==== downloaded ===="
           find /tmp/drive -type f -printf '%s\t%p\n' | sort -k2
+          # The step log truncates; the run summary does not. A download that silently misses the
+          # sealed object is exactly the failure this has to make visible.
+          {
+            echo "### Drive download listing"
+            echo '```'
+            find /tmp/drive -type f -printf '%s\t%p\n' | sort -k2
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Assemble the parts and check the signature against the assembled bytes
         run: |
