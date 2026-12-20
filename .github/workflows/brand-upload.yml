@@ -1,0 +1,69 @@
+# Uploads the brand files the auth emails reference to the CDN, at the exact keys the
+# templates use, and proves each one through the Worker. Only these runners hold the
+# R2 keys, so this is the one place that can publish a stable public image URL.
+name: Brand upload
+
+on:
+  workflow_dispatch:
+    inputs:
+      folder:
+        description: 'Repo folder holding the files'
+        type: string
+        required: true
+        default: 'design-assets/02_full_logo'
+      key_prefix:
+        description: 'R2 key prefix, e.g. brand'
+        type: string
+        required: true
+        default: 'brand'
+
+permissions:
+  contents: read
+
+jobs:
+  upload:
+    name: Upload the brand folder to R2
+    runs-on: ubuntu-latest
+    env:
+      R2_ACCOUNT_ID: 752593f8494c46a50929481eb5c3369d
+      R2_BUCKET: ypharma-leaflet
+      WORKER_BASE: https://cdn.pharmadex.workers.dev
+      FOLDER: ${{ inputs.folder }}
+      PREFIX: ${{ inputs.key_prefix }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Upload every file in the folder
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+        run: |
+          set -euo pipefail
+          test -d "$FOLDER" || { echo "::error::no folder $FOLDER"; exit 1; }
+          for f in "$FOLDER"/*; do
+            base="$(basename "$f")"
+            case "$base" in
+              *.png) ct=image/png ;;
+              *.jpg|*.jpeg) ct=image/jpeg ;;
+              *.svg) ct=image/svg+xml ;;
+              *) ct=application/octet-stream ;;
+            esac
+            echo "uploading $f -> $PREFIX/$base ($ct)"
+            aws s3 cp "$f" "s3://${R2_BUCKET}/${PREFIX}/${base}" \
+              --endpoint-url "https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com" \
+              --region auto --content-type "$ct" --only-show-errors
+          done
+
+      - name: Prove each file through the Worker
+        run: |
+          set -euo pipefail
+          for f in "$FOLDER"/*; do
+            base="$(basename "$f")"
+            url="${WORKER_BASE}/${PREFIX}/${base}"
+            code=$(curl -sS -o /tmp/back -w '%{http_code}' --max-time 30 "$url")
+            size=$(stat -c%s /tmp/back || echo 0)
+            echo "$url -> HTTP $code, $size bytes"
+            [ "$code" = "200" ] || { echo "::error::$url answered $code"; exit 1; }
+            [ "$size" -gt 0 ] || { echo "::error::$url is empty"; exit 1; }
+          done
