@@ -1,1 +1,1 @@
-1.0.26: search is answered by a binary search over sorted names, narrows inside the previous result, runs one debounced job, and the fuzzy stage looks at two leading characters; SQLCipher page cache 16 MB
+1.0.26 final: binary search over sorted names, narrowing inside the previous result, one debounced job, two-letter fuzzy head, 16 MB page cache; results keep one stable order across both paths
