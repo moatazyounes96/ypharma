@@ -33,7 +33,7 @@ jobs:
     timeout-minutes: 45
     env:
       R2_ACCOUNT_ID: 752593f8494c46a50929481eb5c3369d
-      R2_BUCKET: pharmadex-leaflet
+      R2_BUCKET: ypharma-leaflet
       WORKER_BASE: https://cdn.pharmadex.workers.dev
       PACK: ${{ inputs.pack }}
       FOLDER: ${{ inputs.drive_folder_id }}
