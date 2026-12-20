@@ -1,8 +1,8 @@
-request: 1.0.24: show strength_display as the pack states it, no summing, fallback to value+unit only when empty
-commit: b3a4d08
+request: 1.0.24: notification icon is the new pd mark as a white silhouette; accent is the brand Electric Sky
+commit: 50b5d78
 gradle exit: 0
 ---- errors ----
-BUILD SUCCESSFUL in 1m 31s
+BUILD SUCCESSFUL in 1m 55s
 ---- tail ----
 Starting a Gradle Daemon (subsequent builds will be faster)
 > Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
@@ -10,14 +10,14 @@ Starting a Gradle Daemon (subsequent builds will be faster)
 > Task :app:preDebugBuild UP-TO-DATE
 > Task :app:generateDebugBuildConfig
 > Task :app:generateDebugResValues FROM-CACHE
-> Task :app:checkDebugAarMetadata
 > Task :app:processDebugGoogleServices
+> Task :app:checkDebugAarMetadata
 > Task :app:mapDebugSourceSetPaths
 > Task :app:generateDebugResources
 > Task :app:packageDebugResources
-> Task :app:mergeDebugResources
 > Task :app:createDebugCompatibleScreenManifests
 > Task :app:extractDeepLinksDebug FROM-CACHE
+> Task :app:mergeDebugResources
 > Task :app:parseDebugLocalResources
 > Task :app:processDebugMainManifest
 > Task :app:processDebugManifest
@@ -29,7 +29,7 @@ w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmad
 w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/DbUpdateBar.kt:145:55 Java type mismatch: inferred type is 'com.younes.pharmadex.data.DeviceDb.Part?', but 'com.younes.pharmadex.data.DeviceDb.Part' was expected.
 w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/DoseScreen.kt:2921:25 Condition is always 'true'.
 w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/SettingsScreen.kt:169:55 'val LocalLifecycleOwner: ProvidableCompositionLocal<LifecycleOwner>' is deprecated. Moved to lifecycle-runtime-compose library in androidx.lifecycle.compose package.
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1797783354581.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1797783559765.json
 
-BUILD SUCCESSFUL in 1m 31s
+BUILD SUCCESSFUL in 1m 55s
 17 actionable tasks: 15 executed, 2 from cache
