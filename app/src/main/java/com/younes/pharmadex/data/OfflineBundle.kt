@@ -430,7 +430,23 @@ internal object OfflineBundle {
         SELECT p.pd_med,
                (SELECT CAST(pi2.value AS INTEGER) FROM product_identifier pi2
                  WHERE pi2.scheme = 'legacy_row_id' AND pi2.pd_med = p.pd_med LIMIT 1),
-               d.code, p.trade_name_en, p.trade_name_ar, p.strength_display,
+               d.code, p.trade_name_en, p.trade_name_ar,
+               -- The strength the row shows. strength_display is the field the pipeline writes for
+               -- display, and for a large part of the catalogue it is empty while strength_value and
+               -- strength_unit hold the number (the cosmetics rows especially). The search result then
+               -- printed the name and nothing else, which is what Moa reported on 1.0.23 (20 Dec 2026).
+               -- The display field still wins when it has a value: it carries the form the pipeline
+               -- chose, and a composed value never overwrites it.
+               coalesce(
+                 nullif(trim(p.strength_display), ''),
+                 case
+                   when p.strength_value is not null and p.strength_unit is not null
+                        and trim(p.strength_unit) <> ''
+                     then trim(printf('%.10g', p.strength_value)) || ' ' || trim(p.strength_unit)
+                   when p.strength_value is not null
+                     then trim(printf('%.10g', p.strength_value))
+                 end
+               ),
                coalesce(p.dosage_form_std_en, df.name_en),
                coalesce(p.dosage_form_std_ar, df.name_ar),
                p.company_id, p.atc_code,
