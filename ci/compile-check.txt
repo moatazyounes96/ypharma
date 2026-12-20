@@ -1,1 +1,1 @@
-1.0.26 final: binary search over sorted names, narrowing inside the previous result, one debounced job, two-letter fuzzy head, 16 MB page cache; results keep one stable order across both paths
+1.0.27 in progress: the result-card strength badge is isolated left-to-right so RTL cannot reorder a combination strength

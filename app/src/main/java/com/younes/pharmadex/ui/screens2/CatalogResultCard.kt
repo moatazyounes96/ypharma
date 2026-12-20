@@ -828,7 +828,13 @@ internal fun CatalogResultCard(
                                         .padding(horizontal = 6.dp, vertical = 2.dp)
                                 ) {
                                     Text(
-                                        text = strength,
+                                        // Isolated as one left-to-right run: on an RTL line the bidi
+                                        // algorithm was reordering a combination strength into
+                                        // "mg + 125 mg 1000" and "mg / 5 ml + 31.25 mg / 5 ml 125", which
+                                        // reads as a different product (his round of 20 Dec 2026).
+                                        // U+2066 LRI ... U+2069 PDI keeps the numbers and units in the
+                                        // order they were written, whatever the line direction.
+                                        text = "\u2066" + strength + "\u2069",
                                         style = ddSt(10.5f, FontWeight.Bold, tokens.textPrimary, lh = 15f),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
