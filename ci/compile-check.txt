@@ -1,1 +1,1 @@
-1.0.31: the database card says «موثّقة ومشفّرة» once instead of two badges that repeat it, and no hash name on screen
+1.0.30 fix: the interactions Back handler sits after the state it reads, so the app compiles

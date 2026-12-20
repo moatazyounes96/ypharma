@@ -130,6 +130,7 @@ fun InteractionsScreen(
                 ?: initialProductId?.let { ChosenDrug(it, initialProductName) },
         )
     }
+    var step by remember { mutableIntStateOf(if (chosen != null) 2 else 1) }
     // Back closes the keyboard first, then steps back inside the tool, and only then leaves it.
     // Before this, Back on the interactions screen took the whole tool away and threw out the
     // search he had typed (his round of 20 Dec 2026).
@@ -143,7 +144,6 @@ fun InteractionsScreen(
             else -> onBack()
         }
     }
-    var step by remember { mutableIntStateOf(if (chosen != null) 2 else 1) }
     var query by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<ShownSuggestion>>(emptyList()) }
     var summaries by remember { mutableStateOf<Map<Long, RowInteractionSummary>>(emptyMap()) }
