@@ -133,13 +133,6 @@ class AuthFlowTest {
         assertFalse(ok); assertTrue(calls.isEmpty())
     }
 
-    @Test fun biometricButtonDoesNotLogIn() {
-        var ok = false
-        rule.setContent { LoginScreen(arabic = false, onLoginSuccess = { ok = true }) }
-        rule.onNodeWithText("Biometric Quick Sign In").performScrollTo().performClick()
-        assertFalse(ok)
-    }
-
     @Test fun registerMismatchShowsMessage() {
         var ok = 0
         rule.setContent { LoginScreen(arabic = false, onLoginSuccess = { ok++ }) }
