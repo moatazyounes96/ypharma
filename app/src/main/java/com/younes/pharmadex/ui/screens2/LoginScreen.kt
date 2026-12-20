@@ -231,31 +231,40 @@ fun LoginScreen(
     initialMode: Int = 0 // 0 = sign in, 1 = register (also used by screenshot tests)
 ) {
     com.younes.pharmadex.ui.theme.HeaderStatusBarColor(Color(0xFF071332))
-    var selectedPersona by remember { mutableStateOf(UserPersona.PHARMACIST) }
+    // A new account is a plain user unless the person says otherwise (Moa, 20 Dec 2026).
+    var selectedPersona by rememberSaveable { mutableStateOf(UserPersona.PATIENT) }
     // A photo picked instead of a drawn avatar. The account does not exist yet at signup, so the
     // cropped bytes are held here and uploaded right after the account is created.
     var avatarPhotoBytes by remember { mutableStateOf<ByteArray?>(null) }
     var avatarPhotoBmp by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
     // The picked photo being positioned on the interactive crop screen; non-null shows that screen.
     var cropSrc by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
-    var identifier by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
+    // Saved state, not plain memory: closing and reopening the app used to drop everything typed
+    // here and land back on the sign-in tab (Moa, 20 Dec 2026). Passwords are never saved.
+    var identifier by rememberSaveable { mutableStateOf("") }
+    // One password per tab: they used to share a single field, so what was typed at sign-up
+    // showed up in sign-in and typing there appended to it (Moa, 20 Dec 2026).
+    var signInPassword by remember { mutableStateOf("") }
+    var signUpPassword by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
     var rememberMe by remember { mutableStateOf(com.younes.pharmadex.AppSettings.rememberMe) }
-    var selectedAuthMode by remember { mutableStateOf(initialMode) } // 0 = Sign in, 1 = Register
+    var selectedAuthMode by rememberSaveable { mutableStateOf(initialMode) } // 0 = Sign in, 1 = Register
     var confirmPassword by remember { mutableStateOf("") }
-    var phone by remember { mutableStateOf("") }
-    var country by remember { mutableStateOf(Countries.default) }
+    var phone by rememberSaveable { mutableStateOf("") }
+    var countryDial by rememberSaveable { mutableStateOf(Countries.default.dial) }
+    var country by remember { mutableStateOf(Countries.all.firstOrNull { it.dial == countryDial } ?: Countries.default) }
     var otpEmail by rememberSaveable { mutableStateOf<String?>(null) }
     var otpRecovery by rememberSaveable { mutableStateOf(false) }
     var resetStage by rememberSaveable { mutableStateOf(false) }
     var forgotStage by rememberSaveable { mutableStateOf(false) }
-    var nameAr by remember { mutableStateOf("") }
-    var nameEn by remember { mutableStateOf("") }
-    var syndicateNo by remember { mutableStateOf("") }
-    var handle by remember { mutableStateOf("") }
-    var practiceStatus by remember { mutableStateOf(0) } // 0 practicing, 1 student, 2 retired
+    var nameAr by rememberSaveable { mutableStateOf("") }
+    var nameEn by rememberSaveable { mutableStateOf("") }
+    var handle by rememberSaveable { mutableStateOf("") }
     var message by remember { mutableStateOf<String?>(null) }
+    // The email error sits under the email field, where it belongs, not at the bottom of the form.
+    var emailError by remember { mutableStateOf<String?>(null) }
+    // Back asks once before closing the app.
+    var exitArmed by remember { mutableStateOf(false) }
     var messageIsError by remember { mutableStateOf(true) }
 
     fun errText(r: AuthStore.Result): String = when (r) {
@@ -279,6 +288,20 @@ fun LoginScreen(
     }
     val scope = rememberCoroutineScope()
     val ctx = androidx.compose.ui.platform.LocalContext.current
+    // Back used to close the app outright from the sign-in screen, and from the sign-up tab it did
+    // not even return to sign-in (Moa, 20 Dec 2026).
+    androidx.activity.compose.BackHandler {
+        when {
+            selectedAuthMode == 1 -> { selectedAuthMode = 0; message = null; exitArmed = false }
+            forgotStage || otpEmail != null -> { forgotStage = false; otpEmail = null; exitArmed = false }
+            exitArmed -> (ctx as? android.app.Activity)?.finish()
+            else -> {
+                exitArmed = true
+                messageIsError = false
+                message = if (arabic) "اضغط رجوع مرة تانية للخروج." else "Press back again to exit."
+            }
+        }
+    }
     var busy by remember { mutableStateOf(false) }
     // Files only: the system document picker, no camera capture. The picked photo opens the
     // interactive crop screen; the cropped bytes are held, since there is no session to upload to
@@ -303,6 +326,17 @@ fun LoginScreen(
             }
         }
     }
+    /** The handle the server could not confirm before sign-up, applied once the account exists. */
+    var pendingHandle by remember { mutableStateOf<String?>(null) }
+
+    suspend fun persistPendingHandle() {
+        val wanted = pendingHandle ?: return
+        pendingHandle = null
+        try {
+            com.younes.pharmadex.data.CommunityApi.setMyProfile(wanted, "", "", emptyList())
+        } catch (_: Exception) { }
+    }
+
     suspend fun persistPendingAvatar() {
         val heldPhoto = avatarPhotoBytes
         if (heldPhoto != null) {
@@ -313,10 +347,16 @@ fun LoginScreen(
     fun submit() {
         if (busy) return
         message = null; messageIsError = true
+        // The email error belongs under the email field, not at the bottom of the form.
+        AuthStore.idError(identifier)?.let { err ->
+            emailError = errText(err)
+            return
+        }
+        emailError = null
         // A password mismatch is the first thing to tell the user about: it is the error they can fix
         // without scrolling back through the form, and it used to be reported only after the name,
         // phone and syndicate checks had all passed.
-        if (selectedAuthMode == 1 && password != confirmPassword) {
+        if (selectedAuthMode == 1 && signUpPassword != confirmPassword) {
             message = if (arabic) "كلمتا المرور غير متطابقتين." else "The two passwords don't match."
             messageIsError = true; return
         }
@@ -330,19 +370,15 @@ fun LoginScreen(
             message = handleErr
             messageIsError = true; return
         }
-        val pro = selectedPersona != UserPersona.PATIENT
         val phoneDigits = phone.filter { it.isDigit() }
         // Phone is required for every account type and must fit the chosen country.
         if (selectedAuthMode == 1 && !Countries.isValid(country, phoneDigits)) {
             val n = Countries.lengthHint(country)
             message = if (arabic) "رقم الهاتف غير صحيح لـ ${country.nameAr}. المطلوب $n أرقام بدون رمز الدولة." else "Invalid phone number for ${country.nameEn}. Expected $n digits after +${country.dial}."; messageIsError = true; return
         }
-        if (selectedAuthMode == 1 && pro && syndicateNo.trim().isEmpty()) {
-            message = if (arabic) "اكتب رقم القيد." else "Enter your syndicate registration number."; messageIsError = true; return
-        }
         busy = true
         scope.launch {
-            val r = if (selectedAuthMode == 0) AuthStore.login(identifier, password)
+            val r = if (selectedAuthMode == 0) AuthStore.login(identifier, signInPassword)
                     else {
                         // Pharmacists and doctors get a fixed title in front of the name (never typed by the user).
                         val extra = mutableMapOf(
@@ -350,16 +386,15 @@ fun LoginScreen(
                             "name_en" to NameTitle.strip(nameEn).trim()
                         )
                         extra["phone"] = Countries.e164(country, phoneDigits)
-                        if (pro) { extra["syndicate_number"] = syndicateNo.trim(); extra["practice_status"] = listOf("practicing", "student", "retired")[practiceStatus] }
                         extra["handle"] = handle.trim().lowercase()
-                        // The handle must be free before the account exists: a taken handle would otherwise be dropped silently.
-                        val hc = com.younes.pharmadex.data.CommunityApi.handleCheck(handle.trim().lowercase())
-                        if (!hc.ok) {
-                            busy = false
-                            message = if (arabic) "تعذر التحقق من اسم المستخدم. تأكد من الإنترنت وحاول مرة أخرى." else "Could not verify handle. Check your connection and try again."
-                            return@launch
-                        }
-                        val hErr = hc.data?.optString("error")?.takeIf { it.isNotBlank() }
+                        // The handle must be free before the account exists. The check runs without a
+                        // session (talk_handle_check is granted to anon), and only a definite answer from
+                        // the server stops the sign-up: if the check itself cannot run, the account is
+                        // still created and the handle is applied straight after, where the database's
+                        // unique index has the final word (Moa, 20 Dec 2026).
+                        val wantedHandle = handle.trim().lowercase()
+                        val hc = com.younes.pharmadex.data.CommunityApi.handleCheck(wantedHandle)
+                        val hErr = if (hc.ok) hc.data?.optString("error")?.takeIf { it.isNotBlank() } else null
                         if (hErr != null) {
                             busy = false
                             message = when (hErr) {
@@ -370,11 +405,13 @@ fun LoginScreen(
                             messageIsError = true
                             return@launch
                         }
-                        AuthStore.register(identifier, password, confirmPassword, role, extra)
+                        // No answer from the check: carry the handle over and set it once the account exists.
+                        pendingHandle = if (hc.ok) null else wantedHandle
+                        AuthStore.register(identifier, signUpPassword, confirmPassword, role, extra)
                     }
             when (r) {
                 AuthStore.Result.OK -> {
-                    if (selectedAuthMode == 1) persistPendingAvatar()
+                    if (selectedAuthMode == 1) { persistPendingHandle(); persistPendingAvatar() }
                     busy = false
                     // "Remember me" is recorded here, at the moment the session is created, from the box
                     // as it stands: flipping the box alone must never touch an existing session.
@@ -443,7 +480,7 @@ fun LoginScreen(
                 arabic = arabic,
                 onDone = {
                     resetStage = false; otpEmail = null; otpRecovery = false
-                    selectedAuthMode = 0; password = ""
+                    selectedAuthMode = 0; signInPassword = ""
                     messageIsError = false
                     message = if (arabic) "تم تغيير كلمة المرور. سجّل الدخول بها الآن." else "Password changed. Sign in with it now."
                 },
@@ -540,7 +577,10 @@ fun LoginScreen(
                 Text(
                     text = when {
                         selectedAuthMode == 1 -> if (arabic) "إنشاء حساب جديد" else "Create Account"
-                        else -> if (arabic) "أهلاً بيك من جديد" else "Welcome back"
+                        // "Welcome back" is for someone coming back, not for the first screen a new
+                        // person ever sees (Moa, 20 Dec 2026).
+                        AuthStore.signedInId != null -> if (arabic) "أهلاً بيك من جديد" else "Welcome back"
+                        else -> if (arabic) "سجّل الدخول لحسابك" else "Sign in to your account"
                     },
                     color = Apoth.TextMain,
                     fontSize = if (selectedAuthMode == 1) 19.sp else 22.sp,
@@ -566,10 +606,14 @@ fun LoginScreen(
                     .padding(top = heroH - 10.dp)
                     .clip(sheetShape)
                     .background(Apoth.Sheet)
-                    .border(1.dp, Apoth.Hair18, sheetShape)
+                    .border(1.dp, Apoth.Hair18, sheetShape),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                // A maximum width, so a landscape phone or a tablet does not stretch the form edge to
+                // edge and push the button below the fold (Moa, 20 Dec 2026).
                 Column(
                     Modifier
+                        .widthIn(max = 520.dp)
                         .fillMaxSize()
                         .verticalScroll(formScroll)
                         .padding(horizontal = 20.dp)
@@ -716,12 +760,21 @@ fun LoginScreen(
                     Spacer(Modifier.height(6.dp))
                     ApothField(
                         value = identifier,
-                        onValueChange = { identifier = it },
+                        onValueChange = { identifier = it; emailError = null },
                         placeholder = "name@example.com",
                         arabic = arabic,
                         ltr = true,
                         keyboardType = KeyboardType.Email,
                     )
+                    emailError?.let { err ->
+                        Spacer(Modifier.height(5.dp))
+                        Text(
+                            text = err,
+                            color = Color(0xFFFF9B9B),
+                            fontSize = 11.5.sp,
+                            fontFamily = if (arabic) CairoApoth else QuicksandApoth,
+                        )
+                    }
 
                     Spacer(Modifier.height(12.dp))
 
@@ -729,8 +782,8 @@ fun LoginScreen(
                         ApothFieldLabel(if (arabic) "كلمة المرور" else "Password", arabic)
                         Spacer(Modifier.height(6.dp))
                         ApothField(
-                            value = password,
-                            onValueChange = { password = it },
+                            value = signInPassword,
+                            onValueChange = { signInPassword = it },
                             placeholder = if (arabic) "أدخل كلمة المرور" else "Enter your password",
                             arabic = arabic,
                             ltr = true,
@@ -752,8 +805,8 @@ fun LoginScreen(
                                 ApothFieldLabel(if (arabic) "كلمة المرور" else "Password", arabic)
                                 Spacer(Modifier.height(6.dp))
                                 ApothField(
-                                    value = password,
-                                    onValueChange = { password = it },
+                                    value = signUpPassword,
+                                    onValueChange = { signUpPassword = it },
                                     placeholder = "••••••••",
                                     arabic = arabic,
                                     ltr = true,
@@ -851,7 +904,7 @@ fun LoginScreen(
                                                     fontFamily = if (arabic) CairoApoth else QuicksandApoth,
                                                 )
                                             },
-                                            onClick = { country = c; countryMenu = false }
+                                            onClick = { country = c; countryDial = c.dial; countryMenu = false }
                                         )
                                     }
                                 }
@@ -890,13 +943,28 @@ fun LoginScreen(
                             }
                         }
                         Spacer(Modifier.height(5.dp))
-                        Text(
-                            text = if (arabic) "اكتب الرقم بدون صفر البداية أو كود الدولة"
-                            else "Enter the number without the leading zero or country code",
-                            color = Apoth.TextFaint,
-                            fontSize = 10.5.sp,
-                            fontFamily = if (arabic) CairoApoth else QuicksandApoth,
-                        )
+                        // A live confirmation, so the number is known good before the form is sent
+                        // instead of only failing at submit (Moa, 20 Dec 2026).
+                        val phoneDigitsNow = phone.filter { it.isDigit() }
+                        val phoneOk = Countries.isValid(country, phoneDigitsNow)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (phoneOk) {
+                                Text("✓", color = Apoth.Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.width(5.dp))
+                            }
+                            Text(
+                                text = if (phoneOk) {
+                                    if (arabic) "رقم صحيح: " + Countries.e164(country, phoneDigitsNow)
+                                    else "Valid: " + Countries.e164(country, phoneDigitsNow)
+                                } else {
+                                    if (arabic) "اكتب الرقم بدون صفر البداية أو كود الدولة"
+                                    else "Enter the number without the leading zero or country code"
+                                },
+                                color = if (phoneOk) Apoth.Mint else Apoth.TextFaint,
+                                fontSize = 10.5.sp,
+                                fontFamily = if (arabic) CairoApoth else QuicksandApoth,
+                            )
+                        }
                         Spacer(Modifier.height(12.dp))
 
                         ApothFieldLabel(if (arabic) "اسم المستخدم" else "Username", arabic)
@@ -912,68 +980,28 @@ fun LoginScreen(
                             ltr = true,
                         )
 
-                        // Verification: pharmacists and doctors only, sliding in and out.
-                        AnimatedVisibility(visible = selectedPersona != UserPersona.PATIENT) {
-                            Column {
-                                Spacer(Modifier.height(18.dp))
-                                ApothSection(if (arabic) "التوثيق" else "Verification", arabic)
-                                Spacer(Modifier.height(10.dp))
-                                ApothFieldLabel(if (arabic) "رقم القيد بالنقابة" else "Syndicate or License ID", arabic)
-                                Spacer(Modifier.height(6.dp))
-                                ApothField(
-                                    value = syndicateNo,
-                                    onValueChange = { syndicateNo = it.take(30) },
-                                    placeholder = if (arabic) "رقم القيد" else "License ID",
-                                    arabic = arabic,
-                                    ltr = true,
+                        // Verification is not part of sign-up any more: the syndicate number and
+                        // practice status are asked for after the person is in, in the account
+                        // screen, so nobody fills a long form before seeing the app (Moa, 20 Dec 2026).
+                        if (selectedPersona != UserPersona.PATIENT) {
+                            Spacer(Modifier.height(12.dp))
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .height(IntrinsicSize.Min)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(Apoth.Sand10)
+                            ) {
+                                Box(Modifier.width(2.5.dp).fillMaxHeight().background(Apoth.Sand))
+                                Text(
+                                    text = if (arabic) "حسابك هيبدأ كمستخدم فورًا. تقدر تضيف رقم القيد وتفعّل صفتك المهنية من حسابك بعد الدخول."
+                                    else "Your account starts as a user right away. You can add the license ID and activate your professional role from your account after signing in.",
+                                    color = Apoth.Sand,
+                                    fontSize = 11.sp,
+                                    lineHeight = 18.sp,
+                                    fontFamily = if (arabic) CairoApoth else QuicksandApoth,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
                                 )
-                                Spacer(Modifier.height(12.dp))
-                                ApothFieldLabel(if (arabic) "الحالة" else "Status", arabic)
-                                Spacer(Modifier.height(6.dp))
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    listOf(
-                                        if (arabic) "ممارس" else "Practicing",
-                                        if (arabic) "طالب" else "Student",
-                                        if (arabic) "متقاعد" else "Retired",
-                                    ).forEachIndexed { i, t ->
-                                        val on = practiceStatus == i
-                                        Box(
-                                            Modifier
-                                                .clip(RoundedCornerShape(12.dp))
-                                                .background(if (on) Apoth.Sand else Apoth.Field)
-                                                .border(1.dp, if (on) Apoth.Sand else Apoth.Hair10, RoundedCornerShape(12.dp))
-                                                .clickable { practiceStatus = i }
-                                                .padding(horizontal = 14.dp, vertical = 8.dp)
-                                        ) {
-                                            Text(
-                                                text = t,
-                                                color = if (on) Apoth.OnMint else Apoth.TextSub,
-                                                fontSize = 11.5.sp,
-                                                fontWeight = if (on) FontWeight.Bold else FontWeight.W600,
-                                                fontFamily = if (arabic) CairoApoth else QuicksandApoth,
-                                            )
-                                        }
-                                    }
-                                }
-                                Spacer(Modifier.height(12.dp))
-                                Row(
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .height(IntrinsicSize.Min)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(Apoth.Sand10)
-                                ) {
-                                    Box(Modifier.width(2.5.dp).fillMaxHeight().background(Apoth.Sand))
-                                    Text(
-                                        text = if (arabic) "يبدأ حسابك كمستخدم فورًا، وتتفعّل صفتك المهنية بعد مراجعة رقم القيد."
-                                        else "Your account starts as a user right away. Your professional role is activated after the license ID is reviewed.",
-                                        color = Apoth.Sand,
-                                        fontSize = 11.sp,
-                                        lineHeight = 18.sp,
-                                        fontFamily = if (arabic) CairoApoth else QuicksandApoth,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
-                                    )
-                                }
                             }
                         }
                     }

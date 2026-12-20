@@ -90,7 +90,11 @@ object AppSettings {
     fun init(context: Context) {
         val d = context.getSharedPreferences("pd_settings", Context.MODE_PRIVATE)
         store = d
-        language = AppLanguage.from(d.getString("pd_language", AppLanguage.ENGLISH.raw))
+        // A phone with no saved choice follows its own language, so an Arabic phone opens in
+        // Arabic instead of English; a saved choice always wins after that (Moa, 20 Dec 2026).
+        language = if (d.contains("pd_language")) AppLanguage.from(d.getString("pd_language", null))
+        else if (java.util.Locale.getDefault().language.equals("ar", true)) AppLanguage.ARABIC
+        else AppLanguage.ENGLISH
         // Frozen spec 4.11: "Show unverified content" default OFF.
         showUnverified = if (d.contains("pd_show_unverified")) d.getBoolean("pd_show_unverified", false) else false
         onlineStatus = if (d.contains("pd_online_status")) d.getBoolean("pd_online_status", true) else true

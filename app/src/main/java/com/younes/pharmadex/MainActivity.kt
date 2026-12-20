@@ -614,6 +614,7 @@ private fun AppNavHost(
                     SplashScreen2(
                         arabic = lang == AppLanguage.ARABIC,
                         durationMs = splashDisplayMs.toInt(),
+                        ready = bundleReady() == true,
                     )
                     LaunchedEffect(Unit) {
                         val startedAt = System.nanoTime()

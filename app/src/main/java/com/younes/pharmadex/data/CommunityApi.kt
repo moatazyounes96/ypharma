@@ -84,6 +84,29 @@ object CommunityApi {
         return first
     }
 
+    /** The same call with no user session: the publishable key only. Only for checks the server grants to anon. */
+    private suspend fun rpcPublic(name: String, body: JSONObject): ApiResult = withContext(Dispatchers.IO) {
+        var c: HttpURLConnection? = null
+        try {
+            c = (URL(BuildConfig.AUTH_URL.trimEnd('/') + "/rest/v1/rpc/" + name).openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"; connectTimeout = 10000; readTimeout = 15000; doOutput = true
+                setRequestProperty("Content-Type", "application/json")
+                setRequestProperty("apikey", BuildConfig.AUTH_PUBLISHABLE_KEY)
+                setRequestProperty("Authorization", "Bearer " + BuildConfig.AUTH_PUBLISHABLE_KEY)
+            }
+            c.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            val code = c.responseCode
+            val text = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+            val json = try { JSONObject(text) } catch (_: Exception) {
+                try { JSONObject().put("items", org.json.JSONArray(text)) } catch (_: Exception) { null }
+            }
+            if (code in 200..299) ApiResult(true, code, json, null)
+            else ApiResult(false, code, json, json?.optString("message")?.takeIf { it.isNotBlank() } ?: "HTTP_$code")
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (_: Exception) { ApiResult(false, 0, null, "NETWORK") }
+        finally { c?.disconnect() }
+    }
+
     private suspend fun rpcOnce(name: String, body: JSONObject): ApiResult = withContext(Dispatchers.IO) {
         val token = AuthStore.accessToken?.takeIf { it.isNotBlank() } ?: return@withContext ApiResult(false, 401, null, "AUTH_REQUIRED")
         var c: HttpURLConnection? = null
@@ -170,7 +193,18 @@ object CommunityApi {
     /** Save the face the person picked at signup: an index inside their role avatar set. */
     suspend fun setMyAvatar(variant: Int) = rpc("set_my_avatar", JSONObject().put("p_variant", variant))
 
-    suspend fun handleCheck(handle: String) = rpc("talk_handle_check", JSONObject().put("p_handle", handle))
+    /**
+     * Handle availability. Sign-up needs this before the account exists, and [rpc] refuses to run
+     * without a session (it returns AUTH_REQUIRED before any request leaves the phone), which is why
+     * sign-up used to fail on every device with a "check your connection" message. talk_handle_check
+     * is granted to anon on the server, so the same call goes out with the publishable key when there
+     * is no session yet.
+     */
+    suspend fun handleCheck(handle: String): ApiResult {
+        val body = JSONObject().put("p_handle", handle)
+        return if (AuthStore.accessToken?.isNotBlank() == true) rpc("talk_handle_check", body)
+        else rpcPublic("talk_handle_check", body)
+    }
 
     /** My own public profile fields (handle, location, bio, specialties) for the edit screen. */
     suspend fun myProfile() = rpc("my_profile", JSONObject())

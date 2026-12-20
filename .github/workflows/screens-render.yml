@@ -112,7 +112,7 @@ jobs:
           set -uo pipefail
           classes="${{ inputs.classes }}"
           if [ -z "$classes" ]; then
-            classes="ScreenShotMatrixTest SplashLoginShotEnTest SplashLoginShotArTest AuthFlowTest ScreensScreenShotTest SevenScreensScreenShotTest HomeRedesignShotTest ProductPageScreenShotTest DrugDetailsRedesignShotTest RemindersDesignShotTest ToolsHubShotTest"
+            classes="ScreenShotMatrixTest SplashLoginShotEnTest SplashLoginShotArTest AuthFixesPortraitShotTest AuthFixesLandscapeShotTest AuthFlowTest ScreensScreenShotTest SevenScreensScreenShotTest HomeRedesignShotTest ProductPageScreenShotTest DrugDetailsRedesignShotTest RemindersDesignShotTest ToolsHubShotTest"
           fi
           echo "rendering: $classes"
           : > render.log

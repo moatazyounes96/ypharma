@@ -2,7 +2,11 @@ package com.younes.pharmadex.ui.screens2
 
 /** Four seconds of brand time, then at most three extra seconds for the offline catalogue. */
 internal object SplashExit {
-    const val DISPLAY_MS = 4_000L
+    /**
+     * The brand minimum. The morph is 3.57s, so 3.8s leaves the finished wordmark on screen for a
+     * beat and then opens the app, instead of holding to a flat four seconds (Moa, 20 Dec 2026).
+     */
+    const val DISPLAY_MS = 3_800L
     const val MAX_DISPLAY_MS = 7_000L
     const val TICK_MS = 16L
 

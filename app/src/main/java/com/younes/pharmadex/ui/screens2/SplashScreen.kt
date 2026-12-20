@@ -43,12 +43,17 @@ fun SplashScreen(
     plantIndex: Int = SplashPlants.current,
     durationMs: Int = 2200,
     progressOverride: Float? = null,
-    morphFrameOverride: Int? = null
+    morphFrameOverride: Int? = null,
+    /** Whether the app is ready to be shown. The bar stops short of 100% until it is. */
+    ready: Boolean = true
 ) {
     val plant = SplashPlants.all[plantIndex.mod(SplashPlants.all.size)]
     val anim = remember { Animatable(0f) }
     LaunchedEffect(Unit) { anim.animateTo(1f, tween(durationMs, easing = LinearOutSlowInEasing)) }
-    val progress = (progressOverride ?: anim.value).coerceIn(0f, 1f)
+    val animValue = (progressOverride ?: anim.value).coerceIn(0f, 1f)
+    // The bar used to read 100% while the app was still loading and then stand there (Moa,
+    // 20 Dec 2026). It now stops at 94% until the app is ready, and only then shows 100%.
+    val progress = if (ready) animValue else minOf(animValue, 0.94f)
     val statusInset = PdTestStatusBarInset.current
 
     HeaderStatusBarColor(Apoth.Bg)
