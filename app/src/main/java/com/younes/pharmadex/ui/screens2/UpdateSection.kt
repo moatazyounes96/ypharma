@@ -45,6 +45,8 @@ internal fun UpdateSectionCard(arabic: Boolean, tokens: DdTokens?, onOpenUpdates
     var file by remember { mutableStateOf<File?>(null) }
     var progress by remember { mutableStateOf(0f) }
     var showDialog by remember { mutableStateOf(false) }
+    // The installer refused to open, so the button is not dead and the reason is on screen.
+    var installRefused by remember { mutableStateOf(false) }
     val current = remember { AppUpdater.installedVersionName(ctx) }
 
     fun doCheck() {
@@ -116,7 +118,15 @@ internal fun UpdateSectionCard(arabic: Boolean, tokens: DdTokens?, onOpenUpdates
     val onButton: () -> Unit = {
         when (stage) {
             UpdStage.Ready -> file?.let { f ->
-                if (AppUpdater.canInstall(ctx)) AppUpdater.install(ctx, f) else AppUpdater.openInstallPermission(ctx)
+                // A refused installer is not a dead button: it says what happened and offers the
+                // permission screen, which is the only thing that can unblock it (his round of
+                // 20 Dec 2026).
+                if (!AppUpdater.canInstall(ctx)) {
+                    AppUpdater.openInstallPermission(ctx)
+                } else if (!AppUpdater.install(ctx, f)) {
+                    installRefused = true
+                    AppUpdater.openInstallPermission(ctx)
+                }
             }
             UpdStage.Available -> onOpenUpdates()
             else -> doCheck()
@@ -147,6 +157,15 @@ internal fun UpdateSectionCard(arabic: Boolean, tokens: DdTokens?, onOpenUpdates
                 colors = ButtonDefaults.buttonColors(containerColor = PdColor.NavyFill),
             ) {
                 Text(buttonLabel, fontSize = 13.sp)
+            }
+            if (installRefused) {
+                Text(
+                    if (arabic) "فتحنا إعدادات تثبيت التطبيقات: اسمح للتطبيق بالتثبيت ثم اضغط تثبيت مرة أخرى."
+                    else "The install settings were opened: allow this app to install, then tap Install again.",
+                    fontSize = 11.sp,
+                    color = PdColor.TextMuted,
+                    modifier = Modifier.padding(top = 6.dp)
+                )
             }
         }
     } else {

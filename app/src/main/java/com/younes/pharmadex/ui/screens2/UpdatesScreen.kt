@@ -343,7 +343,11 @@ fun UpdatesScreen(
                         onClick = {
                             val f = file
                             if (f != null) {
-                                if (AppUpdater.canInstall(ctx)) AppUpdater.install(ctx, f) else AppUpdater.openInstallPermission(ctx)
+                                if (!AppUpdater.canInstall(ctx)) {
+                                    AppUpdater.openInstallPermission(ctx)
+                                } else if (!AppUpdater.install(ctx, f)) {
+                                    AppUpdater.openInstallPermission(ctx)
+                                }
                             } else download(u)
                         },
                         modifier = Modifier.fillMaxWidth(),

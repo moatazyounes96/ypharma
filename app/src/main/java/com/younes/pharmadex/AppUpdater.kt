@@ -383,11 +383,41 @@ object AppUpdater {
         ctx.startActivity(i)
     }
 
-    fun install(ctx: Context, apk: File) {
-        val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".provider", apk)
-        val i = Intent(Intent.ACTION_VIEW)
-            .setDataAndType(uri, "application/vnd.android.package-archive")
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-        ctx.startActivity(i)
+    /**
+     * Hand the downloaded APK to the system installer. True when the installer was opened.
+     *
+     * He reported the tap doing nothing: the button went back to «تحميل التحديث» and then stopped
+     * answering, which is what a thrown exception inside the click handler looks like (his round of
+     * 20 Dec 2026). Every way this can fail is answered here instead of thrown: a missing file, a
+     * provider path that does not resolve, and no activity that will take the intent.
+     */
+    fun install(ctx: Context, apk: File): Boolean {
+        if (!apk.exists() || apk.length() <= 0L) return false
+        val uri = try {
+            FileProvider.getUriForFile(ctx, ctx.packageName + ".provider", apk)
+        } catch (e: Exception) {
+            android.util.Log.w("PdUpdate", "install: no content uri for ${apk.name}: ${e.message}")
+            return false
+        }
+        // ACTION_INSTALL_PACKAGE is what the platform documents for a package archive and is what
+        // the installer app on these devices answers; ACTION_VIEW stays as the fallback for the
+        // builds where it is the only one that resolves.
+        val intents = listOf(
+            Intent(Intent.ACTION_INSTALL_PACKAGE)
+                .setDataAndType(uri, "application/vnd.android.package-archive")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK),
+            Intent(Intent.ACTION_VIEW)
+                .setDataAndType(uri, "application/vnd.android.package-archive")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+        for (i in intents) {
+            try {
+                ctx.startActivity(i)
+                return true
+            } catch (e: Exception) {
+                android.util.Log.w("PdUpdate", "install: ${i.action} refused: ${e.message}")
+            }
+        }
+        return false
     }
 }
