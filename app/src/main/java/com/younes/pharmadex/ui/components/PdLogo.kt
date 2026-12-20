@@ -79,6 +79,9 @@ private val DexGradient = listOf(
     Color(0xFF91CB43),
 )
 
+/** How the `pd` mark is drawn: the kit's blue-to-lime gradient, or its white counterpart. */
+enum class PdMonogramTone { Colour, WhiteGradient }
+
 /**
  * Pure-Compose geometric `pd` monogram drawn with uniform monoline strokes, flat terminals,
  * layered translucent inner curve on `p`, and the signature sky-blue -> cyan -> lime gradient.
@@ -86,6 +89,7 @@ private val DexGradient = listOf(
 @Composable
 fun PdMonogramMark(
     size: Dp = 28.dp,
+    tone: PdMonogramTone = PdMonogramTone.Colour,
     modifier: Modifier = Modifier,
 ) {
     Canvas(modifier = modifier.size(width = size * 1.18f, height = size)) {
@@ -99,17 +103,33 @@ fun PdMonogramMark(
         val dCx = w * 0.69f
         val dCy = h * 0.56f
 
-        val pShadowBrush = Brush.linearGradient(
+        // The monochrome tone is a gradient too, not a flat white: the kit's mark runs light to
+        // dark along its own axis, and the white copy follows the same axis so it reads as the same
+        // drawing (Moa, 20 Dec 2026).
+        val whiteGradient = tone == PdMonogramTone.WhiteGradient
+        val pShadowBrush = if (whiteGradient) Brush.linearGradient(
+            colors = listOf(Color.White.copy(alpha = 0.34f), Color.White.copy(alpha = 0.14f)),
+            start = Offset(pCx - r, pCy),
+            end = Offset(pCx + r, pCy + r),
+        ) else Brush.linearGradient(
             colors = listOf(Color(0xFF173B66), PdBrandColors.OceanShadow),
             start = Offset(pCx - r, pCy),
             end = Offset(pCx + r, pCy + r),
         )
-        val pBrush = Brush.linearGradient(
+        val pBrush = if (whiteGradient) Brush.linearGradient(
+            colors = listOf(Color.White, Color.White.copy(alpha = 0.62f)),
+            start = Offset(pCx - r, pCy - r),
+            end = Offset(pCx - r, h * 0.94f),
+        ) else Brush.linearGradient(
             colors = listOf(PdBrandColors.SkyBlue, PdBrandColors.AquaCyan),
             start = Offset(pCx - r, pCy - r),
             end = Offset(pCx - r, h * 0.94f),
         )
-        val dBrush = Brush.linearGradient(
+        val dBrush = if (whiteGradient) Brush.linearGradient(
+            colors = listOf(Color.White.copy(alpha = 0.92f), Color.White.copy(alpha = 0.50f)),
+            start = Offset(dCx - r, dCy - r),
+            end = Offset(dCx + r, dCy + r),
+        ) else Brush.linearGradient(
             colors = listOf(PdBrandColors.AquaCyan, PdBrandColors.VitalityMint, PdBrandColors.FreshLime),
             start = Offset(dCx - r, dCy - r),
             end = Offset(dCx + r, dCy + r),
