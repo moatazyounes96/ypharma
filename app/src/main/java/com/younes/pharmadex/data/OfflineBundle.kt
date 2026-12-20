@@ -68,6 +68,9 @@ internal object OfflineBundle {
         val nameArLower: String? = nameAr?.let { normalizeAr(it) }
         val ingEnLower: String? = ingEn?.lowercase()
         val ingArLower: String? = ingAr?.let { normalizeAr(it) }
+        /** The name with its spaces removed, computed once, for the spelling tier. */
+        val enSquash: String = nameEnLower.replace(" ", "")
+        val arSquash: String? = nameArLower?.replace(" ", "")
     }
 
     private const val FILE = "bundle.v1.gz"
@@ -531,6 +534,38 @@ internal object OfflineBundle {
         for ((t, r) in prefix) {
             if (seen.add(r.productId ?: r.rowNo.toString())) scored += t to r
         }
+        // A misspelling is not a prefix, so no literal tier can answer it. This runs only when the
+        // literal tiers left room under the limit, and every row it adds is tier 5: the card shows
+        // those as near matches, never as exact hits (his 20 Dec 2026 requirement). The candidate
+        // filter is a shared three-letter run plus a length window, so a typo in the first letters
+        // is found too.
+        if (scored.size < limit) {
+            Perf.begin("search-near")
+            val qs = ql.replace(" ", "")
+            if (qs.length >= 4) {
+                val grams = HashSet<String>(qs.length)
+                for (i in 0..qs.length - 3) grams.add(qs.substring(i, i + 3))
+                val cap = if (qs.length >= 5) 2 else 1
+                val near = ArrayList<Pair<Int, Row>>()
+                var scanned = 0
+                for (r in current) {
+                    if (target != null && r.dept != target) continue
+                    if (seen.contains(r.productId ?: r.rowNo.toString())) continue
+                    val a = r.enSquash
+                    val b = r.arSquash
+                    val inEn = Math.abs(a.length - qs.length) <= cap && sharesGram(a, grams)
+                    val inAr = b != null && b.isNotEmpty() && Math.abs(b.length - qs.length) <= cap && sharesGram(b, grams)
+                    if (!inEn && !inAr) continue
+                    if (++scanned > NEAR_SCAN_CAP) break
+                    var d = NameIndex.editDistance(qs, a, cap)
+                    if (b != null && b.isNotEmpty()) d = minOf(d, NameIndex.editDistance(qs, b, cap))
+                    if (d <= cap) near += d to r
+                }
+                near.sortWith(compareBy({ it.first }, { it.second.nameEn.length }, { it.second.nameEn }))
+                for ((_, r) in near) scored += 5 to r
+            }
+            Perf.end("search-near")
+        }
         Perf.begin("search-sort")
         scored.sortWith(compareBy({ it.first }, { it.second.nameEn.length }, { it.second.nameEn }, { it.second.productId ?: "" }))
         Perf.end("search-sort")
@@ -632,6 +667,21 @@ internal object OfflineBundle {
             ar?.contains(ql) == true -> 4
             else -> null
         }
+    }
+
+    /**
+     * How many rows the spelling tier may examine. A scan cap, not a hit cap: it stops a pathological
+     * query from walking the catalogue twice (host measurement, 20 Dec 2026: 97,639 rows, 2-11 ms per
+     * misspelling at this cap).
+     */
+    private const val NEAR_SCAN_CAP = 40000
+
+    /** True when [s] holds any of the query's three-letter runs; the filter before an edit distance. */
+    private fun sharesGram(s: String, grams: Set<String>): Boolean {
+        if (grams.isEmpty()) return false
+        if (s.length < 3) return grams.contains(s)
+        for (i in 0..s.length - 3) if (grams.contains(s.substring(i, i + 3))) return true
+        return false
     }
 
     /** The delimiters `split` breaks a name on for the third tier. */

@@ -1,1 +1,1 @@
-1.0.29: typo-tolerant search — the spelling stage runs whenever literal hits leave room, filters on shared three-letter runs instead of a fixed two-letter head, and allows one edit at four letters and two from five up
+1.0.29: typo tolerance in the bundle search too — the offline path (the one the search screen uses) now has the same spelling stage: shared three-letter runs, one edit at four letters, two from five up, tier 5 so the card says near match
