@@ -933,9 +933,9 @@ fun DoseScreen(
                         Text(
                             if (searchFailed) {
                                 if (arabic) {
-                                    "ملف الكتالوج غير متاح على هذا الهاتف الآن، فلم يُبحث في أي شيء. نزّله من صفحة التحديثات."
+                                    "تعذّر فتح بيانات الأدوية على هذا الهاتف، فلم يُبحث في أي شيء. لو الملف ناقص، نزّله من صفحة التحديثات."
                                 } else {
-                                    "The catalogue file is not available on this phone right now, so nothing was searched. Download it from the updates page."
+                                    "The phone's medicine data could not be opened, so nothing was searched. If the file is missing, download it from the updates page."
                                 }
                             } else if (arabic) {
                                 "لم يطابق البحث أي مستحضر في الكتالوج. جرّب اسمًا أقصر أو تحقّق من الإملاء."

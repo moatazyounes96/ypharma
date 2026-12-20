@@ -1390,22 +1390,24 @@ private fun SignOutConfirm(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit
 ) {
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.45f))
-            .clickable(onClick = onDismiss)
-            .testTag("signout-overlay"),
-        contentAlignment = Alignment.Center
-    ) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        // The scrim is a sibling behind the card, not the card's parent. A parent tap detector
+        // swallows the taps its children need: the empty detectTapGestures that was here to stop a
+        // card tap from dismissing the dialog also ate every tap on «نعم، خروج», so the destructive
+        // button read as dead on 1.0.23 (his round 4, 20 Dec 2026).
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.45f))
+                .clickable(onClick = onDismiss)
+                .testTag("signout-overlay")
+        )
         Column(
             Modifier
                 .padding(horizontal = 24.dp)
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(20.dp))
                 .background(if (tokens.isDark) Color(0xFF18181B) else Color.White)
-                // Swallows a tap on the card itself, so only the scrim dismisses.
-                .pointerInput(Unit) { detectTapGestures { } }
                 .padding(20.dp)
         ) {
             Text(

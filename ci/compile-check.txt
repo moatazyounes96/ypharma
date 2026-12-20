@@ -1,1 +1,1 @@
-1.0.24: notification icon is the new pd mark as a white silhouette; accent is the brand Electric Sky
+1.0.25: sign-out confirm taps reach the button again (scrim is a sibling, not the parent), and the dose screen stops claiming the file is missing when the search merely failed
