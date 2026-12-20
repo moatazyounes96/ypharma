@@ -165,7 +165,7 @@ class PushService : FirebaseMessagingService() {
         )
         val n = NotificationCompat.Builder(this, CHANNEL_ADMIN)
             .setSmallIcon(R.drawable.ic_notification)
-            .setColor(0xFF0284C7.toInt())
+            .setColor(0xFF15A1F8.toInt())
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))

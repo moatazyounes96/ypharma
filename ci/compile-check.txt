@@ -1,1 +1,1 @@
-1.0.24: show strength_display as the pack states it, no summing, fallback to value+unit only when empty
+1.0.24: notification icon is the new pd mark as a white silhouette; accent is the brand Electric Sky
