@@ -2,6 +2,10 @@ package com.younes.pharmadex.ui.screens2
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -9,7 +13,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,6 +61,31 @@ fun SplashScreen(
     // The bar used to read 100% while the app was still loading and then stand there (Moa,
     // 20 Dec 2026). It now stops at 94% until the app is ready, and only then shows 100%.
     val progress = if (ready) animValue else minOf(animValue, 0.94f)
+    // A long wait has to look like work. After an update the app re-checks the catalogue before it
+    // opens, and on his phone that took about fifty seconds while the bar sat at 94% and the line
+    // never changed, so it read as a hang (Moa, 20 Dec 2026). After four seconds of waiting the line
+    // says what is happening and the bar starts a slow pulse.
+    var waitingLong by remember { mutableStateOf(false) }
+    LaunchedEffect(ready) {
+        waitingLong = false
+        if (!ready) {
+            kotlinx.coroutines.delay(4_000)
+            waitingLong = true
+        }
+    }
+    // The pulse only exists while the wait is real: an always-running infinite animation would keep
+    // every splash frame test from ever going idle (the same reason the home carousel does not
+    // auto-advance under Robolectric).
+    val pulseAlpha = if (!ready && waitingLong) {
+        val pulse = rememberInfiniteTransition(label = "splash-wait")
+        val a by pulse.animateFloat(
+            initialValue = 0.35f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
+            label = "splash-wait-alpha",
+        )
+        a
+    } else 1f
     val statusInset = PdTestStatusBarInset.current
 
     HeaderStatusBarColor(Apoth.Bg)
@@ -194,7 +226,11 @@ fun SplashScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(
-                        text = if (arabic) "جارٍ تجهيز التذكيرات والإعدادات…" else "Preparing reminders and settings…",
+                        text = when {
+                            !ready && waitingLong -> if (arabic) "بنراجع بيانات الأدوية بعد التحديث…"
+                            else "Checking the medicine data after the update…"
+                            else -> if (arabic) "جارٍ تجهيز التذكيرات والإعدادات…" else "Preparing reminders and settings…"
+                        },
                         color = Apoth.TextMain.copy(alpha = 0.66f),
                         fontSize = 11.sp,
                         fontFamily = if (arabic) CairoApoth else QuicksandApoth,
@@ -213,7 +249,7 @@ fun SplashScreen(
                                 .fillMaxWidth(progress)
                                 .fillMaxHeight()
                                 .clip(RoundedCornerShape(2.dp))
-                                .background(Apoth.Mint)
+                                .background(Apoth.Mint.copy(alpha = pulseAlpha))
                         )
                     }
                 }

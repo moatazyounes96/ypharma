@@ -414,17 +414,28 @@ internal fun DbSectionCard(
         }
 
         Spacer(Modifier.height(12.dp))
-        Text(
-            contentsLine(
-                null, null, liveCounts, arabic,
-                interactionsPresent = metas[DeviceDb.Part.Interactions] != null || onDiskMap[DeviceDb.Part.Interactions] == true,
-                dosesPresent = metas[DeviceDb.Part.Doses] != null || onDiskMap[DeviceDb.Part.Doses] == true,
-            ).ifEmpty {
-                if (arabic) "لم تُنزَّل قاعدة البيانات بعد. نزّلها من هنا للبحث وحساب الجرعات بدون إنترنت."
-                else "Not downloaded yet. Download the database here for offline search and dose calculation."
-            },
-            style = ddSt(11.5f, FontWeight.Normal, tokens.textSecondary),
-        )
+        // The "not downloaded yet" line is a claim about the phone, so it is only allowed when nothing
+        // is on the phone. It used to be the fallback whenever the live counts read empty, which put
+        // "Not downloaded yet" directly above "Downloaded, verified and encrypted" (Moa on 1.0.21,
+        // 20 Dec 2026).
+        val anythingOnPhone = onDiskMap.values.any { it } || metas.values.any { it != null }
+        val contentsText = contentsLine(
+            null, null, liveCounts, arabic,
+            interactionsPresent = metas[DeviceDb.Part.Interactions] != null || onDiskMap[DeviceDb.Part.Interactions] == true,
+            dosesPresent = metas[DeviceDb.Part.Doses] != null || onDiskMap[DeviceDb.Part.Doses] == true,
+        ).ifEmpty {
+            when {
+                anythingOnPhone -> ""
+                arabic -> "لم تُنزَّل قاعدة البيانات بعد. نزّلها من هنا للبحث وحساب الجرعات بدون إنترنت."
+                else -> "Not downloaded yet. Download the database here for offline search and dose calculation."
+            }
+        }
+        if (contentsText.isNotEmpty()) {
+            Text(
+                contentsText,
+                style = ddSt(11.5f, FontWeight.Normal, tokens.textSecondary),
+            )
+        }
 
         if (failed) {
             Spacer(Modifier.height(6.dp))

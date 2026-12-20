@@ -44,7 +44,7 @@ import java.util.Locale
  * The parts are the required medicine data and the company logos. A part that is not served yet has
  * no size and is left out rather than shown as zero.
  */
-private enum class FirstRunState { Before, Downloading, Paused, Lost, NotStarted }
+private enum class FirstRunState { Before, Downloading, Paused, Lost, NotStarted, Ready }
 
 @Composable
 internal fun FirstRunSetupScreen(
@@ -83,6 +83,12 @@ internal fun FirstRunSetupScreen(
 
     val running = DbRun.running
     val onDisk = parts.associateWith { p -> File(ctx.filesDir, p.partName).length() }
+    // Every file this screen installs is already on the phone. Then this is not a first run: showing
+    // "Setting the app up for the first time", 0 MB and a Start button with nothing to start is what
+    // he saw after updating to 1.0.21 while Settings said the data was current (Moa, 20 Dec 2026).
+    val allOnDisk = remember(DbRun.staticGeneration, DbRun.anyGeneration) {
+        parts.all { com.younes.pharmadex.data.DeviceDb.hasDatabase(ctx, it) }
+    }
     val received = parts.sumOf { p ->
         val prog = DbRun.progressOf(p)?.done ?: 0L
         maxOf(prog, onDisk[p] ?: 0L)
@@ -99,6 +105,7 @@ internal fun FirstRunSetupScreen(
         DbRun.stage == DbStage.Failed && received <= 0L -> FirstRunState.NotStarted
         DbRun.stage == DbStage.Failed && received > 0L -> FirstRunState.Lost
         received > 0L && totalBytes > 0L && received < totalBytes -> FirstRunState.Paused
+        allOnDisk -> FirstRunState.Ready
         else -> FirstRunState.Before
     }
 
@@ -142,6 +149,7 @@ internal fun FirstRunSetupScreen(
                 FirstRunState.NotStarted -> NotStartedBody(arabic, tokens) {
                     DbRun.start(ctx, served.ifEmpty { rows })
                 }
+                FirstRunState.Ready -> ReadyBody(arabic, tokens) { onReady() }
             }
             Spacer(Modifier.height(10.dp))
             Row(
@@ -161,6 +169,41 @@ internal fun FirstRunSetupScreen(
             }
         }
     }
+}
+
+@Composable
+private fun ReadyBody(arabic: Boolean, tokens: DdTokens, onContinue: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier
+                .size(44.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(tokens.recessed),
+            contentAlignment = Alignment.Center,
+        ) {
+            PdIcon(PdIcons.Download, null, tint = tokens.textPrimary, size = 22.dp)
+        }
+        Spacer(Modifier.size(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                if (arabic) "قاعدة البيانات موجودة على الهاتف" else "The database is already on the phone",
+                style = ddSt(15f, FontWeight.ExtraBold, tokens.textPrimary),
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                if (arabic) "كل الملفات محمّلة ومتحققة. مفيش حاجة تتنزّل تاني."
+                else "Every file is downloaded and verified. There is nothing left to download.",
+                style = ddSt(12f, FontWeight.Medium, tokens.textSecondary),
+            )
+        }
+    }
+    Spacer(Modifier.height(14.dp))
+    DdPrimaryButton(
+        label = if (arabic) "متابعة" else "Continue",
+        tokens = tokens,
+        onClick = onContinue,
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 @Composable
@@ -227,6 +270,10 @@ private fun DownloadingBody(
     onPause: () -> Unit,
 ) {
     val pct = if (totalBytes > 0L) (received * 100 / totalBytes).toInt() else 0
+    // The bytes are all here, and the file is now being verified, unsealed and encrypted. That step
+    // took more than twenty seconds on his phone and the screen still said "Downloading the data"
+    // with a Pause button, so it read as stuck at 100% (Moa, 20 Dec 2026). It says what it is doing.
+    val finishing = totalBytes > 0L && received >= totalBytes
     Text(
         "$pct%",
         style = ddSt(34f, FontWeight.ExtraBold, tokens.brand),
@@ -234,7 +281,11 @@ private fun DownloadingBody(
         textAlign = TextAlign.Center,
     )
     Text(
-        if (arabic) "جارٍ تنزيل البيانات" else "Downloading the data",
+        if (finishing) {
+            if (arabic) "اكتمل التنزيل، جارٍ التحقق والتشفير..." else "Downloaded. Verifying and encrypting..."
+        } else {
+            if (arabic) "جارٍ تنزيل البيانات" else "Downloading the data"
+        },
         style = ddSt(14f, FontWeight.ExtraBold, tokens.textPrimary),
         modifier = Modifier.fillMaxWidth(),
         textAlign = TextAlign.Center,
@@ -260,8 +311,12 @@ private fun DownloadingBody(
     Spacer(Modifier.height(14.dp))
     PartRows(arabic, tokens, parts, sizes, DbRun.parts.mapValues { it.value.done }, null)
     Spacer(Modifier.height(12.dp))
-    DdSecondaryButton(if (arabic) "إيقاف مؤقت" else "Pause", tokens, onPause)
-    Spacer(Modifier.height(8.dp))
+    // A pause is meaningless once every byte has arrived: the work left is the local verification,
+    // and it is not something the person can stop and resume.
+    if (!finishing) {
+        DdSecondaryButton(if (arabic) "إيقاف مؤقت" else "Pause", tokens, onPause)
+        Spacer(Modifier.height(8.dp))
+    }
     Note(arabic, tokens, if (arabic) "إذا انقطع التنزيل، سيُستكمل من حيث توقف." else "If the download is interrupted, it continues from where it stopped.")
 }
 
