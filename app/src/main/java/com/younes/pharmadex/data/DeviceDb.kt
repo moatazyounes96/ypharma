@@ -571,6 +571,29 @@ object DeviceDb {
 
         try {
             stream.use { s ->
+                // A tap on stop must land even while the read is blocked waiting for the next
+                // chunk: the loop only checks between chunks, and a server that keeps the body
+                // open after the last byte leaves that check unreachable. His session on 20 Dec
+                // 2026 showed exactly that on the Dose and Prices packs - 100% on the bar, both
+                // "Verify: pending" and "Encrypt: pending", and a stop button that did nothing for
+                // over seventeen minutes. Closing the stream from here turns the blocked read into
+                // an exception the loop already treats as the end of the file.
+                val watch = java.util.concurrent.atomic.AtomicBoolean(true)
+                val watchdog = Thread {
+                    while (watch.get()) {
+                        if (shouldStop()) {
+                            runCatching { s.close() }
+                            return@Thread
+                        }
+                        try {
+                            Thread.sleep(200)
+                        } catch (_: InterruptedException) {
+                            return@Thread
+                        }
+                    }
+                }
+                watchdog.isDaemon = true
+                watchdog.start()
                 // Progress is in compressed bytes, the same unit the version file states, so the
                 // bar and the number under it agree with what the user was quoted before he tapped.
                 // The digest is over the bytes as they arrive, which is exactly what the manifest
@@ -603,6 +626,10 @@ object DeviceDb {
                         val n = counting.read(buf)
                         if (n < 0) break
                         out.write(buf, 0, n)
+                        // The version file states the exact size, so reaching it ends the download
+                        // even if the other end never closes the body. Without this the bar sat at
+                        // 100% for as long as the connection stayed open.
+                        if (meta.bytes > 0L && resumedFrom + counting.count >= meta.bytes) break
                         val now = System.currentTimeMillis()
                         if (now - lastTick > 200) {
                             lastTick = now
@@ -611,8 +638,16 @@ object DeviceDb {
                     }
                     onProgress(resumedFrom + counting.count, total)
                 }
+                watch.set(false)
+                watchdog.interrupt()
             }
         } catch (_: Exception) {
+            // A stop that closed the stream mid-read is the user stopping, not a failure.
+            if (shouldStop()) {
+                runCatching { partFile.delete() }
+                runCatching { partShaFile.delete() }
+                return@withContext Download.Cancelled
+            }
             // Short body, broken stream, dropped connection: all the same answer, and the bytes
             // already received stay on disk so the next attempt continues from them.
             return@withContext Download.Failed
@@ -628,6 +663,9 @@ object DeviceDb {
             return@withContext Download.Failed
         }
         tShaMs = System.currentTimeMillis() - tVerify0
+        // The download is over; say so before the hash and the unpack, so the card shows a stage
+        // instead of two pending chips while the file is proved and opened.
+        onPhase("unpack", 0L, meta.dbBytes)
         val got = digest.digest().joinToString("") { "%02x".format(it) }
         if (meta.sha256.isNotEmpty() && got != meta.sha256.lowercase()) {
             partFile.delete()

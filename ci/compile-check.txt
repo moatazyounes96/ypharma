@@ -1,1 +1,1 @@
-1.0.31 fix 3: the spelling tier compares the front of a name and the ingredients, and ranks a brand match first
+1.0.32: a pack download ends at the stated size, reports the unpack stage before the hash, and a stop lands during a blocked read
