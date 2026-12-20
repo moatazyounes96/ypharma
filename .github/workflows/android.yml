@@ -41,6 +41,10 @@ on:
         description: 'Publish the signed APK to the release path on the site. Off by default, so a dispatch nobody thought about cannot deploy; a push to main keeps publishing as it always has'
         type: boolean
         default: false
+      universal_release:
+        description: 'Ship one APK for every ABI (arm64 + x86_64, for BlueStacks). Only this flag lets the publish guard accept extra ABIs'
+        type: boolean
+        default: false
   push:
     branches: [ main, master ]
 
@@ -280,6 +284,7 @@ jobs:
           set -o pipefail
           args=()
           if [ "${{ inputs.arm64_only }}" = "true" ]; then args+=("-Parm64Only"); fi
+          if [ "${{ inputs.universal_release }}" = "true" ]; then args+=("-PuniversalApk"); fi
           if [ -n "${VC:-}" ]; then args+=("-PpharmadexVersionCode=$VC"); fi
           if [ -n "${VN:-}" ]; then args+=("-PpharmadexVersionName=$VN"); fi
           echo "assembleRelease ${args[*]:-}"
@@ -338,7 +343,10 @@ jobs:
       - name: Publish guard - must pass the signed APK and refuse the unsigned one
         run: |
           set -euo pipefail
-          python3 tools/apk_guard.py --apk app-release-signed.apk --expect-version-code "${{ inputs.version_code }}"
+          GUARD_ARGS=()
+          # Extra ABIs are refused unless the run says, out loud, that it ships them.
+          if [ "${{ inputs.universal_release }}" = "true" ]; then GUARD_ARGS+=("--allow-extra-abis"); fi
+          python3 tools/apk_guard.py --apk app-release-signed.apk --expect-version-code "${{ inputs.version_code }}" ${GUARD_ARGS[@]+"${GUARD_ARGS[@]}"}
           if python3 tools/apk_guard.py \
                --apk app/build/outputs/apk/release/app-release-unsigned.apk \
                --expect-version-code "${{ inputs.version_code }}" \

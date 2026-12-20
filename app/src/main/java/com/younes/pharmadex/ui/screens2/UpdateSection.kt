@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.sp
 import com.younes.pharmadex.AppUpdate
 import com.younes.pharmadex.AppUpdater
 import com.younes.pharmadex.data.CatalogueAutoUpdate
+import com.younes.pharmadex.data.DeviceDb
 import com.younes.pharmadex.isolateNumbers
 import com.younes.pharmadex.ui.components.PdIcon
 import com.younes.pharmadex.ui.components.PdIcons
@@ -172,8 +173,20 @@ internal fun UpdateSectionCard(arabic: Boolean, tokens: DdTokens?, onOpenUpdates
                             .padding(horizontal = 10.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        // Name both numbers: the offer only fires when the published version beats the
+                        // installed one, so "available" beside a bare "current" read as a contradiction
+                        // (his round 4, 20 Dec 2026). Installed is what the phone holds; available is
+                        // what the version file publishes.
+                        val topPending = dataOffer.pending.maxByOrNull { it.meta.version }
+                        val installedVersion = topPending?.let { p ->
+                            runCatching { DeviceDb.storedVersion(ctx, p.part) }.getOrDefault(0L)
+                        } ?: 0L
                         Text(
-                            (if (arabic) "تحديث بيانات متاح · " else "Data update available · ") + mb(dataOffer.bytes, arabic),
+                            (if (arabic) "تحديث بيانات متاح · " else "Data update available · ") + mb(dataOffer.bytes, arabic) +
+                                if (topPending != null && installedVersion > 0L) {
+                                    if (arabic) " · المثبّت: $installedVersion · المتاح: ${topPending.meta.version}"
+                                    else " · installed: $installedVersion · available: ${topPending.meta.version}"
+                                } else "",
                             style = ddSt(11.5f, FontWeight.Bold, tokens.textPrimary),
                             modifier = Modifier.weight(1f),
                         )

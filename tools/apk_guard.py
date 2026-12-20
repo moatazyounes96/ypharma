@@ -154,6 +154,8 @@ def main():
     ap.add_argument("--expect-name", default="app-release-signed.apk",
                     help="file name the artifact must carry; pass an empty string to skip the check")
     ap.add_argument("--abi", default="arm64-v8a")
+    ap.add_argument("--allow-extra-abis", action="store_true",
+                    help="accept an APK that carries more than --abi (a universal release, dispatched with universal_release)")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
 
@@ -181,7 +183,7 @@ def main():
         if args.abi not in info["abis"]:
             failures.append("no %s library: ABIs are %s" % (args.abi, info["abis"] or "none"))
         unexpected = [a for a in info["abis"] if a != args.abi]
-        if unexpected:
+        if unexpected and not args.allow_extra_abis:
             failures.append("extra ABIs %s: this release is %s only" % (unexpected, args.abi))
 
     verdict = {"apk": args.apk, "info": info, "failures": failures, "ok": not failures}
@@ -195,8 +197,10 @@ def main():
             for f in failures:
                 print("REFUSED: " + f)
         else:
-            print("PASS: signed release APK, %s %s, version code %s, %s only"
-                  % (info["package"], info["version_name"], info["version_code"], args.abi))
+            print("PASS: signed release APK, %s %s, version code %s, %s%s"
+                  % (info["package"], info["version_name"], info["version_code"],
+                     "ABIs " + ",".join(info["abis"]) if args.allow_extra_abis else args.abi + " only",
+                     ""))
     return 0 if not failures else 1
 
 
