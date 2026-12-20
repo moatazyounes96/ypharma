@@ -398,7 +398,7 @@ private fun Modifier.settingsPattern(style: Int, accent: Color, dark: Boolean): 
             )
             drawRect(
                 Brush.radialGradient(
-                    listOf(Color(0xFF10B981).copy(alpha = 0.08f), Color.Transparent),
+                    listOf(Color(0xFF23B3BE).copy(alpha = 0.08f), Color.Transparent),
                     center = Offset(size.width * 0.88f, size.height * 0.44f),
                     radius = size.width * 0.95f
                 )

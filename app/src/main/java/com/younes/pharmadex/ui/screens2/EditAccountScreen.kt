@@ -514,7 +514,7 @@ private fun Section(
 
 @Composable
 private fun StatusBanner(text: String, ok: Boolean, tokens: FourTokens, arabic: Boolean) {
-    val tint = if (ok) Color(0xFF10B981) else Color(0xFFE11D48)
+    val tint = if (ok) Color(0xFF23B3BE) else Color(0xFFE11D48)
     Box(
         Modifier
             .fillMaxWidth()
@@ -547,7 +547,7 @@ private fun IdentityCard(ui: EditAccountUi, actions: EditAccountActions, tokens:
         Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))) {
             Watermark(
                 icon = PdIcons.Verified,
-                tint = Color(0xFF10B981).copy(alpha = if (tokens.isDark) 0.11f else 0.09f),
+                tint = Color(0xFF23B3BE).copy(alpha = if (tokens.isDark) 0.11f else 0.09f),
                 size = 80.dp,
                 alignment = Alignment.TopEnd,
             )
@@ -632,7 +632,7 @@ private fun IdentityCard(ui: EditAccountUi, actions: EditAccountActions, tokens:
 
 @Composable
 private fun VerifiedChip(tokens: FourTokens, arabic: Boolean) {
-    val green = Color(0xFF10B981)
+    val green = Color(0xFF23B3BE)
     val text = if (tokens.isDark) Color(0xFF6EE7B7) else Color(0xFF059669)
     Row(
         Modifier
@@ -698,7 +698,7 @@ private fun RoleCard(ui: EditAccountUi, actions: EditAccountActions, tokens: Fou
         Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))) {
             Watermark(
                 icon = PdIcons.Padlock,
-                tint = Color(0xFF10B981).copy(alpha = if (tokens.isDark) 0.09f else 0.08f),
+                tint = Color(0xFF23B3BE).copy(alpha = if (tokens.isDark) 0.09f else 0.08f),
                 size = 80.dp,
                 alignment = Alignment.BottomEnd,
             )
@@ -797,7 +797,7 @@ private fun RoleCard(ui: EditAccountUi, actions: EditAccountActions, tokens: Fou
 
 @Composable
 private fun LockedBanner(tokens: FourTokens, arabic: Boolean) {
-    val green = Color(0xFF10B981)
+    val green = Color(0xFF23B3BE)
     val text = if (tokens.isDark) Color(0xFFA7F3D0) else Color(0xFF065F46)
     Row(
         Modifier

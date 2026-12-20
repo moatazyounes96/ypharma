@@ -90,7 +90,7 @@ internal data class DdTokens(
 private val BrandBlue = Color(0xFF0284C7)
 private val PriceRedOnDark = Color(0xFF38BDF8)
 private val EmeraldLight = Color(0xFF059669)
-private val EmeraldDark = Color(0xFF10B981)
+private val EmeraldDark = Color(0xFF23B3BE)
 
 internal val StandardLight = DdTokens(
     visual = AppVisualTheme.STANDARD_LIGHT,
@@ -115,7 +115,7 @@ internal val StandardLight = DdTokens(
     emeraldSurface = EmeraldLight.copy(alpha = 0.09f),
     emeraldBorder = EmeraldLight.copy(alpha = 0.20f),
     emeraldDivider = EmeraldLight.copy(alpha = 0.15f),
-    accentAlternatives = Color(0xFF10B981),
+    accentAlternatives = Color(0xFF23B3BE),
     accentAvailability = Color(0xFF0EA5E9),
     accentRemind = Color(0xFF6366F1),
     accentInteractions = BrandBlue,
@@ -153,7 +153,7 @@ private val StandardDark = DdTokens(
     emeraldSurface = EmeraldDark.copy(alpha = 0.10f),
     emeraldBorder = EmeraldDark.copy(alpha = 0.20f),
     emeraldDivider = EmeraldDark.copy(alpha = 0.15f),
-    accentAlternatives = Color(0xFF10B981),
+    accentAlternatives = Color(0xFF23B3BE),
     accentAvailability = Color(0xFF0EA5E9),
     accentRemind = Color(0xFF6366F1),
     accentInteractions = BrandBlue,
@@ -172,7 +172,7 @@ private val GlassDark = DdTokens(
     canvas = Brush.verticalGradient(listOf(Color(0xFF0D0D10), Color(0xFF050507))),
     glows = listOf(
         DdGlow(Color(0xFF0EA5E9).copy(alpha = 0.20f), 0.12f, 0.08f, 0.55f),
-        DdGlow(Color(0xFF10B981).copy(alpha = 0.16f), 0.88f, 0.22f, 0.50f),
+        DdGlow(Color(0xFF23B3BE).copy(alpha = 0.16f), 0.88f, 0.22f, 0.50f),
         DdGlow(Color.White.copy(alpha = 0.06f), 0.20f, 0.78f, 0.58f),
     ),
     header = Brush.verticalGradient(listOf(Color(0xFF18181C).copy(alpha = 0.58f), Color(0xFF18181C).copy(alpha = 0.58f))),
@@ -195,7 +195,7 @@ private val GlassDark = DdTokens(
     emeraldSurface = EmeraldDark.copy(alpha = 0.12f),
     emeraldBorder = EmeraldDark.copy(alpha = 0.22f),
     emeraldDivider = EmeraldDark.copy(alpha = 0.15f),
-    accentAlternatives = Color(0xFF10B981),
+    accentAlternatives = Color(0xFF23B3BE),
     accentAvailability = Color(0xFF0EA5E9),
     accentRemind = Color(0xFF6366F1),
     accentInteractions = BrandBlue,
@@ -216,7 +216,7 @@ private val GlassLight = DdTokens(
     canvas = Brush.verticalGradient(listOf(Color(0xFFE8EEF6), Color(0xFFF4F7FB), Color(0xFFEAEFF7))),
     glows = listOf(
         DdGlow(Color(0xFF0EA5E9).copy(alpha = 0.14f), 0.12f, 0.08f, 0.55f),
-        DdGlow(Color(0xFF10B981).copy(alpha = 0.14f), 0.88f, 0.22f, 0.50f),
+        DdGlow(Color(0xFF23B3BE).copy(alpha = 0.14f), 0.88f, 0.22f, 0.50f),
         DdGlow(Color(0xFF6366F1).copy(alpha = 0.12f), 0.20f, 0.78f, 0.58f),
     ),
     header = Brush.verticalGradient(listOf(Color(0xFF111318).copy(alpha = 0.84f), Color(0xFF111318).copy(alpha = 0.84f))),
@@ -243,7 +243,7 @@ private val GlassLight = DdTokens(
     emeraldSurface = EmeraldLight.copy(alpha = 0.10f),
     emeraldBorder = EmeraldLight.copy(alpha = 0.22f),
     emeraldDivider = EmeraldLight.copy(alpha = 0.16f),
-    accentAlternatives = Color(0xFF10B981),
+    accentAlternatives = Color(0xFF23B3BE),
     accentAvailability = Color(0xFF0EA5E9),
     accentRemind = Color(0xFF6366F1),
     accentInteractions = BrandBlue,

@@ -195,7 +195,7 @@ object AppThemeState {
      */
     val accents = listOf(
         Color(0xFF0B79C4), // pharmadex pd blue, darkened to carry white text on a light page
-        Color(0xFF0E9F66), // emerald
+        Color(0xFF0B79C4), // emerald
         Color(0xFF0EA5E9), // sky
         Color(0xFF3B82F6), // blue
         Color(0xFF8B5CF6), // purple
@@ -489,7 +489,7 @@ private fun GlassBackdrop(dark: Boolean, glow: Float = 1f) {
     // Half strength in dark (2026-12-10): on a 60% sheet the glow is what erases the card's edge at its
     // peak, so it pays for the transparency he chose. Light keeps the full glow - a white sheet over a
     // pale page never had the problem. `glow` is a render-only multiplier; the app leaves it at 1f.
-    val mint = Color(0xFF0E9F66).copy(alpha = (if (dark) 0.10f else 0.22f) * glow)
+    val mint = Color(0xFF0B79C4).copy(alpha = (if (dark) 0.10f else 0.22f) * glow)
     val blue = Color(0xFF3B82F6).copy(alpha = (if (dark) 0.06f else 0.14f) * glow)
     androidx.compose.foundation.Canvas(androidx.compose.ui.Modifier.fillMaxSize()) {
         // The outer stop is the same colour at zero alpha, not Color.Transparent: that stop is not

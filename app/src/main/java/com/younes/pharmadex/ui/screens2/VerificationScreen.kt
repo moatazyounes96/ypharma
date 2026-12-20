@@ -377,8 +377,8 @@ private fun Pill(
 
 private val Crimson = Color(0xFF0284C7)
 private val CrimsonLift = Color(0xFFFB7185)
-private val Emerald = Color(0xFF10B981)
-private val EmeraldLift = Color(0xFF34D399)
+private val Emerald = Color(0xFF23B3BE)
+private val EmeraldLift = Color(0xFF15A1F8)
 private val Amber = Color(0xFFF59E0B)
 private val AmberLift = Color(0xFFFBBF24)
 

@@ -438,7 +438,7 @@ fun LoginScreen(
             textMain = Color(0xFFF8FAFC),
             textMuted = Color(0xFFCBD5E1),
             textSoft = Color(0xFFA9B8D0),
-            accent = Color(0xFF4FD39C),
+            accent = Color(0xFF15A1F8),
             ambientBrush = null
         )
     }

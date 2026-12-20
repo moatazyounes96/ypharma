@@ -566,7 +566,7 @@ object DosageFormVisualizer {
 
             // Capsules (كبسولات)
             t.contains("cap") || t.contains("كبسول") -> {
-                FormVisual(PdFormIcons.FormCapsule, "Capsule", "كبسولة", Color(0xFFEFF8F3), Color(0xFF0E9F66))
+                FormVisual(PdFormIcons.FormCapsule, "Capsule", "كبسولة", Color(0xFFEFF8F3), Color(0xFF0B79C4))
             }
 
             // Tablets (أقراص) & Default

@@ -89,7 +89,7 @@ private object DC {
     // VARIANT B, for his choice (see the commit message): the app's navy token in light, the dark
     // accent in dark. Mint needs a dark ink on it - white on #4FD39C is 1.89:1 and unreadable; this
     // navy ink is 7.58:1.
-    val Btn get() = if (dark) Color(0xFF4FD39C) else PdColor.NavyFill
+    val Btn get() = if (dark) Color(0xFF15A1F8) else PdColor.NavyFill
     val OnBtn get() = if (dark) Color(0xFF132A4E) else Color.White
     // Navy is the light-mode accent; on a dark card it needs to lift to stay readable as text.
     val Link get() = if (dark) Color(0xFF8FB4FF) else Color(0xFF0B2545)
@@ -100,7 +100,7 @@ private object DC {
     val PeriTint get() = if (dark) Color(0xFFAEB6E4) else Color(0xFF1D2A4E)
     val PanelMint get() = if (dark) Color(0xFF10281F) else Color(0xFFEAF6F0)
     val ChipMint get() = if (dark) Color(0xFF14352B) else Color(0xFFDFF2EA)
-    val Green = Color(0xFF0E9F66)
+    val Green = Color(0xFF0B79C4)
     val PriceMint = Color(0xFF2FD0A7)
 }
 

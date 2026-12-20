@@ -152,7 +152,7 @@ private val GlassDark = FourTokens(
     canvas = Brush.verticalGradient(listOf(Color(0xFF0D0D10), Color(0xFF050507))),
     glows = listOf(
         FourGlow(Color(0xFF0EA5E9), 0.20f, 0.12f, 0.08f, 0.62f),
-        FourGlow(Color(0xFF34D399), 0.16f, 0.88f, 0.24f, 0.58f),
+        FourGlow(Color(0xFF15A1F8), 0.16f, 0.88f, 0.24f, 0.58f),
         FourGlow(Color(0xFFFFFFFF), 0.06f, 0.20f, 0.78f, 0.60f),
     ),
     // The spec's header here is #18181C at 58% with a backdrop blur. A real blur of what is behind
@@ -183,7 +183,7 @@ private val GlassLight = FourTokens(
     ),
     glows = listOf(
         FourGlow(Color(0xFF0EA5E9), 0.14f, 0.12f, 0.06f, 0.62f),
-        FourGlow(Color(0xFF10B981), 0.14f, 0.90f, 0.28f, 0.58f),
+        FourGlow(Color(0xFF23B3BE), 0.14f, 0.90f, 0.28f, 0.58f),
         FourGlow(Color(0xFF6366F1), 0.12f, 0.24f, 0.84f, 0.60f),
     ),
     header = SolidColor(Color(0xCC111318)),

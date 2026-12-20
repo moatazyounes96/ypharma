@@ -82,7 +82,7 @@ private fun toolCards(arabic: Boolean, dosesToday: Int?, savedCount: Int?, newAl
         "حساب الجرعة", "Dose calculator",
         "احسب الجرعة بدقة", "Work the dose out precisely",
         "بالوزن أو السن", "By weight or age",
-        Color(0xFF10B981), Color(0xFF34D399),
+        Color(0xFF23B3BE), Color(0xFF15A1F8),
     ),
     ToolCard(
         "alternatives", PdIcons.SwapArrows,

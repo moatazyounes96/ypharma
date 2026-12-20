@@ -417,7 +417,7 @@ fun NotificationsScreen(
                         Box(
                             Modifier
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(Color(0xFF4FD39C))
+                                .background(Color(0xFF15A1F8))
                                 .padding(horizontal = 8.dp, vertical = 5.dp),
                             contentAlignment = Alignment.Center,
                         ) {
@@ -1130,7 +1130,7 @@ private fun NotifHeroCard(
         if (when_.isNotBlank()) append(" · ").append(when_)
     }
     val shape = RoundedCornerShape(22.dp)
-    val mint = Color(0xFF4FD39C)
+    val mint = Color(0xFF15A1F8)
     Box(
         Modifier
             .fillMaxWidth()
@@ -1174,12 +1174,12 @@ private fun NotifHeroCard(
                         .background(Color.White.copy(alpha = 0.12f)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    PdIcon(PdIcons.Refresh, null, Color(0xFF4FD39C), size = 22.dp)
+                    PdIcon(PdIcons.Refresh, null, Color(0xFF15A1F8), size = 22.dp)
                 }
                 Spacer(Modifier.width(10.dp))
                 Text(
                     text = kicker,
-                    style = ddSt(10.5f, FontWeight.ExtraBold, Color(0xFF4FD39C))
+                    style = ddSt(10.5f, FontWeight.ExtraBold, Color(0xFF15A1F8))
                         .copy(textDirection = if (arabic) TextDirection.Rtl else TextDirection.Ltr),
                     textAlign = TextAlign.Start,
                     maxLines = 1,
@@ -1208,7 +1208,7 @@ private fun NotifHeroCard(
             Box(
                 Modifier
                     .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0xFF4FD39C))
+                    .background(Color(0xFF15A1F8))
                     .clickable(onClick = onOpen)
                     .padding(horizontal = 14.dp, vertical = 9.dp),
             ) {

@@ -37,7 +37,7 @@ fun ResetPasswordScreen(
     onDone: () -> Unit = {},
     onCancel: () -> Unit = {}
 ) {
-    val mint = Color(0xFF4FD39C)
+    val mint = Color(0xFF15A1F8)
     val navy = Color(0xFF071332)
     val ff = if (arabic) PdFont.Cairo else PdFont.Quicksand
     var password by remember { mutableStateOf("") }

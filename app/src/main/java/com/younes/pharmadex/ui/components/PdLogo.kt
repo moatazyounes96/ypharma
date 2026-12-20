@@ -73,7 +73,7 @@ object PdBrandColors {
 private val DexGradientLight = listOf(
     PdBrandColors.DexBlue,
     PdBrandColors.AquaCyan,
-    Color(0xFF10B981),
+    Color(0xFF23B3BE),
     PdBrandColors.FreshLime,
     PdBrandColors.DexBlue,
 )

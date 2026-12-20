@@ -91,7 +91,7 @@ object PdColor {
     val InfoTint: Color get() = if (AppThemeState.isDark) Color(0xFF0D1A2E) else Color(0xFFE8F1FB)
 
     // Restored tokens (referenced across screens; values aligned to the approved palette)
-    val MintText: Color get() = if (AppThemeState.isDark) Color(0xFF4FD39C) else Color(0xFF0B7D50)      // Emerald 700 text on MintTint
+    val MintText: Color get() = if (AppThemeState.isDark) Color(0xFF15A1F8) else Color(0xFF0B7D50)      // Emerald 700 text on MintTint
     val GoldText: Color get() = if (AppThemeState.isDark) Color(0xFFF2C94C) else Color(0xFF8F5B00)      // Gold Text
     val GoldTint: Color get() = if (AppThemeState.isDark) Color(0xFF2A2008) else Color(0xFFFFF6E4)
     val BorderStrong: Color get() = if (AppThemeState.isDark) Color(0xFF404040) else Color(0xFFC5CBDD)  // Outline
