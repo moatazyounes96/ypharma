@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -38,6 +40,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.younes.pharmadex.DateText
 import com.younes.pharmadex.data.CatalogueAutoUpdate
+import com.younes.pharmadex.data.PackPrefs
 import com.younes.pharmadex.data.DeviceDb
 import com.younes.pharmadex.isolateNumbers
 import com.younes.pharmadex.rtlRun
@@ -102,6 +105,11 @@ internal fun DbSectionCard(
         mutableStateOf<Map<DeviceDb.Part, DeviceDb.Meta>>(
             if (previewNewer != null) mapOf(DeviceDb.Part.Medicines to previewNewer) else emptyMap()
         )
+    }
+    // Which packs the person kept on. The same store the first run writes, so a pack switched off
+    // here is not offered again and does not read as a missing file anywhere in the app.
+    var chosenMap by remember {
+        mutableStateOf(DeviceDb.Part.values().associateWith { PackPrefs.isChosen(ctx, it) })
     }
     var checking by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
@@ -407,6 +415,14 @@ internal fun DbSectionCard(
                     leafletUnavailable = leafletUnavailable,
                     arabic = arabic,
                     tokens = tokens,
+                    chosen = chosenMap[part] != false,
+                    onToggleChosen = if (PackPrefs.required(part)) null else {
+                        {
+                            val next = chosenMap[part] != true
+                            PackPrefs.setChosen(ctx, part, next)
+                            chosenMap = chosenMap + (part to next)
+                        }
+                    },
                     onDownload = { download(listOf(part)) },
                     onStop = { DbRun.stop(part) },
                 )
@@ -474,7 +490,8 @@ internal fun DbSectionCard(
         // Bottom Action Row: Download All / Check Updates + Icon Stop-All when downloading
         Spacer(Modifier.height(12.dp))
         val idleNeeded = DeviceDb.Part.values().filter { p ->
-            !DbRun.isRunning(p) && (newer.containsKey(p) || (!p.optional && onDiskMap[p] != true))
+            chosenMap[p] != false &&
+                !DbRun.isRunning(p) && (newer.containsKey(p) || (!p.optional && onDiskMap[p] != true))
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -546,6 +563,8 @@ private fun DbPartTile(
     leafletUnavailable: Boolean,
     arabic: Boolean,
     tokens: DdTokens,
+    chosen: Boolean = true,
+    onToggleChosen: (() -> Unit)? = null,
     onDownload: () -> Unit,
     onStop: () -> Unit,
 ) {
@@ -650,6 +669,23 @@ private fun DbPartTile(
 
             Spacer(Modifier.width(8.dp))
 
+            // The switch the owner asked for: each pack can be kept or dropped from here too, and the
+            // answer is the same one the first run wrote. Required packs show no switch - search needs
+            // them - and an active download is left alone until it finishes.
+            if (onToggleChosen != null && !active) {
+                Switch(
+                    checked = chosen,
+                    onCheckedChange = { onToggleChosen() },
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = Color.White,
+                        checkedTrackColor = tokens.brand,
+                        uncheckedTrackColor = tokens.recessedBorder,
+                    ),
+                    modifier = Modifier.testTag("db-toggle-${part.name.lowercase()}"),
+                )
+                Spacer(Modifier.width(6.dp))
+            }
+
             when {
                 active -> DbStopIconButton(
                     arabic = arabic,
@@ -671,6 +707,7 @@ private fun DbPartTile(
                     tokens = tokens,
                     onClick = onDownload,
                 )
+                !chosen -> Unit
                 next != null -> DbActionPill(
                     label = if (arabic) "تحديث" else "Update",
                     icon = PdIcons.Download,
@@ -705,6 +742,7 @@ private fun DbPartTile(
         // Row 2: Update Status + Progress Percentage + Progress Bar
         Spacer(Modifier.height(8.dp))
         val statusText = when {
+            !chosen -> if (arabic) "مقفول باختيارك" else "Off by your choice"
             active && phase == "unpack" -> if (arabic) "جارٍ التحقق وفك الضغط…" else "Verifying & unpacking…"
             active && phase == "secure" -> if (arabic) "جارٍ التشفير والتأمين…" else "Encrypting & securing…"
             active -> if (arabic) "جارٍ التحميل…" else "Downloading…"
@@ -721,6 +759,7 @@ private fun DbPartTile(
             else -> if (arabic) "بانتظار التحميل" else "Not downloaded"
         }
         val statusColor = when {
+            !chosen -> tokens.textSecondary
             active && phase == "secure" -> tokens.emerald
             active && phase == "unpack" -> tokens.accentLookalike
             active -> tokens.brandInk

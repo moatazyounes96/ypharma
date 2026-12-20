@@ -1,1 +1,1 @@
-1.0.34: first-run four packs with per-pack switches, off-by-choice wording
+1.0.35: a switch per pack on the database tiles, same store as the first run
