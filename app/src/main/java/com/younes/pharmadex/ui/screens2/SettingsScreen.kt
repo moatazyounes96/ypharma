@@ -28,8 +28,10 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -185,6 +187,10 @@ fun SettingsScreen(
     var showSignOut by remember { mutableStateOf(false) }
 
     CompositionLocalProvider(LocalDetailFont provides if (arabic) PdFont.Cairo else PdFont.Quicksand) {
+        // The sign-out confirmation draws inside this Box, not in a sheet window: on 1.0.21 the
+        // destructive button opened a modal that never appeared, so the button read as dead and two
+        // taps changed nothing (Moa, 20 Dec 2026). One tap, one state, no second window to fail.
+        Box(Modifier.fillMaxSize()) {
         Scaffold(
             containerColor = Color.Transparent,
             bottomBar = {
@@ -305,7 +311,7 @@ fun SettingsScreen(
         }
 
         if (showSignOut) {
-            SignOutSheet(
+            SignOutConfirm(
                 arabic = arabic,
                 tokens = tokens,
                 accountName = UserIdentity.name(
@@ -320,6 +326,7 @@ fun SettingsScreen(
                     onSignOut()
                 }
             )
+        }
         }
     }
 }
@@ -1368,24 +1375,38 @@ private fun SettingsAvatar(size: Dp, radius: Dp) {
     }
 }
 
-/** The sign-out confirmation: a sheet, so the destructive button is never one tap away. */
+/**
+ * The sign-out confirmation, drawn inside the settings page. It used to be a ModalBottomSheet, and a
+ * sheet that does not come up turns the one control that ends a session into a button that answers
+ * nothing (Moa on 1.0.21, 20 Dec 2026). A card in the page cannot fail to appear: it is the same
+ * composition as the button that opened it.
+ */
 @Composable
-private fun SignOutSheet(
+private fun SignOutConfirm(
     arabic: Boolean,
     tokens: DdTokens,
     accountName: String,
     onDismiss: () -> Unit,
     onConfirm: () -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = if (tokens.isDark) Color(0xFF18181B) else Color.White,
-        contentColor = tokens.textPrimary,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.45f))
+            .clickable(onClick = onDismiss)
+            .testTag("signout-overlay"),
+        contentAlignment = Alignment.Center
     ) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
+        Column(
+            Modifier
+                .padding(horizontal = 24.dp)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
+                .background(if (tokens.isDark) Color(0xFF18181B) else Color.White)
+                // Swallows a tap on the card itself, so only the scrim dismisses.
+                .pointerInput(Unit) { androidx.compose.foundation.gestures.detectTapGestures { } }
+                .padding(20.dp)
+        ) {
             Text(
                 text = if (arabic) "تأكيد تسجيل الخروج" else "Confirm Sign Out",
                 style = ddSt(16f, FontWeight.ExtraBold, tokens.textPrimary)
@@ -1401,10 +1422,11 @@ private fun SignOutSheet(
                 Box(
                     Modifier
                         .weight(1f)
-                        .height(40.dp)
+                        .height(44.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .background(Color(0xFF0284C7))
-                        .clickable(onClick = onConfirm),
+                        .clickable(onClick = onConfirm)
+                        .testTag("signout-confirm"),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -1415,11 +1437,12 @@ private fun SignOutSheet(
                 Box(
                     Modifier
                         .weight(1f)
-                        .height(40.dp)
+                        .height(44.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .background(tokens.recessed)
                         .border(1.dp, tokens.recessedBorder, RoundedCornerShape(12.dp))
-                        .clickable(onClick = onDismiss),
+                        .clickable(onClick = onDismiss)
+                        .testTag("signout-cancel"),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(

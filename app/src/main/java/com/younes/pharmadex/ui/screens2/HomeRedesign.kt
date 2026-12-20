@@ -120,22 +120,34 @@ internal fun HomeSearchField(
     focusSignal: Int = 0,
 ) {
     val shape = RoundedCornerShape(16.dp)
-    // The editable field only exists while it is being edited; at rest the query is drawn as a Text,
-    // which is the only way Compose gives a real ellipsis. BasicTextField clips mid-glyph, and that
-    // is what ran the name under the clear button in both directions.
-    var editing by remember { mutableStateOf(false) }
+    // One field, present from the first frame (Moa, 20 Dec 2026, on 1.0.21: the bar took a tap and a
+    // typed name and answered with nothing). The old shape swapped a Text for a BasicTextField on the
+    // first tap and asked for focus from outside the field, so on a real device the swap could leave
+    // the bar looking idle: no cursor, no keyboard, no text. The field now never leaves composition,
+    // a tap on the bar can only mean focus, and the keyboard is asked for on the same tap.
     val focusRequester = remember { FocusRequester() }
-    LaunchedEffect(focusSignal) { if (focusSignal > 0) editing = true }
-    LaunchedEffect(editing) { if (editing) focusRequester.requestFocus() }
-    val fieldBorder = if (editing) tokens.brand.copy(alpha = 0.60f) else tokens.searchFieldBorder
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    var focused by remember { mutableStateOf(false) }
+    LaunchedEffect(focusSignal) {
+        if (focusSignal > 0) {
+            focusRequester.requestFocus()
+            keyboard?.show()
+        }
+    }
+    val fieldBorder = if (focused) tokens.brand.copy(alpha = 0.60f) else tokens.searchFieldBorder
     Row(
         modifier
             .fillMaxWidth()
             .height(48.dp)
             .clip(shape)
             .background(tokens.searchField)
-            .border(if (editing) 1.5.dp else 1.dp, fieldBorder, shape)
-            .then(if (!editing) Modifier.clickable { editing = true } else Modifier)
+            .border(if (focused) 1.5.dp else 1.dp, fieldBorder, shape)
+            .clickable {
+                // A tap anywhere on the bar is a tap on the field: the drawn text, the placeholder,
+                // and the padding beside them all lead to the same cursor.
+                focusRequester.requestFocus()
+                keyboard?.show()
+            }
             .padding(horizontal = 14.dp)
             .testTag("home-search-field"),
         verticalAlignment = Alignment.CenterVertically,
@@ -143,44 +155,57 @@ internal fun HomeSearchField(
         PdIcon(PdIcons.Search, null, tokens.brand, size = 17.dp)
         Spacer(Modifier.width(10.dp))
         // weight(1f) is the text's edge: the clear button is a sibling, so its space is reserved and
-        // the text can never reach it, in either layout direction.
-        Box(Modifier.weight(1f)) {
-            if (editing) {
-                var receivedFocus by remember { mutableStateOf(false) }
-                BasicTextField(
-                    value = query,
-                    onValueChange = onQueryChange,
-                    singleLine = true,
-                    textStyle = ddSt(13.5f, FontWeight.Bold, tokens.textPrimary),
-                    cursorBrush = SolidColor(tokens.brand),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { editing = false; onSubmit() }),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .focusRequester(focusRequester)
-                        .onFocusChanged { state ->
-                            // The first callback can be inactive before requestFocus runs.
-                            if (state.isFocused) receivedFocus = true
-                            else if (receivedFocus) editing = false
-                        }
-                        .testTag("home-search-input"),
-                )
-            } else {
+        // the text can never reach it, in either layout direction. The tag sits on this box, not on
+        // the drawn text, so a test (and a reader) finds one stable node whether or not there is a
+        // query in it yet.
+        Box(Modifier.weight(1f).testTag("home-search-query")) {
+            BasicTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                singleLine = true,
+                // At rest the field's own glyphs are transparent and the Text below draws them: a
+                // BasicTextField clips mid-glyph where a Text ellipsizes, and that clipping is what
+                // ran the name under the clear button in both directions. The field itself stays.
+                textStyle = ddSt(
+                    13.5f,
+                    FontWeight.Bold,
+                    if (focused) tokens.textPrimary else Color.Transparent,
+                ),
+                cursorBrush = SolidColor(tokens.brand),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(
+                    onSearch = {
+                        focusRequester.freeFocus()
+                        keyboard?.hide()
+                        onSubmit()
+                    }
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .focusRequester(focusRequester)
+                    .onFocusChanged { state -> focused = state.isFocused }
+                    .testTag("home-search-input"),
+                decorationBox = { inner ->
+                    if (query.isEmpty()) {
+                        Text(
+                            text = if (ar) "الاسم التجاري، المادة الفعالة أو الاسم العربي..."
+                            else "Trade name, active substance or Arabic name...",
+                            style = ddSt(13f, FontWeight.SemiBold, tokens.textSecondary),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    inner()
+                },
+            )
+            if (!focused && query.isNotEmpty()) {
                 Text(
-                    text = if (query.isEmpty()) {
-                        if (ar) "الاسم التجاري، المادة الفعالة أو الاسم العربي..."
-                        else "Trade name, active substance or Arabic name..."
-                    } else query,
-                    style = ddSt(
-                        13f, if (query.isEmpty()) FontWeight.SemiBold else FontWeight.Bold,
-                        if (query.isEmpty()) tokens.textSecondary else tokens.textPrimary,
-                    ),
+                    text = query,
+                    style = ddSt(13f, FontWeight.Bold, tokens.textPrimary),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { editing = true }
-                        .testTag("home-search-query"),
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         }

@@ -172,7 +172,9 @@ fun HomeScreen(
                             // The wait is the debounce plus whatever the state change costs; the
                             // search itself is timed inside OfflineBundle.search.
                             Perf.end("search-wait")
-                            val rowsFound = loadCatalogResults(term, category, localContext = dbCtx)
+                            val rowsFound = kotlinx.coroutines.withTimeoutOrNull(20_000) {
+                                loadCatalogResults(term, category, localContext = dbCtx)
+                            } ?: Resource.Error("search timed out", isOffline = true)
                             Perf.begin("results-to-row")
                             rowsFound
                         }

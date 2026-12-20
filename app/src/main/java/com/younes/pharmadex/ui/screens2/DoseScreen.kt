@@ -416,7 +416,13 @@ fun DoseScreen(
         // Three outcomes, not two: the catalogue answered with rows, the catalogue answered with
         // nothing, or the catalogue could not be read at all. Telling a person "no medicine with
         // that name" when the file is missing would be a false statement about their search.
-        val found = loadCatalogResults(q, null, localContext = ctx)
+        // A search that never returns is a blank page with no reason on it, which is exactly what he
+        // saw on 1.0.21 (20 Dec 2026) for panadol and augmentin: the doses file was "ready" and the
+        // screen answered with nothing. The catalogue's first open after a download can take a while,
+        // so the wait is bounded and its end is a state the screen can say out loud.
+        val found = kotlinx.coroutines.withTimeoutOrNull(20_000) {
+            loadCatalogResults(q, null, localContext = ctx)
+        } ?: Resource.Error("search timed out", isOffline = true)
         results = if (found is Resource.Success) found.data else emptyList()
         searchFailed = found !is Resource.Success
         searching = false
@@ -893,6 +899,22 @@ fun DoseScreen(
                         )
                     }
                 }
+                if (searching && query.trim().length >= 2) {
+                    Spacer(Modifier.height(4.dp))
+                    DdCard(tokens = tokens, radius = 20.dp) {
+                        Text(
+                            if (arabic) "جارٍ البحث في الكتالوج..." else "Searching the catalogue...",
+                            style = ddSt(13f, FontWeight.ExtraBold, tokens.textPrimary),
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        androidx.compose.material3.LinearProgressIndicator(
+                            modifier = Modifier.fillMaxWidth().height(4.dp)
+                                .clip(RoundedCornerShape(999.dp)),
+                            color = brand,
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
                 // A search that finished with nothing is a state of its own: before this the card
                 // simply showed the hint text and no list, so a typo looked like a screen that had
                 // not answered (main, 18 Dec 2026).
@@ -922,6 +944,16 @@ fun DoseScreen(
                             },
                             style = ddSt(11.5f, FontWeight.Medium, tokens.textSecondary),
                         )
+                        if (searchFailed) {
+                            Spacer(Modifier.height(10.dp))
+                            DdPrimaryButton(
+                                label = if (arabic) "فتح صفحة تحميل قواعد البيانات"
+                                else "Open database downloads",
+                                tokens = tokens,
+                                onClick = onOpenUpdates,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
                     }
                     Spacer(Modifier.height(8.dp))
                 }
