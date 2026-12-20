@@ -86,28 +86,39 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p /tmp/pub
-          obj="/tmp/pub/yp_${PACK}.db.xz.ypenc"
 
-          mapfile -t parts < <(find /tmp/drive -type f \( -name "yp_${PACK}.db.xz.ypenc.part*" -o -name "yp_${PACK}-part-*" \) | sort)
-          if [ "${#parts[@]}" -gt 0 ]; then
-            echo "assembling ${#parts[@]} parts"
-            for p in "${parts[@]}"; do echo "  $(stat -c%s "$p")  $p"; done
-            cat "${parts[@]}" > "$obj"
-          else
-            single="$(find /tmp/drive -type f -name "yp_${PACK}.db.xz.ypenc" | head -1)"
-            test -n "$single" || { echo "::error::no parts and no assembled file in the folder"; exit 1; }
-            echo "one file, no split: $single"
-            cp "$single" "$obj"
-          fi
-
-          mapfile -t versions < <(find /tmp/drive -type f -name "yp_${PACK}.version*.txt" | sort)
+          # The signed manifest names the sealed file, and verify_one.py requires the bytes beside it
+          # to carry that exact name. So read the name out of the manifest and use it: the Drive-side
+          # name of a pack has been both pd_<pack>.db.xz.pdenc and yp_<pack>.db.xz.ypenc, and the
+          # R2 key is always the yp_ one, but the check is against the manifest.
+          mapfile -t versions < <(find /tmp/drive -type f -name "*${PACK}.version*.txt" | sort)
           if [ "${#versions[@]}" -ne 1 ]; then
-            echo "::error::expected exactly one yp_${PACK}.version*.txt, found ${#versions[@]}"
+            echo "::error::expected exactly one *${PACK}.version*.txt, found ${#versions[@]}"
             printf '  %s\n' "${versions[@]}"
             exit 1
           fi
           version="${versions[0]}"
           grep -q '"sig"' "$version" || { echo "::error::$version has no sig"; exit 1; }
+          want_file="$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['file'])" "$version")"
+          echo "signed manifest: $version"
+          echo "sealed file name from the manifest: $want_file"
+          obj="/tmp/pub/${want_file}"
+
+          mapfile -t parts < <(find /tmp/drive -type f \( -name "*${PACK}*.part*" -o -name "*${PACK}-part-*" \) | sort)
+          if [ "${#parts[@]}" -gt 0 ]; then
+            echo "assembling ${#parts[@]} parts"
+            for p in "${parts[@]}"; do echo "  $(stat -c%s "$p")  $p"; done
+            cat "${parts[@]}" > "$obj"
+          else
+            mapfile -t singles < <(find /tmp/drive -type f \( -name "*${PACK}.db.xz.ypenc" -o -name "*${PACK}.db.xz.pdenc" \) | sort)
+            if [ "${#singles[@]}" -ne 1 ]; then
+              echo "::error::no parts and ${#singles[@]} sealed files in the folder (expected exactly one)"
+              find /tmp/drive -type f -printf '  %s %p\n' | sort -k2
+              exit 1
+            fi
+            echo "one file, no split: ${singles[0]}"
+            cp "${singles[0]}" "$obj"
+          fi
 
           echo "assembled bytes: $(stat -c%s "$obj")"
           echo "assembled sha256: $(sha256sum "$obj" | cut -d' ' -f1)"
