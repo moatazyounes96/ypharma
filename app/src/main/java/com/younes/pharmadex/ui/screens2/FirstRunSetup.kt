@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -24,10 +26,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.younes.pharmadex.data.DeviceDb
+import com.younes.pharmadex.data.PackPrefs
 import com.younes.pharmadex.ui.components.PdIcon
 import com.younes.pharmadex.ui.components.PdIcons
 import com.younes.pharmadex.ui.theme.PdSpace
@@ -54,15 +58,24 @@ internal fun FirstRunSetupScreen(
     onReady: () -> Unit,
 ) {
     val ctx = LocalContext.current
-    // The parts the first run installs: the required ones, plus the company logos. Logos is marked
-    // optional so a build without it still starts, but it is served (8.3 MB, 623 logos, its manifest
-    // answers) and it is the only source of the company logos, so the first run has to bring it -
-    // without it a fresh install showed no company logo at all (main, 20 Dec 2026). Every row and
-    // the total below still come from the parts that answer their manifest, so a part the Worker
-    // does not serve is absent rather than "waiting".
+    // The packs the first run installs (owner's rule, 20 Dec 2026): medicines is required - there is
+    // no search without it - and the company logos come with it because they are the only source of
+    // a company logo. Interactions, dose rules and prices are on by default; leaflets, at 321 MB,
+    // are off by default. Each row carries its own switch and the answer is kept on the phone, so a
+    // pack switched off is never fetched again behind the person's back, and a pack switched off is
+    // never reported as a failure. Every row and the total still come from the parts that answer
+    // their manifest, so a part the Worker does not serve is absent rather than "waiting".
     val parts = remember {
-        DeviceDb.Part.values().filter { !it.optional || it == DeviceDb.Part.Logos }
+        listOf(
+            DeviceDb.Part.Medicines,
+            DeviceDb.Part.Interactions,
+            DeviceDb.Part.Doses,
+            DeviceDb.Part.Prices,
+            DeviceDb.Part.Leaflets,
+            DeviceDb.Part.Logos,
+        )
     }
+    var chosen by remember { mutableStateOf(parts.associateWith { PackPrefs.isChosen(ctx, it) }) }
     var sizes by remember { mutableStateOf<Map<DeviceDb.Part, Long>>(emptyMap()) }
     var served by remember { mutableStateOf<List<DeviceDb.Part>>(emptyList()) }
 
@@ -86,16 +99,21 @@ internal fun FirstRunSetupScreen(
     // Every file this screen installs is already on the phone. Then this is not a first run: showing
     // "Setting the app up for the first time", 0 MB and a Start button with nothing to start is what
     // he saw after updating to 1.0.21 while Settings said the data was current (Moa, 20 Dec 2026).
-    val allOnDisk = remember(DbRun.staticGeneration, DbRun.anyGeneration) {
-        parts.all { com.younes.pharmadex.data.DeviceDb.hasDatabase(ctx, it) }
+    // Only the parts that exist here: served by the Worker, or already partly on the phone.
+    val rows = parts.filter { (sizes[it] ?: 0L) > 0L || (onDisk[it] ?: 0L) > 0L }
+    // Everything below counts the packs the person kept on, never the ones they switched off: the
+    // total, the progress, the completion state and the download itself all speak about the same
+    // set of files, so switching a pack off cannot leave the screen claiming the rest is ready.
+    val wanted = rows.filter { chosen[it] == true }
+    val toInstall = served.ifEmpty { rows }.filter { chosen[it] == true }
+    val allOnDisk = remember(DbRun.staticGeneration, DbRun.anyGeneration, chosen) {
+        wanted.isNotEmpty() && wanted.all { com.younes.pharmadex.data.DeviceDb.hasDatabase(ctx, it) }
     }
-    val received = parts.sumOf { p ->
+    val received = wanted.sumOf { p ->
         val prog = DbRun.progressOf(p)?.done ?: 0L
         maxOf(prog, onDisk[p] ?: 0L)
     }
-    // Only the parts that exist here: served by the Worker, or already partly on the phone.
-    val rows = parts.filter { (sizes[it] ?: 0L) > 0L || (onDisk[it] ?: 0L) > 0L }
-    val totalBytes = served.sumOf { sizes[it] ?: 0L }
+    val totalBytes = wanted.sumOf { sizes[it] ?: 0L }
     val state = when {
         running -> FirstRunState.Downloading
         // A failure before a single byte was written is its own state. It used to fall through to
@@ -120,7 +138,19 @@ internal fun FirstRunSetupScreen(
             watermark = { DdWatermark(PdIcons.Download, tokens.brand.copy(alpha = 0.10f)) },
         ) {
             when (state) {
-                FirstRunState.Before -> BeforeBody(arabic, tokens, sizes, rows, totalBytes) {
+                FirstRunState.Before -> BeforeBody(
+                    arabic = arabic,
+                    tokens = tokens,
+                    sizes = sizes,
+                    served = rows,
+                    totalBytes = totalBytes,
+                    chosen = chosen,
+                    onToggle = { p ->
+                        val next = !(chosen[p] ?: false)
+                        PackPrefs.setChosen(ctx, p, next)
+                        chosen = chosen + (p to next)
+                    },
+                ) {
                     // 18 Dec: on the device sweep this button was tapped, the node was enabled and
                     // the tap landed inside its bounds, and DbRun.start never ran - with no line in
                     // the app's log saying whether the tap had arrived at all. This is that line, and
@@ -130,24 +160,23 @@ internal fun FirstRunSetupScreen(
                     // If it appears, the tap reached the composable and the defect is between here
                     // and DbRun.start. If it does not, the tap never reached the clickable, and the
                     // hunt belongs in the pointer path and in whatever sits above the card.
-                    val parts = served.ifEmpty { rows }
                     android.util.Log.i(
                         "PdDbRun",
-                        "first-run start tapped: served=${served.size} rows=${rows.size} toStart=${parts.size}",
+                        "first-run start tapped: served=${served.size} rows=${rows.size} toStart=${toInstall.size}",
                     )
-                    DbRun.start(ctx, parts)
+                    DbRun.start(ctx, toInstall)
                 }
                 FirstRunState.Downloading -> DownloadingBody(arabic, tokens, rows, sizes, received, totalBytes) {
                     DbRun.stop()
                 }
                 FirstRunState.Paused -> PausedBody(arabic, tokens, rows, sizes, received, totalBytes) {
-                    DbRun.start(ctx, served.ifEmpty { rows })
+                    DbRun.start(ctx, toInstall)
                 }
                 FirstRunState.Lost -> LostBody(arabic, tokens, rows, sizes, received, totalBytes) {
-                    DbRun.start(ctx, served.ifEmpty { rows })
+                    DbRun.start(ctx, toInstall)
                 }
                 FirstRunState.NotStarted -> NotStartedBody(arabic, tokens) {
-                    DbRun.start(ctx, served.ifEmpty { rows })
+                    DbRun.start(ctx, toInstall)
                 }
                 FirstRunState.Ready -> ReadyBody(arabic, tokens) { onReady() }
             }
@@ -213,6 +242,8 @@ private fun BeforeBody(
     sizes: Map<DeviceDb.Part, Long>,
     served: List<DeviceDb.Part>,
     totalBytes: Long,
+    chosen: Map<DeviceDb.Part, Boolean>,
+    onToggle: (DeviceDb.Part) -> Unit,
     onStart: () -> Unit,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -240,7 +271,7 @@ private fun BeforeBody(
         }
     }
     Spacer(Modifier.height(14.dp))
-    PartRows(arabic, tokens, served, sizes, emptyMap(), null)
+    PartRows(arabic, tokens, served, sizes, emptyMap(), chosen, onToggle)
     Spacer(Modifier.height(8.dp))
     TotalRow(arabic, tokens, totalBytes)
     Spacer(Modifier.height(14.dp))
@@ -309,7 +340,7 @@ private fun DownloadingBody(
         trackColor = tokens.recessed,
     )
     Spacer(Modifier.height(14.dp))
-    PartRows(arabic, tokens, parts, sizes, DbRun.parts.mapValues { it.value.done }, null)
+    PartRows(arabic, tokens, parts, sizes, DbRun.parts.mapValues { it.value.done })
     Spacer(Modifier.height(12.dp))
     // A pause is meaningless once every byte has arrived: the work left is the local verification,
     // and it is not something the person can stop and resume.
@@ -362,7 +393,7 @@ private fun PausedBody(
         trackColor = tokens.recessed,
     )
     Spacer(Modifier.height(14.dp))
-    PartRows(arabic, tokens, parts, sizes, emptyMap(), null)
+    PartRows(arabic, tokens, parts, sizes, emptyMap())
     Spacer(Modifier.height(12.dp))
     DdPrimaryButton(
         label = if (arabic) "استئناف التنزيل" else "Resume the download",
@@ -476,7 +507,7 @@ private fun LostBody(
         trackColor = tokens.recessed,
     )
     Spacer(Modifier.height(14.dp))
-    PartRows(arabic, tokens, parts, sizes, emptyMap(), null)
+    PartRows(arabic, tokens, parts, sizes, emptyMap())
     Spacer(Modifier.height(12.dp))
     DdPrimaryButton(
         label = if (arabic) "استئناف التنزيل" else "Resume the download",
@@ -494,7 +525,8 @@ private fun PartRows(
     parts: List<DeviceDb.Part>,
     sizes: Map<DeviceDb.Part, Long>,
     done: Map<DeviceDb.Part, Long>,
-    unused: Nothing?,
+    chosen: Map<DeviceDb.Part, Boolean> = emptyMap(),
+    onToggle: ((DeviceDb.Part) -> Unit)? = null,
 ) {
     parts.forEach { p ->
         val total = sizes[p] ?: 0L
@@ -519,6 +551,29 @@ private fun PartRows(
                 },
                 style = ddSt(12f, FontWeight.Medium, tokens.textSecondary),
             )
+            // The switch the owner asked for: every pack can be kept or dropped before the download
+            // starts, and the answer is kept on the phone. Medicines and the logos are required, so
+            // they say so instead of offering a switch that would break search.
+            if (onToggle != null) {
+                Spacer(Modifier.size(10.dp))
+                if (PackPrefs.required(p)) {
+                    Text(
+                        if (arabic) "مطلوب" else "Required",
+                        style = ddSt(10.5f, FontWeight.Bold, tokens.textSecondary),
+                    )
+                } else {
+                    Switch(
+                        checked = chosen[p] ?: false,
+                        onCheckedChange = { onToggle(p) },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = androidx.compose.ui.graphics.Color.White,
+                            checkedTrackColor = tokens.brand,
+                            uncheckedTrackColor = tokens.recessedBorder,
+                        ),
+                        modifier = Modifier.testTag("firstrun-toggle-${p.name.lowercase()}"),
+                    )
+                }
+            }
         }
     }
 }

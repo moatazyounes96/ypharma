@@ -877,6 +877,10 @@ fun DetailScreen(
                                     ?.takeIf { it > 0 }
                             }
                     }
+                    // A pack the person switched off is not "not downloaded": the tile says it is off
+                    // by their choice, so it never reads as a defect or as a clean bill of health.
+                    val interactionsOffByChoice = interactionsMissing &&
+                        !com.younes.pharmadex.data.PackPrefs.isChosen(localCtx, com.younes.pharmadex.data.DeviceDb.Part.Interactions)
                     val ddTools = buildList {
                         add(DdTool(
                             title = if (isCos) (if (ar) "من نفس الماركة" else "Same brand") else (if (ar) "البدائل" else "Alternatives"),
@@ -908,6 +912,7 @@ fun DetailScreen(
                         if (isDrugDept) add(DdTool(
                             title = if (ar) "التداخلات" else "Interactions",
                             sub = when {
+                                interactionsOffByChoice -> if (ar) "مقفول باختيارك" else "Off by your choice"
                                 interactionsMissing -> if (ar) "التداخلات مش منزّلة" else "Interactions not downloaded"
                                 interactionPairs != null -> if (ar) "${interactionPairs} مسجّل" else "${interactionPairs} recorded"
                                 else -> if (ar) "فحص الأمان" else "Safety check"

@@ -774,15 +774,22 @@ fun DoseScreen(
     ) {
         if (reviewPending) {
             val missingChanging = releaseUnknown && com.younes.pharmadex.data.DeviceDb.dosesDb(ctx) == null
+            // Off by the person's own choice is not a missing download: the card says so and the
+            // button beside it turns the pack back on instead of accusing the phone of a fault.
+            val dosesOffByChoice = missingChanging &&
+                !com.younes.pharmadex.data.PackPrefs.isChosen(ctx, com.younes.pharmadex.data.DeviceDb.Part.Doses)
             DdNoticeCard(
                 icon = PdIcons.Info,
                 tint = amber,
                 title = when {
+                    dosesOffByChoice -> if (arabic) "قاعدة الجرعات مقفولة باختيارك" else "Dose rules are off by your choice"
                     missingChanging -> if (arabic) "قاعدة الجرعات غير محمّلة" else "Dosing database not downloaded"
                     releaseUnknown -> if (arabic) "تعذّر التحقق من حالة الإصدار" else "Release state unavailable"
                     else -> if (arabic) "قواعد الجرعات تحت المراجعة" else "Dosing rules pending clinical review"
                 },
                 body = when {
+                    dosesOffByChoice -> if (arabic) "شغّل حزمة الجرعات من صفحة قواعد البيانات لتشغيل الحاسبة بدون إنترنت."
+                        else "Turn the dose rules pack back on in the database page to use the calculator offline."
                     missingChanging -> if (arabic) "قم بتحميل حزمة الجرعات الدوائية من صفحة التحديثات لتشغيل الحاسبة بدون إنترنت."
                         else "Download the dosing database from Updates to use the calculator offline."
                     releaseUnknown -> if (arabic) "لم يستطع التطبيق التحقق من حالة الإصدار الآن، فلا تُحسب أي جرعة. تحقّق من قاعدة البيانات ثم افتح هذه الشاشة مرة أخرى."

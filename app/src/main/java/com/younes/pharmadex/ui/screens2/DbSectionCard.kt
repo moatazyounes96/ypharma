@@ -423,6 +423,8 @@ internal fun DbSectionCard(
             null, null, liveCounts, arabic,
             interactionsPresent = metas[DeviceDb.Part.Interactions] != null || onDiskMap[DeviceDb.Part.Interactions] == true,
             dosesPresent = metas[DeviceDb.Part.Doses] != null || onDiskMap[DeviceDb.Part.Doses] == true,
+            interactionsChosen = com.younes.pharmadex.data.PackPrefs.isChosen(ctx, DeviceDb.Part.Interactions),
+            dosesChosen = com.younes.pharmadex.data.PackPrefs.isChosen(ctx, DeviceDb.Part.Doses),
         ).ifEmpty {
             when {
                 anythingOnPhone -> ""
@@ -1052,6 +1054,8 @@ internal fun contentsLine(
     arabic: Boolean,
     interactionsPresent: Boolean = true,
     dosesPresent: Boolean = true,
+    interactionsChosen: Boolean = true,
+    dosesChosen: Boolean = true,
 ): String {
     val products = (meta?.products ?: 0L).takeIf { it > 0L } ?: (live?.first ?: 0L)
     val pairs = (changing?.pairs ?: 0L).takeIf { it > 0L } ?: (live?.second ?: 0L)
@@ -1062,13 +1066,19 @@ internal fun contentsLine(
     val r = String.format(Locale.US, "%,d", rules)
     // A part that is not on the phone is not a zero: "0 interactions" on a phone that never
     // downloaded the pack reads as a fault in the data rather than as a pack that is absent.
+    // A pack the person switched off is not a failure and must not read as one: it says it is off by
+    // their choice, and the switch that turns it back on sits on the same row in the database list.
     val interactionsText = if (interactionsPresent) {
         if (arabic) rtlRun("$i تفاعل") else "$i interactions"
+    } else if (!interactionsChosen) {
+        if (arabic) "التداخلات مقفولة باختيارك" else "interactions off by your choice"
     } else {
         if (arabic) "التداخلات غير محمّلة" else "interactions not downloaded"
     }
     val dosesText = if (dosesPresent) {
         if (arabic) rtlRun("$r قاعدة جرعة") else "$r dose rules"
+    } else if (!dosesChosen) {
+        if (arabic) "الجرعات مقفولة باختيارك" else "dose rules off by your choice"
     } else {
         if (arabic) "الجرعات غير محمّلة" else "dose rules not downloaded"
     }

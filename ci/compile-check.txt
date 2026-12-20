@@ -1,1 +1,1 @@
-1.0.33 fix: the handling fallback keeps one if/else
+1.0.34: first-run four packs with per-pack switches, off-by-choice wording
