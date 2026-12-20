@@ -957,6 +957,14 @@ object ClinicalReference {
     fun weightNeedsConfirmation(ageMonths: Double?, weightKg: Double): Boolean {
         if (weightKg < 2.0 || weightKg > 250.0) return true
         if (ageMonths != null && ageMonths < 144 && weightKg > 60.0) return true
+        // Age and weight have to be plausible together, not only each on its own: 20 kg with 20
+        // months was accepted without a word (his round of 20 Dec 2026). The band is deliberately
+        // wide and it never blocks anything - it raises the existing "check these numbers" prompt,
+        // which the calculator already shows and the user can confirm past.
+        if (ageMonths != null && ageMonths >= 1.0 && ageMonths <= 120.0) {
+            val expected = 8.0 + 2.0 * (ageMonths / 12.0)
+            if (weightKg > expected * 1.6 || weightKg < expected * 0.5) return true
+        }
         return false
     }
 }

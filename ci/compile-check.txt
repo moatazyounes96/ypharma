@@ -1,1 +1,1 @@
-1.0.27 in progress: the result-card strength badge is isolated left-to-right so RTL cannot reorder a combination strength
+1.0.27: result-card strength badge isolated LTR; weight and age are checked together so 20 kg at 20 months raises the existing confirmation
