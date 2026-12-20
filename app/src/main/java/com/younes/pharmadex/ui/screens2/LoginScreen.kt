@@ -520,7 +520,7 @@ fun LoginScreen(
             // On a short screen (a phone held sideways) the hero gives way so the sign-in form and
             // its button stay on screen instead of falling below the fold (Moa, 20 Dec 2026).
             val shortScreen = maxHeight < 480.dp
-            val heroH = if (shortScreen) maxHeight * 0.20f else maxHeight * 0.34f
+            val heroH = if (shortScreen) maxHeight * 0.16f else maxHeight * 0.34f
 
             // 1. Botanical hero: the plant photo at 34%, under a forest gradient.
             Box(Modifier.fillMaxWidth().height(heroH)) {
@@ -540,7 +540,11 @@ fun LoginScreen(
                     .fillMaxWidth()
                     .height(heroH)
                     .then(statusInset?.let { Modifier.padding(top = it) } ?: Modifier.statusBarsPadding())
-                    .padding(start = 22.dp, end = 22.dp, top = 14.dp, bottom = 16.dp)
+                    .padding(
+                        start = 22.dp, end = 22.dp,
+                        top = if (shortScreen) 6.dp else 14.dp,
+                        bottom = if (shortScreen) 6.dp else 16.dp,
+                    )
             ) {
                 // The wordmark on the start edge and the language switch on the end edge. Two
                 // aligned children in a Box, not a weighted Row: the weighted spacer let the button
@@ -620,7 +624,7 @@ fun LoginScreen(
                         .fillMaxSize()
                         .verticalScroll(formScroll)
                         .padding(horizontal = 20.dp)
-                        .padding(top = if (shortScreen) 12.dp else 18.dp, bottom = if (shortScreen) 16.dp else 26.dp)
+                        .padding(top = if (shortScreen) 8.dp else 18.dp, bottom = if (shortScreen) 12.dp else 26.dp)
                 ) {
                     // Pill switcher
                     Row(
@@ -655,7 +659,7 @@ fun LoginScreen(
                         }
                     }
 
-                    Spacer(Modifier.height(18.dp))
+                    Spacer(Modifier.height(if (shortScreen) 10.dp else 18.dp))
 
                     // Persona: only when creating an account.
                     if (selectedAuthMode == 1) {
