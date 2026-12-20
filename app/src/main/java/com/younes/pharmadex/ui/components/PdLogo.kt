@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -86,106 +87,25 @@ private val DexGradient = listOf(
 /** How the `pd` mark is drawn: the kit's blue-to-lime gradient, or its white counterpart. */
 enum class PdMonogramTone { Colour, WhiteGradient }
 
-/**
- * Pure-Compose geometric `pd` monogram drawn with uniform monoline strokes, flat terminals,
- * layered translucent inner curve on `p`, and the signature sky-blue -> cyan -> lime gradient.
- */
+/** The transparent `pd` mark's own width-to-height ratio, from pd-icon-transparent.png. */
+private const val PdMarkRatio = 750f / 600f
+
 @Composable
 fun PdMonogramMark(
     size: Dp = 28.dp,
     tone: PdMonogramTone = PdMonogramTone.Colour,
     modifier: Modifier = Modifier,
 ) {
-    Canvas(modifier = modifier.size(width = size * 1.18f, height = size)) {
-        val w = this.size.width
-        val h = this.size.height
-        val strokeW = h * 0.165f
-        val r = h * 0.275f
-
-        val pCx = w * 0.31f
-        val pCy = h * 0.56f
-        val dCx = w * 0.69f
-        val dCy = h * 0.56f
-
-        // The monochrome tone is a gradient too, not a flat white: the kit's mark runs light to
-        // dark along its own axis, and the white copy follows the same axis so it reads as the same
-        // drawing (Moa, 20 Dec 2026).
-        val whiteGradient = tone == PdMonogramTone.WhiteGradient
-        val pShadowBrush = if (whiteGradient) Brush.linearGradient(
-            colors = listOf(Color.White.copy(alpha = 0.34f), Color.White.copy(alpha = 0.14f)),
-            start = Offset(pCx - r, pCy),
-            end = Offset(pCx + r, pCy + r),
-        ) else Brush.linearGradient(
-            colors = listOf(Color(0xFF173B66), PdBrandColors.OceanShadow),
-            start = Offset(pCx - r, pCy),
-            end = Offset(pCx + r, pCy + r),
-        )
-        val pBrush = if (whiteGradient) Brush.linearGradient(
-            colors = listOf(Color.White, Color.White.copy(alpha = 0.62f)),
-            start = Offset(pCx - r, pCy - r),
-            end = Offset(pCx - r, h * 0.94f),
-        ) else Brush.linearGradient(
-            colors = listOf(PdBrandColors.SkyBlue, PdBrandColors.AquaCyan),
-            start = Offset(pCx - r, pCy - r),
-            end = Offset(pCx - r, h * 0.94f),
-        )
-        val dBrush = if (whiteGradient) Brush.linearGradient(
-            colors = listOf(Color.White.copy(alpha = 0.92f), Color.White.copy(alpha = 0.50f)),
-            start = Offset(dCx - r, dCy - r),
-            end = Offset(dCx + r, dCy + r),
-        ) else Brush.linearGradient(
-            colors = listOf(PdBrandColors.AquaCyan, PdBrandColors.VitalityMint, PdBrandColors.FreshLime),
-            start = Offset(dCx - r, dCy - r),
-            end = Offset(dCx + r, dCy + r),
-        )
-
-        // 1. Subtle layered lower arc of `p`
-        drawArc(
-            brush = pShadowBrush,
-            startAngle = 38f,
-            sweepAngle = 112f,
-            useCenter = false,
-            topLeft = Offset(pCx - r, pCy - r),
-            size = Size(r * 2f, r * 2f),
-            style = Stroke(width = strokeW, cap = StrokeCap.Butt),
-        )
-
-        // 2. Main open-bowl `p` arc + vertical descending stem
-        drawArc(
-            brush = pBrush,
-            startAngle = 180f,
-            sweepAngle = 140f,
-            useCenter = false,
-            topLeft = Offset(pCx - r, pCy - r),
-            size = Size(r * 2f, r * 2f),
-            style = Stroke(width = strokeW, cap = StrokeCap.Butt),
-        )
-        drawLine(
-            brush = pBrush,
-            start = Offset(pCx - r, pCy),
-            end = Offset(pCx - r, h * 0.94f),
-            strokeWidth = strokeW,
-            cap = StrokeCap.Butt,
-        )
-
-        // 3. Geometric `d` bowl + tall ascending stem
-        drawArc(
-            brush = dBrush,
-            startAngle = 0f,
-            sweepAngle = 360f,
-            useCenter = false,
-            topLeft = Offset(dCx - r, dCy - r),
-            size = Size(r * 2f, r * 2f),
-            style = Stroke(width = strokeW, cap = StrokeCap.Butt),
-        )
-        drawLine(
-            brush = dBrush,
-            start = Offset(dCx + r, dCy),
-            end = Offset(dCx + r, h * 0.06f),
-            strokeWidth = strokeW,
-            cap = StrokeCap.Butt,
-        )
-    }
+    // The owner's own transparent mark from the charcoal kit (20 Dec 2026), not a drawing: the PNG
+    // with its background removed and its symmetry corrected, used as delivered. Sized by height
+    // with the art's own ratio, so it can never stretch.
+    Image(
+        painter = painterResource(R.drawable.pd_mark),
+        contentDescription = null,
+        modifier = modifier.size(width = size * PdMarkRatio, height = size),
+        contentScale = ContentScale.Fit,
+        colorFilter = if (tone == PdMonogramTone.WhiteGradient) ColorFilter.tint(Color.White) else null,
+    )
 }
 
 /**
@@ -210,7 +130,8 @@ fun PdWordmark(
     val art = if (dark) R.drawable.pharmadex_wordmark_dark else R.drawable.pharmadex_wordmark_light
     // Each art keeps its own width-to-height ratio, so the box the image is drawn in has exactly the
     // art's shape: the wordmark can never be stretched, at any height a screen asks for.
-    val artRatio = if (dark) 1588f / 253f else 1196f / 223f
+    // Both new wordmark files share one art box: 1760x312 after their transparent margins.
+    val artRatio = 1760f / 312f
     val artHeight = (sizeSp * 0.94f).dp
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Row(
