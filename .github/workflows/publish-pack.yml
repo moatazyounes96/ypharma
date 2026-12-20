@@ -65,7 +65,11 @@ jobs:
           # object itself (20 Dec 2026). When the object's own Drive id is given, fetch it directly:
           # the folder listing is a convenience, the object is the thing being published.
           if [ -n "${OBJECT_ID:-}" ]; then
-            gdown "$OBJECT_ID" -O "/tmp/drive/pd_${PACK}.db.xz.pdenc"
+            # Straight from Drive's own download endpoint: gdown has twice delivered the small files
+            # of a pack folder and not the sealed object, and this path needs no extra library.
+            curl -fL --retry 3 -o "/tmp/drive/pd_${PACK}.db.xz.pdenc" \
+              "https://drive.usercontent.google.com/download?id=${OBJECT_ID}&export=download&confirm=t"
+            ls -l "/tmp/drive/pd_${PACK}.db.xz.pdenc"
           fi
           echo "==== downloaded ===="
           find /tmp/drive -type f -printf '%s\t%p\n' | sort -k2
