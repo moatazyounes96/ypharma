@@ -532,7 +532,7 @@ internal object OfflineBundle {
             if (seen.add(r.productId ?: r.rowNo.toString())) scored += t to r
         }
         Perf.begin("search-sort")
-        scored.sortWith(compareBy({ it.first }, { it.second.nameEn.length }))
+        scored.sortWith(compareBy({ it.first }, { it.second.nameEn.length }, { it.second.nameEn }, { it.second.productId ?: "" }))
         Perf.end("search-sort")
         lastQuery = ql
         lastCandidates = scored.toList()
@@ -593,7 +593,8 @@ internal object OfflineBundle {
         val seen = HashSet<Int>(limit * 4)
         fun walk(sorted: IntArray, arabic: Boolean) {
             var i = lowerBound(sorted, ql, arabic)
-            while (i < sorted.size) {
+            val cap = limit * 50
+            while (i < sorted.size && out.size < cap) {
                 val idx = sorted[i]
                 val s = if (arabic) current[idx].nameArLower ?: "" else current[idx].nameEnLower
                 if (!s.startsWith(ql)) break
@@ -606,7 +607,9 @@ internal object OfflineBundle {
         }
         walk(byEn, false)
         walk(byAr, true)
-        out.sortWith(compareBy({ it.first }, { it.second.nameEn.length }))
+        // A stable order, so the same query gives the same list whether it came from here or from the
+        // scan below: tier, then the shorter name, then the name itself.
+        out.sortWith(compareBy({ it.first }, { it.second.nameEn.length }, { it.second.nameEn }, { it.second.productId ?: "" }))
         return out
     }
 
