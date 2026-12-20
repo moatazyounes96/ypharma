@@ -42,7 +42,8 @@ fun SplashScreen(
     arabic: Boolean = true,
     plantIndex: Int = SplashPlants.current,
     durationMs: Int = 2200,
-    progressOverride: Float? = null
+    progressOverride: Float? = null,
+    morphFrameOverride: Int? = null
 ) {
     val plant = SplashPlants.all[plantIndex.mod(SplashPlants.all.size)]
     val anim = remember { Animatable(0f) }
@@ -67,8 +68,13 @@ fun SplashScreen(
             )
         )
 
-        // The lockup: the `pd` mark large and centred with `pharmadex` under it (Moa, 20 Dec 2026).
-        // It sits 94dp under the status bar so a lit leaf behind it never eats the letters.
+        // The lockup: the brand morph clip (Moa, 20 Dec 2026) — the `pd` mark resolves into the
+        // `pharmadex` wordmark in place, once, then holds on the finished word. It replaces the
+        // drawn mark + wordmark on the splash only; the plant stays behind it.
+        //
+        // The block starts 94dp under the status bar, where the drawn lockup started, so a lit leaf
+        // behind it never eats the letters. The strip is wider than the screen on purpose: scaled
+        // uniformly, the finished wordmark lands at the width the drawn wordmark had.
         BoxWithConstraints(
             Modifier
                 .align(Alignment.TopCenter)
@@ -76,23 +82,21 @@ fun SplashScreen(
                 .then(
                     statusInset?.let { Modifier.padding(top = it) } ?: Modifier.statusBarsPadding()
                 )
-                .padding(top = 94.dp, start = 24.dp, end = 24.dp)
         ) {
-            val markSp = (maxWidth.value * 0.105f).coerceIn(32f, 48f)
-            // The splash is the one place the `pd` mark stands alone: the transparent mark large in
-            // the middle, the wordmark under it (Moa, 20 Dec 2026). Every other screen sets the
-            // wordmark on its own.
-            Column(
-                modifier = Modifier.align(Alignment.Center),
-                horizontalAlignment = Alignment.CenterHorizontally,
+            val stripWidth = maxWidth * MorphIntroSpec.STRIP_SCALE
+            val stripHeight = stripWidth / (MorphIntroSpec.WIDTH / MorphIntroSpec.HEIGHT)
+            Box(
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(
+                        top = (94.dp - stripHeight * MorphIntroSpec.INK_TOP_FRACTION)
+                            .coerceAtLeast(0.dp)
+                    )
+                    .requiredWidth(stripWidth)
             ) {
-                com.younes.pharmadex.ui.components.PdMonogramMark(size = (markSp * 1.9f).dp)
-                Spacer(Modifier.height(18.dp))
-                com.younes.pharmadex.ui.components.PdWordmark(
-                    // The name reads as the second half of the lockup, not a caption under it
-                    // (Moa, 20 Dec 2026).
-                    sizeSp = markSp * 1.55f,
-                    onDark = true,
+                MorphIntro(
+                    modifier = Modifier.fillMaxWidth(),
+                    frameOverride = morphFrameOverride,
                 )
             }
         }
