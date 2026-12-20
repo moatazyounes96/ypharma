@@ -1,1 +1,1 @@
-1.0.29: typo tolerance in the bundle search too — the offline path (the one the search screen uses) now has the same spelling stage: shared three-letter runs, one edit at four letters, two from five up, tier 5 so the card says near match
+1.0.30: the patient number is typed first and the slider sits under it as a shortcut, in both the weight and the age flow, with the bounds still taken from the pack rule for that product

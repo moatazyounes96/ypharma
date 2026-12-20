@@ -201,6 +201,45 @@ internal fun EnginePatientSection(
 
         when (method) {
             "weight" -> {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    EngInputField(
+                        label = if (arabic) "الوزن *" else "Weight *",
+                        value = weightText,
+                        onValue = onWeightChange,
+                        unitSuffix = if (arabic) "كجم" else "kg",
+                        tokens = tokens,
+                        modifier = Modifier.weight(1f),
+                        tag = "weight",
+                    )
+                    EngInputField(
+                        label = if (arabic) "العمر (سنوات)" else "Age (yrs)",
+                        value = ageYearsText,
+                        onValue = onAgeYearsChange,
+                        unitSuffix = if (arabic) "سنة" else "yr",
+                        tokens = tokens,
+                        modifier = Modifier.weight(1f),
+                        tag = "age-years",
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                EngInputField(
+                    label = if (arabic) "أو العمر بالشهور (للرضع)" else "Or age in months (infants)",
+                    value = ageMonthsText,
+                    onValue = onAgeMonthsChange,
+                    unitSuffix = if (arabic) "شهر" else "mo",
+                    tokens = tokens,
+                    modifier = Modifier.fillMaxWidth(),
+                    tag = "age-months",
+                )
+                // The number is the primary way in, and the slider is the shortcut: a parent who
+                // knows the age types it, and the thumb is there for the one who would rather
+                // drag. The bounds come from the pack's own rule for this product (his round of
+                // 20 Dec 2026).
+                Text(
+                    if (arabic) "أو استخدم المؤشر" else "Or use the slider",
+                    style = ddSt(10.5f, FontWeight.Bold, tokens.textSecondary),
+                )
+                Spacer(Modifier.height(6.dp))
                 val wLo = (range?.weightMinKg ?: 0.0).toFloat()
                 val wHi = (range?.weightMaxKg ?: 150.0).toFloat()
                 EngSliderRow(
@@ -235,36 +274,6 @@ internal fun EnginePatientSection(
                     boundText = { m -> engAgeBoundText(m, arabic) },
                 )
                 Spacer(Modifier.height(10.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    EngInputField(
-                        label = if (arabic) "الوزن *" else "Weight *",
-                        value = weightText,
-                        onValue = onWeightChange,
-                        unitSuffix = if (arabic) "كجم" else "kg",
-                        tokens = tokens,
-                        modifier = Modifier.weight(1f),
-                        tag = "weight",
-                    )
-                    EngInputField(
-                        label = if (arabic) "العمر (سنوات)" else "Age (yrs)",
-                        value = ageYearsText,
-                        onValue = onAgeYearsChange,
-                        unitSuffix = if (arabic) "سنة" else "yr",
-                        tokens = tokens,
-                        modifier = Modifier.weight(1f),
-                        tag = "age-years",
-                    )
-                }
-                Spacer(Modifier.height(8.dp))
-                EngInputField(
-                    label = if (arabic) "أو العمر بالشهور (للرضع)" else "Or age in months (infants)",
-                    value = ageMonthsText,
-                    onValue = onAgeMonthsChange,
-                    unitSuffix = if (arabic) "شهر" else "mo",
-                    tokens = tokens,
-                    modifier = Modifier.fillMaxWidth(),
-                    tag = "age-months",
-                )
                 val (groupLbl, groupClr) = engAgeGroupLabel(ageM, arabic)
                 Spacer(Modifier.height(8.dp))
                 Row(
@@ -317,25 +326,6 @@ internal fun EnginePatientSection(
             }
 
             "age" -> {
-                val aLo2 = (range?.ageMinMonths ?: 1.0).toFloat()
-                val aHi2 = (range?.ageMaxMonths ?: 216.0).toFloat()
-                EngSliderRow(
-                    label = if (arabic) "العمر" else "Age",
-                    valueText = ageM?.let { m ->
-                        if (m < 24.0) (if (arabic) engFmt(m) + " شهر" else engFmt(m) + " mo")
-                        else (if (arabic) engFmt(m / 12.0) + " سنة" else engFmt(m / 12.0) + " yr")
-                    } ?: "—",
-                    value = ageM?.toFloat(),
-                    lo = aLo2,
-                    hi = aHi2,
-                    step = 1f,
-                    tokens = tokens,
-                    accent = accent,
-                    tag = "age-months-slider",
-                    onChange = { onAgeMonthsChange(engFmt(it.toDouble())) },
-                    boundText = { m -> engAgeBoundText(m, arabic) },
-                )
-                Spacer(Modifier.height(10.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     EngInputField(
                         label = if (arabic) "بالسنين" else "Years",
@@ -356,6 +346,34 @@ internal fun EnginePatientSection(
                         tag = "age-months",
                     )
                 }
+                Spacer(Modifier.height(10.dp))
+                // The number is the primary way in, and the slider is the shortcut: a parent who
+                // knows the weight types it, and the thumb is there for the one who would rather
+                // drag. The bounds come from the pack's own rule for this product (his round of
+                // 20 Dec 2026).
+                Text(
+                    if (arabic) "أو اسحب المؤشر" else "Or drag the sliders",
+                    style = ddSt(10.5f, FontWeight.Bold, tokens.textSecondary),
+                )
+                Spacer(Modifier.height(6.dp))
+                val aLo2 = (range?.ageMinMonths ?: 1.0).toFloat()
+                val aHi2 = (range?.ageMaxMonths ?: 216.0).toFloat()
+                EngSliderRow(
+                    label = if (arabic) "العمر" else "Age",
+                    valueText = ageM?.let { m ->
+                        if (m < 24.0) (if (arabic) engFmt(m) + " شهر" else engFmt(m) + " mo")
+                        else (if (arabic) engFmt(m / 12.0) + " سنة" else engFmt(m / 12.0) + " yr")
+                    } ?: "—",
+                    value = ageM?.toFloat(),
+                    lo = aLo2,
+                    hi = aHi2,
+                    step = 1f,
+                    tokens = tokens,
+                    accent = accent,
+                    tag = "age-months-slider",
+                    onChange = { onAgeMonthsChange(engFmt(it.toDouble())) },
+                    boundText = { m -> engAgeBoundText(m, arabic) },
+                )
                 Spacer(Modifier.height(10.dp))
                 val presets = listOf(
                     (if (arabic) "٦ – ١٢ شهر" else "6 – 12 mo") to 9.0,
