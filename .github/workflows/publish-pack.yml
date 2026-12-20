@@ -129,6 +129,7 @@ jobs:
           echo "PUB_SHA=$(sha256sum "$obj" | cut -d' ' -f1)" >> "$GITHUB_ENV"
           echo "PUB_BYTES=$(stat -c%s "$obj")" >> "$GITHUB_ENV"
           echo "PUB_WANT_VERSION=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['version'])" "$version")" >> "$GITHUB_ENV"
+          echo "PUB_FILE=$want_file" >> "$GITHUB_ENV"
 
       - name: Upload the object, then its signed version file
         env:
@@ -137,21 +138,28 @@ jobs:
           AWS_DEFAULT_REGION: auto
         run: |
           set -euo pipefail
+          # The keys are the paths the shipped app asks for, and nothing else:
+          #   DeviceDb.versionUrl = "$WORKER_BASE/<key>.version.txt"  -> <pack>.version.txt
+          #   DeviceDb.urlFor(file) = "$WORKER_BASE/$file"            -> the manifest's own "file"
+          # The old yp_ keys are not read by any build; writing them again is how a publish can look
+          # green and leave the app on the previous pack (20 Dec 2026).
           aws configure set default.s3.multipart_threshold 64MB
           aws configure set default.s3.multipart_chunksize 64MB
-          aws s3 cp "$PUB_OBJ" "s3://${R2_BUCKET}/yp_${PACK}.db.xz.ypenc" \
+          aws s3 cp "$PUB_OBJ" "s3://${R2_BUCKET}/${PUB_FILE}" \
             --endpoint-url "https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com" \
             --region auto --content-type application/octet-stream --only-show-errors
-          aws s3 cp "$PUB_VERSION" "s3://${R2_BUCKET}/yp_${PACK}.version.txt" \
+          aws s3 cp "$PUB_VERSION" "s3://${R2_BUCKET}/${PACK}.version.txt" \
             --endpoint-url "https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com" \
             --region auto --content-type "text/plain; charset=utf-8" --only-show-errors
-          echo "uploaded yp_${PACK}.db.xz.ypenc and yp_${PACK}.version.txt"
+          echo "uploaded ${PUB_FILE} and ${PACK}.version.txt"
 
       - name: Prove the served version and byte count through the Worker
         run: |
           set -euo pipefail
-          curl -fsS -o /tmp/back.version.txt "${WORKER_BASE}/yp_${PACK}.version.txt"
-          curl -fsS -o /tmp/back.ypenc "${WORKER_BASE}/yp_${PACK}.db.xz.ypenc"
+          curl -fsS -o /tmp/back.version.txt "${WORKER_BASE}/${PACK}.version.txt"
+          back_file=$(python3 -c "import json;print(json.load(open('/tmp/back.version.txt'))['file'])")
+          echo "served manifest names: $back_file"
+          curl -fsS -o /tmp/back.ypenc "${WORKER_BASE}/${back_file}"
 
           back_bytes=$(stat -c%s /tmp/back.ypenc)
           back_sha=$(sha256sum /tmp/back.ypenc | cut -d' ' -f1)
@@ -166,6 +174,7 @@ jobs:
           echo "served sha256   $back_sha"
 
           fail=0
+          [ "$back_file" = "$PUB_FILE" ] || { echo "::error::the served manifest names $back_file, not $PUB_FILE"; fail=1; }
           [ "$back_version" = "$PUB_WANT_VERSION" ] || { echo "::error::served version $back_version is not $PUB_WANT_VERSION"; fail=1; }
           [ "$back_bytes" = "$PUB_BYTES" ] || { echo "::error::served bytes $back_bytes are not $PUB_BYTES"; fail=1; }
           [ "$back_sha" = "$PUB_SHA" ] || { echo "::error::served sha256 $back_sha is not $PUB_SHA"; fail=1; }
