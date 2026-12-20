@@ -242,43 +242,22 @@ internal fun extractFacts(p: PackageDetail, ar: Boolean): DrugFacts {
 }
 
 /**
- * Total strength for the name chips (Moa, msg 44615936). The strength blob is " + "-joined and
- * heterogeneous: a single token is already the total ("1 gm"); a per-dose token is the total
- * ("312.5 mg/5 ml"); the common 4-token salt chain (base + heavier salt + base + heavier salt,
- * same unit, salt 3-50% heavier, e.g. "875 mg + 1004.43 mg + 125 mg + 148.91 mg") totals to
- * tokens 1+3 ("875 mg + 125 mg"). Parts that share a unit and are not per-volume then add up.
+ * The strength a chip shows, exactly as the pack states it.
  *
- * The last rule is what he caught on 20 Dec 2026: Augmentin 1 g capsules are 875 mg + 125 mg, and
- * the chip read "875 mg" - the amoxicillin alone, not the product. Two same-unit parts now read
- * "1000 mg"; a per-volume pair ("125 mg/5 ml + 31.25 mg/5 ml") is never added, and any mixture
- * that cannot be added keeps every part instead of dropping all but the first.
+ * The pack's `strength_display` is the source of truth, corrected from Moa's own source on 20 Dec
+ * 2026 (pack 2026122008): Augmentin 1 g reads "1 g" there, not 875 and not 1000. So nothing here
+ * adds parts up, drops a part, or derives a value: the only work left is the canonical written form
+ * he asked for on 16 Dec 2026, so the same field never reads two ways on two screens.
+ *
+ * The summing rule that produced "1000 mg" for Augmentin 1 g is gone on purpose - a trade strength
+ * is not the arithmetic total of the ingredients, and the app is not the place to decide it.
  */
 internal fun totalStrength(raw: String?): String? {
     val firstLine = raw.orEmpty().lineSequence().firstOrNull()?.trim()?.trimStart('\u2022', '-', '\u2013', ' ').orEmpty()
     val toks = firstLine.split('+').map { it.trim() }.filter { it.isNotEmpty() }
     if (toks.isEmpty()) return null
-    val numRe = Regex("(\\d+(?:\\.\\d+)?)")
-    val unitRe = Regex("(?i)(mg|mcg|gm|g|ml|%|iu|meq|mmol|unit)\\b")
-    fun numOf(t: String) = numRe.find(t)?.groupValues?.get(1)?.toDoubleOrNull()
-    fun unitOf(t: String) = unitRe.find(t)?.groupValues?.get(1)?.lowercase()
-    val u = toks.map(::unitOf)
-    val n = toks.map(::numOf)
-    val sameUnit = u.all { it != null && it == u[0] }
-    val perVolume = toks.any { it.contains('/') }
-    var shown = toks
-    if (toks.size == 4 && sameUnit && n.all { it != null } && n[0]!! > 0 && n[2]!! > 0) {
-        val r1 = n[1]!! / n[0]!!; val r2 = n[3]!! / n[2]!!
-        if (r1 in 1.03..1.5 && r2 in 1.03..1.5) shown = listOf(toks[0], toks[2])
-    }
-    if (!perVolume && sameUnit && shown.size in 2..3 && shown.all { numOf(it) != null }) {
-        val sum = shown.sumOf { numOf(it) ?: 0.0 }
-        if (sum > 0.0) {
-            val number = if (sum % 1.0 == 0.0) sum.toLong().toString()
-            else java.math.BigDecimal.valueOf(sum).stripTrailingZeros().toPlainString()
-            shown = listOf("$number ${u[0]}")
-        }
-    }
-    var total = shown.joinToString(" + ")
+    // Every part the pack names is shown: a combination is not its first ingredient.
+    val total = toks.joinToString(" + ")
     // One canonical written form for every strength, on every screen (owner, 16 Dec 2026):
     //   amount:        "<number> <unit>"            -> "1000 mg", "125 mg"
     //   concentration: "<amount> <unit> / <volume> <unit>" -> "120 mg / 5 ml", "3 g / 125 ml"
