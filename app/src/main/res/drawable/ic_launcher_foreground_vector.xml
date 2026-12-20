@@ -25,8 +25,8 @@
             android:strokeLineCap="butt">
             <aapt:attr name="android:strokeColor">
                 <gradient android:type="linear" android:startX="18" android:startY="38" android:endX="18" android:endY="92">
-                    <item android:offset="0" android:color="#FF0EA5E9"/>
-                    <item android:offset="1" android:color="#FF14B8C4"/>
+                    <item android:offset="0" android:color="#FF15A1F8"/>
+                    <item android:offset="1" android:color="#FF23B3BE"/>
                 </gradient>
             </aapt:attr>
         </path>
@@ -37,9 +37,9 @@
             android:strokeLineCap="butt">
             <aapt:attr name="android:strokeColor">
                 <gradient android:type="linear" android:startX="54" android:startY="50" android:endX="90" android:endY="74">
-                    <item android:offset="0" android:color="#FF14B8C4"/>
-                    <item android:offset="0.55" android:color="#FF34D399"/>
-                    <item android:offset="1" android:color="#FF84CC16"/>
+                    <item android:offset="0" android:color="#FF23B3BE"/>
+                    <item android:offset="0.55" android:color="#FF45C48C"/>
+                    <item android:offset="1" android:color="#FF64D262"/>
                 </gradient>
             </aapt:attr>
         </path>

@@ -71,8 +71,8 @@ val StandardLightPalette = PharmadexPalette(
     // 5.17:1 on the white card, against 2.56:1 for the old #94A3B8. Set by the page, the darker of
     // the two surfaces it sits on.
     textSoft = Color(0xFF646B7A),
-    accent = Color(0xFF0284C7),
-    accentTint = Color(0xFFE0F2FE),
+    accent = Color(0xFF0B79C4),
+    accentTint = Color(0xFFE3F4FF),
     goldPrice = Color(0xFF8F5B00),
     isDark = false,
     isGlass = false,
@@ -85,18 +85,18 @@ val StandardDarkPalette = PharmadexPalette(
     // app computes this. No reason for it is recorded anywhere, so do not assume one - it also means
     // the card (#0E0E0E) has almost no separation from the page, which is why the card border carries
     // the whole job of saying where a card is.
-    bgPage = Color(0xFF0B0D11),
+    bgPage = Color(0xFF0C0F14),
     bgSurface = Color(0xFF111318),
-    bgCard = Color(0xFF1A1D24),
+    bgCard = Color(0xFF171B21),
     // 2.16:1 on the card. At #262626 it was 1.25:1 and the card had no edge in dark mode. #666666 is
     // the WCAG component-boundary value (3.34:1) and was not taken: at that weight it is a drawn outline.
-    borderCard = Color(0xFF2B303D),
+    borderCard = Color(0xFF262B34),
     textMain = Color(0xFFF8FAFC),
     textMuted = Color(0xFFA1A7B5),
     // 4.78:1 on the card (#111111) and 4.89:1 on the surface (#0E0E0E), against 3.98:1 before.
     textSoft = Color(0xFF7E8594),
-    accent = Color(0xFF38BDF8),
-    accentTint = Color(0x2938BDF8),
+    accent = Color(0xFF15A1F8),
+    accentTint = Color(0x2915A1F8),
     goldPrice = Color(0xFFF2C94C),
     isDark = true,
     isGlass = false,
@@ -122,8 +122,8 @@ val GlassLightPalette = PharmadexPalette(
     // #DCEEE8 and its darkest point is #D7EDE5. 5.72:1 at that worst point, against 4.81:1 for the
     // hardcoded #5A647E this replaces.
     textSoft = Color(0xFF4A5A72),
-    accent = Color(0xFF0E9F66),
-    accentTint = Color(0x330E9F66),
+    accent = Color(0xFF0B79C4),
+    accentTint = Color(0x330B79C4),
     goldPrice = Color(0xFF8F5B00),
     isDark = false,
     isGlass = true,
@@ -156,8 +156,8 @@ val GlassDarkPalette = PharmadexPalette(
     // 4.96:1 on the frosted card as it is actually drawn (#25302C), against 3.4:1 for the #808080 this
     // replaces. It was #949494, which measures 4.49:1, and 4.49 is not 4.5: raised rather than argued.
     textSoft = Color(0xFF9C9C9C),
-    accent = Color(0xFF4FD39C),
-    accentTint = Color(0x294FD39C),
+    accent = Color(0xFF23B3BE),
+    accentTint = Color(0x2923B3BE),
     goldPrice = Color(0xFFF2C94C),
     isDark = true,
     isGlass = true,
@@ -194,7 +194,7 @@ object AppThemeState {
      * not reused, because index 0 used to be green and is now crimson.
      */
     val accents = listOf(
-        Color(0xFF0284C7), // pharmadex Sky Blue, the primary
+        Color(0xFF0B79C4), // pharmadex pd blue, darkened to carry white text on a light page
         Color(0xFF0E9F66), // emerald
         Color(0xFF0EA5E9), // sky
         Color(0xFF3B82F6), // blue
@@ -208,7 +208,7 @@ object AppThemeState {
      * The light theme keeps the exact hexes that were specified.
      */
     val accentsDark = listOf(
-        Color(0xFF38BDF8), // pharmadex Sky Blue Light
+        Color(0xFF15A1F8), // pharmadex pd blue, measured from the charcoal kit icon
         Color(0xFF45C08D), // emerald
         Color(0xFF5FC1F0), // sky
         Color(0xFF7BA6F8), // blue
