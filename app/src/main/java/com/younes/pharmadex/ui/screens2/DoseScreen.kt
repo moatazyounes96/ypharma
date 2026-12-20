@@ -2052,36 +2052,6 @@ fun DoseScreen(
                                         // unit word. The figure itself is the amount alone, the way
                                         // the mockup draws it.
                                         val heroUnitLine = heroArith ?: heroUnit
-                                        // What the number was computed on, when the product is a combination
-                                        // whose own per-component concentration the pack carries: the
-                                        // milligram dose is written on the active ingredient, and the label
-                                        // states the combined figure (his round of 20 Dec 2026).
-                                        val basisLine = state.concentrationComponent
-                                            ?.takeIf { state.ingredientCount != 1 }
-                                            ?.let { component ->
-                                                val perMl = state.concentrationMgPerMl
-                                                when {
-                                                    perMl != null && arabic ->
-                                                        "الحساب على " + component + " (" + ArNum.digits(fmt(perMl * 5.0), true) + " مجم/٥ مل)، مش على التركيز المركب"
-                                                    perMl != null ->
-                                                        "Calculated on " + component + " (" + fmt(perMl * 5.0) + " mg / 5 ml), not on the combined strength"
-                                                    arabic -> "الحساب على " + component + "، مش على التركيز المركب"
-                                                    else -> "Calculated on " + component + ", not on the combined strength"
-                                                }
-                                            }
-                                        // What the result does not know: the calculator takes no renal or hepatic
-                                        // status and no severity unless the reader set them, and a dose that
-                                        // silently assumes normal function is the kind of quiet gap he asked
-                                        // to have stated out loud (his round of 20 Dec 2026).
-                                        val unknowns = ArrayList<String>(2)
-                                        if (!renalStatus && !hepaticStatus) {
-                                            unknowns += if (arabic) "بدون حالة كلى أو كبد" else "without kidney or liver status"
-                                        }
-                                        if (engineSeverity == null) {
-                                            unknowns += if (arabic) "وبدون شدة العدوى" else "and without infection severity"
-                                        }
-                                        val disclosureLine = if (unknowns.isEmpty()) null else unknowns.joinToString(" ")
-                                        val heroUnitLineWithBasis = listOfNotNull(heroUnitLine, basisLine, disclosureLine).joinToString(" · ")
                                         val heroSourced = !rule.sourceUrl.isNullOrBlank()
                                         Column {
                                             DoseHeroCard(
@@ -2089,7 +2059,7 @@ fun DoseScreen(
                                                 label = if (arabic) "الجرعة الواحدة الموصى بها" else "Recommended single dose",
                                                 figure = heroFigureShown,
                                                 mgPill = if (heroCount != null) heroFigure else null,
-                                                unitLine = heroUnitLineWithBasis,
+                                                unitLine = heroUnitLine,
                                                 // Tier 2's warning belongs to the answer, so it sits in
                                                 // the answer card and is never collapsed: a renal or
                                                 // hepatic caution hidden behind a tap is one a reader

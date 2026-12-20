@@ -1,1 +1,1 @@
-1.0.27: combination doses convert on the active ingredient when the pack carries the split (and say so), the guard stays when it does not, the result states what it did not know, weight and age are checked together, and the strength badge keeps its order in Arabic
+1.0.27: result-card strength badge isolated LTR; weight and age are checked together so 20 kg at 20 months raises the existing confirmation
