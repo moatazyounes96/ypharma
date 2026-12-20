@@ -63,34 +63,42 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p /tmp/pub
-          obj="/tmp/pub/pd_${PACK}.db.xz.ypenc"
 
-          mapfile -t parts < <(find /tmp/drive -type f -name "pd_${PACK}.db.xz.ypenc.part*" | sort)
-          if [ "${#parts[@]}" -gt 0 ]; then
-            echo "assembling ${#parts[@]} parts"
-            for p in "${parts[@]}"; do echo "  $(stat -c%s "$p")  $p"; done
-            cat "${parts[@]}" > "$obj"
-          else
-            single="$(find /tmp/drive -type f -name "pd_${PACK}.db.xz.ypenc" | head -1)"
-            test -n "$single" || { echo "::error::no parts and no assembled file in the folder"; exit 1; }
-            echo "one file, no split: $single"
-            cp "$single" "$obj"
-          fi
-
-          mapfile -t versions < <(find /tmp/drive -type f -name "pd_${PACK}.version*.txt" | sort)
+          # The sealed object's own name comes from the signed version file, never from a guess here:
+          # the pack is named pd_<pack>.db.xz.pdenc today and was pd_<pack>.db.xz.ypenc before, and a
+          # hard-coded extension is exactly what broke this publish (Moa, 20 Dec 2026).
+          mapfile -t versions < <(find /tmp/drive -type f \( -name "pd_${PACK}.version*.txt" -o -name "${PACK}.version*.txt" \) | sort)
           if [ "${#versions[@]}" -ne 1 ]; then
-            echo "::error::expected exactly one pd_${PACK}.version*.txt, found ${#versions[@]}"
+            echo "::error::expected exactly one signed version file, found ${#versions[@]}"
             printf '  %s\n' "${versions[@]}"
             exit 1
           fi
           version="${versions[0]}"
           grep -q '"sig"' "$version" || { echo "::error::$version has no sig"; exit 1; }
+          want_file="$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['file'])" "$version")"
+          echo "the signed version file names the object: $want_file"
+          obj="/tmp/pub/$want_file"
+
+          # The delivery folder names the parts after the sealed object; older folders kept the
+          # previous extension, so accept the pack's own name with any extension before giving up.
+          mapfile -t parts < <(find /tmp/drive -type f \( -name "${want_file}.part*" -o -name "pd_${PACK}.db.xz.*.part*" \) | sort)
+          if [ "${#parts[@]}" -gt 0 ]; then
+            echo "assembling ${#parts[@]} parts"
+            for p in "${parts[@]}"; do echo "  $(stat -c%s "$p")  $p"; done
+            cat "${parts[@]}" > "$obj"
+          else
+            single="$(find /tmp/drive -type f -name "$want_file" | head -1)"
+            test -n "$single" || { echo "::error::no parts and no assembled file in the folder"; exit 1; }
+            echo "one file, no split: $single"
+            cp "$single" "$obj"
+          fi
 
           echo "assembled bytes: $(stat -c%s "$obj")"
           echo "assembled sha256: $(sha256sum "$obj" | cut -d' ' -f1)"
           python3 ci/verify_one.py "$version" "$obj"
 
           echo "PUB_OBJ=$obj" >> "$GITHUB_ENV"
+          echo "PUB_FILE=$want_file" >> "$GITHUB_ENV"
           echo "PUB_VERSION=$version" >> "$GITHUB_ENV"
           echo "PUB_SHA=$(sha256sum "$obj" | cut -d' ' -f1)" >> "$GITHUB_ENV"
           echo "PUB_BYTES=$(stat -c%s "$obj")" >> "$GITHUB_ENV"
@@ -105,24 +113,27 @@ jobs:
           set -euo pipefail
           aws configure set default.s3.multipart_threshold 64MB
           aws configure set default.s3.multipart_chunksize 64MB
-          aws s3 cp "$PUB_OBJ" "s3://${R2_BUCKET}/pd_${PACK}.db.xz.ypenc" \
+          # The object keeps the name the signed version file gives it, and the version file goes to
+          # the name the app reads: <pack>.version.txt (Moa, 20 Dec 2026).
+          aws s3 cp "$PUB_OBJ" "s3://${R2_BUCKET}/${PUB_FILE}" \
             --endpoint-url "https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com" \
             --region auto --content-type application/octet-stream --only-show-errors
-          aws s3 cp "$PUB_VERSION" "s3://${R2_BUCKET}/pd_${PACK}.version.txt" \
+          aws s3 cp "$PUB_VERSION" "s3://${R2_BUCKET}/${PACK}.version.txt" \
             --endpoint-url "https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com" \
             --region auto --content-type "text/plain; charset=utf-8" --only-show-errors
-          echo "uploaded pd_${PACK}.db.xz.ypenc and pd_${PACK}.version.txt"
+          echo "uploaded ${PUB_FILE} and ${PACK}.version.txt"
 
       - name: Prove the served version and byte count through the Worker
         run: |
           set -euo pipefail
-          curl -fsS -o /tmp/back.version.txt "${WORKER_BASE}/pd_${PACK}.version.txt"
-          curl -fsS -o /tmp/back.ypenc "${WORKER_BASE}/pd_${PACK}.db.xz.ypenc"
+          curl -fsS -o /tmp/back.version.txt "${WORKER_BASE}/${PACK}.version.txt"
+          curl -fsS -o /tmp/back.pdenc "${WORKER_BASE}/${PUB_FILE}"
 
-          back_bytes=$(stat -c%s /tmp/back.ypenc)
-          back_sha=$(sha256sum /tmp/back.ypenc | cut -d' ' -f1)
+          back_bytes=$(stat -c%s /tmp/back.pdenc)
+          back_sha=$(sha256sum /tmp/back.pdenc | cut -d' ' -f1)
           back_version=$(python3 -c "import json;print(json.load(open('/tmp/back.version.txt'))['version'])")
           back_want=$(python3 -c "import json;print(json.load(open('/tmp/back.version.txt'))['bytes'])")
+          back_file=$(python3 -c "import json;print(json.load(open('/tmp/back.version.txt'))['file'])")
 
           echo "pack            $PACK"
           echo "signed version  $PUB_WANT_VERSION"
@@ -130,12 +141,14 @@ jobs:
           echo "signed bytes    $PUB_BYTES"
           echo "served bytes    $back_bytes"
           echo "served sha256   $back_sha"
+          echo "served file     $back_file"
 
           fail=0
           [ "$back_version" = "$PUB_WANT_VERSION" ] || { echo "::error::served version $back_version is not $PUB_WANT_VERSION"; fail=1; }
           [ "$back_bytes" = "$PUB_BYTES" ] || { echo "::error::served bytes $back_bytes are not $PUB_BYTES"; fail=1; }
           [ "$back_sha" = "$PUB_SHA" ] || { echo "::error::served sha256 $back_sha is not $PUB_SHA"; fail=1; }
           [ "$back_want" = "$PUB_BYTES" ] || { echo "::error::the served version file describes $back_want bytes, not $PUB_BYTES"; fail=1; }
+          [ "$back_file" = "$PUB_FILE" ] || { echo "::error::the served version file names $back_file, not $PUB_FILE"; fail=1; }
           [ "$fail" = 0 ] || exit 1
 
           {
@@ -146,7 +159,7 @@ jobs:
             echo "| version | $back_version |"
             echo "| bytes | $back_bytes |"
             echo "| sha256 | \`$back_sha\` |"
-            echo "| object | \`pd_${PACK}.db.xz.ypenc\` |"
-            echo "| version file | \`pd_${PACK}.version.txt\` |"
+            echo "| object | \`${PUB_FILE}\` |"
+            echo "| version file | \`${PACK}.version.txt\` |"
           } >> "$GITHUB_STEP_SUMMARY"
           echo "the served pack is the signed one, byte for byte"
