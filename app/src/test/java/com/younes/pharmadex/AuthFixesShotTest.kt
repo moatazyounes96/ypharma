@@ -13,7 +13,6 @@ import com.younes.pharmadex.ui.screens2.EditAccountContent
 import com.younes.pharmadex.ui.screens2.EditAccountUi
 import com.younes.pharmadex.ui.screens2.LoginScreen
 import com.younes.pharmadex.ui.screens2.SplashPlants
-import com.younes.pharmadex.ui.theme.BgStyle
 import com.younes.pharmadex.ui.theme.PharmadexTheme
 import com.younes.pharmadex.ui.theme.ThemeStyle
 import com.younes.pharmadex.ui.theme.AppThemeState
