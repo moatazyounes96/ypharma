@@ -1748,7 +1748,7 @@ internal fun partnerName(p: InteractionPartner, arabic: Boolean): String {
  * Kept short because the row prints it on one line beside the grade pill.
  */
 internal fun unregisteredLabel(arabic: Boolean): String =
-    if (arabic) "مادة خارجية غير مسجّلة" else "External, unregistered"
+    if (arabic) "مادة غير مسمّاة في المصدر" else "Not named in the source"
 
 /**
  * A name the file actually carries, or null.
@@ -1793,6 +1793,10 @@ private fun partnerRows(
         }
         .sortedWith(
             compareByDescending<InteractionPartner> { InteractionLevel.of(it.severity).rank }
+                // A substance the file never names is not a substance that sorts first. 148 of them
+                // have no name anywhere in his source (main, 20 Dec 2026), and the old order put
+                // them at the top of every list, ahead of the substances he can actually read.
+                .thenBy { realName(it.nameEn) == null && realName(it.nameAr) == null }
                 .thenBy { it.nameEn.lowercase() },
         )
 }

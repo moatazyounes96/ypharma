@@ -1,1 +1,1 @@
-1.0.32: a pack download ends at the stated size, reports the unpack stage before the hash, and a stop lands during a blocked read
+1.0.33: unnamed substances sort last and carry the source wording
