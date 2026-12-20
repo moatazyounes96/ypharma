@@ -87,7 +87,9 @@ jobs:
             for p in "${parts[@]}"; do echo "  $(stat -c%s "$p")  $p"; done
             cat "${parts[@]}" > "$obj"
           else
-            single="$(find /tmp/drive -type f -name "$want_file" | head -1)"
+            # One-file packs keep the delivery name (.ypenc today) while the manifest names the
+            # published one (.pdenc), so accept either and never pick up a part.
+            single="$(find /tmp/drive -type f \( -name "$want_file" -o -name "pd_${PACK}.db.xz.*" \) ! -name "*.part*" | head -1)"
             test -n "$single" || { echo "::error::no parts and no assembled file in the folder"; exit 1; }
             echo "one file, no split: $single"
             cp "$single" "$obj"
