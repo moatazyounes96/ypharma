@@ -689,6 +689,18 @@ fun LoginScreen(
                                 }
                             }
                         }
+                        Spacer(Modifier.height(6.dp))
+                        // The chips name a role; the account does not get it at sign-up. The promise
+                        // is corrected here, where the choice is made, not only in a note further
+                        // down the form (his QA, 21 Dec 2026).
+                        Text(
+                            text = if (arabic) "الحساب يبدأ كمستخدم، وتُفعّل صفة الصيدلي أو الطبيب بعد إدخال رقم القيد والتحقق منه."
+                            else "The account starts as a user. The pharmacist or doctor role is activated once the license ID is entered and verified.",
+                            color = Apoth.TextSub,
+                            fontSize = 10.5.sp,
+                            lineHeight = 16.sp,
+                            fontFamily = if (arabic) CairoApoth else QuicksandApoth,
+                        )
                         Spacer(Modifier.height(12.dp))
 
                         // Optional profile photo: the picked file opens the crop screen.

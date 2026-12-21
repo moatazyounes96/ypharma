@@ -1102,6 +1102,10 @@ fun DoseScreen(
                     onChoose = { method ->
                         chosenMethod = method
                         chosenSourceDose = null
+                        // The input segment above follows the method that was picked, so a tap that
+                        // chooses "by age" cannot leave the card still asking for a weight - the
+                        // chips looked tappable and the screen did not move (his QA, 21 Dec 2026).
+                        engineInputMode = if (method == "age") "age" else "weight"
                         if (sourceOnly) stage = 3
                     },
                 )
@@ -2680,7 +2684,9 @@ private fun DoseMethodSection(
                     "fixed" -> if (arabic) "جرعة ثابتة" else "Fixed dose"
                     "bsa" -> if (arabic) "مسطح الجسم" else "Body surface"
                     "renal" -> if (arabic) "الوزن + الكلى" else "Weight + Renal"
-                    else -> key
+                    // A key the pack uses that this list has no label for: read it as words, never
+                    // as the raw lowercase key ("renal" on screen, his QA, 21 Dec 2026).
+                    else -> key.replace('_', ' ').replaceFirstChar { it.uppercase() }
                 }
                 val badge = when (key) {
                     "weight" -> if (arabic) "الأدق (mg/kg)" else "Most exact (mg/kg)"

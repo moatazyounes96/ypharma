@@ -278,6 +278,18 @@ internal object StaticCatalog {
             args(q, hi, q, hi)
         )
         val qLike = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        // The same word with the alef left out: «بنادول» for «بانادول», which the indexed tiers
+        // above cannot forgive. Anchored to a word boundary so «بندولين» stays out, and only run
+        // when those tiers came back nearly empty, because it is a scan of the whole file.
+        if (out.size < 3) {
+            val fold = qLike.replace("ا", "")
+            if (fold.isNotEmpty() && fold != qLike) {
+                run(
+                    "SELECT ${columns()} ${from()} WHERE (replace(p.name_key_ar,'ا','') = ? OR replace(p.name_key_ar,'ا','') LIKE ? ESCAPE '\\')$deptClause LIMIT ${limit * 3}",
+                    args(fold, "$fold %")
+                )
+            }
+        }
         // 3. a word in the name starts with it
         run("SELECT ${columns()} ${from()} WHERE (p.name_key LIKE ? ESCAPE '\\' OR p.name_key_ar LIKE ? ESCAPE '\\')$deptClause LIMIT ${limit * 6}",
             args("% $qLike%", "% $qLike%"))

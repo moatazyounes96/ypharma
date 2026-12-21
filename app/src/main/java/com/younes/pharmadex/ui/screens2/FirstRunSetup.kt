@@ -305,15 +305,26 @@ private fun DownloadingBody(
     // took more than twenty seconds on his phone and the screen still said "Downloading the data"
     // with a Pause button, so it read as stuck at 100% (Moa, 20 Dec 2026). It says what it is doing.
     val finishing = totalBytes > 0L && received >= totalBytes
+    // The stage after the last byte, named and measured. The bar used to stay pinned at 100% for
+    // over a hundred seconds with no stage, no error and no button at all, so the screen read as
+    // hung (his QA, 21 Dec 2026). DbRun already publishes which stage is running and how far it is.
+    val phase = if (finishing) DbRun.phase else null
+    val phaseDone = DbRun.phaseDone
+    val phaseTotal = DbRun.phaseTotal
+    val phasePct = if (phaseTotal > 0L) ((phaseDone * 100) / phaseTotal).toInt().coerceIn(0, 100) else -1
     Text(
-        "$pct%",
+        if (finishing && phasePct >= 0) "$phasePct%" else "$pct%",
         style = ddSt(34f, FontWeight.ExtraBold, tokens.brand),
         modifier = Modifier.fillMaxWidth(),
         textAlign = TextAlign.Center,
     )
     Text(
         if (finishing) {
-            if (arabic) "اكتمل التنزيل، جارٍ التحقق والتشفير..." else "Downloaded. Verifying and encrypting..."
+            when (phase) {
+                "unpack" -> if (arabic) "جارٍ فك الضغط والتحقق من الملف..." else "Unpacking and verifying the file..."
+                "secure" -> if (arabic) "جارٍ تشفير الملف على الجهاز..." else "Encrypting the file on this phone..."
+                else -> if (arabic) "اكتمل التنزيل، جارٍ التحقق والتشفير..." else "Downloaded. Verifying and encrypting..."
+            }
         } else {
             if (arabic) "جارٍ تنزيل البيانات" else "Downloading the data"
         },
@@ -331,7 +342,13 @@ private fun DownloadingBody(
     )
     Spacer(Modifier.height(12.dp))
     LinearProgressIndicator(
-        progress = { if (totalBytes > 0L) (received.toFloat() / totalBytes).coerceIn(0f, 1f) else 0f },
+        progress = {
+            when {
+                finishing && phaseTotal > 0L -> (phaseDone.toFloat() / phaseTotal).coerceIn(0f, 1f)
+                totalBytes > 0L -> (received.toFloat() / totalBytes).coerceIn(0f, 1f)
+                else -> 0f
+            }
+        },
         modifier = Modifier
             .fillMaxWidth()
             .height(8.dp)
@@ -342,13 +359,25 @@ private fun DownloadingBody(
     Spacer(Modifier.height(14.dp))
     PartRows(arabic, tokens, parts, sizes, DbRun.parts.mapValues { it.value.done })
     Spacer(Modifier.height(12.dp))
-    // A pause is meaningless once every byte has arrived: the work left is the local verification,
-    // and it is not something the person can stop and resume.
-    if (!finishing) {
-        DdSecondaryButton(if (arabic) "إيقاف مؤقت" else "Pause", tokens, onPause)
-        Spacer(Modifier.height(8.dp))
-    }
-    Note(arabic, tokens, if (arabic) "إذا انقطع التنزيل، سيُستكمل من حيث توقف." else "If the download is interrupted, it continues from where it stopped.")
+    // Pause and stop mean different things here. While the bytes are moving it is a pause, and the
+    // download resumes where it stopped. Once they have all arrived the work is local and cannot be
+    // resumed by itself, so the button says stop, and the note says what a stop leaves behind.
+    DdSecondaryButton(
+        if (finishing) (if (arabic) "إيقاف" else "Stop") else (if (arabic) "إيقاف مؤقت" else "Pause"),
+        tokens,
+        onPause,
+    )
+    Spacer(Modifier.height(8.dp))
+    Note(
+        arabic,
+        tokens,
+        if (finishing) {
+            if (arabic) "الإيقاف يترك الملف الذي نُزّل وتحقّق على الهاتف، ويُستكمل التحقق والتشفير في المحاولة التالية."
+            else "Stopping keeps the file that has already downloaded and verified; the check and the encryption finish on the next attempt."
+        } else {
+            if (arabic) "إذا انقطع التنزيل، سيُستكمل من حيث توقف." else "If the download is interrupted, it continues from where it stopped."
+        },
+    )
 }
 
 @Composable

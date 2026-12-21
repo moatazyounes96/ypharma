@@ -842,7 +842,10 @@ private fun HeroCard(
     total: Int,
     onOpenWorst: (InteractionPartner) -> Unit,
 ) {
-    val worst = profile.partners.maxByOrNull { InteractionLevel.of(it.severity).rank }
+    // The first row of the list the reader actually sees, not the highest grade anywhere in the
+    // file: the headline used to name an unregistered substance the list then sorted below a named
+    // one of the same grade, so it pointed at a row that was not on top (his QA, 21 Dec 2026).
+    val worst = partnerRows(profile.partners, null, "").firstOrNull()
     val worstLevel = worst?.let { InteractionLevel.of(it.severity) }
     val contraCount = counts[InteractionLevel.CONTRAINDICATED] ?: 0
     val majorCount = counts[InteractionLevel.MAJOR] ?: 0

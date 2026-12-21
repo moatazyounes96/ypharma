@@ -709,6 +709,15 @@ object DeviceDb {
                         out.write(buf, 0, n)
                         dbDigest.update(buf, 0, n)
                         plainDone += n
+                        // The unpack is the longest stage on a phone: a 196 MB database out of an xz
+                        // stream, a hundred seconds and more. It checked nothing, so a stop during it
+                        // did nothing and the first-run screen sat at 100% with no way out (his QA,
+                        // 21 Dec 2026). The ciphertext is already proved, so stopping here keeps it
+                        // and a retry starts at the unpack instead of the network.
+                        if (shouldStop()) {
+                            plain.delete()
+                            return@withContext Download.Cancelled
+                        }
                         val now = System.currentTimeMillis()
                         if (now - lastPhaseTick > 200) {
                             lastPhaseTick = now

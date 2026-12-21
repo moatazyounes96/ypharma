@@ -231,7 +231,9 @@ internal fun extractFacts(p: PackageDetail, ar: Boolean): DrugFacts {
     val regNo = p.registrationDisplay(ar)
     val priceLine = bulletLines(if (ar) (p.packsPriceAr ?: p.packsPriceEn) else p.packsPriceEn)
         .firstOrNull { Regex("^(price|السعر)\\s*[:：]", RegexOption.IGNORE_CASE).containsMatchIn(it) }
-    val num = (p.finalPrice ?: p.priceEgp)?.let { java.math.BigDecimal.valueOf(it).stripTrailingZeros().toPlainString() } ?: priceLine?.let { Regex("([0-9]+(?:[.,][0-9]+)?)").find(it)?.groupValues?.get(1) }
+    // Same rule as the result card: the catalogue's pack price first, so the row he tapped and the
+    // page he landed on cannot quote two different numbers for one product (his QA, 21 Dec 2026).
+    val num = (p.priceEgp ?: p.finalPrice)?.let { java.math.BigDecimal.valueOf(it).stripTrailingZeros().toPlainString() } ?: priceLine?.let { Regex("([0-9]+(?:[.,][0-9]+)?)").find(it)?.groupValues?.get(1) }
     val cur = if (num != null) (if (ar) "ج.م" else "EGP") else null
     val shortForm = com.younes.pharmadex.ui.components.DosageForms.display(p.dosageFormShortEn, p.dosageFormShortAr, ar)
     val hasArLetters = { x: String -> x.any { it in '\u0600'..'\u06FF' } }
@@ -792,7 +794,7 @@ fun DetailScreen(
                             DdHeroCard(
                                 model = DdHeroModel(
                                     name = ddName,
-                                    priceNumber = ArNum.digitsOrNull(p.finalPrice?.let { priceDisplay(it.toString()) ?: it.toString() } ?: f.priceNum?.let { priceDisplay(it) ?: it }, ar),
+                                    priceNumber = ArNum.digitsOrNull((p.priceEgp ?: p.finalPrice)?.let { priceDisplay(it.toString()) ?: it.toString() } ?: f.priceNum?.let { priceDisplay(it) ?: it }, ar),
                                     priceCurrency = if (ar) "ج.م" else "EGP",
                                     currencyLeads = ar,
                                     concentrations = ddConc,
@@ -860,8 +862,8 @@ fun DetailScreen(
                         }
                     }
                     val availLabel = availabilityLabel(availabilityStatus, ar)
-                    val priceShown = ArNum.digitsOrNull(p.finalPrice?.let { priceDisplay(it.toString()) ?: it.toString() } ?: f.priceNum?.let { priceDisplay(it) ?: it }, ar)
-                    val priceSub = if (p.finalPrice != null) (if (ar) "ج.م" else "EGP") else if (priceShown != null) (if (ar) "من الكتالوج" else "catalog") else ""
+                    val priceShown = ArNum.digitsOrNull((p.priceEgp ?: p.finalPrice)?.let { priceDisplay(it.toString()) ?: it.toString() } ?: f.priceNum?.let { priceDisplay(it) ?: it }, ar)
+                    val priceSub = if (p.priceEgp != null || p.finalPrice != null) (if (ar) "ج.م" else "EGP") else if (priceShown != null) (if (ar) "من الكتالوج" else "catalog") else ""
                     // How many pairs the dataset records for this product, for the fourth tile.
                     // null until the lookup answers, and null again when the answer is "no record" or
                     // the lookup failed: a 0 on the tile would read as reassurance, and this screen
@@ -1077,6 +1079,19 @@ fun DetailScreen(
                                 style = (if (ar) PdType.Body.ar() else PdType.Body).copy(color = PdColor.TextMuted),
                                 modifier = Modifier.padding(14.dp)
                             )
+                            // Saying the pack is off and leaving it there sent the reader hunting
+                            // through Settings for the switch (his QA, 21 Dec 2026). The download is
+                            // offered where the gap is: this opens the database page that carries it.
+                            if (!leafletsOnPhone) {
+                                DdPrimaryButton(
+                                    label = if (ar) "تنزيل حزمة النشرات" else "Download the leaflet pack",
+                                    tokens = ddTokens(),
+                                    onClick = onOpenSettings,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
+                                )
+                            }
                         }
                     }
                     // TEMPORARY: the community host is keyed by "DR" + (1000000 + the old row number), so a
@@ -1774,6 +1789,14 @@ private fun AlternativesSheet(items: List<CloudCatalogRepository.AltRow>, ar: Bo
                 else (if (ar) "لا توجد منتجات أخرى بنفس المادة الفعالة والتركيز." else "No other products with the same active ingredient and strength."),
                 style = st(14f, FontWeight.SemiBold, DC.Ink), modifier = Modifier.padding(vertical = 24.dp))
         }
+        // The sheet's own sentence says "same form first, then cheapest", and nothing sorted the
+        // rows: they arrived in the repository's order and read 42, 24, 60, 60 (his QA, 21 Dec 2026).
+        // A row with no price is not a cheap row, so it goes last instead of leading the list.
+        val ordered = items.sortedWith(
+            compareByDescending<CloudCatalogRepository.AltRow> { it.sameForm }
+                .thenBy { it.price ?: Double.MAX_VALUE }
+                .thenBy { it.nameEn ?: it.nameAr ?: "" }
+        )
         if (items.isEmpty() && same.isNotEmpty()) {
             // No exact strength match, but the ingredient is in the catalog. Show the products and their
             // own strength: what to substitute is the pharmacist's call, not a label this screen invents.
@@ -1793,7 +1816,7 @@ private fun AlternativesSheet(items: List<CloudCatalogRepository.AltRow>, ar: Bo
                 style = st(11f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(top = 10.dp))
         }
         var shownOther = false
-        items.forEach { a ->
+        ordered.forEach { a ->
             if (!a.sameForm && !shownOther) {
                 shownOther = true
                 Text(if (ar) "أشكال أخرى" else "Other forms", style = st(12f, FontWeight.Bold, DC.GoldText), modifier = Modifier.padding(top = 12.dp, bottom = 2.dp))

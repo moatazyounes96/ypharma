@@ -1,1 +1,1 @@
-1.0.42: MSA sweep of user-visible Arabic, shorter inner-page headers, collapsed appearance card
+1.0.43 QA batch: cancellable unpack, alef fold on the live search path, one price rule, alternatives order, leaflet download, method chips, interactions headline, role note
