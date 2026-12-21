@@ -33,8 +33,10 @@ jobs:
       R2_ACCOUNT_ID: 752593f8494c46a50929481eb5c3369d
       R2_BUCKET: ypharma-leaflet
       WORKER_BASE: https://cdn.pharmadex.workers.dev
-      FOLDER: ${{ inputs.folder }}
-      PREFIX: ${{ inputs.key_prefix }}
+      # A push trigger carries no inputs, so the same defaults the dispatch form offers are set here;
+      # without them the folder is empty and the upload refuses to run (run 1, 21 Dec 2026).
+      FOLDER: ${{ inputs.folder || 'design-assets/02_full_logo' }}
+      PREFIX: ${{ inputs.key_prefix || 'brand' }}
     steps:
       - uses: actions/checkout@v4
 
