@@ -22,7 +22,9 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.Brush
@@ -842,6 +844,15 @@ internal fun CatalogResultCard(
                                 dstOffset = IntOffset(x.toInt(), y.toInt()),
                                 dstSize = IntSize(w.toInt(), h.toInt()),
                                 alpha = 0.18f,
+                                // The pack's mono set is single-colour art, black with an alpha
+                                // channel, meant to be tinted by whoever draws it. Drawn raw on a
+                                // dark card it was black on #1A1D24: a watermark at 4/255 of
+                                // contrast, which is to say none (main, 21 Dec 2026). Tinting it
+                                // white keeps the art's own alpha and makes the dark themes read
+                                // like the light ones.
+                                colorFilter = if (monochromeLogo) {
+                                    ColorFilter.tint(Color.White, BlendMode.SrcIn)
+                                } else null,
                             )
                         }
                         drawContent()
