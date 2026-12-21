@@ -32,7 +32,11 @@ internal object LocalDetail {
             db.rawQuery(
                 "SELECT pk.pack_id, pk.pack_description_en, pk.pack_description_ar, pk.price_egp, pk.price_date " +
                     "FROM product p JOIN prices.product_pack_price pk ON pk.pd_med = p.pd_med " +
-                    "WHERE p.pd_med = ? AND pk.is_current = 1 " +
+                    // A "pack price" row with no price is not a pack in a price list: the shipped
+                    // prices pack carries rows whose description is a whole leaflet scraped by
+                    // mistake (Panadol Advance, pack 19998, 23 Nov), and they rendered as a wall of
+                    // text with an em dash beside the real pack. Only priced rows are packs here.
+                    "WHERE p.pd_med = ? AND pk.is_current = 1 AND pk.price_egp IS NOT NULL " +
                     "ORDER BY pk.price_egp IS NULL, pk.price_egp, pk.pack_id",
                 arrayOf(productId),
             ).use { c ->
