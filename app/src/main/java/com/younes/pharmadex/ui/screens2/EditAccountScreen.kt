@@ -146,6 +146,10 @@ fun EditAccountScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenVe
     var cropSource by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
     var needsVerify by remember { mutableStateOf(false) }
     var pHandle by remember { mutableStateOf("") }
+    // The profile read lands after the screen is on the page, and it used to write the stored handle
+    // over whatever the person had already typed - the QA saw a typed username replaced by the
+    // generated one. Once the field has been touched, the network answer never overwrites it.
+    var pHandleTouched by remember { mutableStateOf(false) }
     var pHandleMsg by remember { mutableStateOf<String?>(null) }
     var pHandleOk by remember { mutableStateOf<Boolean?>(null) }
     var pLocation by remember { mutableStateOf("") }
@@ -159,7 +163,7 @@ fun EditAccountScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenVe
         val pr = CommunityApi.myProfile()
         val pd = pr.data
         if (pr.ok && pd != null) {
-            pHandle = if (pd.isNull("handle")) "" else pd.optString("handle")
+            if (!pHandleTouched) pHandle = if (pd.isNull("handle")) "" else pd.optString("handle")
             pLocation = if (pd.isNull("location")) "" else pd.optString("location")
             pBio = if (pd.isNull("bio")) "" else pd.optString("bio")
             val arr = pd.optJSONArray("specialties")
@@ -372,7 +376,10 @@ fun EditAccountScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenVe
                 }
             },
             onOpenVerification = onOpenVerification,
-            onHandle = { pHandle = com.younes.pharmadex.data.Username.typing(it) },
+            onHandle = {
+                pHandleTouched = true
+                pHandle = com.younes.pharmadex.data.Username.typing(it)
+            },
             onLocation = { if (it.length <= 80) pLocation = it },
             onBio = { if (it.length <= 400) pBio = it },
             onSpecInput = { if (it.length <= 40) pSpecInput = it },
