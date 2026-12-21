@@ -10,7 +10,7 @@ internal object SplashExit {
      * room. A phone whose decode ran behind had its intro cut off by the splash leaving. 600ms of
      * margin covers a slow decode and still holds the finished wordmark for a beat.
      */
-    const val DISPLAY_MS = 600L + (MorphIntroSpec.COUNT * MorphIntroSpec.FRAME_MS).toLong()
+    const val DISPLAY_MS = 600L + MorphIntroSpec.COUNT * 1_000L / MorphIntroSpec.FPS
     const val MAX_DISPLAY_MS = 7_000L
     const val TICK_MS = 16L
 

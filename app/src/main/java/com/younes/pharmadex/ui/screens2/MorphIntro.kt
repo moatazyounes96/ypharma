@@ -38,8 +38,11 @@ internal object MorphIntroSpec {
     const val WIDTH = 998f
     const val HEIGHT = 244f
 
+    /** The clip's own rate. Kept as a whole number so the splash minimum can be a constant too. */
+    const val FPS = 30
+
     /** 30fps: the clip's morph, 107 frames, plays in 3.57s and then holds. */
-    const val FRAME_MS = 1000.0 / 30.0
+    const val FRAME_MS = 1000.0 / FPS
 
     /** How many frames ahead of the playhead stay decoded. */
     const val LOOKAHEAD = 14
