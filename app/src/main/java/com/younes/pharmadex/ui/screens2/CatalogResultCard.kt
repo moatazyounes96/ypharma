@@ -541,6 +541,7 @@ internal fun CatalogResultsList(
     tokens: DdTokens,
     onItemClick: (SearchIdxRow) -> Unit,
     modifier: Modifier = Modifier,
+    query: String? = null,
 ) {
     val exactRows = remember(rows, sortMode) {
         if (sortMode == CatalogSortMode.MATCH) rows.filter { !it.nearMatch } else emptyList()
@@ -576,6 +577,7 @@ internal fun CatalogResultsList(
                         showCategory = false,
                         first = idx == 0,
                         last = idx == exactRows.lastIndex,
+                        query = query,
                         modifier = if (idx == 0) Modifier.drawWithContent {
                             drawContent()
                             Perf.end("type-to-first-row")
@@ -620,6 +622,7 @@ internal fun CatalogResultsList(
                         showCategory = false,
                         first = exactRows.isEmpty() && idx == 0,
                         last = idx == nearRows.lastIndex,
+                        query = query,
                         modifier = if (exactRows.isEmpty() && idx == 0) Modifier.drawWithContent {
                             drawContent()
                             Perf.end("type-to-first-row")
@@ -649,6 +652,7 @@ internal fun CatalogResultsList(
                     showCategory = false,
                     first = idx == 0,
                     last = idx == rows.lastIndex,
+                    query = query,
                     modifier = if (idx == 0) Modifier.drawWithContent {
                         drawContent()
                         Perf.end("type-to-first-row")
@@ -674,6 +678,7 @@ internal fun CatalogResultCard(
     first: Boolean,
     modifier: Modifier = Modifier,
     last: Boolean = true,
+    query: String? = null,
     onClick: () -> Unit,
 ) {
     val tokens = ddTokens()
@@ -1022,25 +1027,47 @@ internal fun CatalogResultCard(
                     )
                 }
 
-                // Compact Active-Ingredient Strip
-                if (displayIng != null) {
-                    Box(Modifier.fillMaxWidth().height(1.dp).background(tokens.divider.copy(alpha = 0.65f)))
+                // His third line: the dosage form as a glyph, then each active ingredient as its own
+                // soft pill. The pill whose ingredient matches what was typed is the one he asked to
+                // mark, in sky blue, and the match runs across scripts: "gent" marks جنتامايسين
+                // because the row carries the English ingredient too (main, 21 Dec 2026).
+                val pillParts = (displayIng ?: "")
+                    .split("+", "،")
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
+                if (pillParts.isNotEmpty()) {
+                    val q = query?.trim()?.lowercase()?.takeIf { it.length >= 2 }
+                    val highlight = Color(0xFF0EA5E9)
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .background(if (tokens.isDark) Color.White.copy(alpha = 0.025f) else Color(0xFFF8FAFC))
-                            .padding(horizontal = 12.dp, vertical = 5.dp),
+                            .padding(top = 3.dp),
                         verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        PdIcon(PdIcons.Molecule, null, tint = tokens.emerald, size = 12.dp)
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = displayIng,
-                            style = ddSt(10.5f, FontWeight.SemiBold, tokens.textSecondary, lh = 15f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
+                        pillParts.take(3).forEach { part ->
+                            val matched = q != null && listOfNotNull(part, item.ingredientEn, item.ingredientAr)
+                                .any { it.lowercase().contains(q) }
+                            Text(
+                                text = part,
+                                style = ddSt(10.5f, FontWeight.Bold, if (matched) highlight else tokens.textSecondary),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(7.dp))
+                                    .background(
+                                        if (matched) highlight.copy(alpha = if (tokens.isDark) 0.15f else 0.11f)
+                                        else if (tokens.isDark) Color.White.copy(alpha = 0.04f) else Color(0xFFF8FAFC)
+                                    )
+                                    .border(
+                                        1.dp,
+                                        if (matched) highlight.copy(alpha = 0.24f)
+                                        else if (tokens.isDark) Color.White.copy(alpha = 0.06f) else Color(0xFFEDF1F6),
+                                        RoundedCornerShape(7.dp),
+                                    )
+                                    .padding(horizontal = 8.dp, vertical = 2.dp),
+                            )
+                        }
                     }
                 }
             }

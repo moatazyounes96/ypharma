@@ -476,6 +476,7 @@ fun HomeScreen(
                                             selectedCategory = category,
                                             arabic = ar,
                                             tokens = tokens,
+                                            query = term,
                                             onItemClick = { row ->
                                                 Perf.begin("result-to-detail")
                                                 panelOpen = false

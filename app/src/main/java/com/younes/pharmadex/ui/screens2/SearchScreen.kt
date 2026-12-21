@@ -341,6 +341,7 @@ fun SearchScreen(
                                     selectedCategory = selectedCategory,
                                     arabic = ar,
                                     tokens = tokens,
+                                    query = text.trim(),
                                     modifier = Modifier.testTag("search-results-list"),
                                     onItemClick = { row ->
                                         focusMgr.clearFocus()
