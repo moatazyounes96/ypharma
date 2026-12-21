@@ -353,8 +353,17 @@ jobs:
         run: |
           set -euo pipefail
           GUARD_ARGS=()
-          # Extra ABIs are refused unless the run says, out loud, that it ships them.
-          if [ "${{ inputs.universal_release }}" = "true" ]; then GUARD_ARGS+=("--allow-extra-abis"); fi
+          # The ABIs this run declares. A plain release carries arm64-v8a and armeabi-v7a
+          # (app/build.gradle), arm64_only clears the second, and universal_release is the one case
+          # that may ship more than the declared pair (x86_64 for BlueStacks) - so only that case
+          # passes --allow-extra-abis.
+          if [ "${{ inputs.arm64_only }}" = "true" ]; then
+            GUARD_ARGS+=("--abi" "arm64-v8a")
+          elif [ "${{ inputs.universal_release }}" = "true" ]; then
+            GUARD_ARGS+=("--abi" "arm64-v8a,armeabi-v7a,x86,x86_64" "--allow-extra-abis")
+          else
+            GUARD_ARGS+=("--abi" "arm64-v8a,armeabi-v7a")
+          fi
           python3 tools/apk_guard.py --apk app-release-signed.apk --expect-version-code "${{ inputs.version_code }}" ${GUARD_ARGS[@]+"${GUARD_ARGS[@]}"}
           if python3 tools/apk_guard.py \
                --apk app/build/outputs/apk/release/app-release-unsigned.apk \
