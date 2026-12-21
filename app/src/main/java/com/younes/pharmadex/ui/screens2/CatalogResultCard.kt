@@ -36,7 +36,10 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -543,7 +546,9 @@ internal fun CatalogResultsList(
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(top = 6.dp, bottom = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        // No gap: the rows share one sheet, and the divider between them is the frame line each row
+        // draws for itself.
+        verticalArrangement = Arrangement.spacedBy(0.dp),
     ) {
         if (sortMode == CatalogSortMode.MATCH) {
             if (exactRows.isNotEmpty()) {
@@ -564,6 +569,7 @@ internal fun CatalogResultsList(
                         isArabicView = arabic,
                         showCategory = false,
                         first = idx == 0,
+                        last = idx == exactRows.lastIndex,
                         modifier = if (idx == 0) Modifier.drawWithContent {
                             drawContent()
                             Perf.end("type-to-first-row")
@@ -607,6 +613,7 @@ internal fun CatalogResultsList(
                         isArabicView = arabic,
                         showCategory = false,
                         first = exactRows.isEmpty() && idx == 0,
+                        last = idx == nearRows.lastIndex,
                         modifier = if (exactRows.isEmpty() && idx == 0) Modifier.drawWithContent {
                             drawContent()
                             Perf.end("type-to-first-row")
@@ -635,6 +642,7 @@ internal fun CatalogResultsList(
                     isArabicView = arabic,
                     showCategory = false,
                     first = idx == 0,
+                    last = idx == rows.lastIndex,
                     modifier = if (idx == 0) Modifier.drawWithContent {
                         drawContent()
                         Perf.end("type-to-first-row")
@@ -659,6 +667,7 @@ internal fun CatalogResultCard(
     showCategory: Boolean,
     first: Boolean,
     modifier: Modifier = Modifier,
+    last: Boolean = true,
     onClick: () -> Unit,
 ) {
     val tokens = ddTokens()
@@ -783,9 +792,28 @@ internal fun CatalogResultCard(
     var priceCellWidth by remember { mutableStateOf(0) }
 
     val cs = CategoryStyles.of(item.category)
-    val halo = categoryHaloColor(item.category, tokens.isDark)
-    val outerShape = RoundedCornerShape(18.dp)
-    val innerShape = RoundedCornerShape(15.dp)
+    // The unified sheet, as he specified it: one surface for the whole result list, so a row is only
+    // rounded where the sheet ends and the line between two rows is the sheet's own divider. The
+    // list stays lazy, so the corners follow the position in the list rather than a wrapper.
+    val sheetBg = if (tokens.isDark) Color(0xFF151820) else Color(0xFFFFFFFF)
+    val frameColor = if (tokens.isDark) Color.White.copy(alpha = 0.08f) else Color(0xFFE9EEF5)
+    val sheetRadius = 20.dp
+    val rowShape = RoundedCornerShape(
+        topStart = if (first) sheetRadius else 0.dp,
+        topEnd = if (first) sheetRadius else 0.dp,
+        bottomStart = if (last) sheetRadius else 0.dp,
+        bottomEnd = if (last) sheetRadius else 0.dp,
+    )
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val accent = sectionDotColor(item.category)
+    // The category tint: it starts on the reading side and fades out across the row, so two rows of
+    // different departments read differently without a second border.
+    val tintBrush = remember(item.category, tokens.isDark, rtl) {
+        val near = accent.copy(alpha = if (tokens.isDark) 0.13f else 0.08f)
+        val mid = accent.copy(alpha = if (tokens.isDark) 0.04f else 0.025f)
+        if (rtl) Brush.horizontalGradient(1f to near, 0.55f to mid, 0f to Color.Transparent)
+        else Brush.horizontalGradient(0f to near, 0.45f to mid, 1f to Color.Transparent)
+    }
 
     Column(modifier.fillMaxWidth()) {
         if (showCategory) {
@@ -797,18 +825,24 @@ internal fun CatalogResultCard(
         }
 
         Box(
-            Modifier
-                .fillMaxWidth()
-                .clip(outerShape)
-                .background(halo)
-                .padding(3.dp)
+            Modifier.fillMaxWidth()
         ) {
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .clip(innerShape)
-                    .background(tokens.card)
-                    .border(1.dp, tokens.cardBorder, innerShape)
+                    .clip(rowShape)
+                    .background(sheetBg)
+                    .background(tintBrush)
+                    // The frame is the sheet's outline, not each row's: the sides always, the top edge
+                    // as the divider above every row but the first, and the bottom edge only where the
+                    // sheet ends. That is one 1.dp line between neighbours, not two.
+                    .drawBehind {
+                        val w = 1.dp.toPx()
+                        if (!first) drawLine(frameColor, Offset(0f, 0f), Offset(size.width, 0f), w)
+                        if (last) drawLine(frameColor, Offset(0f, size.height), Offset(size.width, size.height), w)
+                        drawLine(frameColor, Offset(0f, 0f), Offset(0f, size.height), w)
+                        drawLine(frameColor, Offset(size.width, 0f), Offset(size.width, size.height), w)
+                    }
                     .clickable(onClick = onClick)
                     // The company logo is a background layer: it takes no layout space, so the name, the
                     // form chip, the meta line and the price lay out exactly as they do with no logo at all.
@@ -887,7 +921,7 @@ internal fun CatalogResultCard(
                         ) {
                             Text(
                                 text = displayName,
-                                style = ddSt(14f, FontWeight.ExtraBold, tokens.textPrimary, lh = 19f),
+                                style = ddSt(13.8f, FontWeight.ExtraBold, tokens.textPrimary, lh = 19f),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f, fill = false),
@@ -917,10 +951,24 @@ internal fun CatalogResultCard(
                             }
                         }
                         if (metaLine.isNotBlank()) {
-                            Spacer(Modifier.height(2.dp))
+                            Spacer(Modifier.height(3.dp))
+                            // His line, in his order and his weights: the status first, bold and in its
+                            // own colour, then the form, the size and the company in one medium line.
+                            val statusColor = availabilityTextColor(item.availStatus, tokens.isDark)
+                            val rest = resultMetaLine(form, null, pack, company)
                             Text(
-                                text = metaLine,
-                                style = ddSt(11f, FontWeight.SemiBold, tokens.textSecondary, lh = 15f),
+                                text = buildAnnotatedString {
+                                    withStyle(SpanStyle(color = statusColor, fontWeight = FontWeight.Bold)) {
+                                        append(availText)
+                                    }
+                                    if (rest.isNotBlank()) {
+                                        withStyle(SpanStyle(color = tokens.textSecondary, fontWeight = FontWeight.Medium)) {
+                                            append(" · ")
+                                            append(rest)
+                                        }
+                                    }
+                                },
+                                style = ddSt(11f, FontWeight.Medium, tokens.textSecondary, lh = 15f),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -961,6 +1009,14 @@ internal fun CatalogResultCard(
             }
         }
     }
+}
+
+/** The status word's colour in the meta line: the same signal as the bar, readable as text. */
+private fun availabilityTextColor(status: String?, dark: Boolean): Color = when (status?.trim()?.lowercase()) {
+    "available" -> if (dark) Color(0xFF34D399) else Color(0xFF0C915B)
+    "scarce" -> if (dark) Color(0xFFFBBF24) else Color(0xFFB45309)
+    "unavailable" -> if (dark) Color(0xFFF87171) else Color(0xFFDC2626)
+    else -> if (dark) Color(0xFF94A3B8) else Color(0xFF64748B)
 }
 
 /**
