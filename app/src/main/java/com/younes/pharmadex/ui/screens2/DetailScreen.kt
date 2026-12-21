@@ -861,7 +861,19 @@ fun DetailScreen(
                     }
                     val availLabel = availabilityLabel(availabilityStatus, ar)
                     val priceShown = ArNum.digitsOrNull(p.finalPrice?.let { priceDisplay(it.toString()) ?: it.toString() } ?: f.priceNum?.let { priceDisplay(it) ?: it }, ar)
-                    val priceSub = if (p.finalPrice != null) (if (ar) "ج.م" else "EGP") else if (priceShown != null) (if (ar) "من الكتالوج" else "catalog") else ""
+                    // A price without its sale unit is the number that read as two different answers
+                    // on two screens (his QA, 21 Dec 2026). The product's own pack size is printed
+                    // beside the figure whenever the catalogue records it, and nothing is invented
+                    // when it does not: the price then stands alone, as it did before.
+                    val priceUnit = (if (ar) p.packSizeAr ?: p.packSizeEn else p.packSizeEn ?: p.packSizeAr)
+                        ?.trim()?.takeIf { it.isNotEmpty() && it.any(Char::isDigit) }
+                    val priceSub = when {
+                        p.finalPrice != null && priceUnit != null -> (if (ar) "ج.م · " else "EGP · ") + priceUnit
+                        p.finalPrice != null -> if (ar) "ج.م" else "EGP"
+                        priceShown != null && priceUnit != null -> (if (ar) "من الكتالوج · " else "catalog · ") + priceUnit
+                        priceShown != null -> if (ar) "من الكتالوج" else "catalog"
+                        else -> ""
+                    }
                     // How many pairs the dataset records for this product, for the fourth tile.
                     // null until the lookup answers, and null again when the answer is "no record" or
                     // the lookup failed: a 0 on the tile would read as reassurance, and this screen

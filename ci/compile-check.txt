@@ -1,1 +1,1 @@
-1.0.43 QA batch: cancellable unpack + stage, alef fold on the SQL path, alternatives order, leaflet download, method chips, interactions label, role note
+price unit label on the detail block
