@@ -1,1 +1,1 @@
-MSA: the dose screen's not-installed line reads formal Arabic
+database tiles: verified/encrypted stated once, build date instead of the pack version id

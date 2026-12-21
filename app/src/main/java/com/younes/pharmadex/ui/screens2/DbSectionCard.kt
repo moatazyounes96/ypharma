@@ -398,6 +398,18 @@ internal fun DbSectionCard(
             }
         }
 
+        // One sentence for the whole list instead of the same badge on every card.
+        val anyOnPhone = onDiskMap.any { (p, on) -> on && p in LIVE_PARTS }
+        val allHealthy = anyOnPhone && LIVE_PARTS.all { p -> onDiskMap[p] != true || plainMap[p] == null }
+        if (allHealthy) {
+            Text(
+                if (arabic) "كل الملفات الموجودة على الهاتف موثّقة ومشفّرة."
+                else "Every file on the phone is verified and encrypted.",
+                style = ddSt(11f, FontWeight.Medium, tokens.textSecondary),
+                modifier = Modifier.padding(bottom = 8.dp),
+            )
+        }
+
         // Unified Per-Database Sub-Cards
         Column(
             modifier = Modifier.fillMaxWidth(),
@@ -628,9 +640,11 @@ private fun DbPartTile(
                 ) {
                     when {
                         onPhone != null -> {
-                            DdLatin("v${onPhone.version}", tokens, size = 10.5f, weight = FontWeight.Bold, color = tokens.textPrimary)
+                            // The build date, not the pack's internal version number: "v2026122014"
+                            // is a technical id he asked not to see (his twelve design notes,
+                            // 20 Dec 2026). The date says the same thing in words a person reads.
                             builtDate(onPhone.built, arabic)?.let { d ->
-                                Text("· $d", style = ddSt(10.5f, FontWeight.Normal, tokens.textSecondary), maxLines = 1)
+                                Text(d, style = ddSt(10.5f, FontWeight.Normal, tokens.textSecondary), maxLines = 1)
                             }
                         }
                         onDisk -> Text(
@@ -904,15 +918,12 @@ private fun DbPartTile(
             // method, not the state.
             val verifiedNow = onDisk || doneNow || (active && phase == "secure")
             val encryptedNow = (onDisk || doneNow) && !plainAtRest
-            if (verifiedNow && encryptedNow) {
-                DbSecurityPill(
-                    icon = PdIcons.ShieldCheck,
-                    label = if (arabic) "موثّقة ومشفّرة" else "Verified and encrypted",
-                    tint = tokens.emerald,
-                    background = SolidColor(tokens.emeraldSurface),
-                    border = tokens.emeraldBorder,
-                    modifier = Modifier.weight(1f),
-                )
+            // The healthy case draws nothing at all. He read the same "verified and encrypted" line
+            // on every one of the six cards as clutter (his twelve design notes, 20 Dec 2026), so the
+            // section states it once above the list and a card only speaks up when it has something
+            // to say: a failure, an unencrypted copy, or a download still in progress.
+            if (verifiedNow && encryptedNow && !active) {
+                Unit
             } else {
                 DbSecurityPill(
                     icon = verifyIcon,
