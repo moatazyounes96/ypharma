@@ -178,7 +178,8 @@ object CatalogueAutoUpdate {
         // notification says the update exists; it never starts a download.
         if (next != null && next.newest > prefs.getLong(K_NOTIFIED, 0L)) {
             val arabic = com.younes.pharmadex.AppSettings.language == com.younes.pharmadex.AppLanguage.ARABIC
-            val sizeText = String.format(java.util.Locale.US, "%.1f", next.bytes / 1048576.0) +
+            // Decimal megabytes: the same unit as the page the notification opens (21 Dec 2026).
+            val sizeText = String.format(java.util.Locale.US, "%.1f", next.bytes / 1_000_000.0) +
                 (if (arabic) " ميجابايت" else " MB")
             // The Notifications screen cannot see system notifications, so the same offer is also
             // written into the app's own inbox - the row the Updates tab counts. It is written
@@ -188,6 +189,9 @@ object CatalogueAutoUpdate {
             recordUpdateOffer(app, next.newest, sizeText, arabic)
             com.younes.pharmadex.reminders.notification.NotificationHelper.showDataUpdateNotification(
                 app, next.newest, sizeText, arabic,
+                // The part the tap should focus: the newest of the files waiting. The notification
+                // then opens that card on the Updates page instead of a page that has to be asked.
+                partKey = next.pending.maxByOrNull { it.meta.version }?.part?.key,
             )
             prefs.edit().putLong(K_NOTIFIED, next.newest).apply()
         }

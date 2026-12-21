@@ -669,9 +669,16 @@ private fun DdSecondaryButton(label: String, tokens: DdTokens, onClick: () -> Un
     }
 }
 
-/** Megabytes with one decimal, western digits in both languages, as the owner asked. */
+/**
+ * Megabytes with one decimal, western digits in both languages, as the owner asked.
+ *
+ * Decimal megabytes (1,000,000 bytes), because that is what the label says and what the file
+ * actually is: dividing by 1024 twice prints mebibytes under an "MB" label, which is why the page
+ * said 31.0 MB for a 32,485,532-byte pack and 75.8 MB for a set that is really 79.5 MB (his voice
+ * note, 21 Dec 2026: the numbers have to be the real ones for the file being fetched).
+ */
 private fun mb(bytes: Long): String =
-    if (bytes <= 0L) "0" else String.format(Locale.US, "%.1f", bytes / (1024.0 * 1024.0))
+    if (bytes <= 0L) "0" else String.format(Locale.US, "%.1f", bytes / 1_000_000.0)
 
 /** The amber the board uses for the lost-connection state. */
 private fun amber(tokens: DdTokens) = tokens.accentLookalike

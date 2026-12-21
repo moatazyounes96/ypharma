@@ -96,6 +96,20 @@ internal fun UpdateSectionCard(arabic: Boolean, tokens: DdTokens?, onOpenUpdates
         }
     }
 
+    // The section answers on open (his voice note, 21 Dec 2026): it checks the app version by itself
+    // the first time it appears, so "check for update" is a re-check rather than the only way to
+    // learn anything. One check per appearance, and none while a download is already running.
+    LaunchedEffect(Unit) {
+        if (stage == UpdStage.Idle) doCheck()
+    }
+
+    // The data packs the same way, through the check the app already runs at start: it is throttled
+    // to one real round of requests per interval and it fills the offer this section draws, so the
+    // page can say "data update available" without anyone pressing anything.
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) { CatalogueAutoUpdate.checkAtStart(ctx) }
+    }
+
     val status = when (stage) {
         UpdStage.Idle -> null
         UpdStage.Checking -> if (arabic) "جارٍ التحقق..." else "Checking..."
@@ -296,7 +310,7 @@ internal fun UpdateSectionCard(arabic: Boolean, tokens: DdTokens?, onOpenUpdates
             text = {
                 Column {
                     if (u.sizeBytes > 0) Text(
-                        ArNum.measure(String.format(java.util.Locale.US, "%.1f", u.sizeBytes / 1048576.0), "MB", arabic),
+                        ArNum.measure(String.format(java.util.Locale.US, "%.1f", u.sizeBytes / 1_000_000.0), "MB", arabic),
                         fontSize = 12.sp, color = PdColor.TextMuted,
                     )
                     val notes = if (arabic) (u.notesAr ?: u.notesEn) else (u.notesEn ?: u.notesAr)

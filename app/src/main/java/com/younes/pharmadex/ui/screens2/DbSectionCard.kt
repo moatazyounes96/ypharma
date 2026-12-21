@@ -967,7 +967,8 @@ internal fun plainReasonText(reason: String?, arabic: Boolean): String? {
     val r = reason?.trim().takeUnless { it.isNullOrEmpty() } ?: return null
     val head = r.substringBefore(':')
     val parts = r.split(':')
-    fun mb(bytes: Long): String = String.format(Locale.US, "%.0f", bytes / 1048576.0)
+    // Decimal megabytes, like every other size on the page (see FirstRunSetup.mb).
+    fun mb(bytes: Long): String = String.format(Locale.US, "%.0f", bytes / 1_000_000.0)
     return when (head) {
         "no_space_for_cipher" -> {
             val free = parts.getOrNull(1)?.toLongOrNull()

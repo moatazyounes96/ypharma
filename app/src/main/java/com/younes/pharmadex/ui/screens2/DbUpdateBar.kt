@@ -708,7 +708,9 @@ internal fun DbUpdateBar(
  */
 internal fun progressLine(fraction: Float, bytes: Long, arabic: Boolean): String {
     val pct = "${(fraction * 100).toInt().coerceIn(0, 100)}%"
-    val sizeNum = String.format(Locale.US, "%.1f", bytes / 1048576.0)
+    // The same decimal megabyte as every other figure here: the progress line and the pack rows
+    // must not disagree about how big the file is (his voice note, 21 Dec 2026).
+    val sizeNum = String.format(Locale.US, "%.1f", bytes / 1_000_000.0)
     return if (arabic) {
         val unit = ArNum.unit("MB", true)
         "${rtlRun(pct)} من ${rtlRun("$sizeNum\u00A0$unit")}"
@@ -717,9 +719,15 @@ internal fun progressLine(fraction: Float, bytes: Long, arabic: Boolean): String
     }
 }
 
-/** Bytes formatted with Western digits and localized unit. */
+/**
+ * Bytes formatted with Western digits and localized unit.
+ *
+ * Decimal megabytes, the same unit as the database page and the file itself. The old divisor was
+ * 1048576, so every figure this app printed was a mebibyte wearing an "MB" label and understated
+ * the file by about 5% (his voice note, 21 Dec 2026).
+ */
 internal fun mb(bytes: Long, arabic: Boolean): String =
-    ArNum.measure(String.format(Locale.US, "%.1f", bytes / 1048576.0), "MB", arabic)
+    ArNum.measure(String.format(Locale.US, "%.1f", bytes / 1_000_000.0), "MB", arabic)
 
 /**
  * The offer bar: a newer data file exists and waits for explicit user confirmation.

@@ -247,14 +247,28 @@ object NotificationHelper {
      * line and the offer bar are the other two. Tapping it opens the app, where the offer bar carries
      * the download - this notification never downloads anything by itself.
      */
-    fun showDataUpdateNotification(context: Context, version: Long, sizeText: String, arabic: Boolean) {
+    fun showDataUpdateNotification(
+        context: Context,
+        version: Long,
+        sizeText: String,
+        arabic: Boolean,
+        partKey: String? = null,
+    ) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
             android.content.pm.PackageManager.PERMISSION_GRANTED
         ) return
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        // The tap has to land on the update itself, not on a page where the person still has to ask
+        // for it (his voice note, 21 Dec 2026). These are the same extras the pack notifications
+        // already carry: MainActivity reads them, opens the Updates page and focuses that part's
+        // card, so the offered version, its size and what it changes are already on screen.
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra("open", "updates")
+            putExtra("kind", "data_update")
+            putExtra("version_code", version)
+            if (!partKey.isNullOrBlank()) putExtra("push_target", partKey)
         }
         val pending = PendingIntent.getActivity(
             context,
