@@ -55,6 +55,102 @@ internal object LocalDetail {
         }
     }
 
+    /**
+     * Storage text straight out of the medicines pack.
+     *
+     * The screen used to ask the catalogue host for this, and the host was retired on 2026-12-15, so
+     * every open ended in "Could not load storage data" while the pack on the phone carried the text
+     * for 57,399 of 97,638 products (his QA, 21 Dec 2026). Null means the pack is not on this phone,
+     * which the screen says instead of blaming the connection.
+     */
+    fun storage(
+        ctx: Context,
+        query: String,
+        patterns: List<String>,
+        limit: Int = 40,
+    ): List<CloudCatalogRepository.StorageHit>? {
+        val db = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: return null
+        val q = query.trim()
+        val where = StringBuilder("length(trim(coalesce(storage_condition_en,''))) >= 15")
+        val args = ArrayList<String>()
+        if (q.length >= 2) {
+            where.append(" AND (trade_name_en LIKE ? OR trade_name_ar LIKE ?)")
+            args += "%" + q + "%"
+            args += "%" + q + "%"
+        }
+        if (patterns.isNotEmpty()) {
+            where.append(" AND (")
+            patterns.forEachIndexed { i, pat ->
+                if (i > 0) where.append(" OR ")
+                where.append("storage_condition_en LIKE ?")
+                args += "%" + pat + "%"
+            }
+            where.append(")")
+        }
+        args += limit.toString()
+        return try {
+            db.rawQuery(
+                "SELECT trade_name_en, trade_name_ar, storage_condition_en, storage_condition_ar, pd_med " +
+                    "FROM product WHERE " + where + " ORDER BY pd_med LIMIT ?",
+                args.toTypedArray(),
+            ).use { c ->
+                buildList {
+                    while (c.moveToNext()) {
+                        add(
+                            CloudCatalogRepository.StorageHit(
+                                name = c.getString(0) ?: continue,
+                                nameAr = if (c.isNull(1)) null else c.getString(1),
+                                storageEn = if (c.isNull(2)) null else c.getString(2),
+                                storageAr = if (c.isNull(3)) null else c.getString(3),
+                                key = c.getString(4) ?: continue,
+                            )
+                        )
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    /**
+     * Look-alike candidates for one first letter, out of the medicines pack.
+     *
+     * The screen's own example - Losec against Lasix - is in the pack, and the old path asked a host
+     * that was retired on 2026-12-15, so it answered "nothing" for every query (his QA, 21 Dec 2026).
+     * Null means the pack is not on this phone.
+     */
+    fun lasaCandidates(ctx: Context, firstChar: String, limit: Int = 900): List<CloudCatalogRepository.LasaCand>? {
+        val db = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: return null
+        val f = firstChar.trim().lowercase().take(1)
+        if (f.isEmpty()) return emptyList()
+        return try {
+            db.rawQuery(
+                "SELECT p.trade_name_en, p.trade_name_ar, " +
+                    "(SELECT i.inn_name FROM product_ingredient pi JOIN ingredient i ON i.pd_ing = pi.pd_ing " +
+                    " WHERE pi.pd_med = p.pd_med LIMIT 1), p.pd_med " +
+                    "FROM product p WHERE p.trade_name_en IS NOT NULL AND lower(p.trade_name_en) LIKE ? LIMIT ?",
+                arrayOf(f + "%", limit.toString()),
+            ).use { c ->
+                buildList {
+                    while (c.moveToNext()) {
+                        val n = c.getString(0) ?: continue
+                        add(
+                            CloudCatalogRepository.LasaCand(
+                                key = c.getString(3) ?: continue,
+                                name = n,
+                                nameAr = if (c.isNull(1)) null else c.getString(1),
+                                ingredient = if (c.isNull(2)) null else c.getString(2),
+                            )
+                        )
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
     /** The cheapest priced pack, with the date that price was read. Null when nothing is priced. */
     fun lowestPrice(ctx: Context, productId: String): Pack? =
         packs(ctx, productId).firstOrNull { it.priceEgp != null }

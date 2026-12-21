@@ -31,7 +31,10 @@ import androidx.compose.ui.unit.dp
 import com.younes.pharmadex.data.CloudCatalogRepository
 import com.younes.pharmadex.ui.components.PdBottomNav
 import com.younes.pharmadex.ui.components.PdIcons
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import androidx.compose.ui.platform.LocalContext
 
 private fun baseName(n: String): String = n.lowercase().trim().takeWhile { it in 'a'..'z' }
 
@@ -69,6 +72,7 @@ fun LasaPageScreen(arabic: Boolean, onBack: () -> Unit, onSelectTab: (String) ->
     var loading by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     var reloadTick by remember { mutableStateOf(0) }
+    val ctx = LocalContext.current
     LaunchedEffect(query, reloadTick) {
         val qb = baseName(query)
         // The early return has to clear the flag: it used to leave the spinner up forever when the
@@ -99,7 +103,12 @@ fun LasaPageScreen(arabic: Boolean, onBack: () -> Unit, onSelectTab: (String) ->
                 }
                 .toList()
         } else {
-            CloudCatalogRepository.lasaCandidatesOrNull(query.trim().take(1))
+            // The names and their ingredients are in the medicines pack on this phone. The host this
+            // used to ask was retired on 2026-12-15, which is why the screen was empty even for its
+            // own example - Losec against Lasix is in the pack (his QA, 21 Dec 2026).
+            withContext(Dispatchers.IO) {
+                com.younes.pharmadex.data.LocalDetail.lasaCandidates(ctx, firstChar)
+            }
         }
         if (fetched == null) { results = emptyList(); base = null; loading = false; failed = true; return@LaunchedEffect }
         val cands = fetched.distinctBy { it.key }

@@ -20,7 +20,10 @@ import androidx.compose.ui.unit.dp
 import com.younes.pharmadex.data.CloudCatalogRepository
 import com.younes.pharmadex.ui.components.*
 import com.younes.pharmadex.ui.theme.*
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import androidx.compose.ui.platform.LocalContext
 
 private data class StorageFilter(val id: String, val en: String, val ar: String, val patterns: List<String>)
 
@@ -42,12 +45,18 @@ fun StorageScreen(arabic: Boolean, onBack: () -> Unit, onSelectTab: (String) -> 
     var loading by remember { mutableStateOf(true) }
     var failed by remember { mutableStateOf(false) }
     var reloadTick by remember { mutableStateOf(0) }
+    val ctx = LocalContext.current
     LaunchedEffect(query, filter, reloadTick) {
         loading = true
         failed = false
         delay(300)
         val f = storageFilters.first { it.id == filter }
-        val r = CloudCatalogRepository.searchStorageOrNull(query, f.patterns)
+        // The pack on the phone answers this, offline. The catalogue host this used to ask was
+        // retired on 2026-12-15, so every open said "could not load" while 57,399 products carried
+        // their storage text in the pack (his QA, 21 Dec 2026).
+        val r = withContext(Dispatchers.IO) {
+            com.younes.pharmadex.data.LocalDetail.storage(ctx, query, f.patterns)
+        }
         if (r == null) { hits = emptyList(); failed = true } else hits = r
         loading = false
     }
@@ -100,7 +109,8 @@ fun StorageScreen(arabic: Boolean, onBack: () -> Unit, onSelectTab: (String) -> 
             if (failed) {
                 Column(Modifier.fillMaxWidth().padding(vertical = PdSpace.S16), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        if (arabic) "تعذّر التحميل. تحقّق من الاتصال وحاول مرة أخرى." else "Could not load. Check the connection and try again.",
+                        if (arabic) "حزمة الأدوية غير محمّلة على هذا الهاتف، ومنها تأتي بيانات التخزين. نزّلها من صفحة قواعد البيانات."
+                        else "The medicines pack is not on this phone, and the storage text comes from it. Download it from the database page.",
                         style = (if (arabic) PdType.Secondary.ar() else PdType.Secondary).copy(color = PdColor.TextMuted),
                         textAlign = TextAlign.Center
                     )
