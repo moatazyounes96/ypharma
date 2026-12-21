@@ -959,72 +959,60 @@ private fun CatalogPriceCell(
     tokens: DdTokens,
     modifier: Modifier = Modifier,
 ) {
-    val priceShape = RoundedCornerShape(12.dp)
-    if (priceText != null) {
-        val priceFontSize = when {
-            priceText.length >= 6 -> 13.sp
-            priceText.length >= 5 -> 14.sp
-            else -> 16.sp
-        }
-        Column(
-            Modifier
-                .then(modifier)
-                .widthIn(min = 66.dp, max = 80.dp)
-                .clip(priceShape)
-                .background(tokens.recessed)
-                .border(1.dp, tokens.recessedBorder, priceShape)
-                .padding(vertical = 6.dp, horizontal = 6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                Text(
-                    text = priceText,
-                    style = TextStyle(
-                        fontFamily = PdFont.Cairo,
-                        fontSize = priceFontSize,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = tokens.priceText,
-                        lineHeight = 20.sp,
-                    ),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Spacer(Modifier.height(1.dp))
-            Text(
-                text = if (isArabicView) "ج.م" else "EGP",
-                style = ddSt(9.5f, FontWeight.Bold, tokens.emerald, lh = 12f),
-                maxLines = 1,
-            )
-        }
-    } else {
-        val dashColor = if (tokens.isDark) Color.White.copy(alpha = 0.16f) else Color(0xFF94A3B8).copy(alpha = 0.65f)
-        Box(
-            Modifier
-                .then(modifier)
-                .widthIn(min = 66.dp, max = 80.dp)
-                .clip(priceShape)
-                .drawBehind {
-                    val r = 12.dp.toPx()
-                    drawRoundRect(
-                        color = dashColor,
-                        cornerRadius = CornerRadius(r, r),
-                        style = Stroke(
-                            width = 1.dp.toPx(),
-                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f), 0f),
+    // His spec, as written: a fixed 66.dp column, a hairline separating it from the row, no box and no
+    // frame around the number, no currency mark at all, always two decimals, the integer at 21.sp
+    // ExtraBold and the fraction at 11.sp at 0.78 alpha sharing one baseline, the whole number
+    // isolated left-to-right with tabular figures (main, 21 Dec 2026).
+    val hairline = if (tokens.isDark) Color.White.copy(alpha = 0.06f) else Color(0xFFEEF2F7)
+    val accentPrice = if (tokens.isDark) Color(0xFF38BDF8) else Color(0xFF0284C7)
+    val value = priceText?.trim()?.replace(",", "")?.toDoubleOrNull()
+    val formatted = value?.let { String.format(java.util.Locale.US, "%.2f", it) }
+    Row(
+        modifier
+            .width(66.dp)
+            .heightIn(min = 38.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.width(1.dp).height(34.dp).background(hairline))
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            Row(
+                Modifier.weight(1f).padding(start = 8.dp),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                if (formatted == null) {
+                    Text(
+                        text = "—",
+                        style = ddSt(14f, FontWeight.ExtraBold, tokens.textSecondary),
+                        maxLines = 1,
+                    )
+                } else {
+                    Text(
+                        text = formatted.substringBefore('.'),
+                        modifier = Modifier.alignByBaseline(),
+                        style = TextStyle(
+                            fontFamily = PdFont.Cairo,
+                            fontSize = 21.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = accentPrice,
+                            fontFeatureSettings = "tnum",
                         ),
+                        maxLines = 1,
+                    )
+                    Text(
+                        text = "." + formatted.substringAfter('.'),
+                        modifier = Modifier.alignByBaseline(),
+                        style = TextStyle(
+                            fontFamily = PdFont.Cairo,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = accentPrice.copy(alpha = 0.78f),
+                            fontFeatureSettings = "tnum",
+                        ),
+                        maxLines = 1,
                     )
                 }
-                .padding(vertical = 8.dp, horizontal = 4.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = if (isArabicView) "غير مسعّر" else "No price",
-                style = ddSt(9.5f, FontWeight.Bold, tokens.textSecondary.copy(alpha = 0.85f), lh = 12f),
-                maxLines = 2,
-                textAlign = TextAlign.Center,
-            )
+            }
         }
     }
 }
