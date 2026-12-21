@@ -786,13 +786,15 @@ internal fun CatalogResultCard(
                             } else {
                                 size.width - pad - priceCellWidth - gap - w
                             }
-                            val rowCenterY = 10.dp.toPx() + 20.dp.toPx()
-                            val y = (rowCenterY - h / 2f).coerceAtLeast(0f)
+                            // Bottom of the card, not the first row: at the row's centre the logo sat
+                            // directly behind the trade name and the strength line (his design notes,
+                            // 20 Dec 2026). It is a watermark, so it also goes a shade fainter.
+                            val y = (size.height - pad - h).coerceAtLeast(0f)
                             drawImage(
                                 image = bmp.asImageBitmap(),
                                 dstOffset = IntOffset(x.toInt(), y.toInt()),
                                 dstSize = IntSize(w.toInt(), h.toInt()),
-                                alpha = 0.30f,
+                                alpha = 0.18f,
                             )
                         }
                         drawContent()

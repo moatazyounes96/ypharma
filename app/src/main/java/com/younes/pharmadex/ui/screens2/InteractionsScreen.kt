@@ -493,7 +493,10 @@ private fun InteractionsHeader(
                             .clip(CircleShape)
                             .background(
                                 when {
-                                    active -> Color(0xFF0284C7)
+                                    // The app's own accent, not a raw sky blue: the step bar was the
+                                    // one off-palette element on this screen (his design notes,
+                                    // 20 Dec 2026).
+                                    active -> tokens.brand
                                     done -> tokens.emerald
                                     else -> Color.White.copy(alpha = 0.20f)
                                 },
