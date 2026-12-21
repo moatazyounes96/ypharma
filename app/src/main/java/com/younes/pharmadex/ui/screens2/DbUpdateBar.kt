@@ -72,6 +72,18 @@ internal data class PartProgress(
  * part never blocks or cancels other parts already transferring, and stopping one part leaves the
  * others running untouched.
  */
+/**
+ * A download the person asked for from somewhere other than the database page.
+ *
+ * The home banner's "Download" names a download, so it starts one: it sets this flag and opens the
+ * database page, which owns the run and consumes the flag once it knows what there is to fetch. The
+ * banner used to open a page that sat idle until the button was pressed a second time (user crawl,
+ * 21 Dec 2026).
+ */
+internal object DbAutoStart {
+    var pending by mutableStateOf(false)
+}
+
 internal object DbRun {
     // Anything that escapes a download job is logged with its class and message before it is lost.
     // The first-run download failed with no line anywhere, which is the one place in this app that

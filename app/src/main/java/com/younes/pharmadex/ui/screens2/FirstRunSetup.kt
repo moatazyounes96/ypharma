@@ -114,6 +114,14 @@ internal fun FirstRunSetupScreen(
         maxOf(prog, onDisk[p] ?: 0L)
     }
     val totalBytes = wanted.sumOf { sizes[it] ?: 0L }
+    // The banner's flag, consumed here because this page owns the run. It waits until the page knows
+    // what is served and what is still to install, and it never starts a second run over a live one.
+    LaunchedEffect(rows, toInstall, running) {
+        if (DbAutoStart.pending && !running && toInstall.isNotEmpty()) {
+            DbAutoStart.pending = false
+            DbRun.startSequential(ctx, toInstall)
+        }
+    }
     val state = when {
         running -> FirstRunState.Downloading
         // A failure before a single byte was written is its own state. It used to fall through to

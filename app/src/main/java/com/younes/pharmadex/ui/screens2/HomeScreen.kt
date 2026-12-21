@@ -294,7 +294,9 @@ fun HomeScreen(
                             .clip(RoundedCornerShape(12.dp))
                             .background(tokens.accentLookalike.copy(alpha = 0.12f))
                             .border(1.dp, tokens.accentLookalike.copy(alpha = 0.28f), RoundedCornerShape(12.dp))
-                            .clickable(onClick = onOpenUpdates)
+                            // The button says Download, so it starts one: the database page picks
+                            // this flag up and begins the run instead of opening idle.
+                            .clickable(onClick = { DbAutoStart.pending = true; onOpenUpdates() })
                             .padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
