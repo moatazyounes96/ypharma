@@ -34,6 +34,18 @@ class AlarmReceiver : BroadcastReceiver() {
                 }
             } catch (e: Exception) {
                 android.util.Log.e("AlarmReceiver", "Failed to show dose alarm for $eventId", e)
+                // An alarm that fires and shows nothing left no record anywhere a phone can see.
+                // Report it as an automatic error so the next device test says why instead of
+                // "the shade was empty" (device check, 21 Dec 2026).
+                runCatching {
+                    com.younes.pharmadex.ErrorReporter.enqueue(
+                        context,
+                        screen = "reminders",
+                        comment = "dose alarm did not show: event $eventId",
+                        error = e.stackTraceToString(),
+                        source = "auto-error",
+                    )
+                }
             } finally {
                 pendingResult.finish()
             }

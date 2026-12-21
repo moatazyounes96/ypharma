@@ -764,6 +764,22 @@ fun AddEditPlanScreen(
                     ) {
                         notifPermLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
                     }
+                    // Exact alarms are their own permission from Android 12, and without it the
+                    // alarm is only a window that the system may delay: his 15:00 dose never fired
+                    // (device check, 21 Dec 2026). Asked here, where the reminder is created.
+                    if (android.os.Build.VERSION.SDK_INT >= 31) {
+                        val am = context.getSystemService(android.content.Context.ALARM_SERVICE) as android.app.AlarmManager
+                        if (!am.canScheduleExactAlarms()) {
+                            runCatching {
+                                context.startActivity(
+                                    android.content.Intent(
+                                        android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                                        android.net.Uri.parse("package:" + context.packageName),
+                                    )
+                                )
+                            }
+                        }
+                    }
                     val doseValue = normalizeNumericInput(doseAmount).toDoubleOrNull()
                     if (doseValue == null || doseValue <= 0.0) {
                         showDoseError = true

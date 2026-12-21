@@ -94,6 +94,25 @@ fun TodayDosesScreen(
     val notifPermLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
     ) { notifGranted = it }
+    // One clock for the whole list, ticked here and not inside each card: his Pixel kept reading
+    // "Upcoming" at 15:02 for a 15:00 dose, so the card's own tick never reached the label. A single
+    // source that every card reads cannot be missed by a card that is not recomposed on its own.
+    var clockNow by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(15_000)
+            clockNow = System.currentTimeMillis()
+        }
+    }
+    // Exact alarms are a separate permission on Android 12 and up and the app asked for neither it
+    // nor the notification permission where a reminder is created, which is why nothing fired on his
+    // phone with the notification permission granted (device check, 21 Dec 2026).
+    val alarmManager = remember {
+        context.getSystemService(android.content.Context.ALARM_SERVICE) as android.app.AlarmManager
+    }
+    var exactOk by remember {
+        mutableStateOf(android.os.Build.VERSION.SDK_INT < 31 || alarmManager.canScheduleExactAlarms())
+    }
     editing?.let { target ->
         SnoozeDialog(
             item = target,
@@ -157,7 +176,7 @@ fun TodayDosesScreen(
                 },
             )
 
-            if (!notifGranted) {
+            if (!notifGranted || !exactOk) {
                 DdCard(
                     tokens = com.younes.pharmadex.ui.screens2.ddTokens(),
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -166,23 +185,47 @@ fun TodayDosesScreen(
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         Text(
-                            if (arabic) "الإشعارات مقفولة: التذكيرات مش هتوصلك." else "Notifications are off: reminders will not reach you.",
+                            when {
+                                !notifGranted -> if (arabic) "الإشعارات مقفولة: التذكيرات مش هتوصلك." else "Notifications are off: reminders will not reach you."
+                                else -> if (arabic) "التنبيهات الدقيقة مقفولة: التذكير ممكن يتأخر." else "Exact alarms are off: a reminder can arrive late."
+                            },
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.sp,
                         )
                         Text(
-                            if (arabic) "فعّلها من هنا، وإلا الجرعة بتفوت من غير ما تعرف." else "Turn them on here, otherwise a dose passes without you knowing.",
+                            when {
+                                !notifGranted -> if (arabic) "فعّلها من هنا، وإلا الجرعة بتفوت من غير ما تعرف." else "Turn them on here, otherwise a dose passes without you knowing."
+                                else -> if (arabic) "اسمح بالتذكيرات الدقيقة من الإعدادات، وإلا أندرويد بيأجل التنبيه." else "Allow exact alarms in settings, otherwise Android delays the alarm."
+                            },
                             fontSize = 12.sp,
                             color = com.younes.pharmadex.ui.screens2.ddTokens().textSecondary,
                         )
                         Button(
                             onClick = {
-                                if (android.os.Build.VERSION.SDK_INT >= 33) {
-                                    notifPermLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                                if (!notifGranted) {
+                                    if (android.os.Build.VERSION.SDK_INT >= 33) {
+                                        notifPermLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                                    }
+                                } else {
+                                    runCatching {
+                                        context.startActivity(
+                                            android.content.Intent(
+                                                android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                                                android.net.Uri.parse("package:" + context.packageName),
+                                            )
+                                        )
+                                    }
                                 }
                             },
                             modifier = Modifier.padding(top = 6.dp),
-                        ) { Text(if (arabic) "تشغيل الإشعارات" else "Turn on notifications") }
+                        ) {
+                            Text(
+                                when {
+                                    !notifGranted -> if (arabic) "تشغيل الإشعارات" else "Turn on notifications"
+                                    else -> if (arabic) "السماح بالتنبيهات الدقيقة" else "Allow exact alarms"
+                                }
+                            )
+                        }
                     }
                 }
             }
@@ -309,6 +352,7 @@ fun TodayDosesScreen(
                         DoseEventCard(
                             item = item,
                             arabic = arabic,
+                            nowMs = clockNow,
                             onTake = {
                                 scope.launch { repository.markDoseTaken(item.event.id) }
                             },
@@ -330,7 +374,8 @@ fun DoseEventCard(
     arabic: Boolean,
     onTake: () -> Unit,
     onSkip: () -> Unit,
-    onSnooze: () -> Unit
+    onSnooze: () -> Unit,
+    nowMs: Long = System.currentTimeMillis(),
 ) {
     val theme = LocalAppTheme.current
     val event = item.event
@@ -349,13 +394,6 @@ fun DoseEventCard(
     // and after a two-hour window it is overdue. Status alone kept a 1:05 dose saying "قادمة" at
     // 1:06 and an hour later (main, 21 Dec 2026). Ticked every 30 s so the card changes while the
     // screen is open.
-    var nowMs by remember { mutableStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            kotlinx.coroutines.delay(30_000)
-            nowMs = System.currentTimeMillis()
-        }
-    }
     val dueAtMs = event.effectiveAt()
     val clockDue = (event.status == DoseStatus.PENDING || event.status == DoseStatus.SNOOZED) && dueAtMs <= nowMs
     val clockOverdue = clockDue && nowMs - dueAtMs > 2 * 60 * 60 * 1000L

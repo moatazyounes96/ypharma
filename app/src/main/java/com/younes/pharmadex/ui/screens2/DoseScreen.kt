@@ -362,6 +362,9 @@ fun DoseScreen(
     var hepaticStatus by remember { mutableStateOf<Boolean?>(null) }
     var engineResult by remember { mutableStateOf<SingleDoseResult?>(null) }
     var engineEdge by remember { mutableStateOf<String?>(null) }
+    // Why the engine refused, when it refused for a reason other than the age band.
+    var engineNoRuleReason by remember { mutableStateOf<String?>(null) }
+    var engineNoRuleCrcl by remember { mutableStateOf<Double?>(null) }
     // The package's own record, used only for the leaflet-directions block: the dosage section text
     // and the source it came from. It is not used for any calculation.
     var leaflet by remember { mutableStateOf<PackageDetail?>(null) }
@@ -1163,6 +1166,8 @@ fun DoseScreen(
                         arabic = arabic,
                         tokens = tokens,
                         onEditAge = { engineEdge = null },
+                        reason = engineNoRuleReason,
+                        crclMlMin = engineNoRuleCrcl,
                         methodLabel = methodLabel(selectedMethod, arabic),
                         methodBandMinMonths = selectedBandMin,
                         methodBandMaxMonths = selectedBandMax,
@@ -1209,6 +1214,8 @@ fun DoseScreen(
                             )
                             if (res is SingleDoseResult.OutOfCoverage) {
                                 engineEdge = "no_rule"
+                                engineNoRuleReason = res.reason
+                                engineNoRuleCrcl = res.crclMlMin
                             } else if (res is SingleDoseResult.MissingAge) {
                                 engineEdge = "missing_age"
                             } else {
@@ -1312,7 +1319,11 @@ fun DoseScreen(
                                     is SingleDoseResult.MissingAge -> engineEdge = "missing_age"
                                     is SingleDoseResult.MissingHeight -> engineEdge = "missing_height"
                                     is SingleDoseResult.MissingCreatinine -> engineEdge = "missing_scr"
-                                    is SingleDoseResult.OutOfCoverage -> engineEdge = "no_rule"
+                                    is SingleDoseResult.OutOfCoverage -> {
+                                        engineEdge = "no_rule"
+                                        engineNoRuleReason = res.reason
+                                        engineNoRuleCrcl = res.crclMlMin
+                                    }
                                     else -> {
                                         engineEdge = null
                                         engineResult = res

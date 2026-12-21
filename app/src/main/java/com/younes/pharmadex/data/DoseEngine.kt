@@ -92,7 +92,16 @@ sealed class SingleDoseResult {
     ) : SingleDoseResult()
 
     data class TextOnly(val rule: MatchedEngineRule) : SingleDoseResult()
-    data class OutOfCoverage(val coverage: DoseCoverageProfile) : SingleDoseResult()
+    /**
+     * No rule matched. [reason] says which filter refused, because "the sources do not cover this
+     * age" was printed for a renal rule that exists at that age and was excluded by its CrCl band
+     * (device check, 21 Dec 2026). [crclMlMin] is the clearance that was compared.
+     */
+    data class OutOfCoverage(
+        val coverage: DoseCoverageProfile,
+        val reason: String? = null,
+        val crclMlMin: Double? = null,
+    ) : SingleDoseResult()
     data object MissingWeight : SingleDoseResult()
     /**
      * The age was never entered. It used to be replaced with 300 months, which made every
@@ -325,6 +334,22 @@ internal object DoseEngine {
         }
     }
 
+    /** True when a renal rule exists for this medicine, route and age, before CrCl is applied. */
+    private fun renalRulesExistAtAge(doses: DeviceDb.DbHandle, cov: DoseCoverageProfile, ageMonths: Double): Boolean = try {
+        doses.rawQuery(
+            """
+            SELECT 1 FROM dose_rule_engine
+            WHERE key_code = ? AND route_norm = ? AND release_type = ?
+              AND calc_method_slot = 'renal'
+              AND ? BETWEEN eff_age_min_m AND eff_age_max_m
+            LIMIT 1
+            """.trimIndent(),
+            arrayOf(cov.keyCode, cov.routeNorm, cov.releaseType, ageMonths.toString()),
+        ).use { it.moveToFirst() }
+    } catch (_: Exception) {
+        false
+    }
+
     internal fun toBaseMg(value: Double, unit: String?): Double? =
         when (unit?.trim()?.lowercase(java.util.Locale.US)) {
             "mg" -> value
@@ -411,7 +436,17 @@ internal object DoseEngine {
                 )
             } else null
 
-        if (rule == null) return SingleDoseResult.OutOfCoverage(cov)
+        if (rule == null) {
+            // Why it refused matters as much as the refusal: a renal rule can exist for this age and
+            // still be excluded by its own CrCl band, and the card then blamed the age while printing
+            // a band that contains it.
+            val renalBandRefused = crcl != null && input.method == "renal" && renalRulesExistAtAge(doses, cov, ageM)
+            return SingleDoseResult.OutOfCoverage(
+                cov,
+                reason = if (renalBandRefused) "renal_band" else null,
+                crclMlMin = if (renalBandRefused) crcl else null,
+            )
+        }
 
         if (rule.computabilityTier.startsWith("Tier 3") || rule.doseMin == null || rule.doseUnitNorm == null) {
             return SingleDoseResult.TextOnly(rule)

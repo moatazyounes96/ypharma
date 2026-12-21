@@ -740,6 +740,8 @@ internal fun EngineNoRuleCard(
     tokens: DdTokens,
     onEditAge: () -> Unit,
     onChangeMedicine: () -> Unit,
+    reason: String? = null,
+    crclMlMin: Double? = null,
     methodLabel: String? = null,
     methodBandMinMonths: Double? = null,
     methodBandMaxMonths: Double? = null,
@@ -751,17 +753,28 @@ internal fun EngineNoRuleCard(
     // chosen method's own band and offers the methods that cover the age, and nothing switches by
     // itself (main, 21 Dec 2026). The sentence about an uncovered age is used only when no method
     // covers it, so the card never says "not covered" beside a green Adult chip.
-    val hasAlternative = alternatives.isNotEmpty() && onPickMethod != null
+    val renalBand = reason == "renal_band"
+    val hasAlternative = !renalBand && alternatives.isNotEmpty() && onPickMethod != null
     val bandText = if (methodBandMinMonths != null || methodBandMaxMonths != null) {
         (methodBandMinMonths?.let { engAgeBoundText(it, arabic) } ?: "—") +
             " – " + (methodBandMaxMonths?.let { engAgeBoundText(it, arabic) } ?: "—")
     } else null
-    val title = if (hasAlternative) {
+    val title = if (renalBand) {
+        if (arabic) "مفيش مدى كلوي موثّق للتصفية دي" else "No documented renal band for this clearance"
+    } else if (hasAlternative) {
         if (arabic) "الطريقة المختارة لا تغطي هذا العمر" else "The chosen method does not cover this age"
     } else {
         if (arabic) "لا توجد جرعة موثّقة لهذه الفئة العمرية" else "No verified dose for this age group"
     }
-    val body = if (hasAlternative) {
+    val body = if (renalBand) {
+        val c = crclMlMin?.let { engFmt(it) + " " + (if (arabic) "مل/دقيقة" else "mL/min") }
+            ?: (if (arabic) "غير محسوبة" else "not calculated")
+        if (arabic) {
+            "قواعد الجرعة الكلوية لهذا المستحضر مكتوبة لمدى تصفية كرياتينين موثّق، والتصفية المحسوبة ($c) خارج المدى ده. PharmaDex مش بيحسب جرعة كلوية بره المدى الموثّق."
+        } else {
+            "The renal rules for this medicine are written for a documented creatinine clearance range, and the calculated clearance ($c) is outside it. PharmaDex does not calculate a renal dose outside the documented range."
+        }
+    } else if (hasAlternative) {
         val m = methodLabel ?: (if (arabic) "الطريقة" else "this method")
         if (arabic) {
             "قواعد $m لهذا المستحضر مكتوبة لعمر ${bandText ?: "—"} فقط، والعمر المدخل (${ageYearsText.ifBlank { "—" }}) خارج هذا النطاق. طرق تانية قواعدها بتغطي العمر ده، وكل طريقة بتطلب المدخلات اللي محتاجاها قبل ما تحسب:"
