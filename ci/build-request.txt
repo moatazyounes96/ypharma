@@ -1,4 +1,4 @@
 version_code=1366
 version_name=1.0.59
-commit=de71de1ac044d62936c64886908cfa0b2cd8b028
+commit=0346c0bb5a17b85f752fbbef94df91046cdb8c2c
 publish=true
