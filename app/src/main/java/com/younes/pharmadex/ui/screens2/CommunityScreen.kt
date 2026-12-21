@@ -536,18 +536,72 @@ fun CommunityScreen(
                     if (feed.isEmpty() && loading) items(4) { SkeletonCard() }
                     else if (feed.isEmpty()) item {
                         val df = drugFilter
-                        Text(
-                            loadMsg ?: (if (df != null)
-                                (if (arabic)
-                                    "لا توجد منشورات عن ${df.second} بعد"
+                        // A failed load is not an empty feed, and it is not a dead end either: it says
+                        // what happened and offers the retry (user crawl, 21 Dec 2026 - "Could not load
+                        // posts" with no button and no mention of being offline).
+                        Column(
+                            Modifier.fillMaxWidth().padding(top = 48.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Text(
+                                loadMsg ?: (if (df != null)
+                                    (if (arabic)
+                                        "لا توجد منشورات عن ${df.second} بعد"
+                                    else
+                                        "No posts about ${df.second} yet")
                                 else
-                                    "No posts about ${df.second} yet")
-                            else
-                                (if (arabic) "لا توجد منشورات بعد" else "No community posts yet")),
-                            color = theme.textMuted,
-                            modifier = Modifier.fillMaxWidth().padding(top = 48.dp),
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                        )
+                                    (if (arabic) "لا توجد منشورات بعد" else "No community posts yet")),
+                                color = theme.textMuted,
+                                modifier = Modifier.fillMaxWidth(),
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                            )
+                            if (loadMsg != null) {
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    if (arabic) "هذا يعني أن الرد لم يصل، وليس أن القسم فارغ."
+                                    else "That means the answer never arrived, not that the feed is empty.",
+                                    color = theme.textMuted,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                )
+                                Spacer(Modifier.height(10.dp))
+                                Text(
+                                    if (arabic) "إعادة المحاولة" else "Try again",
+                                    color = theme.accent,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(theme.accent.copy(alpha = 0.12f))
+                                        .clickable { reload++ }
+                                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                                )
+                            }
+                        }
+                    }
+                    // Cached posts are still on screen after a failed refresh: say so instead of
+                    // letting them pass for live ones.
+                    if (loadMsg != null && feed.isNotEmpty()) item {
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(theme.accent.copy(alpha = 0.10f))
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                if (arabic) "تعذر الوصول للسيرفر — هذه المنشورات المحفوظة."
+                                else "Couldn't reach the server - these are saved posts.",
+                                color = theme.textMuted,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                if (arabic) "تحديث" else "Refresh",
+                                color = theme.accent,
+                                modifier = Modifier
+                                    .clickable { reload++ }
+                                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                            )
+                        }
                     }
                     items(feed, key = { it.id }) { post ->
                         CommunityPostCard(
