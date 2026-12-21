@@ -22,13 +22,19 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -850,33 +856,63 @@ internal fun CatalogResultCard(
                     // cell, 30% opacity, 84dp wide cap. No logo in the pack: nothing is drawn.
                     .drawWithContent {
                         val bmp = companyLogo
-                        if (bmp != null && priceCellWidth > 0) {
-                            val maxW = 84.dp.toPx()
-                            val maxH = 56.dp.toPx()
+                        if (bmp != null) {
+                            // His watermark, as specified: a 42 to 48.dp mark on the leading side of the
+                            // price column, centred vertically, tilted -12 degrees, tinted with the
+                            // department's accent at 0.07 in the light themes and 0.08 in the dark ones,
+                            // and faded to nothing at its edges so it never reads as a picture.
+                            val side = 46.dp.toPx()
                             val aspect = bmp.width.toFloat() / bmp.height.coerceAtLeast(1).toFloat()
-                            var w = maxW
-                            var h = w / aspect.coerceAtLeast(0.01f)
-                            if (h > maxH) {
-                                h = maxH
+                            var w = side
+                            var h = side / aspect.coerceAtLeast(0.01f)
+                            if (h > side) {
+                                h = side
                                 w = h * aspect
                             }
                             val pad = 12.dp.toPx()
                             val gap = 8.dp.toPx()
+                            val priceCol = if (priceCellWidth > 0) priceCellWidth.toFloat() else 66.dp.toPx()
                             val x = if (layoutDirection == LayoutDirection.Rtl) {
-                                pad + priceCellWidth + gap
+                                pad + priceCol + gap
                             } else {
-                                size.width - pad - priceCellWidth - gap - w
+                                size.width - pad - priceCol - gap - w
                             }
-                            // Bottom of the card, not the first row: at the row's centre the logo sat
-                            // directly behind the trade name and the strength line (his design notes,
-                            // 20 Dec 2026). It is a watermark, so it also goes a shade fainter.
-                            val y = (size.height - pad - h).coerceAtLeast(0f)
-                            drawImage(
-                                image = bmp.asImageBitmap(),
-                                dstOffset = IntOffset(x.toInt(), y.toInt()),
-                                dstSize = IntSize(w.toInt(), h.toInt()),
-                                alpha = 0.18f,
-                            )
+                            val y = (size.height - h) / 2f
+                            val cx = x + w / 2f
+                            val cy = y + h / 2f
+                            val alpha = if (tokens.isDark) 0.08f else 0.07f
+                            val tint = ColorFilter.tint(accent)
+                            val image = bmp.asImageBitmap()
+                            drawIntoCanvas { canvas ->
+                                val layer = canvas.saveLayer(
+                                    Rect(x - w, y - h, x + w * 2f, y + h * 2f),
+                                    androidx.compose.ui.graphics.Paint(),
+                                )
+                                rotate(-12f, pivot = Offset(cx, cy)) {
+                                    drawImage(
+                                        image = image,
+                                        srcOffset = IntOffset.Zero,
+                                        srcSize = IntSize(bmp.width, bmp.height),
+                                        dstOffset = IntOffset(x.toInt(), y.toInt()),
+                                        dstSize = IntSize(w.toInt(), h.toInt()),
+                                        alpha = alpha,
+                                        colorFilter = tint,
+                                    )
+                                }
+                                // The soft edge: a radial fade painted over the mark with DstIn, so the
+                                // middle survives and the rim disappears.
+                                drawRect(
+                                    brush = Brush.radialGradient(
+                                        colors = listOf(Color.Black, Color.Black, Color.Transparent),
+                                        center = Offset(cx, cy),
+                                        radius = maxOf(w, h) * 0.72f,
+                                    ),
+                                    size = Size(w * 3f, h * 3f),
+                                    topLeft = Offset(cx - w * 1.5f, cy - h * 1.5f),
+                                    blendMode = BlendMode.DstIn,
+                                )
+                                canvas.restoreToCount(layer)
+                            }
                         }
                         drawContent()
                     }
@@ -928,7 +964,7 @@ internal fun CatalogResultCard(
                             )
                             if (strength != null) {
                                 Spacer(Modifier.width(6.dp))
-                                val badgeBg = if (tokens.isDark) Color.White.copy(alpha = 0.09f) else Color(0xFF141926).copy(alpha = 0.06f)
+                                val badgeBg = if (tokens.isDark) Color(0xFF222734) else Color(0xFFF1F5F9)
                                 Box(
                                     Modifier
                                         .clip(RoundedCornerShape(6.dp))
@@ -943,7 +979,8 @@ internal fun CatalogResultCard(
                                         // U+2066 LRI ... U+2069 PDI keeps the numbers and units in the
                                         // order they were written, whatever the line direction.
                                         text = "\u2066" + strength + "\u2069",
-                                        style = ddSt(10.5f, FontWeight.Bold, tokens.textPrimary, lh = 15f),
+                                        style = ddSt(10.5f, FontWeight.Bold, tokens.textPrimary, lh = 15f)
+                                            .copy(fontFeatureSettings = "tnum"),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
