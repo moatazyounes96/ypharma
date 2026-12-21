@@ -375,6 +375,164 @@ internal object DbRun {
         }
     }
 
+    /**
+     * The first run: one file after another, never at the same time.
+     *
+     * The screen used to start all three files as separate jobs. Three downloads, three unpacks and
+     * three SQLCipher copies on one phone, with a single shared phase field, is what made a clean
+     * install fail three times out of four and read as "the connection dropped" while another file
+     * was still encrypting (his QA addendum, 21 Dec 2026). DeviceDb.syncAll already walks a list of
+     * parts in order, so the first run hands it the whole list in one job and the phase always
+     * belongs to the file the screen names.
+     */
+    fun startSequential(ctx: Context, parts: List<DeviceDb.Part>) {
+        val todo = synchronized(stateLock) { parts.distinct().filter { activeParts.add(it) } }
+        if (todo.isEmpty()) return
+        val app = ctx.applicationContext
+        runCtx = app
+        todo.forEach { p ->
+            stopRequested.remove(p)
+            updatePart(p) { prev ->
+                PartProgress(
+                    stage = PartStage.Active,
+                    done = if (prev?.stage == PartStage.Stopped) prev.done else 0L,
+                    total = if (prev?.stage == PartStage.Stopped) prev.total else 0L,
+                    phase = null,
+                    error = null,
+                )
+            }
+        }
+        synchronized(stateLock) {
+            partCount = activeParts.size
+            part = todo.first()
+            stage = DbStage.Downloading
+        }
+        scope.launch {
+            var results: List<DeviceDb.PartResult> = emptyList()
+            try {
+                results = DeviceDb.syncAll(
+                    ctx = app,
+                    parts = todo,
+                    onPart = { _, _, started ->
+                        synchronized(stateLock) { part = started }
+                    },
+                    onProgress = { item, d, t ->
+                        updatePart(item) { prev ->
+                            PartProgress(
+                                stage = PartStage.Active,
+                                done = d,
+                                total = if (t > 0L) t else (prev?.total ?: 0L),
+                                phase = null,
+                                error = null,
+                            )
+                        }
+                    },
+                    onPhase = { item, ph, d, t ->
+                        this@DbRun.phase = ph
+                        this@DbRun.phaseDone = d
+                        this@DbRun.phaseTotal = t
+                        updatePart(item) { prev ->
+                            val finalTotal = prev?.total ?: 0L
+                            PartProgress(
+                                stage = PartStage.Active,
+                                done = if (finalTotal > 0L) finalTotal else (prev?.done ?: 0L),
+                                total = finalTotal,
+                                phase = ph,
+                                phaseDone = d,
+                                phaseTotal = t,
+                                error = null,
+                            )
+                        }
+                    },
+                    shouldStop = { stopRequested.isNotEmpty() },
+                )
+            } catch (t: Throwable) {
+                android.util.Log.e(
+                    "PdPackRead",
+                    "DbRun sequential run threw: ${t.javaClass.name}: ${t.message}",
+                    t,
+                )
+                com.younes.pharmadex.ErrorReporter.enqueue(
+                    app, "updates", "first-run",
+                    "run threw " + t.javaClass.name + ": " + (t.message ?: ""),
+                    "auto-error",
+                )
+            }
+
+            for (p in todo) {
+                val d = results.firstOrNull { it.part == p }?.download
+                val ready = d as? DeviceDb.Download.Ready
+                if (ready != null) {
+                    if (p == DeviceDb.Part.Medicines) {
+                        com.younes.pharmadex.data.OfflineBundle.load(app)
+                        staticGeneration++
+                    }
+                    anyGeneration++
+                    CatalogueAutoUpdate.recordInstalled(app, p, ready.version)
+                }
+                val err = when (d) {
+                    null -> null
+                    is DeviceDb.Download.Ready -> null
+                    is DeviceDb.Download.Cancelled -> null
+                    is DeviceDb.Download.NoSpace -> PartError.NoSpace
+                    is DeviceDb.Download.HashMismatch -> PartError.BadFile
+                    is DeviceDb.Download.NotOurFile -> PartError.BadFile
+                    is DeviceDb.Download.Rejected -> PartError.Untrusted
+                    else -> PartError.Failed
+                }
+                val before = progressOf(p)
+                synchronized(stateLock) {
+                    updatePart(p) {
+                        PartProgress(
+                            stage = if (ready != null) PartStage.Done else PartStage.Failed,
+                            done = before?.done ?: 0L,
+                            total = before?.total ?: 0L,
+                            phase = before?.phase,
+                            phaseDone = before?.phaseDone ?: 0L,
+                            phaseTotal = before?.phaseTotal ?: 0L,
+                            error = err,
+                        )
+                    }
+                    activeParts.remove(p)
+                }
+                if (d != null && ready == null && d !is DeviceDb.Download.Cancelled) {
+                    // Every failed file leaves a line the server can read: which file, which stage,
+                    // which answer and how many bytes arrived. The three failed clean installs on
+                    // 1.0.46 left nothing at all, so every investigation started from a guess.
+                    com.younes.pharmadex.ErrorReporter.enqueue(
+                        app,
+                        "updates",
+                        "first-run-failed",
+                        p.key + " stage=" + (before?.phase ?: "download") +
+                            " error=" + (err?.name ?: "Failed") +
+                            " answer=" + d.javaClass.simpleName +
+                            " done=" + (before?.done ?: 0L) + " total=" + (before?.total ?: 0L),
+                        "auto-error",
+                    )
+                }
+            }
+
+            synchronized(stateLock) {
+                partCount = activeParts.size
+                part = null
+                phase = null
+                phaseDone = 0L
+                phaseTotal = 0L
+                // this@DbRun.parts: the parameter of startSequential is also called parts.
+                val allProgress = this@DbRun.parts.values
+                stage = when {
+                    allProgress.any { it.error == PartError.NoSpace } -> DbStage.NoSpace
+                    allProgress.any { it.error == PartError.Untrusted } -> DbStage.Untrusted
+                    allProgress.any { it.error == PartError.BadFile } -> DbStage.BadFile
+                    allProgress.any { it.error == PartError.Failed } -> DbStage.Failed
+                    allProgress.any { it.stage == PartStage.Stopped } -> DbStage.Stopped
+                    else -> DbStage.Ready
+                }
+                runningDoneLocked()
+            }
+        }
+    }
+
     private fun runningDoneLocked() {
         part = null
         done = 0L

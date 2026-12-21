@@ -3,10 +3,14 @@ package com.younes.pharmadex.ui.screens2
 /** Four seconds of brand time, then at most three extra seconds for the offline catalogue. */
 internal object SplashExit {
     /**
-     * The brand minimum. The morph is 3.57s, so 3.8s leaves the finished wordmark on screen for a
-     * beat and then opens the app, instead of holding to a flat four seconds (Moa, 20 Dec 2026).
+     * The brand minimum: the whole morph, then a beat on the finished wordmark (Moa, 20 Dec 2026).
+     *
+     * It is derived from the clip rather than written down, because the two drifted: the morph is
+     * 107 frames at 30fps (3,567ms) and the minimum was 3,800ms, which left the sequence 233ms of
+     * room. A phone whose decode ran behind had its intro cut off by the splash leaving. 600ms of
+     * margin covers a slow decode and still holds the finished wordmark for a beat.
      */
-    const val DISPLAY_MS = 3_800L
+    const val DISPLAY_MS = 600L + (MorphIntroSpec.COUNT * MorphIntroSpec.FRAME_MS).toLong()
     const val MAX_DISPLAY_MS = 7_000L
     const val TICK_MS = 16L
 

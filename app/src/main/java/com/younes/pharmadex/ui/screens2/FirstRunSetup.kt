@@ -164,19 +164,19 @@ internal fun FirstRunSetupScreen(
                         "PdDbRun",
                         "first-run start tapped: served=${served.size} rows=${rows.size} toStart=${toInstall.size}",
                     )
-                    DbRun.start(ctx, toInstall)
+                    DbRun.startSequential(ctx, toInstall)
                 }
                 FirstRunState.Downloading -> DownloadingBody(arabic, tokens, rows, sizes, received, totalBytes) {
                     DbRun.stop()
                 }
                 FirstRunState.Paused -> PausedBody(arabic, tokens, rows, sizes, received, totalBytes) {
-                    DbRun.start(ctx, toInstall)
+                    DbRun.startSequential(ctx, toInstall)
                 }
                 FirstRunState.Lost -> LostBody(arabic, tokens, rows, sizes, received, totalBytes) {
-                    DbRun.start(ctx, toInstall)
+                    DbRun.startSequential(ctx, toInstall)
                 }
                 FirstRunState.NotStarted -> NotStartedBody(arabic, tokens) {
-                    DbRun.start(ctx, toInstall)
+                    DbRun.startSequential(ctx, toInstall)
                 }
                 FirstRunState.Ready -> ReadyBody(arabic, tokens) { onReady() }
             }
@@ -503,10 +503,32 @@ private fun LostBody(
         PdIcon(PdIcons.WifiOff, null, tint = amber(tokens), size = 22.dp)
     }
     Spacer(Modifier.height(10.dp))
+    // Which file stopped and at which stage. "The connection dropped" was shown for every failure,
+    // so a failed unpack or a rejected file read as a network fault and nobody could tell them apart
+    // (his QA addendum, 21 Dec 2026). The stage comes from the part that actually failed.
+    val stuck = parts.firstOrNull { DbRun.progressOf(it)?.stage == PartStage.Failed }
+    val stuckProgress = stuck?.let { DbRun.progressOf(it) }
     Text(
-        if (arabic) "انقطع الاتصال بالإنترنت" else "The internet connection dropped",
+        if (arabic) "توقّف التنزيل" else "The download stopped",
         style = ddSt(15f, FontWeight.ExtraBold, tokens.textPrimary),
     )
+    if (stuck != null) {
+        Spacer(Modifier.height(2.dp))
+        Text(
+            (if (arabic) stuck.labelAr else stuck.labelEn) + " · " +
+                when (stuckProgress?.error) {
+                    PartError.NoSpace -> if (arabic) "لا توجد مساحة كافية" else "not enough space"
+                    PartError.Untrusted -> if (arabic) "الملف غير موثوق" else "the file is not trusted"
+                    PartError.BadFile -> if (arabic) "الملف غير سليم" else "the file is not intact"
+                    else -> when (stuckProgress?.phase) {
+                        "unpack" -> if (arabic) "أثناء فك الضغط" else "while unpacking"
+                        "secure" -> if (arabic) "أثناء التشفير" else "while encrypting"
+                        else -> if (arabic) "أثناء التنزيل" else "while downloading"
+                    }
+                },
+            style = ddSt(12f, FontWeight.Bold, tokens.textSecondary),
+        )
+    }
     Spacer(Modifier.height(4.dp))
     Text(
         if (arabic) "تحقّق من اتصالك ثم أعد المحاولة. لن تفقد ما تم تنزيله."

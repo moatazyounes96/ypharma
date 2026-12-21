@@ -730,8 +730,10 @@ object DeviceDb {
             tUnpackMs = System.currentTimeMillis() - tUnpack0
             android.util.Log.i("PdDbPhase", "${part.key}: unpack ${plainDone}B in ${tUnpackMs}ms")
         } catch (_: Exception) {
+            // The ciphertext is already proved against the manifest, so a failure while opening it
+            // keeps the .part: the next attempt resumes at the unpack instead of pulling the whole
+            // file over the user's data again. Only the half-written plaintext goes.
             plain.delete()
-            partFile.delete()
             return@withContext Download.Failed
         }
         // The sealed pack stays on disk until the copy on the phone is settled: a rekey that fails

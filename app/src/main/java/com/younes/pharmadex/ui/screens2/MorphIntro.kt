@@ -116,18 +116,30 @@ fun MorphIntro(modifier: Modifier = Modifier, frameOverride: Int? = null) {
         }
 
         LaunchedEffect(Unit) {
+            // Every frame, in order, at the clip's own 30fps, none skipped.
+            //
+            // The playhead used to follow the clock alone: an index that had not been decoded yet
+            // simply drew the previous frame and the animation moved on, so on a phone whose decode
+            // fell behind the clip played as a series of jumps and never showed all 107 frames (his
+            // QA, 21 Dec 2026). Now the playhead waits for the frame it is about to draw, and then
+            // holds it until its own slot on the clock has passed, so the sequence is complete and
+            // the rate is the clip's rate.
             val start = withFrameNanos { it }
-            var draws = 0
-            while (draws < 400) {
-                val now = withFrameNanos { it }
-                draws++
-                val elapsedMs = (now - start) / 1_000_000.0
-                val index = (elapsedMs / MorphIntroSpec.FRAME_MS).toInt()
-                    .coerceIn(0, MorphIntroSpec.COUNT - 1)
+            var index = 0
+            while (index < MorphIntroSpec.COUNT) {
                 cursor.set(index)
+                var waited = 0
+                while (cache.get(index) == null && waited < 240) {
+                    withFrameNanos { }
+                    waited++
+                }
+                // A frame that never arrived is stepped over rather than freezing the splash.
                 cache.get(index)?.let { shown = it }
                 cache.trimBefore(index - 8)
-                if (index >= MorphIntroSpec.COUNT - 1) break
+                val due = start + ((index + 1) * MorphIntroSpec.FRAME_MS * 1_000_000.0).toLong()
+                var now = withFrameNanos { it }
+                while (now < due) now = withFrameNanos { it }
+                index++
             }
         }
     }
