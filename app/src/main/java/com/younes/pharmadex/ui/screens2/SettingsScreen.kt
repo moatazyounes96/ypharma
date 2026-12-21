@@ -272,17 +272,9 @@ fun SettingsScreen(
                             onOpenVerification = onOpenVerification
                         )
                     }
-                    item { SettingsSupportCard(arabic = arabic, tokens = tokens, accent = accent, onOpen = onOpenSupport) }
-                    item { SettingsStandardsCard(arabic = arabic, tokens = tokens, onOpenPolicy = onOpenPolicy) }
-                    item { UpdateSectionCard(arabic = arabic, tokens = tokens, onOpenUpdates = onOpenUpdates) }
-                    item {
-                        Text(
-                            text = if (arabic) "الخصوصية: تُرسل تقارير أخطاء تقنية تلقائيًا لتحسين التطبيق: طراز الجهاز، إصدار أندرويد والتطبيق، الشاشة والوقت فقط. لا تُرسل بيانات الحساب أو البحث. تعليق البلاغ اختياري ويصل للإدارة عند اتصال الإنترنت."
-                            else "Privacy: automatic technical error reports include device model, Android/app version, screen and time only. Account details and search text are not sent. Report comments are optional and reach the admin team when online.",
-                            style = ddSt(11f, FontWeight.Normal, tokens.textSecondary),
-                            modifier = Modifier.padding(horizontal = 8.dp)
-                        )
-                    }
+                    // Account actions sit with the account, not under the database block: sign-out used
+                    // to be the last thing on the page, below the packs and their sizes, two folds down
+                    // (user crawl, 21 Dec 2026).
                     if (AuthStore.signedInId != null) {
                         item {
                             val danger = if (tokens.isDark) Color(0xFFFB7185) else Color(0xFF0284C7)
@@ -306,6 +298,17 @@ fun SettingsScreen(
                                 }
                             }
                         }
+                    }
+                    item { SettingsSupportCard(arabic = arabic, tokens = tokens, accent = accent, onOpen = onOpenSupport) }
+                    item { SettingsStandardsCard(arabic = arabic, tokens = tokens, onOpenPolicy = onOpenPolicy) }
+                    item { UpdateSectionCard(arabic = arabic, tokens = tokens, onOpenUpdates = onOpenUpdates) }
+                    item {
+                        Text(
+                            text = if (arabic) "الخصوصية: تُرسل تقارير أخطاء تقنية تلقائيًا لتحسين التطبيق: طراز الجهاز، إصدار أندرويد والتطبيق، الشاشة والوقت فقط. لا تُرسل بيانات الحساب أو البحث. تعليق البلاغ اختياري ويصل للإدارة عند اتصال الإنترنت."
+                            else "Privacy: automatic technical error reports include device model, Android/app version, screen and time only. Account details and search text are not sent. Report comments are optional and reach the admin team when online.",
+                            style = ddSt(11f, FontWeight.Normal, tokens.textSecondary),
+                            modifier = Modifier.padding(horizontal = 8.dp)
+                        )
                     }
                 }
             }
