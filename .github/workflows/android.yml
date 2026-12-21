@@ -257,6 +257,21 @@ jobs:
           grep -q 'failures="0"' "$xml" || { echo "::error::the published-file test failed"; exit 1; }
           echo "published-file test passed: $(grep -o 'tests="[0-9]*"' "$xml" | head -1)"
 
+      # The step above fails as one red line with nothing to read: the test's own log and its result
+      # XML live inside the runner and are gone with it. Two builds in a row (#558, #559) failed there
+      # with the published file proven healthy from outside, and there was no way to tell which
+      # assertion broke. This keeps the evidence when it happens again.
+      - name: Published-file test output (only when it fails)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: published-file-test-log
+          path: |
+            real-file-test.log
+            app/build/test-results/testDebugUnitTest/TEST-com.younes.pharmadex.RealPublishedFileTest.xml
+            build/chain-steps.log
+          if-no-files-found: ignore
+
       # Frames are rendered by detail-frames.yml, not here: that job takes a ref and a test filter,
       # checks out fresh, runs the task once, and uploads every PNG under app/. The record step this
       # replaces re-ran testDebugUnitTest with only -Proborazzi.test.record=true added, which Gradle
