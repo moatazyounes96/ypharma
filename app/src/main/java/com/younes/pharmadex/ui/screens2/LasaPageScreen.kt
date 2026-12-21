@@ -74,6 +74,11 @@ fun LasaPageScreen(arabic: Boolean, onBack: () -> Unit, onSelectTab: (String) ->
     // What this check actually compared, so an empty answer can say what it looked at instead of a
     // bare "no similar names" (user crawl addendum, 21 Dec 2026: three silent negatives in a row).
     var compared by remember { mutableStateOf(0) }
+    // Same-substance name confusion, kept apart from the different-ingredient list (main, 21 Dec 2026):
+    // Celoxib read as Celecoxib is exactly the mistake this screen exists for, but the two lists must
+    // never read as one answer, because one says "not the same medicine" and the other says "the same
+    // medicine under another name".
+    var sameIngredient by remember { mutableStateOf<List<CloudCatalogRepository.LasaCand>>(emptyList()) }
     var reloadTick by remember { mutableStateOf(0) }
     val ctx = LocalContext.current
     LaunchedEffect(query, reloadTick) {
@@ -81,8 +86,8 @@ fun LasaPageScreen(arabic: Boolean, onBack: () -> Unit, onSelectTab: (String) ->
         // The early return has to clear the flag: it used to leave the spinner up forever when the
         // query fell back below three characters while a search was in flight.
         val ov = LasaFrameOverride
-        if (ov != null) { base = ov.first; results = ov.second; loading = false; failed = false; return@LaunchedEffect }
-        if (qb.length < 3) { results = emptyList(); base = null; loading = false; failed = false; return@LaunchedEffect }
+        if (ov != null) { base = ov.first; results = ov.second; sameIngredient = emptyList(); loading = false; failed = false; return@LaunchedEffect }
+        if (qb.length < 3) { results = emptyList(); sameIngredient = emptyList(); base = null; loading = false; failed = false; return@LaunchedEffect }
         loading = true
         failed = false
         delay(350)
@@ -113,14 +118,34 @@ fun LasaPageScreen(arabic: Boolean, onBack: () -> Unit, onSelectTab: (String) ->
                 com.younes.pharmadex.data.LocalDetail.lasaCandidates(ctx, firstChar)
             }
         }
-        if (fetched == null) { results = emptyList(); base = null; loading = false; failed = true; return@LaunchedEffect }
+        if (fetched == null) { results = emptyList(); sameIngredient = emptyList(); base = null; loading = false; failed = true; return@LaunchedEffect }
         val cands = fetched.distinctBy { it.key }
         compared = cands.size
-        val me = cands.firstOrNull { baseName(it.name) == qb } ?: cands.firstOrNull { baseName(it.name).startsWith(qb) }
+        // The row the query names, not merely the first row whose base name matches: every Panadol
+        // variant shares the base "panadol", and taking the first one made "Panadol Migraine" (whose
+        // first ingredient is aspirin) stand for Panadol itself, which then reported Paramol as a
+        // different-ingredient pair when both are paracetamol. Exact name first, then base, then prefix.
+        val me = cands.firstOrNull { it.name.trim().equals(query.trim(), ignoreCase = true) }
+            ?: cands.firstOrNull { baseName(it.name) == qb }
+            ?: cands.firstOrNull { baseName(it.name).startsWith(qb) }
         base = me
         val myBase = me?.let { baseName(it.name) } ?: qb
-        val myIng = ing(me?.ingredient)
+        // A substance typed as the query ("celecoxib") is not a trade name in most rows, so the base
+        // product is often unknown while the substance is not. Resolving the substance from any row
+        // that carries it is what lets the same-ingredient case below answer at all (main, 21 Dec 2026).
+        val myIng = ing(me?.ingredient).ifEmpty {
+            cands.firstOrNull { ing(it.ingredient) == ing(qb) }?.let { ing(it.ingredient) }.orEmpty()
+        }
         val seen = HashSet<String>()
+        // The same spelling rule, but the pair shares its active ingredient: shown as its own case.
+        val sameIng = if (myIng.isEmpty()) emptyList() else cands.filter { c ->
+            val cb = baseName(c.name)
+            val cIng = ing(c.ingredient)
+            cb.length >= 4 && cb != myBase && !cb.startsWith(myBase) && !myBase.startsWith(cb) &&
+                lev(myBase, cb) <= maxOf(2, minOf(myBase.length, cb.length) / 4) &&
+                cIng.isNotEmpty() && cIng == myIng && seen.add(cb)
+        }.sortedBy { lev(myBase, baseName(it.name)) }.take(20)
+        sameIngredient = sameIng
         results = cands.filter { c ->
             val cb = baseName(c.name)
             val cIng = ing(c.ingredient)
@@ -208,7 +233,7 @@ fun LasaPageScreen(arabic: Boolean, onBack: () -> Unit, onSelectTab: (String) ->
             }
         }
 
-        if (baseName(query).length >= 3 && !loading && !failed && results.isEmpty()) {
+        if (baseName(query).length >= 3 && !loading && !failed && results.isEmpty() && sameIngredient.isEmpty()) {
             DdCard(tokens = tokens, radius = 24.dp) {
                 // An empty answer is a fact about this catalogue, not a clean bill of health, so it
                 // says which names it looked at and how many. The old line, "No similar names", read
@@ -278,6 +303,67 @@ fun LasaPageScreen(arabic: Boolean, onBack: () -> Unit, onSelectTab: (String) ->
                     else "The two active ingredients differ: a similar name is not a similar effect.",
                     style = ddSt(12.5f, FontWeight.Medium, tokens.textSecondary, lh = 19f),
                 )
+            }
+        }
+
+        // The other case, under its own heading and never merged with the list above: two names close
+        // enough to be picked by mistake, carrying the same active ingredient. Same substance, so this
+        // is not a substitution warning - it is a picking warning.
+        if (sameIngredient.isNotEmpty()) {
+            Text(
+                if (arabic) "أسماء متشابهة بنفس المادة الفعالة"
+                else "Similar names, same active ingredient",
+                style = ddSt(13f, FontWeight.ExtraBold, tokens.textPrimary),
+                modifier = Modifier.padding(top = 10.dp, bottom = 2.dp),
+            )
+            Text(
+                if (arabic) "المادة الفعالة واحدة في الاثنين، فالتشابه هنا خطر التقاط دواء مكان آخر، وليس بديلًا يُصرف."
+                else "Both carry the same active ingredient: the risk here is picking one instead of the other, not a substitution.",
+                style = ddSt(11.5f, FontWeight.Medium, tokens.textSecondary, lh = 17f),
+                modifier = Modifier.padding(bottom = 8.dp),
+            )
+            sameIngredient.forEach { c ->
+                DdCard(tokens = tokens, radius = 20.dp, padding = 18.dp) {
+                    DdLtr {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = base?.name ?: query.trim(),
+                                style = ddSt(15f, FontWeight.ExtraBold, tokens.textPrimary),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
+                            Spacer(Modifier.width(7.dp))
+                            Text(
+                                text = c.name,
+                                style = ddSt(15f, FontWeight.ExtraBold, tokens.brandInk),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    // The substance named on both sides, so nobody reads the pair as interchangeable.
+                    DdLatin(
+                        text = listOfNotNull(
+                            base?.ingredient?.takeIf { it.isNotBlank() },
+                            c.ingredient?.takeIf { it.isNotBlank() },
+                        ).joinToString("  =  "),
+                        tokens = tokens,
+                        size = 12.5f,
+                        weight = FontWeight.Medium,
+                        color = tokens.textSecondary,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        if (arabic) "نفس المادة الفعالة، اسمان مختلفان: نفس الأثر، لكن الخطأ في الاسم يقع بينهما."
+                        else "Same active ingredient, two names: the same effect, and the naming mistake happens between them.",
+                        style = ddSt(12.5f, FontWeight.Medium, tokens.textSecondary, lh = 19f),
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
             }
         }
     }
