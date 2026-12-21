@@ -85,20 +85,35 @@ object CompanyLogoStore {
      * Blocking (disk): call from Dispatchers.IO. Null when the pack is absent or has no row for this
      * company - and then the card draws no logo, by his instruction.
      */
-    fun forManufacturer(ctx: Context, name: String?): Bitmap? {
+    fun forManufacturer(ctx: Context, name: String?, monochrome: Boolean = false): Bitmap? {
         val key = pickLogoKey(keys(ctx), name) ?: return null
-        bitmaps.get("pack:$key")?.let { return it }
-        return logoFromPack(ctx, key)?.also { bitmaps.put("pack:$key", it) }
+        val cacheKey = (if (monochrome) "pack-mono:" else "pack:") + key
+        bitmaps.get(cacheKey)?.let { return it }
+        return logoFromPack(ctx, key, monochrome)?.also { bitmaps.put(cacheKey, it) }
     }
 
     /** One logo's bytes out of the pack, decoded. Null when the pack is absent or has no row. */
-    private fun logoFromPack(ctx: Context, key: String): Bitmap? = runCatching {
-        testPackLogo?.let { return@runCatching it }
-        val db = DeviceDb.open(ctx, DeviceDb.Part.Logos) ?: return null
-        db.rawQuery("SELECT png FROM logo WHERE name_key = ? LIMIT 1", arrayOf(key)).use { c ->
+    private fun logoFromPack(ctx: Context, key: String, monochrome: Boolean): Bitmap? {
+        testPackLogo?.let { return it }
+        val db = runCatching { DeviceDb.open(ctx, DeviceDb.Part.Logos) }.getOrNull() ?: return null
+        if (!monochrome) return runCatching { blobFor(db, key, "png") }.getOrNull()
+        // The monochrome set arrived with pack 2026122102. A NULL in png_mono means this company has
+        // no mono logo, and then the dark themes draw no watermark at all rather than the coloured
+        // one (main, 21 Dec 2026). A pack from before that version has no png_mono column at all,
+        // and there the coloured logo is the only set there is, so it is the one drawn.
+        runCatching { blobFor(db, key, "png_mono") }.getOrNull()?.let { return it }
+        val hasMonoColumn = runCatching {
+            db.rawQuery("SELECT png_mono FROM logo LIMIT 1", null).use { true }
+        }.getOrDefault(false)
+        return if (hasMonoColumn) null else runCatching { blobFor(db, key, "png") }.getOrNull()
+    }
+
+    /** One logo row's decoded bitmap for a named column. */
+    private fun blobFor(db: DeviceDb.DbHandle, key: String, column: String): Bitmap? {
+        db.rawQuery("SELECT $column FROM logo WHERE name_key = ? LIMIT 1", arrayOf(key)).use { c ->
             if (!c.moveToNext()) return null
             val b = c.getBlob(0) ?: return null
-            BitmapFactory.decodeByteArray(b, 0, b.size)
+            return BitmapFactory.decodeByteArray(b, 0, b.size)
         }
-    }.getOrNull()
+    }
 }

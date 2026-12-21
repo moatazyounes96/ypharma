@@ -766,9 +766,15 @@ internal fun CatalogResultCard(
         .joinToString(" · ")
     val logoName = companyNames.first?.takeIf { it.isNotBlank() }
         ?: companyNames.second?.takeIf { it.isNotBlank() }
-    val companyLogo by produceState<android.graphics.Bitmap?>(initialValue = null, logoName) {
+    // The pack carries two sets per company: the coloured logo and the white monochrome one. The
+    // light themes draw the coloured set and the dark themes the monochrome one, and a company with
+    // no logo in the theme's own set draws nothing at all (main, 21 Dec 2026).
+    val monochromeLogo = tokens.isDark
+    val companyLogo by produceState<android.graphics.Bitmap?>(initialValue = null, logoName, monochromeLogo) {
         value = if (logoName == null) null else withContext(Dispatchers.IO) {
-            runCatching { CompanyLogoStore.forManufacturer(ctx.applicationContext, logoName) }.getOrNull()
+            runCatching {
+                CompanyLogoStore.forManufacturer(ctx.applicationContext, logoName, monochrome = monochromeLogo)
+            }.getOrNull()
         }
     }
 
