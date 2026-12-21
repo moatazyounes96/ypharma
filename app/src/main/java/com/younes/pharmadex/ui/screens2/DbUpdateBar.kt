@@ -191,7 +191,13 @@ internal object DbRun {
 
         todo.forEach { p ->
             scope.launch {
-                val results = DeviceDb.syncAll(
+                // A part whose job throws must still settle. This call used to sit bare inside the
+                // launch: anything it let escape skipped the bookkeeping below, so the part stayed
+                // "Active" for good - the card read "Verify: checking / Encrypt: pending" - and the
+                // whole run stayed in Downloading, which is what he saw on Dose rules and Company
+                // logos while Medicines and Interactions finished (his QA, 21 Dec 2026).
+                val results = try {
+                DeviceDb.syncAll(
                     ctx = app,
                     parts = listOf(p),
                     onPart = { _, _, started ->
@@ -310,9 +316,30 @@ internal object DbRun {
                     },
                     shouldStop = { stopRequested.contains(p) },
                 )
+                } catch (t: Throwable) {
+                    android.util.Log.e(
+                        "PdPackRead",
+                        "DbRun part ${p.partName} threw: ${t.javaClass.name}: ${t.message}",
+                        t,
+                    )
+                    emptyList()
+                }
 
                 val one = results.firstOrNull()
                 synchronized(stateLock) {
+                    // Whatever the job did, the part leaves this block with an outcome. A part still
+                    // Active here means the call above died before reporting, and "failed" is the
+                    // truth the card can act on - retry - instead of an indefinite pending.
+                    if (this@DbRun.parts[p]?.stage == PartStage.Active) {
+                        updatePart(p) { prev ->
+                            PartProgress(
+                                stage = PartStage.Failed,
+                                done = prev?.done ?: 0L,
+                                total = prev?.total ?: 0L,
+                                error = PartError.Failed,
+                            )
+                        }
+                    }
                     activeParts.remove(p)
                     partCount = activeParts.size
                     if (activeParts.isNotEmpty()) {

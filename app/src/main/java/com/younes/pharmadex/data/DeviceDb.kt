@@ -1126,10 +1126,24 @@ object DeviceDb {
         }
     }
 
-    private fun getOrCreateDbPassphrase(ctx: Context): String? {
-        return try {
+    /**
+     * One passphrase for the whole process, minted once.
+     *
+     * The first run downloads its packs concurrently, and this used to be a bare read-then-write: two
+     * parts could both find nothing stored, both mint a different 32-byte key and both write, so the
+     * last writer's key was the only one that survived. The other part's encrypted copy was then
+     * keyed with a passphrase nothing on the phone held any more - it could never be reopened, and
+     * its card sat at "Encrypt: pending" for good while the parts that won the race finished. That is
+     * the shape he reported: Medicines and Interactions done, Dose rules and Company logos never
+     * (his QA, 21 Dec 2026). The lock makes the mint atomic, and the read-back returns whatever is
+     * stored, so every part of one run encrypts with the same key.
+     */
+    private val passphraseLock = Any()
+
+    private fun getOrCreateDbPassphrase(ctx: Context): String? = synchronized(passphraseLock) {
+        try {
             val store = SecureStore(ctx, "pd_db_cipher_prefs")
-            store.getString("db_passphrase_v1")?.takeIf { it.length >= 32 }?.let { return it }
+            store.getString("db_passphrase_v1")?.takeIf { it.length >= 32 }?.let { return@synchronized it }
             val bytes = ByteArray(32)
             SecureRandom().nextBytes(bytes)
             val hex = bytes.joinToString("") { "%02x".format(it) }
