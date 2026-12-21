@@ -1,1 +1,1 @@
-availability ordering and status label
+interactions: headline from the list, pair text labelled as source text

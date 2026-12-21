@@ -842,11 +842,11 @@ private fun HeroCard(
     total: Int,
     onOpenWorst: (InteractionPartner) -> Unit,
 ) {
-    // The highest grade the file records, unnamed or not: the list below sorts unnamed counterparts
-    // down, so its first row is not always the most severe, and the headline must not lower the
-    // reported maximum to match that order (his QA + main, 21 Dec 2026). The label says "in the
-    // file" for exactly that reason.
-    val worst = profile.partners.maxByOrNull { InteractionLevel.of(it.severity).rank }
+    // The row the reader lands on: partnerRows sorts by grade and puts a named substance above an
+    // unnamed one of the same grade, so this is the most severe substance the list actually names.
+    // The label says "in the list" for that reason - it never claims to be the file's maximum, and
+    // it never points at a row that is not there (his QA, 21 Dec 2026).
+    val worst = partnerRows(profile.partners, null, "").firstOrNull()
     val worstLevel = worst?.let { InteractionLevel.of(it.severity) }
     val contraCount = counts[InteractionLevel.CONTRAINDICATED] ?: 0
     val majorCount = counts[InteractionLevel.MAJOR] ?: 0
@@ -917,7 +917,7 @@ private fun HeroCard(
                 Box(Modifier.size(8.dp).clip(CircleShape).background(worstLevel.tint()))
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    (if (arabic) "الأشد خطورة في الملف: " else "Most severe in the file: ") + partnerName(worst, arabic),
+                    (if (arabic) "الأشد خطورة في القائمة: " else "Most severe in the list: ") + partnerName(worst, arabic),
                     style = ddSt(11.5f, FontWeight.ExtraBold, worstLevel.tint()),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -1561,6 +1561,16 @@ internal fun InteractionDetailSheetBody(
                 Text(
                     if (arabic) "الآلية والأثر السريري" else "Mechanism and clinical effect",
                     style = ddSt(10.5f, FontWeight.ExtraBold, level.tint()),
+                )
+                // The sentence is the source's own text for this pair, and it often names one of the
+                // two products (the acetylsalicylic-acid row carries the COMBOGESIC wording). Saying
+                // so is the honest fix: the text is not rewritten, and the reader is not left
+                // thinking the app wrote it about the pair in front of them (his QA, 21 Dec 2026).
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    if (arabic) "نص المصدر لهذا الزوج كما ورد، وقد يذكره باسم أحد المنتجين."
+                    else "The source's own text for this pair, which may name one of the two products.",
+                    style = ddSt(10f, FontWeight.Medium, tokens.textSecondary, lh = 14f),
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
