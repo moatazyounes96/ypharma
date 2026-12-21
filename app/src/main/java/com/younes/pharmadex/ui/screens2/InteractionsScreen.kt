@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.younes.pharmadex.data.ClinicalReference
 import com.younes.pharmadex.data.InteractionPartner
+import com.younes.pharmadex.data.PairCheck
 import com.younes.pharmadex.data.InteractionProfile
 import com.younes.pharmadex.data.LabelInteraction
 import com.younes.pharmadex.data.ProfileLookup
@@ -156,6 +157,11 @@ fun InteractionsScreen(
     var listQuery by remember { mutableStateOf("") }
     var listOpen by remember { mutableStateOf(true) }
     var openPartner by remember { mutableStateOf(InteractionsFrameOpenPartner) }
+    // The standalone pair check: a second drug picked from the same index the first step searches,
+    // and the pair the file records between the two (his voice note, 21 Dec 2026).
+    var pairSecond by remember { mutableStateOf<ChosenDrug?>(null) }
+    var pairState by remember { mutableStateOf<PairCheck?>(null) }
+    var pairBusy by remember { mutableStateOf(false) }
 
     fun dismissKeyboard() {
         focus.clearFocus()
@@ -175,6 +181,9 @@ fun InteractionsScreen(
     fun reset() {
         chosen = null
         profile = null
+        pairSecond = null
+        pairState = null
+        pairBusy = false
         levelFilter = null
         listQuery = ""
         query = ""
@@ -228,6 +237,22 @@ fun InteractionsScreen(
         InteractionsProfileOverride?.let { profile = it; return@LaunchedEffect }
         profile = null
         profile = ClinicalReference.profileForRow(drug.rowNo, ctx)
+    }
+
+    // The pair between the medicine on screen and the second one the reader picked, read from the
+    // same file the single-drug list above comes from. Cleared with the pair, so a stale answer can
+    // never sit under a newly picked medicine.
+    LaunchedEffect(chosen?.rowNo, pairSecond?.rowNo) {
+        val first = chosen
+        val other = pairSecond
+        if (first == null || other == null) {
+            pairState = null
+            pairBusy = false
+            return@LaunchedEffect
+        }
+        pairBusy = true
+        pairState = ClinicalReference.pairCheck(first.rowNo, other.rowNo, ctx)
+        pairBusy = false
     }
 
     CompositionLocalProvider(LocalDetailFont provides PdFont.Cairo) {
@@ -339,6 +364,12 @@ fun InteractionsScreen(
                         onOpenUpdates = onOpenUpdates,
                         onOpen = { openPartner = it },
                         wide = wide,
+                        pairSecond = pairSecond,
+                        pairState = pairState,
+                        pairBusy = pairBusy,
+                        onPickPair = { picked -> pairSecond = picked; pairState = null },
+                        onClearPair = { pairSecond = null; pairState = null },
+                        onOpenPair = { openPartner = it },
                     )
                 }
             }
@@ -733,6 +764,12 @@ private fun StepTwo(
     onOpenUpdates: () -> Unit,
     onOpen: (InteractionPartner) -> Unit,
     wide: Boolean,
+    pairSecond: ChosenDrug? = null,
+    pairState: PairCheck? = null,
+    pairBusy: Boolean = false,
+    onPickPair: (ChosenDrug) -> Unit = {},
+    onClearPair: () -> Unit = {},
+    onOpenPair: (InteractionPartner) -> Unit = {},
 ) {
     val loaded = (profile as? ProfileLookup.Loaded)?.profile
     // One canonical set: the distinct partners, each at its worst recorded grade. The ring, the
@@ -829,7 +866,24 @@ private fun StepTwo(
                 list()
             }
 
+            // The pair check, below the single-drug list and replacing none of it: the list is this
+            // product's own recorded pairs, and this card answers the one question it cannot - what
+            // the file says about this medicine and a second one (his voice note, 21 Dec 2026).
+            Spacer(Modifier.height(IX_CARD_GAP))
+            PairCheckCard(
+                tokens = tokens,
+                arabic = arabic,
+                drug = drug ?: ChosenDrug(loaded.productId, loaded.productName),
+                second = pairSecond,
+                state = pairState,
+                busy = pairBusy,
+                onPick = onPickPair,
+                onClear = onClearPair,
+                onOpen = onOpenPair,
+            )
+
             // Coverage, in the product's own terms: what the file covers and what it does not.
+            Spacer(Modifier.height(IX_CARD_GAP))
             CoverageCard(tokens = tokens, arabic = arabic, profile = loaded)
         }
     }
@@ -837,6 +891,263 @@ private fun StepTwo(
 
 /** The one vertical gap between the cards on this screen, so the rhythm is a single value. */
 private val IX_CARD_GAP = 12.dp
+
+/**
+ * The pair check: the medicine on screen plus a second one the reader picks, answered from the same
+ * file the single-drug list above is read from (his voice note, 21 Dec 2026).
+ *
+ * It replaces nothing. This product's own recorded pairs stay exactly where they were; this answers
+ * the one question that list cannot - what the file records between two medicines the reader holds.
+ * When the file records no pair, the card says that and nothing more: an absent entry is not a
+ * statement that combining the two is safe.
+ */
+@Composable
+private fun PairCheckCard(
+    tokens: DdTokens,
+    arabic: Boolean,
+    drug: ChosenDrug,
+    second: ChosenDrug?,
+    state: PairCheck?,
+    busy: Boolean,
+    onPick: (ChosenDrug) -> Unit,
+    onClear: () -> Unit,
+    onOpen: (InteractionPartner) -> Unit,
+) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var pickOpen by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    var results by remember { mutableStateOf<List<ShownSuggestion>>(emptyList()) }
+    var summaries by remember { mutableStateOf<Map<Long, RowInteractionSummary>>(emptyMap()) }
+    var searching by remember { mutableStateOf(false) }
+
+    // The second medicine is searched exactly the way the first one was: the phone's own index,
+    // offline, with the same rows and the same counts. No second search path to keep in step.
+    LaunchedEffect(pickOpen, query, arabic) {
+        val q = query.trim()
+        if (!pickOpen || q.length < 2) {
+            results = emptyList(); summaries = emptyMap(); searching = false
+            return@LaunchedEffect
+        }
+        searching = true
+        try {
+            delay(300)
+            val r = try {
+                loadCatalogResults(q, null, localContext = ctx)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+            val rows = if (r is Resource.Success) shownSuggestions(ctx, r.data.take(6), arabic) else emptyList()
+            results = rows
+            summaries = rows.mapNotNull { it.row.rowNo.takeIf { rn -> rn > 0L } }
+                .distinct()
+                .mapNotNull { rn -> ClinicalReference.interactionSummary(rn, ctx)?.let { rn to it } }
+                .toMap()
+        } finally {
+            searching = false
+        }
+    }
+
+    fun pick(shown: ShownSuggestion) {
+        onPick(ChosenDrug(shown.row.rowNo, shown.name, shown.strength, shown.form))
+        pickOpen = false
+        query = ""
+    }
+
+    DdCard(tokens = tokens, radius = 20.dp, padding = 14.dp) {
+        Text(
+            if (arabic) "تحقّق من زوج دوائين" else "Check a pair",
+            style = ddSt(13f, FontWeight.ExtraBold, tokens.textPrimary),
+        )
+        Spacer(Modifier.height(3.dp))
+        Text(
+            if (arabic) "أضف دواءً ثانيًا لتعرف ما يسجّله الملف بينه وبين " + drug.name + "."
+            else "Add a second medicine to see what the file records between it and " + drug.name + ".",
+            style = ddSt(10.5f, FontWeight.Medium, tokens.textSecondary, lh = 15f),
+        )
+
+        if (second == null) {
+            Spacer(Modifier.height(10.dp))
+            DdQuietButton(
+                if (pickOpen) (if (arabic) "إغلاق البحث" else "Close the search")
+                else (if (arabic) "إضافة الدواء الثاني" else "Add the second medicine"),
+                tokens,
+                onClick = { pickOpen = !pickOpen; query = "" },
+                ink = tokens.brand,
+            )
+        } else {
+            Spacer(Modifier.height(10.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(second.name, style = ddSt(12.5f, FontWeight.ExtraBold, tokens.textPrimary))
+                    val sub = listOfNotNull(
+                        second.strength?.takeIf { it.isNotBlank() },
+                        second.form?.takeIf { it.isNotBlank() },
+                    ).joinToString(" · ")
+                    if (sub.isNotEmpty()) {
+                        Text(sub, style = ddSt(10f, FontWeight.Medium, tokens.textSecondary))
+                    }
+                }
+                DdQuietButton(
+                    if (arabic) "تغيير" else "Change",
+                    tokens,
+                    onClick = { onClear(); pickOpen = true; query = "" },
+                    ink = tokens.brand,
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            when {
+                busy || state == null -> Text(
+                    if (arabic) "جاري قراءة الزوج…" else "Reading the pair…",
+                    style = ddSt(11.5f, FontWeight.SemiBold, tokens.textSecondary),
+                )
+
+                state is PairCheck.Found -> {
+                    val partner = state.partner
+                    val level = InteractionLevel.of(partner.severity)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        DdPill(level.title(arabic), level.tint().copy(alpha = 0.14f), level.tint())
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            partnerName(partner, arabic),
+                            style = ddSt(12f, FontWeight.ExtraBold, tokens.textPrimary),
+                        )
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        (if (arabic) "بين " else "Between ") + drug.name + " + " + second.name +
+                            (state.otherIngredientName.takeIf { it.isNotBlank() }?.let {
+                                (if (arabic) " (المادة: " else " (substance: ") + it + ")"
+                            } ?: ""),
+                        style = ddSt(10.5f, FontWeight.Medium, tokens.textSecondary, lh = 15f),
+                    )
+                    // The grade exactly as the file wrote it, whenever that is not already the word on
+                    // the pill. The pill is the screen's own vocabulary; this line is the source's.
+                    if (!partner.severity.equals(level.title(arabic), ignoreCase = true)) {
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            (if (arabic) "الدرجة كما يسجّلها الملف: " else "Grade as the file records it: ") + partner.severity,
+                            style = ddSt(10f, FontWeight.Medium, tokens.textSecondary),
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        partner.mechanism ?: if (arabic) "لا يوجد نص في المصدر." else "No text in the source.",
+                        style = ddSt(11.5f, FontWeight.Medium, tokens.textPrimary, lh = 17f),
+                    )
+                    // The wording is the source's own; when it was written in the other language the
+                    // card marks it rather than hiding the pair (main, 19 Dec 2026).
+                    val rowLang = partner.textLang?.lowercase()
+                    val otherLang = when {
+                        rowLang == null || rowLang.isBlank() -> false
+                        arabic -> !rowLang.startsWith("ar")
+                        else -> rowLang.startsWith("ar")
+                    }
+                    if (otherLang) {
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            if (arabic) "النص الأصلي (" + (if (rowLang!!.startsWith("ar")) "عربي" else "إنجليزي") + ")"
+                            else "Original text (" + (if (rowLang!!.startsWith("ar")) "Arabic" else "English") + ")",
+                            style = ddSt(9.5f, FontWeight.Bold, tokens.textSecondary),
+                        )
+                    }
+                    if (state.reversed) {
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            if (arabic) "الملف يسجّل هذا الزوج من جهة الدواء الثاني."
+                            else "The file records this pair from the second medicine's side.",
+                            style = ddSt(9.5f, FontWeight.Medium, tokens.textSecondary, lh = 14f),
+                        )
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    DdQuietButton(
+                        if (arabic) "تفاصيل التداخل" else "Interaction details",
+                        tokens,
+                        onClick = { onOpen(partner) },
+                        ink = tokens.brand,
+                    )
+                }
+
+                state is PairCheck.NoEntry -> Text(
+                    if (arabic) "الملف لا يسجّل زوجًا بين هاتين المادتين. هذا ليس حكمًا بأن جمعهما آمن."
+                    else "The file records no pair between these two substances. That is not a claim that combining them is safe.",
+                    style = ddSt(11.5f, FontWeight.SemiBold, tokens.textPrimary, lh = 17f),
+                )
+
+                state is PairCheck.NoIngredient -> Text(
+                    if (arabic) "أحد الدوائين غير مرتبط بمادة فعالة في الملف، فلا يوجد زوج نقرأه."
+                    else "One of the two medicines has no active substance linked in the file, so there is no pair to read.",
+                    style = ddSt(11.5f, FontWeight.SemiBold, tokens.textPrimary, lh = 17f),
+                )
+
+                state is PairCheck.NotInstalled -> Text(
+                    if (arabic) "ملف التداخلات غير منزّل على هذا الهاتف بعد، فلا توجد قاعدة نقرأ منها."
+                    else "The interactions file is not on this phone yet, so there is no record to read.",
+                    style = ddSt(11.5f, FontWeight.SemiBold, tokens.textPrimary, lh = 17f),
+                )
+
+                state is PairCheck.Failed -> {
+                    Text(
+                        if (arabic) "تعذرت قراءة ملف التداخلات على هذا الهاتف."
+                        else "The interaction file could not be read on this phone.",
+                        style = ddSt(11.5f, FontWeight.SemiBold, tokens.textPrimary, lh = 17f),
+                    )
+                    Spacer(Modifier.height(3.dp))
+                    Text(state.message, style = ddSt(10f, FontWeight.Medium, tokens.textSecondary))
+                }
+            }
+        }
+
+        if (pickOpen && second == null) {
+            Spacer(Modifier.height(10.dp))
+            DdSearchField(
+                value = query,
+                onValueChange = { query = it },
+                placeholder = if (arabic) "اسم الدواء الثاني" else "The second medicine's name",
+                tokens = tokens,
+                accent = tokens.brand,
+            )
+            if (searching) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    if (arabic) "جاري البحث…" else "Searching…",
+                    style = ddSt(11f, FontWeight.Medium, tokens.textSecondary),
+                )
+            } else if (query.trim().length >= 2 && results.isEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    if (arabic) "لا توجد نتائج مطابقة." else "No matches.",
+                    style = ddSt(11f, FontWeight.Medium, tokens.textSecondary),
+                )
+            }
+            results.forEach { shown ->
+                DdDivider(tokens)
+                DrugPickRow(
+                    tokens = tokens,
+                    arabic = arabic,
+                    shown = shown,
+                    summary = summaries[shown.row.rowNo],
+                    query = query.trim(),
+                    onPick = { pick(shown) },
+                    onPickProductId = { pid ->
+                        scope.launch {
+                            val rn = withContext(Dispatchers.IO) {
+                                com.younes.pharmadex.data.LocalDetail.legacyRowFor(ctx, pid)
+                            }
+                            if (rn != null && rn > 0L) {
+                                onPick(ChosenDrug(rn, shown.name))
+                                pickOpen = false
+                                query = ""
+                            }
+                        }
+                    },
+                )
+            }
+        }
+    }
+}
 
 /** The summary card: the ring, the count, the verdict in one line, and the worst one at a tap. */
 @Composable

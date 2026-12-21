@@ -113,3 +113,53 @@ sealed class ProfileLookup {
     /** The catalogue packs this read needs are not on this phone yet. */
     data object NotInstalled : ProfileLookup()
 }
+
+/**
+ * What a standalone check between two products can answer, and nothing it cannot.
+ *
+ * The pair file is keyed by active ingredient, so two products meet only where one of A's
+ * ingredients is recorded against one of B's. Three answers are kept apart on purpose: a recorded
+ * pair, "the file covers both and records no pair between them", and "one of the two has no
+ * ingredient linked at all, so there was nothing to compare". The last two are not the same fact,
+ * and neither of them is a claim that the two are safe together.
+ */
+sealed class PairCheck {
+    data class Found(
+        val partner: InteractionPartner,
+        /** The substance on the other product that this pair is recorded against. */
+        val otherIngredientName: String,
+        /** True when the pair was found from the second product's side and reversed to read A -> B. */
+        val reversed: Boolean = false,
+    ) : PairCheck()
+
+    /** Both products are linked to covered substances, and the file records no pair between them. */
+    data object NoEntry : PairCheck()
+
+    /** One of the two products has no active ingredient linked in the file. */
+    data object NoIngredient : PairCheck()
+
+    data object NotInstalled : PairCheck()
+
+    data class Failed(val message: String) : PairCheck()
+}
+
+/**
+ * The pair between two products, if the file records one.
+ *
+ * Both directions are read: a pair is normally written once, and which of the two products the
+ * writer happened to key it on is not something the reader should have to know.
+ */
+internal fun pairBetween(a: InteractionProfile, b: InteractionProfile): PairCheck {
+    if (a.ingredients.isEmpty() || b.ingredients.isEmpty()) return PairCheck.NoIngredient
+    val bIds = b.ingredients.map { it.ingredientId }.toSet()
+    a.partners.firstOrNull { it.ingredientId in bIds && !it.withinProduct }?.let { partner ->
+        val other = b.ingredients.firstOrNull { it.ingredientId == partner.ingredientId }
+        return PairCheck.Found(partner, other?.nameEn ?: partner.nameEn)
+    }
+    val aIds = a.ingredients.map { it.ingredientId }.toSet()
+    b.partners.firstOrNull { it.ingredientId in aIds && !it.withinProduct }?.let { partner ->
+        val other = a.ingredients.firstOrNull { it.ingredientId == partner.ingredientId }
+        return PairCheck.Found(partner, other?.nameEn ?: partner.nameEn, reversed = true)
+    }
+    return PairCheck.NoEntry
+}

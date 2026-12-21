@@ -913,6 +913,29 @@ object ClinicalReference {
         return@withContext LocalInteractionsFivePack.profileForRow(ctx, productId) ?: ProfileLookup.NotInstalled
     }
 
+    /**
+     * The standalone pair check: two products in, what the file records between their substances out.
+     * Answered with the same states the profile read uses, so the screen never has to guess.
+     */
+    suspend fun pairCheck(
+        rowA: Long,
+        rowB: Long,
+        ctx: android.content.Context? = null,
+    ): PairCheck = withContext(Dispatchers.IO) {
+        if (ctx == null) return@withContext PairCheck.NotInstalled
+        val a = when (val look = profileForRow(rowA, ctx)) {
+            is ProfileLookup.Loaded -> look.profile
+            ProfileLookup.NotInstalled -> return@withContext PairCheck.NotInstalled
+            is ProfileLookup.Failed -> return@withContext PairCheck.Failed(look.message)
+        }
+        val b = when (val look = profileForRow(rowB, ctx)) {
+            is ProfileLookup.Loaded -> look.profile
+            ProfileLookup.NotInstalled -> return@withContext PairCheck.NotInstalled
+            is ProfileLookup.Failed -> return@withContext PairCheck.Failed(look.message)
+        }
+        pairBetween(a, b)
+    }
+
     /** The one number a search row shows: how many substances the file records against a product. */
     suspend fun interactionSummary(
         productId: Long,
