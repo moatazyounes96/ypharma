@@ -532,8 +532,12 @@ private fun AppNavHost(
                             .coerceAtLeast(0)
                     } else null
                     val localUnread = com.younes.pharmadex.data.LocalPushInbox.unreadCount(appCtx)
+                    // The server count and the local inbox describe the same unread set from two
+                    // sources, so adding them made the badge climb by one on every update he
+                    // installed (his design notes, 20 Dec 2026). The larger of the two is the
+                    // honest number: neither source can under-report what the other knows.
                     com.younes.pharmadex.ui.components.NotifBadge.count = when {
-                        serverUnread != null -> serverUnread + localUnread
+                        serverUnread != null -> maxOf(serverUnread, localUnread)
                         localUnread > 0 -> localUnread
                         else -> null
                     }
