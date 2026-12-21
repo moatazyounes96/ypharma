@@ -614,6 +614,14 @@ fun DetailScreen(
     LaunchedEffect(category, rowNo, sourceDb, productId, activeTier, if (productId != null) isArabicView else null) {
         val key = if (productId != null) "$sourceDb/p/$productId" else "$sourceDb/$category/$rowNo"
         if (chargedKey != key) {
+            // Every search charge in this app happens here, on a detail open. The log line names the
+            // key and the route the open came from, so a device pass can say whether an open was the
+            // person's tap or something the app did on its own (main, 21 Dec 2026: a brand-new
+            // account must read a full allowance).
+            android.util.Log.i(
+                "PdTier",
+                "charge key=$key sourceDb=$sourceDb rowNo=$rowNo productId=${productId ?: "-"} category=$category",
+            )
             if (!com.younes.pharmadex.data.UserTierManager.consumeSearch()) {
                 quotaBlocked = true
             } else {

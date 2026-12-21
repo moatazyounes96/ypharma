@@ -1,1 +1,1 @@
-1.0.37: alternatives read the prices pack and say when it is absent; Arabic pack size
+1.0.38: name every search charge by key so a device pass can tell a tap from an app open
