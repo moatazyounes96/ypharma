@@ -711,10 +711,14 @@ private fun SettingsTierCard(arabic: Boolean, tokens: DdTokens, accent: Color) {
     val limit = UserTierManager.currentTier.dailyLimit
     val curTier = UserTierManager.currentTier
     val blocked = UserTierManager.isQuotaBlocked
+    // The owner's rule (main, 21 Dec 2026): never show a hard cap as a fraction to someone who has
+    // just arrived. A fresh account reads its allowance plainly, and the countdown only appears once
+    // something has actually been used - and then as a plain remaining count, not "49 / 50".
     val quotaStatus = when {
         limit == -1 -> if (arabic) "غير محدود" else "Unlimited"
         blocked -> if (arabic) "وصلت للحد ($used/$limit)" else "Limit reached ($used/$limit)"
-        else -> if (arabic) "متبقي $remaining من $limit" else "$remaining / $limit left"
+        used <= 0 -> if (arabic) "باقتك المجانية: $limit بحثًا يوميًا" else "Free plan: $limit searches a day"
+        else -> if (arabic) "متبقي $remaining بحثًا اليوم" else "$remaining searches left today"
     }
     val pct = if (limit > 0) ((remaining.toFloat() / limit) * 100f).toInt().coerceIn(0, 100) else 100
     var inviteCode by remember { mutableStateOf("") }

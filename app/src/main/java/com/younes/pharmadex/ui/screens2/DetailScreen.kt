@@ -1035,9 +1035,25 @@ fun DetailScreen(
                     // NO sections at all. Betaxolol carries composition and ATC from the product record,
                     // not from the leaflet, so the section list was never empty and the sentence could
                     // never render (run 48367393214, frame 14). The state decides, not the section count.
-                    val leafletMsg = when (p.leafletState) {
-                        "not_usable" -> if (ar) "النشرة غير متاحة لهذا المنتج" else "The leaflet is not available for this product"
-                        "none" -> if (ar) "لا توجد نشرة لهذا المنتج" else "No leaflet for this product"
+                    // A leaflet pack that is not on the phone is not "no leaflet for this product":
+                    // the pack holds 95,052 leaflets and this product has one of them. The screen used
+                    // to fall through to nothing at all, so a fresh install read the heading followed
+                    // by an empty page (QA on 1.0.30, 20 Dec 2026). Say which of the two it is, and
+                    // say it is off by choice when that is what the person chose.
+                    val leafletsOnPhone = com.younes.pharmadex.data.DeviceDb.leafletsDb(localCtx) != null
+                    val leafletsChosen = com.younes.pharmadex.data.PackPrefs.isChosen(
+                        localCtx, com.younes.pharmadex.data.DeviceDb.Part.Leaflets
+                    )
+                    val leafletMsg = when {
+                        !leafletsOnPhone && !leafletsChosen ->
+                            if (ar) "حزمة النشرات مقفولة باختيارك" else "The leaflet pack is off by your choice"
+                        !leafletsOnPhone ->
+                            if (ar) "حزمة النشرات غير محمّلة. نزّلها من صفحة قواعد البيانات لعرض النشرة."
+                            else "The leaflet pack is not downloaded. Download it from the database page to read the leaflet."
+                        p.leafletState == "not_usable" ->
+                            if (ar) "النشرة غير متاحة لهذا المنتج" else "The leaflet is not available for this product"
+                        p.leafletState == "none" ->
+                            if (ar) "لا توجد نشرة لهذا المنتج" else "No leaflet for this product"
                         else -> null
                     }
                     if (leafletMsg != null) {
