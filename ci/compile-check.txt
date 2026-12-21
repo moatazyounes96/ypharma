@@ -1,1 +1,1 @@
-host harness: one passphrase per run
+sign-up confirmation, detail price from the summary, pair source text named

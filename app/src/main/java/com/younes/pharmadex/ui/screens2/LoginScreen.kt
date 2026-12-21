@@ -356,7 +356,10 @@ fun LoginScreen(
         // A password mismatch is the first thing to tell the user about: it is the error they can fix
         // without scrolling back through the form, and it used to be reported only after the name,
         // phone and syndicate checks had all passed.
-        if (selectedAuthMode == 1 && signUpPassword != confirmPassword) {
+        // One comparison for the screen and for AuthStore, and it forgives the characters a keyboard
+        // adds that cannot be seen in a masked field. Both boxes looking identical while the check
+        // said they differed is what blocked every new account (his report on 1.0.45, 21 Dec 2026).
+        if (selectedAuthMode == 1 && !com.younes.pharmadex.data.SignupCheck.matches(signUpPassword, confirmPassword)) {
             message = if (arabic) "كلمتا المرور غير متطابقتين." else "The two passwords don't match."
             messageIsError = true; return
         }
@@ -407,7 +410,13 @@ fun LoginScreen(
                         }
                         // No answer from the check: carry the handle over and set it once the account exists.
                         pendingHandle = if (hc.ok) null else wantedHandle
-                        AuthStore.register(identifier, signUpPassword, confirmPassword, role, extra)
+                        AuthStore.register(
+                            identifier,
+                            com.younes.pharmadex.data.SignupCheck.passwordToSend(signUpPassword),
+                            com.younes.pharmadex.data.SignupCheck.passwordToSend(confirmPassword),
+                            role,
+                            extra,
+                        )
                     }
             when (r) {
                 AuthStore.Result.OK -> {

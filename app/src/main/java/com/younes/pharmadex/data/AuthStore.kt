@@ -181,7 +181,9 @@ object AuthStore {
     suspend fun register(id: String, password: String, confirm: String, role: String, extra: Map<String, String> = emptyMap()): Result {
         idError(id)?.let { return it }
         if (!passwordOk(password)) return Result.SHORT_PASSWORD
-        if (password != confirm) return Result.MISMATCH
+        // The same rule the screen uses, so the two cannot disagree about what "the same password"
+        // means: an invisible trailing character is not a mismatch.
+        if (!SignupCheck.matches(password, confirm)) return Result.MISMATCH
         val email = normalize(id)
         return try {
             withContext(Dispatchers.IO) {

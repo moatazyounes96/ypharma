@@ -1566,10 +1566,16 @@ internal fun InteractionDetailSheetBody(
                 // two products (the acetylsalicylic-acid row carries the COMBOGESIC wording). Saying
                 // so is the honest fix: the text is not rewritten, and the reader is not left
                 // thinking the app wrote it about the pair in front of them (his QA, 21 Dec 2026).
+                // Naming the pair in the label is the point: the sentence below is the source's own
+                // text for these two substances and it is often written around one of them by name,
+                // so a reader who sees "COMBOGESIC" on an aspirin + paracetamol row is owed the
+                // reason on the same card, not a footnote (his QA, 21 Dec 2026).
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    if (arabic) "نص المصدر لهذا الزوج كما ورد، وقد يذكره باسم أحد المنتجين."
-                    else "The source's own text for this pair, which may name one of the two products.",
+                    text = (if (arabic) "نص المصدر لزوج " else "The source's own text for the pair ") +
+                        partnerName(partner, arabic) +
+                        (partner.ownIngredientName?.let { (if (arabic) " + " else " + ") + it } ?: "") +
+                        (if (arabic) "، وقد يذكر أحد المنتجين بالاسم." else ", which may name one of the two products."),
                     style = ddSt(10f, FontWeight.Medium, tokens.textSecondary, lh = 14f),
                 )
                 Spacer(Modifier.height(4.dp))

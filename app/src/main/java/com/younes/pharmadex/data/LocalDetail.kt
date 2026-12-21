@@ -151,6 +151,29 @@ internal object LocalDetail {
         }
     }
 
+    /**
+     * The product's own price from the prices pack's summary - the same figure the search row shows.
+     *
+     * The detail used to take its headline price from one pack row (the cheapest), so Panadol 500 read
+     * 31.00 on the page and 92.00 in the row that opened it: two numbers, both real, for two sale
+     * units, and no way for the reader to tell (his QA, 21 Dec 2026). The summary is the product's
+     * figure; the packs with their own prices stay on the page, listed one by one.
+     */
+    fun summaryPrice(ctx: Context, productId: String): Double? {
+        if (productId.isBlank()) return null
+        val db = DeviceDb.open(ctx, DeviceDb.Part.Prices) ?: return null
+        return try {
+            db.rawQuery(
+                "SELECT price_from_egp FROM product_price_summary WHERE pd_med = ? LIMIT 1",
+                arrayOf(productId),
+            ).use { c ->
+                if (c.moveToFirst() && !c.isNull(0)) c.getDouble(0) else null
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     /** The cheapest priced pack, with the date that price was read. Null when nothing is priced. */
     fun lowestPrice(ctx: Context, productId: String): Pack? =
         packs(ctx, productId).firstOrNull { it.priceEgp != null }
@@ -516,7 +539,9 @@ internal object LocalDetail {
             formCode = formCode,
             manufacturerEn = companyEn,
             manufacturerAr = companyAr,
-            priceEgp = displayPack?.priceEgp,
+            // The product's own figure first, the cheapest pack only as a fallback, so the row he
+            // tapped and the page he landed on quote the same price for the same product.
+            priceEgp = summaryPrice(ctx, productId) ?: displayPack?.priceEgp,
             displayPackDescriptionEn = displayPack?.descriptionEn,
             displayPackDescriptionAr = displayPack?.descriptionAr,
             packSizeEn = packSizeEn,
