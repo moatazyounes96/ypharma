@@ -764,9 +764,9 @@ internal fun EngineNoRuleCard(
     val body = if (hasAlternative) {
         val m = methodLabel ?: (if (arabic) "الطريقة" else "this method")
         if (arabic) {
-            "قواعد $m لهذا المستحضر مكتوبة لعمر ${bandText ?: "—"} فقط، والعمر المدخل (${ageYearsText.ifBlank { "—" }}) خارج هذا النطاق. اختر طريقة تغطي هذا العمر:"
+            "قواعد $m لهذا المستحضر مكتوبة لعمر ${bandText ?: "—"} فقط، والعمر المدخل (${ageYearsText.ifBlank { "—" }}) خارج هذا النطاق. طرق تانية قواعدها بتغطي العمر ده، وكل طريقة بتطلب المدخلات اللي محتاجاها قبل ما تحسب:"
         } else {
-            "The $m rules for this medicine are written for ages ${bandText ?: "—"} only, and the entered age (${ageYearsText.ifBlank { "—" }}) is outside that band. Pick a method that covers this age:"
+            "The $m rules for this medicine are written for ages ${bandText ?: "—"} only, and the entered age (${ageYearsText.ifBlank { "—" }}) is outside that band. Other methods whose rules cover this age, each asking for the values it needs before it answers:"
         }
     } else if (arabic) {
         "المصادر الموثّقة لمستحضر ${medicineName ?: ""} لا تغطي العمر المدخل (${ageYearsText.ifBlank { "—" }}). PharmaDex لا يخمّن الجرعة بدون قاعدة مرجعية."

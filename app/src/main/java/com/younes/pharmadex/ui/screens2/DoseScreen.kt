@@ -688,6 +688,21 @@ fun DoseScreen(
         .map { it.method }
         .distinct()
         .filter { it in methodCounts }
+    // A method is offered as an alternative only when it can answer with what is on screen. An age
+    // band is coverage, not patient eligibility: renal dosing needs a creatinine clearance and its
+    // own applicability checks, so at 30 years "Weight + Renal (CrCl)" must never read as a
+    // recommended substitute for the method he picked (main, 21 Dec 2026). The chosen method's own
+    // refusal stays exactly as it was.
+    val scrReady = (normalizeDigits(scrText.trim()).replace('٫', '.').replace('،', '.').replace(',', '.')
+        .toDoubleOrNull() ?: 0.0) > 0.0
+    val alternativeMethods = methodsCoveringAge.filter { it != selectedMethod }.filter { m ->
+        when (m) {
+            "renal" -> scrReady
+            "bsa" -> false
+            "weight" -> weight != null
+            else -> true
+        }
+    }
     val selectedBands = engineMethodBands.filter { it.method == selectedMethod }
     val selectedBandMin = selectedBands.mapNotNull { it.ageMinMonths }.minOrNull()
     val selectedBandMax = selectedBands.mapNotNull { it.ageMaxMonths }.maxOrNull()
@@ -1151,8 +1166,7 @@ fun DoseScreen(
                         methodLabel = methodLabel(selectedMethod, arabic),
                         methodBandMinMonths = selectedBandMin,
                         methodBandMaxMonths = selectedBandMax,
-                        alternatives = methodsCoveringAge
-                            .filter { it != selectedMethod }
+                        alternatives = alternativeMethods
                             .mapNotNull { k -> methodLabel(k, arabic)?.let { label -> k to label } },
                         onPickMethod = { k ->
                             chosenMethod = k
