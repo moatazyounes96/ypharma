@@ -65,6 +65,10 @@ jobs:
     steps:
       - name: Check out the repository
         uses: actions/checkout@v4
+        with:
+          # The request names a commit and the step below checks the app source against it, which a
+          # single-commit shallow checkout cannot do (run 50898583634 failed exactly there).
+          fetch-depth: 0
 
       # One place that turns either trigger into the same values, so everything below is the same
       # whether a person dispatched it or a push to build/release asked for it. A dispatch uses its
