@@ -123,9 +123,19 @@ object CloudCatalogRepository {
      */
     suspend fun fetchHomeSlides(): List<HomeSlide>? = withContext(Dispatchers.IO) {
         try {
+            // The app's own project, the one the build already points at: the table was moved there
+            // on 21 Dec 2026 so the slider needs no second host and no second key.
+            val base = com.younes.pharmadex.BuildConfig.AUTH_URL.trimEnd('/')
+            val key = com.younes.pharmadex.BuildConfig.AUTH_PUBLISHABLE_KEY
+            if (base.isBlank() || key.isBlank()) return@withContext null
             val path = "home_slides?select=id,sort_order,title_en,title_ar,body_en,body_ar,image_url,target" +
                 "&is_hidden=eq.false&order=sort_order.asc&limit=20"
-            val request = newRequestBuilder(db1, path).get().build()
+            val request = okhttp3.Request.Builder()
+                .url("$base/rest/v1/$path")
+                .header("apikey", key)
+                .header("Authorization", "Bearer $key")
+                .get()
+                .build()
             httpClient.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) return@withContext null
                 val body = response.body?.string().orEmpty()
@@ -162,17 +172,40 @@ object CloudCatalogRepository {
      *   is nothing to show, and the section stays away rather than showing a placeholder.
      */
     suspend fun loadHomeSlides(context: android.content.Context): List<HomeSlide> {
-        // The slider is the catalogue file's own home_slide table now, so the platform is not asked
-        // (owner's rule, 15 Dec 2026). The cache still covers a phone whose file is not downloaded.
+        // The platform is the source of truth again (main, 21 Dec 2026). Its table moved into the
+        // app's own project, so the read uses the URL and publishable key the build already carries;
+        // no new host, and the retired catalogue hosts stay retired.
         val cached = readCachedHomeSlides(context)
-        val fresh = com.younes.pharmadex.data.LocalDetail.homeSlides(context)
+        val fresh = fetchHomeSlides()
         if (fresh != null) writeCachedHomeSlides(context, fresh)
-        return decideHomeSlides(cached, fresh)
+        // The pack's own rows are the last resort, and only for a phone that has never heard from
+        // the platform: once the platform has answered - even with nothing - its answer stands.
+        val packed = if (fresh == null && cached == null) {
+            com.younes.pharmadex.data.LocalDetail.homeSlides(context)
+        } else {
+            null
+        }
+        return decideHomeSlidesWithPack(cached, fresh, packed)
     }
 
     /** The rule above, as one line, so it can be proved without a network. */
     internal fun decideHomeSlides(cached: List<HomeSlide>?, fresh: List<HomeSlide>?): List<HomeSlide> =
         fresh ?: cached ?: emptyList()
+
+    /**
+     * The same rule with the pack's own slides behind it: the platform's answer wins, a failed read
+     * keeps the last good list, and the pack only shows on a phone that has never reached the
+     * platform at all. The section still hides itself when the platform says it is empty.
+     */
+    internal fun decideHomeSlidesWithPack(
+        cached: List<HomeSlide>?,
+        fresh: List<HomeSlide>?,
+        packed: List<HomeSlide>?,
+    ): List<HomeSlide> = when {
+        fresh != null -> fresh
+        cached != null -> cached
+        else -> packed ?: emptyList()
+    }
 
     internal fun readCachedHomeSlides(context: android.content.Context): List<HomeSlide>? {
         val raw = context.getSharedPreferences(SLIDE_PREFS, android.content.Context.MODE_PRIVATE)

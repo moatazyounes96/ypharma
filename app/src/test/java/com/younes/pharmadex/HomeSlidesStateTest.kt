@@ -54,6 +54,23 @@ class HomeSlidesStateTest {
         assertTrue(CloudCatalogRepository.decideHomeSlides(null, null).isEmpty())
     }
 
+    // 3c. never reached the platform and nothing cached: the pack's own slides keep the rail alive
+    @Test fun thePacksOwnSlidesCoverAPhoneThatNeverReachedThePlatform() {
+        assertEquals(seeded, CloudCatalogRepository.decideHomeSlidesWithPack(null, null, seeded))
+    }
+
+    // 3d. the platform answered with nothing: the pack must not resurrect the rail over that
+    @Test fun anEmptyPlatformAnswerBeatsThePacksOwnSlides() {
+        val shown = CloudCatalogRepository.decideHomeSlidesWithPack(seeded, emptyList(), seeded)
+        assertTrue("an all-hidden table must still show nothing, got $shown", shown.isEmpty())
+    }
+
+    // 3e. a failed read keeps the cache, and only a phone with no cache ever sees the pack's rows
+    @Test fun aFailedReadPrefersTheCacheOverThePack() {
+        val packed = listOf(slide("z", 90))
+        assertEquals(seeded, CloudCatalogRepository.decideHomeSlidesWithPack(seeded, null, packed))
+    }
+
     // the cache round-trips every field the card draws, so a cached slide is the same card
     @Test fun theCacheRoundTripsEveryField() {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
