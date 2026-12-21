@@ -211,14 +211,16 @@ object AppUpdater {
     }
 
     /** The kept file for this version, or null when there is none or it belongs to another build. */
-    fun readyFile(ctx: Context, u: AppUpdate): File? = try {
-        val p = ctx.getSharedPreferences(UPDATE_PREFS, Context.MODE_PRIVATE)
-        if (p.getLong(KEY_READY_VERSION, 0L) != u.versionCode) return null
-        if (!p.getString(KEY_READY_SHA, "").equals(u.sha256, ignoreCase = true)) return null
-        File(File(ctx.filesDir, "updates"), "pharmadex-" + u.versionCode + ".apk")
-            .takeIf { it.isFile && it.length() > 0L }
-    } catch (_: Exception) {
-        null
+    fun readyFile(ctx: Context, u: AppUpdate): File? {
+        return try {
+            val p = ctx.getSharedPreferences(UPDATE_PREFS, Context.MODE_PRIVATE)
+            if (p.getLong(KEY_READY_VERSION, 0L) != u.versionCode) return null
+            if (!p.getString(KEY_READY_SHA, "").equals(u.sha256, ignoreCase = true)) return null
+            File(File(ctx.filesDir, "updates"), "pharmadex-" + u.versionCode + ".apk")
+                .takeIf { it.isFile && it.length() > 0L }
+        } catch (_: Exception) {
+            null
+        }
     }
 
     fun download(ctx: Context, u: AppUpdate, onProgress: (Long, Long) -> Unit): Download {
