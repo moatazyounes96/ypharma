@@ -10,13 +10,14 @@ compile check 2026-12-21T20:55:37Z: 200pct reflow
 compile check 2026-12-21T20:55:56Z: install permission note
 compile check 2026-12-21T20:56:29Z: talk offline states
 compile check 2026-12-21T20:57:54Z: update persistence
-commit: bf00bc9
+compile check 2026-12-21T21:08:02Z: sign-out placement
+commit: bbcbbaf
 gradle exit: 1
 ---- errors ----
 > Task :app:compileDebugKotlin FAILED
 e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/AppUpdater.kt:216:64 Returns are prohibited for functions with an expression body. Use block body '{...}'.
 e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/AppUpdater.kt:217:82 Returns are prohibited for functions with an expression body. Use block body '{...}'.
-BUILD FAILED in 1m 9s
+BUILD FAILED in 1m 12s
 ---- tail ----
 > Task :app:createDebugCompatibleScreenManifests
 > Task :app:extractDeepLinksDebug
@@ -31,7 +32,7 @@ BUILD FAILED in 1m 9s
 > Task :app:compileDebugKotlin FAILED
 e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/AppUpdater.kt:216:64 Returns are prohibited for functions with an expression body. Use block body '{...}'.
 e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/AppUpdater.kt:217:82 Returns are prohibited for functions with an expression body. Use block body '{...}'.
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1797886706582.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1797887315065.json
 
 FAILURE: Build failed with an exception.
 
@@ -46,5 +47,5 @@ Execution failed for task ':app:compileDebugKotlin'.
 > Run with --scan to get full insights.
 > Get more help at https://help.gradle.org.
 
-BUILD FAILED in 1m 9s
+BUILD FAILED in 1m 12s
 17 actionable tasks: 17 executed
