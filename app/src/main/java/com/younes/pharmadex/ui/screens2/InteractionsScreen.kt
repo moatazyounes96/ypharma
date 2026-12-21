@@ -1671,10 +1671,20 @@ private fun PartnerRow(
                 }
             }
             val reason = partner.mechanism?.trim()?.takeIf { it.isNotEmpty() }
+            // A sentence lifted from one product's label can name that product: the aspirin row for
+            // Panadol Advance reads "Concomitant use of COMBOGESIC and analgesic doses of aspirin..."
+            // (his morning item, still there in 1.0.58). The wording is the source's and is never
+            // rewritten here, so the row says what it is instead: label text, not this product's own
+            // sentence (user crawl, 21 Dec 2026).
+            val labelText = partner.evidenceLevel?.equals("label-derived", ignoreCase = true) == true
+            val reasonLine = reason?.let { r ->
+                val body = if (r.length > 90) r.take(90) + "…" else r
+                if (labelText) body + (if (arabic) " · نص نشرة منتج" else " · label text") else body
+            }
             val line = when {
                 spacing != null -> (if (arabic) "فصل " else "separate ") +
                     spacing.toString() + (if (arabic) " ساعات على الأقل" else " hours at least")
-                reason != null -> if (reason.length > 90) reason.take(90) + "…" else reason
+                reasonLine != null -> reasonLine
                 partner.withinProduct -> if (arabic) "بين مكوّنات هذا المستحضر نفسه" else "Between this product's own substances"
                 else -> if (arabic) "مسجّل في الملف بدون سبب مذكور" else "Recorded, with no reason stated"
             }
@@ -1905,6 +1915,14 @@ internal fun InteractionDetailSheetBody(
                 )
                 // DDInter ships a severity-level definition, not a sentence written for this pair.
                 // The line says so rather than letting the reader take it as a description.
+                if (partner.evidenceLevel.equals("label-derived", ignoreCase = true)) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        if (arabic) "الجملة منقولة من نشرة منتج معيّن (DailyMed)، وقد يظهر في نصها اسم ذلك المنتج وليس اسم الدواء الذي تفتحه."
+                        else "This sentence is quoted from a specific product's label (DailyMed). The label's own product name may appear in it, and it is not the medicine you are viewing.",
+                        style = ddSt(10.5f, FontWeight.Medium, tokens.textSecondary, lh = 15f),
+                    )
+                }
                 if (partner.evidenceLevel == "ddinter2.0-level-definition") {
                     Spacer(Modifier.height(6.dp))
                     Text(
