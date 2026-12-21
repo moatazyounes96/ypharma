@@ -26,10 +26,16 @@
         android:allowBackup="false"
         android:networkSecurityConfig="@xml/network_security_config"
         android:dataExtractionRules="@xml/data_extraction_rules">
+        <!-- Portrait only (owner, 21 Dec 2026, from the user crawl): rotating the phone left the app
+             in a portrait column with dead space beside it and the bottom bar floating in the middle.
+             Every screen here is designed portrait, and a half-done landscape would be worse than
+             none, so the app does not rotate. A tablet keeps its wide layouts: those switch on width
+             (>=720dp), which it still has in portrait. -->
         <activity
             android:name=".MainActivity"
             android:launchMode="singleTop"
             android:exported="true"
+            android:screenOrientation="portrait"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
