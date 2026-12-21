@@ -402,9 +402,13 @@ internal fun DbSectionCard(
         val anyOnPhone = onDiskMap.any { (p, on) -> on && p in LIVE_PARTS }
         val allHealthy = anyOnPhone && LIVE_PARTS.all { p -> onDiskMap[p] != true || plainMap[p] == null }
         if (allHealthy) {
+            // Narrowed to what the check actually covers (user crawl, 21 Dec 2026): it said "every
+            // file on the phone" while the leaflet pack sat there as "not downloaded", which reads as
+            // a promise about packs that were never fetched. This speaks only about the files that
+            // are here, and says so.
             Text(
-                if (arabic) "كل الملفات الموجودة على الهاتف موثّقة ومشفّرة."
-                else "Every file on the phone is verified and encrypted.",
+                if (arabic) "الملفات المنزّلة على هذا الهاتف موثّقة ومشفّرة. الحزم التي لم تنزّلها ليست ضمنها."
+                else "The files downloaded on this phone are verified and encrypted. Packs you have not downloaded are not counted.",
                 style = ddSt(11f, FontWeight.Medium, tokens.textSecondary),
                 modifier = Modifier.padding(bottom = 8.dp),
             )
