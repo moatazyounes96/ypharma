@@ -233,27 +233,51 @@ fun HomeScreen(
                             )
                         }
                     }
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(top = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Text(
-                            text = if (ar) "تبحث عن ماذا؟" else "What are you looking for?",
-                            style = ddSt(16.5f, FontWeight.ExtraBold, tokens.headerInk),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        SearchSectionDropdown(
-                            selectedCategory = category,
-                            arabic = ar,
-                            tokens = tokens,
-                            onSelect = { selectCategory(it) },
-                        )
+                    // At a large system font the title and the section chip fought over one line and
+                    // overlapped each other (user crawl, 21 Dec 2026: 1.5x and 2.0x). Above 1.3x the
+                    // chip drops to its own line under the title instead of sharing it, and the title
+                    // may wrap rather than be squeezed to nothing.
+                    val bigHeader = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f
+                    if (bigHeader) {
+                        Column(Modifier.fillMaxWidth().padding(top = 14.dp)) {
+                            Text(
+                                text = if (ar) "تبحث عن ماذا؟" else "What are you looking for?",
+                                style = ddSt(16.5f, FontWeight.ExtraBold, tokens.headerInk),
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            SearchSectionDropdown(
+                                selectedCategory = category,
+                                arabic = ar,
+                                tokens = tokens,
+                                onSelect = { selectCategory(it) },
+                            )
+                        }
+                    } else {
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(top = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = if (ar) "تبحث عن ماذا؟" else "What are you looking for?",
+                                style = ddSt(16.5f, FontWeight.ExtraBold, tokens.headerInk),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            SearchSectionDropdown(
+                                selectedCategory = category,
+                                arabic = ar,
+                                tokens = tokens,
+                                onSelect = { selectCategory(it) },
+                            )
+                        }
                     }
                     Box(
                         Modifier

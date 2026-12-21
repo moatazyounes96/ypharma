@@ -907,33 +907,56 @@ internal fun CatalogResultCard(
 
                 Spacer(Modifier.width(9.dp))
 
+                // At a large system font the name was cut to "Panadol ..." while the price kept its full
+                // width (user crawl, 21 Dec 2026, 2.0x). Above 1.3x the name gets two lines and the
+                // strength badge moves under it, so the name is the thing that survives the squeeze.
+                val bigRow = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f
+                val strengthBadge: @Composable () -> Unit = {
+                    if (strength != null) {
+                        val badgeBg = if (tokens.isDark) Color.White.copy(alpha = 0.09f) else Color(0xFF111318).copy(alpha = 0.07f)
+                        Box(
+                            Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(badgeBg)
+                                .padding(horizontal = 6.dp, vertical = 1.5.dp)
+                        ) {
+                            Text(
+                                text = "\u2066" + strength + "\u2069",
+                                style = ddSt(10f, FontWeight.ExtraBold, tokens.textPrimary, lh = 14f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
                 Column(Modifier.weight(1f)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
+                    if (bigRow) {
                         Text(
                             text = displayName,
                             style = ddSt(14f, FontWeight.ExtraBold, tokens.textPrimary, lh = 18f),
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false),
+                            modifier = Modifier.fillMaxWidth(),
                         )
                         if (strength != null) {
-                            Spacer(Modifier.width(6.dp))
-                            val badgeBg = if (tokens.isDark) Color.White.copy(alpha = 0.09f) else Color(0xFF111318).copy(alpha = 0.07f)
-                            Box(
-                                Modifier
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(badgeBg)
-                                    .padding(horizontal = 6.dp, vertical = 1.5.dp)
-                            ) {
-                                Text(
-                                    text = "\u2066" + strength + "\u2069",
-                                    style = ddSt(10f, FontWeight.ExtraBold, tokens.textPrimary, lh = 14f),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
+                            Spacer(Modifier.height(3.dp))
+                            strengthBadge()
+                        }
+                    } else {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(
+                                text = displayName,
+                                style = ddSt(14f, FontWeight.ExtraBold, tokens.textPrimary, lh = 18f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
+                            if (strength != null) {
+                                Spacer(Modifier.width(6.dp))
+                                strengthBadge()
                             }
                         }
                     }
