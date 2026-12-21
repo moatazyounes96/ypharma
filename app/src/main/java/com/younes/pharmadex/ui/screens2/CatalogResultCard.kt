@@ -768,11 +768,14 @@ internal fun CatalogResultCard(
     val metaLine = resultMetaLine(form, route, localizedPack, company)
     val logoName = companyNames.first?.takeIf { it.isNotBlank() }
         ?: companyNames.second?.takeIf { it.isNotBlank() }
-    // Monochrome company logo watermark in the card background across both light and dark themes.
-    val companyLogo by produceState<android.graphics.Bitmap?>(initialValue = null, logoName) {
+    // The theme picks the logo set: the coloured art on LIGHT and GLASS_LIGHT, the monochrome set on
+    // DARK and GLASS_DARK, where it is tinted white. A NULL in the theme's own column draws nothing at
+    // all rather than the other set's image (his answer, 21 Dec 2026).
+    val monochromeLogo = tokens.isDark
+    val companyLogo by produceState<android.graphics.Bitmap?>(initialValue = null, logoName, monochromeLogo) {
         value = if (logoName == null) null else withContext(Dispatchers.IO) {
             runCatching {
-                CompanyLogoStore.forManufacturer(ctx.applicationContext, logoName, monochrome = true)
+                CompanyLogoStore.forManufacturer(ctx.applicationContext, logoName, monochrome = monochromeLogo)
             }.getOrNull()
         }
     }
@@ -826,10 +829,10 @@ internal fun CatalogResultCard(
                             dstOffset = IntOffset(x.toInt(), y.toInt()),
                             dstSize = IntSize(w.toInt(), h.toInt()),
                             alpha = if (tokens.isDark) 0.11f else 0.085f,
-                            colorFilter = ColorFilter.tint(
-                                if (tokens.isDark) Color.White else Color(0xFF0F172A),
-                                BlendMode.SrcIn,
-                            ),
+                            // Only the monochrome set is tinted: the coloured art is drawn as it is.
+                            colorFilter = if (monochromeLogo) {
+                                ColorFilter.tint(Color.White, BlendMode.SrcIn)
+                            } else null,
                         )
                     }
                     drawContent()
