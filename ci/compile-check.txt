@@ -1,1 +1,1 @@
-username guard: a loaded profile no longer overwrites a typed handle
+MSA: the dose screen's not-installed line reads formal Arabic

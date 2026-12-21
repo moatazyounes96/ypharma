@@ -1633,7 +1633,7 @@ fun DoseScreen(
 
                     is DoseLookup.NotInstalled -> Card {
                         Text(
-                            if (arabic) "ملف التفاعلات والجرعات مش منزّل على هذا الهاتف بعد، فمفيش قاعدة جرعات نقراها."
+                            if (arabic) "ملف التفاعلات والجرعات غير محمّل على هذا الهاتف بعد، فلا توجد قاعدة جرعات لعرضها."
                             else "The interactions and doses file is not on this phone yet, so there is no dosing rule to read.",
                             style = if (arabic) PdType.Body.ar().copy(fontWeight = FontWeight.Bold)
                             else PdType.Body.copy(fontWeight = FontWeight.Bold)
