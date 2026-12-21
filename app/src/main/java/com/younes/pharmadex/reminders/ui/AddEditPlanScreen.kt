@@ -145,13 +145,56 @@ fun AddEditPlanScreen(
         }
     }
 
+    // A half-filled form is work, and the second back press used to throw it away without a word
+    // (user crawl, 21 Dec 2026): the keyboard closes on the first press, so the second one leaves the
+    // screen and the typed name is gone. Anything typed counts as work, and the screen asks first.
+    var confirmDiscard by remember { mutableStateOf(false) }
+    val dirty = !isEditing && (
+        customName.isNotBlank() || strengthText.isNotBlank() || doseAmount.isNotBlank() ||
+            !selectedIngredientIds.isNullOrEmpty()
+        )
+    fun requestBack() {
+        if (dirty) confirmDiscard = true else onBack()
+    }
+    androidx.activity.compose.BackHandler { requestBack() }
+
+    if (confirmDiscard) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirmDiscard = false },
+            title = { Text(if (arabic) "تجاهل هذا الدواء؟" else "Discard this medication?") },
+            text = {
+                Text(
+                    if (arabic) "الاسم والجرعة اللذان أدخلتهما سيضيعان."
+                    else "The name and dose you entered will be lost.",
+                )
+            },
+            confirmButton = {
+                Text(
+                    if (arabic) "تجاهل" else "Discard",
+                    modifier = Modifier
+                        .clickable { confirmDiscard = false; onBack() }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    color = com.younes.pharmadex.ui.screens2.ddTokens().accentLookalike,
+                )
+            },
+            dismissButton = {
+                Text(
+                    if (arabic) "متابعة التعديل" else "Keep editing",
+                    modifier = Modifier
+                        .clickable { confirmDiscard = false }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                )
+            },
+        )
+    }
+
     Scaffold(containerColor = Color.Transparent, 
         topBar = {
             com.younes.pharmadex.ui.screens2.DdCurvedHeader(
                 tokens = com.younes.pharmadex.ui.screens2.ddTokens(),
                 ar = arabic,
                 title = stringResource(if (isEditing) R.string.title_edit_plan else R.string.title_add_plan),
-                onBack = onBack,
+                onBack = { requestBack() },
             )
         },
     ) { padding ->

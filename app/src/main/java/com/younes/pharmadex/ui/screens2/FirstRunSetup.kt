@@ -122,6 +122,10 @@ internal fun FirstRunSetupScreen(
             DbRun.startSequential(ctx, toInstall)
         }
     }
+    // Back on an unfinished first run used to drop straight to the launcher with nothing said (user
+    // crawl, 21 Dec 2026). While the files this screen exists to install are still missing, back does
+    // nothing; once they are all here, back behaves normally.
+    androidx.activity.compose.BackHandler(enabled = !allOnDisk) { }
     val state = when {
         running -> FirstRunState.Downloading
         // A failure before a single byte was written is its own state. It used to fall through to
