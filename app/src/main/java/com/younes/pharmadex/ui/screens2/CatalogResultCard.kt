@@ -1055,11 +1055,13 @@ private fun CatalogPriceCell(
                     ),
                     maxLines = 1,
                 )
-                // The two decimals start on the integer's own top edge, not on its baseline (his
-                // correction of the first mockup, 21 Dec 2026). Both texts top-align, and the small
-                // one is nudged up by the part of the font's ascent a smaller size does not spend.
+                // The two decimals sit as a superscript beside the integer: their cap line on the
+                // integer's cap line, never above it (his crop of 1.0.55, 21 Dec 2026, where the nudge
+                // went the wrong way and lifted the 00 over the big number). Poppins spends a smaller
+                // share of a small size above the cap, so the column drops by the difference: the two
+                // boxes top-align, and the 00 lands 0.2dp under the integer's cap line.
                 Column(
-                    modifier = Modifier.offset(y = (-(intSize.value - 10.5f) * 0.34f).dp),
+                    modifier = Modifier.offset(y = ((intSize.value - 10.5f) * 0.12f).dp),
                     horizontalAlignment = Alignment.Start,
                 ) {
                     if (decPart.isNotEmpty()) {
