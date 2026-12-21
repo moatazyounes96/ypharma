@@ -1090,23 +1090,30 @@ fun DetailScreen(
                     if (leafletMsg != null) {
                         if (sections.isEmpty()) SectionTitle(if (ar) "النشرة الدوائية" else "LEAFLET", 24.dp)
                         PdCard(Modifier.padding(horizontal = PdSpace.ScreenPadding)) {
-                            Text(
-                                leafletMsg,
-                                style = (if (ar) PdType.Body.ar() else PdType.Body).copy(color = PdColor.TextMuted),
-                                modifier = Modifier.padding(14.dp)
-                            )
-                            // Saying the pack is off and leaving it there sent the reader hunting
-                            // through Settings for the switch (his QA, 21 Dec 2026). The download is
+                            // One compact row: the sentence and its button on the same line. As a
+                            // stacked card it was taller than the content and read as the header of
+                            // whatever followed it, which is how the prices block below came to look
+                            // like part of a leaflet that was off (main, 21 Dec 2026). The download is
                             // offered where the gap is: this opens the database page that carries it.
-                            if (!leafletsOnPhone) {
-                                DdPrimaryButton(
-                                    label = if (ar) "تنزيل حزمة النشرات" else "Download the leaflet pack",
-                                    tokens = ddTokens(),
-                                    onClick = onOpenUpdates,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    leafletMsg,
+                                    style = (if (ar) PdType.Body.ar() else PdType.Body).copy(color = PdColor.TextMuted),
+                                    modifier = Modifier.weight(1f),
                                 )
+                                if (!leafletsOnPhone) {
+                                    Spacer(Modifier.width(10.dp))
+                                    DdPrimaryButton(
+                                        label = if (ar) "تنزيل حزمة النشرات" else "Download the leaflet pack",
+                                        tokens = ddTokens(),
+                                        onClick = onOpenUpdates,
+                                    )
+                                }
                             }
                         }
                     }
@@ -1806,6 +1813,15 @@ private fun PackPricesCard(productId: String?, ar: Boolean) {
         Triple(pk, size, if (n != null && n > 0.0 && price != null) price / n else null)
     }.sortedWith(
         compareBy({ it.third == null }, { it.third ?: Double.MAX_VALUE }, { it.first.priceEgp ?: Double.MAX_VALUE })
+    )
+    // The block already carried its own heading; it sat flush under the leaflet card, so a rule
+    // above it is what separates the two (main, 21 Dec 2026). Nothing moves and nothing hides.
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = PdSpace.ScreenPadding, vertical = 6.dp)
+            .height(1.dp)
+            .background(ddTokens().divider)
     )
     SectionTitle(if (ar) "أسعار العبوات" else "PACK PRICES", 24.dp)
     PdCard(Modifier.padding(horizontal = PdSpace.ScreenPadding)) {
