@@ -179,7 +179,11 @@ def main():
             failures.append("no signature block in META-INF: the APK is not signed")
         if info["package"] != args.expect_package:
             failures.append("application id is %r, expected %r" % (info["package"], args.expect_package))
-        if info["version_code"] != args.expect_version_code:
+        # An empty --expect-version-code means "no expectation": the workflow passes its input
+        # straight through, and a dispatch without a forced code passes nothing. _opt_int turned
+        # that into None and the comparison below then failed every such run, which is how a
+        # dispatch with publish off died at the guard (build 553, 21 Dec 2026).
+        if args.expect_version_code is not None and info["version_code"] != args.expect_version_code:
             failures.append("version code is %r, expected %r" % (info["version_code"], args.expect_version_code))
         declared = [a.strip() for a in args.abi.split(",") if a.strip()]
         missing = [a for a in declared if a not in info["abis"]]
