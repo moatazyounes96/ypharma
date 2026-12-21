@@ -4,6 +4,11 @@
 name: Brand upload
 
 on:
+  # A push to this marker branch runs the same upload with the same defaults, so the brand files can
+  # be refreshed from a branch that is not the default one. workflow_dispatch alone is only reachable
+  # from the default branch, and this file lives on obsidian (21 Dec 2026).
+  push:
+    branches: [ 'brand/upload' ]
   workflow_dispatch:
     inputs:
       folder:
