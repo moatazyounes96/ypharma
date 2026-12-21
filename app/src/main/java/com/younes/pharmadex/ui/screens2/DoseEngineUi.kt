@@ -807,6 +807,19 @@ internal fun EngineNoRuleCard(
                 }
             }
         }
+        // The coverage block answers "which age groups do this medicine's sources cover". Under a
+        // refusal about the chosen *method's* band it read as a contradiction: "does not cover this
+        // age" directly above three green Covered chips (user crawl, 21 Dec 2026). So it stays only
+        // where the refusal really is about coverage, and the method case says the true thing in one
+        // line instead of drawing a table that argues with the card.
+        if (hasAlternative) {
+            Spacer(Modifier.height(10.dp))
+            Text(
+                if (arabic) "المستحضر نفسه مغطّى لهذا العمر، والنقص في نطاق هذه الطريقة وحدها."
+                else "The medicine itself covers this age; it is this method's band that stops short.",
+                style = ddSt(10.5f, FontWeight.SemiBold, tokens.textSecondary, lh = 15f),
+            )
+        } else {
         Spacer(Modifier.height(10.dp))
         Text(
             if (arabic) "الفئات العمرية المغطاة لهذا المستحضر" else "Covered age groups",
@@ -835,6 +848,7 @@ internal fun EngineNoRuleCard(
                     )
                 }
             }
+        }
         }
         Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -126,7 +126,9 @@ fun StorageScreen(arabic: Boolean, onBack: () -> Unit, onSelectTab: (String) -> 
             }
             shown.forEach { h ->
                 PdCard {
-                    Text(if (arabic) (h.nameAr ?: h.name) else h.name, style = (if (arabic) PdType.BodyStrong.ar() else PdType.BodyStrong).copy(fontWeight = FontWeight.W700), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start)
+                    // The catalogue stores a few names HTML-encoded (`&amp;Honey ...`), so the row
+                    // decodes what it prints instead of showing the entity (user crawl, 21 Dec 2026).
+                    Text(decodeEntities(if (arabic) (h.nameAr ?: h.name) else h.name), style = (if (arabic) PdType.BodyStrong.ar() else PdType.BodyStrong).copy(fontWeight = FontWeight.W700), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start)
                     Spacer(modifier = Modifier.height(PdSpace.S6))
                     // An English line on an Arabic screen is labelled as English, with the same chip the
                     // detail page uses: foreign text may appear only when it says it is foreign.
