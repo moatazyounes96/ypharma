@@ -740,21 +740,60 @@ internal fun EngineNoRuleCard(
     tokens: DdTokens,
     onEditAge: () -> Unit,
     onChangeMedicine: () -> Unit,
+    methodLabel: String? = null,
+    methodBandMinMonths: Double? = null,
+    methodBandMaxMonths: Double? = null,
+    alternatives: List<Pair<String, String>> = emptyList(),
+    onPickMethod: ((String) -> Unit)? = null,
 ) {
+    // A method that has no rule in the entered age band is not the same as an age the sources do
+    // not cover: the medicine's other methods may answer for it. When one does, this card names the
+    // chosen method's own band and offers the methods that cover the age, and nothing switches by
+    // itself (main, 21 Dec 2026). The sentence about an uncovered age is used only when no method
+    // covers it, so the card never says "not covered" beside a green Adult chip.
+    val hasAlternative = alternatives.isNotEmpty() && onPickMethod != null
+    val bandText = if (methodBandMinMonths != null || methodBandMaxMonths != null) {
+        (methodBandMinMonths?.let { engAgeBoundText(it, arabic) } ?: "—") +
+            " – " + (methodBandMaxMonths?.let { engAgeBoundText(it, arabic) } ?: "—")
+    } else null
+    val title = if (hasAlternative) {
+        if (arabic) "الطريقة المختارة لا تغطي هذا العمر" else "The chosen method does not cover this age"
+    } else {
+        if (arabic) "لا توجد جرعة موثّقة لهذه الفئة العمرية" else "No verified dose for this age group"
+    }
+    val body = if (hasAlternative) {
+        val m = methodLabel ?: (if (arabic) "الطريقة" else "this method")
+        if (arabic) {
+            "قواعد $m لهذا المستحضر مكتوبة لعمر ${bandText ?: "—"} فقط، والعمر المدخل (${ageYearsText.ifBlank { "—" }}) خارج هذا النطاق. اختر طريقة تغطي هذا العمر:"
+        } else {
+            "The $m rules for this medicine are written for ages ${bandText ?: "—"} only, and the entered age (${ageYearsText.ifBlank { "—" }}) is outside that band. Pick a method that covers this age:"
+        }
+    } else if (arabic) {
+        "المصادر الموثّقة لمستحضر ${medicineName ?: ""} لا تغطي العمر المدخل (${ageYearsText.ifBlank { "—" }}). PharmaDex لا يخمّن الجرعة بدون قاعدة مرجعية."
+    } else {
+        "Verified sources for ${medicineName ?: "this medicine"} do not cover the entered age. PharmaDex never guesses an unverified dose."
+    }
     DdCard(tokens = tokens, radius = 24.dp) {
-        Text(
-            if (arabic) "لا توجد جرعة موثّقة لهذه الفئة العمرية" else "No verified dose for this age group",
-            style = ddSt(14f, FontWeight.Black, tokens.textPrimary),
-        )
+        Text(title, style = ddSt(14f, FontWeight.Black, tokens.textPrimary))
         Spacer(Modifier.height(6.dp))
-        Text(
-            if (arabic) {
-                "المصادر الموثّقة لمستحضر ${medicineName ?: ""} لا تغطي العمر المدخل (${ageYearsText.ifBlank { "—" }}). PharmaDex لا يخمّن الجرعة بدون قاعدة مرجعية."
-            } else {
-                "Verified sources for ${medicineName ?: "this medicine"} do not cover the entered age. PharmaDex never guesses an unverified dose."
-            },
-            style = ddSt(11.5f, FontWeight.Normal, tokens.textSecondary, lh = 17f),
-        )
+        Text(body, style = ddSt(11.5f, FontWeight.Normal, tokens.textSecondary, lh = 17f))
+        if (hasAlternative) {
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                alternatives.forEach { (key, label) ->
+                    Text(
+                        label,
+                        style = ddSt(11.5f, FontWeight.ExtraBold, tokens.brand),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(tokens.brand.copy(alpha = 0.12f))
+                            .border(1.dp, tokens.brand.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
+                            .clickable { onPickMethod?.invoke(key) }
+                            .padding(vertical = 8.dp, horizontal = 12.dp),
+                    )
+                }
+            }
+        }
         Spacer(Modifier.height(10.dp))
         Text(
             if (arabic) "الفئات العمرية المغطاة لهذا المستحضر" else "Covered age groups",

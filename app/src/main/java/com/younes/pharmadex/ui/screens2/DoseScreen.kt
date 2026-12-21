@@ -676,6 +676,21 @@ fun DoseScreen(
     // The bounds the pack states for what is on screen: the chosen method's own bands, or, before a
     // method is chosen, the bands of the method the chosen input leads to.
     val enginePrimaryMethod = selectedMethod ?: "weight"
+    // The methods whose own band contains the entered age, and the band of the method on screen.
+    // Used only once the age exists: the method list stays unnarrowed before entry (his 19 Dec
+    // decision), and a method that cannot answer for this age names its own band instead of the
+    // screen blaming the age (main, 21 Dec 2026).
+    val methodsCoveringAge = if (ageMonths == null) emptyList() else engineMethodBands
+        .filter { b ->
+            (b.ageMinMonths == null || ageMonths >= b.ageMinMonths - 0.01) &&
+                (b.ageMaxMonths == null || ageMonths <= b.ageMaxMonths + 0.01)
+        }
+        .map { it.method }
+        .distinct()
+        .filter { it in methodCounts }
+    val selectedBands = engineMethodBands.filter { it.method == selectedMethod }
+    val selectedBandMin = selectedBands.mapNotNull { it.ageMinMonths }.minOrNull()
+    val selectedBandMax = selectedBands.mapNotNull { it.ageMaxMonths }.maxOrNull()
     val engineRange = engineRangeFor(engineMethodBands, enginePrimaryMethod, ageMonths)
     LaunchedEffect(engineCoverage, selectedMethod, ageMonths) {
         val cov = engineCoverage ?: return@LaunchedEffect
@@ -1133,6 +1148,18 @@ fun DoseScreen(
                         arabic = arabic,
                         tokens = tokens,
                         onEditAge = { engineEdge = null },
+                        methodLabel = methodLabel(selectedMethod, arabic),
+                        methodBandMinMonths = selectedBandMin,
+                        methodBandMaxMonths = selectedBandMax,
+                        alternatives = methodsCoveringAge
+                            .filter { it != selectedMethod }
+                            .mapNotNull { k -> methodLabel(k, arabic)?.let { label -> k to label } },
+                        onPickMethod = { k ->
+                            chosenMethod = k
+                            chosenSourceDose = null
+                            engineEdge = null
+                            engineInputMode = if (k == "age") "age" else "weight"
+                        },
                         onChangeMedicine = { engineEdge = null; stage = 1 },
                     )
                     "missing_age" -> EngineNeedInputCard(
