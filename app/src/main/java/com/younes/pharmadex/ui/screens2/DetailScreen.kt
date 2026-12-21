@@ -1104,6 +1104,7 @@ fun DetailScreen(
                             }
                         }
                     }
+                    PackPricesCard(p.productId, ar)
                     // TEMPORARY: the community host is keyed by "DR" + (1000000 + the old row number), so a
                     // product with no old id has no key there and the card is hidden rather than shown
                     // under a guessed one. The community is being rebuilt fresh on Vercel with accounts,
@@ -1770,6 +1771,61 @@ private fun similarCount(n: Int, sameStrength: Boolean, ar: Boolean): String =
         val tail = if (sameStrength) "same strength" else "different strength"
         if (n == 1) "1 similar medicine, $tail" else "$n similar medicines, $tail"
     }
+
+/**
+ * Every current pack of this product with its own price, cheapest per unit first.
+ *
+ * One product can carry several sale units at once - Panadol 500 is 31.00 for 24 tablets and 92.00
+ * for 48 in the same pack - and a single figure on the page read as a contradiction of the search
+ * row (his QA, 21 Dec 2026). The unit is printed with each price, and the order compares price per
+ * tablet (or per ml, per sachet) so a box is never called cheaper than a strip because its number is
+ * smaller. A pack whose size the description does not state keeps its price and sorts after the ones
+ * that can be compared, because an unknown unit cannot be ranked against a known one.
+ */
+@Composable
+private fun PackPricesCard(productId: String?, ar: Boolean) {
+    if (productId.isNullOrBlank()) return
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var rows by remember(productId) { mutableStateOf<List<com.younes.pharmadex.data.LocalDetail.Pack>>(emptyList()) }
+    LaunchedEffect(productId) {
+        rows = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            com.younes.pharmadex.data.LocalDetail.packs(ctx, productId)
+        }
+    }
+    if (rows.size < 2) return
+    val ordered = rows.map { pk ->
+        val size = com.younes.pharmadex.data.PackSize.of(pk.descriptionEn ?: pk.descriptionAr, null)
+        val n = size?.substringBefore(' ')?.replace(',', '.')?.toDoubleOrNull()
+        val price = pk.priceEgp
+        Triple(pk, size, if (n != null && n > 0.0 && price != null) price / n else null)
+    }.sortedWith(
+        compareBy({ it.third == null }, { it.third ?: Double.MAX_VALUE }, { it.first.priceEgp ?: Double.MAX_VALUE })
+    )
+    SectionTitle(if (ar) "أسعار العبوات" else "PACK PRICES", 24.dp)
+    PdCard(Modifier.padding(horizontal = PdSpace.ScreenPadding)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            ordered.forEach { row ->
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = (if (ar) row.first.descriptionAr ?: row.first.descriptionEn else row.first.descriptionEn ?: row.first.descriptionAr)
+                            ?.trim()?.takeIf { it.isNotEmpty() } ?: (if (ar) "عبوة" else "Pack"),
+                        style = (if (ar) PdType.Secondary.ar() else PdType.Secondary).copy(color = PdColor.TextMuted),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = (row.first.priceEgp?.let { egp(it, ar) } ?: "—") +
+                            (row.second?.let { s -> " · " + (if (ar) com.younes.pharmadex.data.PackSize.arabic(s) ?: s else s) } ?: ""),
+                        style = (if (ar) PdType.BodyStrong.ar() else PdType.BodyStrong).copy(color = PdColor.Navy),
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun AlternativesSheet(items: List<CloudCatalogRepository.AltRow>, ar: Boolean, onClose: () -> Unit, onOpen: (Long, String, String?) -> Unit, category: String, unlisted: Boolean = false,
