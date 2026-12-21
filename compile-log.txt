@@ -1,8 +1,8 @@
-request: 1.0.35: a switch per pack on the database tiles, same store as the first run
-commit: 7bc2536
+request: 1.0.36: leaflet and quota wording - a pack that is not on the phone says so
+commit: 949a1dd
 gradle exit: 0
 ---- errors ----
-BUILD SUCCESSFUL in 2m 11s
+BUILD SUCCESSFUL in 1m 34s
 ---- tail ----
 Starting a Gradle Daemon (subsequent builds will be faster)
 > Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
@@ -10,8 +10,8 @@ Starting a Gradle Daemon (subsequent builds will be faster)
 > Task :app:preDebugBuild UP-TO-DATE
 > Task :app:generateDebugBuildConfig
 > Task :app:generateDebugResValues
-> Task :app:processDebugGoogleServices
 > Task :app:checkDebugAarMetadata
+> Task :app:processDebugGoogleServices
 > Task :app:mapDebugSourceSetPaths
 > Task :app:generateDebugResources
 > Task :app:packageDebugResources
@@ -30,7 +30,7 @@ w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmad
 w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/DbUpdateBar.kt:145:55 Java type mismatch: inferred type is 'com.younes.pharmadex.data.DeviceDb.Part?', but 'com.younes.pharmadex.data.DeviceDb.Part' was expected.
 w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/DoseScreen.kt:2958:25 Condition is always 'true'.
 w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/SettingsScreen.kt:169:55 'val LocalLifecycleOwner: ProvidableCompositionLocal<LifecycleOwner>' is deprecated. Moved to lifecycle-runtime-compose library in androidx.lifecycle.compose package.
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1797809999616.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1797811269619.json
 
-BUILD SUCCESSFUL in 2m 11s
+BUILD SUCCESSFUL in 1m 34s
 17 actionable tasks: 17 executed
