@@ -300,8 +300,12 @@ private fun ToolTile(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
+                    // The badge shrinks before it pushes the count chip: on a card that carries both
+                    // (Reminders is the one he named), an unconstrained badge row ran past the card's
+                    // right edge and out of the screen (his design notes, 20 Dec 2026).
                     Box(
                         Modifier
+                            .weight(1f, fill = false)
                             .clip(CircleShape)
                             .background(card.accent.copy(alpha = card.badgeAlpha))
                             .padding(horizontal = 8.dp, vertical = 3.dp)

@@ -534,7 +534,10 @@ fun HomeScreen(
                                 )
                             }
 
-                            Spacer(Modifier.height(24.dp))
+                            // The bottom nav sits over the end of this list, so the last row of
+                            // recent searches was cut off behind it (his design notes, 20 Dec 2026).
+                            // Clear the nav's height plus a margin instead of a token 24dp.
+                            Spacer(Modifier.height(96.dp))
                         }
                     }
                 }

@@ -1,1 +1,1 @@
-1.0.40: tools grid taps, watermark crops, tab name, database tile notes
+1.0.41: the reminders card badge no longer overflows; recent searches clear the nav
