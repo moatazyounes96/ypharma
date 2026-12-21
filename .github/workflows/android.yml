@@ -75,6 +75,7 @@ jobs:
       # inputs; a push reads ci/build-request.txt, refuses to build anything but the commit that file
       # names, and keeps publishing off unless the file says publish=true (main, 21 Dec 2026).
       - name: Resolve the build request
+        id: request
         run: |
           set -euo pipefail
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
@@ -87,6 +88,10 @@ jobs:
               echo "UNIVERSAL_APK=${{ inputs.universal_apk }}"
               echo "RENDER_ALL=${{ inputs.render_all }}"
             } >> "$GITHUB_ENV"
+            {
+              echo "vc=${{ inputs.version_code }}"
+              echo "publish=${{ inputs.publish }}"
+            } >> "$GITHUB_OUTPUT"
             echo "dispatch: version_code=${{ inputs.version_code }} publish=${{ inputs.publish }}"
             exit 0
           fi
@@ -111,6 +116,10 @@ jobs:
             echo "UNIVERSAL_APK=false"
             echo "RENDER_ALL=false"
           } >> "$GITHUB_ENV"
+          {
+            echo "vc=$vc"
+            echo "publish=$pub"
+          } >> "$GITHUB_OUTPUT"
           echo "request: version_code=$vc version_name=$vn publish=$pub commit=$want"
 
       - name: Set up JDK 17
@@ -219,7 +228,7 @@ jobs:
       # installed phone, and a duplicate of a shipped build is worse. Reads both projects because
       # app_versions lives in pharmadex-users, not in the catalogue project.
       - name: Refuse a forced version that is not newer than the published one
-        if: env.VC != ''
+        if: steps.request.outputs.vc != ''
         env:
           VC: ${{ env.VC }}
           VN: ${{ env.VN }}
@@ -459,7 +468,7 @@ jobs:
           echo "guard refused the unsigned APK, which is the behaviour the publish depends on"
 
       - name: Publish the signed APK to R2
-        if: ${{ env.PUBLISH == 'true' }}
+        if: steps.request.outputs.publish == 'true'
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
