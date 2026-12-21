@@ -27,6 +27,8 @@ Nothing else changes in the app when the admin adds a slide.
 | `body_ar` | text | yes | | the same line in Arabic |
 | `image_url` | text | yes | | full `https://` URL to the picture |
 | `category_id` | text | yes | | `drugs`, `cosmetics`, `biocides`, `biological`, or null for a card that opens nothing |
+| `target` | text | yes | | what the card opens in the app: `feature:<name>` or `category:<slug>` |
+| `link_url` | text | yes | | an external link the app opens in the browser on tap; `https://` only |
 | `is_hidden` | boolean | no | false | the publish switch |
 | `created_at` | timestamptz | no | `now()` | |
 | `updated_at` | timestamptz | no | `now()` | the function sets it on every write |
@@ -37,6 +39,9 @@ Constraints (the table enforces these itself, so a bad admin write fails loudly 
 - `home_slides_category_known`: `category_id is null or category_id in ('drugs','cosmetics','biocides','biological')`.
 - `home_slides_image_https`: `image_url is null or image_url ~ '^https://'`. `http://` is refused
   because the app's network policy blocks it, so an `http://` slide would be a blank card.
+- `home_slides_target_shape`: `target is null or target ~ '^(feature|category):[a-z0-9_]+$'`.
+- `home_slides_link_https`: `link_url is null or link_url ~ '^https://'`. The app checks the value
+  again before it opens anything, so a row that somehow holds a bad link opens nothing at all.
 
 Index: `home_slides_visible_order_idx on (sort_order) where is_hidden = false` — the app's read path.
 

@@ -110,8 +110,32 @@ object CloudCatalogRepository {
         val bodyAr: String?,
         val imageUrl: String?,
         /** Where the card goes: feature:<name> or category:<slug>. Anything else does not navigate. */
-        val target: String?
+        val target: String?,
+        /**
+         * An external link the admin put on the slide. When it is a real https URL the tap opens it
+         * in the browser instead of the in-app target; when it is null or not https, the tap behaves
+         * exactly as it did before this field existed.
+         */
+        val linkUrl: String? = null
     )
+
+    /**
+     * True only for a link the app may hand to the system browser: https, with a host, and nothing
+     * else. Checked again at the moment of the tap, not only when the row was read, so a bad value
+     * that reached the table can never launch an intent.
+     */
+    internal fun isOpenableHttpsLink(raw: String?): Boolean {
+        val value = raw?.trim().orEmpty()
+        if (value.isEmpty()) return false
+        return try {
+            val uri = java.net.URI(value)
+            uri.scheme.equals("https", ignoreCase = true) &&
+                !uri.host.isNullOrBlank() &&
+                uri.userInfo == null
+        } catch (_: Exception) {
+            false
+        }
+    }
 
     /**
      * The slider as the admin left it: visible rows only, in the admin's order.
@@ -128,7 +152,7 @@ object CloudCatalogRepository {
             val base = com.younes.pharmadex.BuildConfig.AUTH_URL.trimEnd('/')
             val key = com.younes.pharmadex.BuildConfig.AUTH_PUBLISHABLE_KEY
             if (base.isBlank() || key.isBlank()) return@withContext null
-            val path = "home_slides?select=id,sort_order,title_en,title_ar,body_en,body_ar,image_url,target" +
+            val path = "home_slides?select=id,sort_order,title_en,title_ar,body_en,body_ar,image_url,target,link_url" +
                 "&is_hidden=eq.false&order=sort_order.asc&limit=20"
             val request = okhttp3.Request.Builder()
                 .url("$base/rest/v1/$path")
@@ -153,7 +177,8 @@ object CloudCatalogRepository {
                         bodyEn = o.optString("body_en").ifBlank { null },
                         bodyAr = o.optString("body_ar").ifBlank { null },
                         imageUrl = o.optString("image_url").ifBlank { null },
-                        target = o.optString("target").ifBlank { null }
+                        target = o.optString("target").ifBlank { null },
+                        linkUrl = o.optString("link_url").ifBlank { null }
                     )
                 }
             }
@@ -224,7 +249,8 @@ object CloudCatalogRepository {
                     bodyEn = o.optString("body_en").ifBlank { null },
                     bodyAr = o.optString("body_ar").ifBlank { null },
                     imageUrl = o.optString("image_url").ifBlank { null },
-                    target = o.optString("target").ifBlank { null }
+                    target = o.optString("target").ifBlank { null },
+                    linkUrl = o.optString("link_url").ifBlank { null }
                 )
             }
         } catch (_: Exception) {
@@ -245,6 +271,7 @@ object CloudCatalogRepository {
                     put("body_ar", s.bodyAr)
                     put("image_url", s.imageUrl)
                     put("target", s.target)
+                    put("link_url", s.linkUrl)
                 }
             )
         }

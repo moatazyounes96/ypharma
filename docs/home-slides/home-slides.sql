@@ -14,6 +14,8 @@ create table if not exists public.home_slides (
   -- what the card opens when it is tapped: feature:<name> or category:<slug>. The admin function
   -- validates the shape; anything else would be a dead card, so the table refuses it too.
   target       text,
+  -- an external link the app opens in the browser on tap. https only, same rule as the image.
+  link_url     text,
   is_hidden    boolean      not null default false,
   created_at   timestamptz  not null default now(),
   updated_at   timestamptz  not null default now(),
@@ -29,6 +31,9 @@ create table if not exists public.home_slides (
   ),
   constraint home_slides_target_shape check (
     target is null or target ~ '^(feature|category):[a-z0-9_]+$'
+  ),
+  constraint home_slides_link_https check (
+    link_url is null or link_url ~ '^https://'
   )
 );
 

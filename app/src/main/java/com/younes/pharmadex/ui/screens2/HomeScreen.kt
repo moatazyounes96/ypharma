@@ -718,6 +718,7 @@ private fun HomeSlideRail(
     onOpenTarget: (String) -> Unit
 ) {
     val state = rememberLazyListState()
+    val context = androidx.compose.ui.platform.LocalContext.current
     // Moa, 23:36: one slide across the full width, flipping by itself every four seconds and wrapping
     // from the last card back to the first. It stops while a finger is down and starts again four
     // seconds after the finger lifts, and a hand swipe and a tap work as they always did. No page dots:
@@ -754,11 +755,38 @@ private fun HomeSlideRail(
         ) {
             items(slides.withIndex().toList(), key = { "${it.value.id}-${it.index}" }) { (_, slide) ->
                 HomeSlideCard(slide, arabic, cardWidth) {
-                    // An unknown or empty target does nothing at all: no dead navigation, no crash.
-                    slide.target?.takeIf { it.isNotBlank() }?.let(onOpenTarget)
+                    // A slide with a real https link opens it in the browser (his ask, 21 Dec 2026).
+                    // The link is validated again here, at the tap, not only when the row was read:
+                    // a bad or non-https value falls through to the old behaviour instead of ever
+                    // reaching an intent. With no link, the tap does exactly what it did before.
+                    val link = slide.linkUrl?.takeIf { CloudCatalogRepository.isOpenableHttpsLink(it) }
+                    if (link != null) {
+                        openExternalLink(context, link)
+                    } else {
+                        // An unknown or empty target does nothing at all: no dead navigation, no crash.
+                        slide.target?.takeIf { it.isNotBlank() }?.let(onOpenTarget)
+                    }
                 }
             }
         }
+    }
+}
+
+
+/**
+ * Hands a slide's link to the system browser. Nothing here decides whether the link is safe: that is
+ * [CloudCatalogRepository.isOpenableHttpsLink], which has already refused anything but https with a
+ * host. A phone with no browser, or a launcher that refuses the intent, gets nothing rather than a
+ * crash.
+ */
+private fun openExternalLink(context: android.content.Context, url: String) {
+    runCatching {
+        context.startActivity(
+            android.content.Intent(
+                android.content.Intent.ACTION_VIEW,
+                android.net.Uri.parse(url),
+            ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
     }
 }
 
