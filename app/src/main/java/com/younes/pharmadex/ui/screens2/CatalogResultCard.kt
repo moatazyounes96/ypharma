@@ -854,17 +854,28 @@ internal fun CatalogResultCard(
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    val iconShape = RoundedCornerShape(12.dp)
-                    val catAccent = sectionDotColor(item.category)
+                    // The availability bar on the leading edge, his spec: 4 by 38.dp, fully rounded,
+                    // green when available, amber when scarce, red when out.
                     Box(
                         Modifier
-                            .size(40.dp)
+                            .width(4.dp)
+                            .height(38.dp)
+                            .clip(CircleShape)
+                            .background(availabilityBarColor(item.availStatus, tokens.isDark))
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    val iconShape = RoundedCornerShape(5.dp)
+                    val catAccent = sectionDotColor(item.category)
+                    // His spec: the dosage form as an 18.dp glyph on a light category tint, never the
+                    // medical cross, in place of the molecule icon that used to sit here.
+                    Box(
+                        Modifier
+                            .size(18.dp)
                             .clip(iconShape)
-                            .background(catAccent.copy(alpha = if (tokens.isDark) 0.14f else 0.09f))
-                            .border(1.dp, catAccent.copy(alpha = if (tokens.isDark) 0.24f else 0.18f), iconShape),
+                            .background(catAccent.copy(alpha = if (tokens.isDark) 0.18f else 0.12f)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        PdIcon(formIcon(form), null, tint = catAccent, size = 19.dp)
+                        PdIcon(formIcon(form), null, tint = catAccent, size = 12.dp)
                     }
 
                     Spacer(Modifier.width(10.dp))
@@ -950,6 +961,17 @@ internal fun CatalogResultCard(
             }
         }
     }
+}
+
+/**
+ * The availability bar's colour, per theme: available is the green, scarce the amber, out the red,
+ * and a row with no recorded status stays neutral rather than claiming scarcity.
+ */
+private fun availabilityBarColor(status: String?, dark: Boolean): Color = when (status?.trim()?.lowercase()) {
+    "available" -> if (dark) Color(0xFF34D399) else Color(0xFF10B981)
+    "scarce" -> if (dark) Color(0xFFFBBF24) else Color(0xFFF59E0B)
+    "unavailable" -> Color(0xFFEF4444)
+    else -> if (dark) Color(0xFF475569) else Color(0xFFCBD5E1)
 }
 
 @Composable
