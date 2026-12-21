@@ -768,14 +768,15 @@ internal fun CatalogResultCard(
     val metaLine = resultMetaLine(form, route, localizedPack, company)
     val logoName = companyNames.first?.takeIf { it.isNotBlank() }
         ?: companyNames.second?.takeIf { it.isNotBlank() }
-    // The theme picks the logo set: the coloured art on LIGHT and GLASS_LIGHT, the monochrome set on
-    // DARK and GLASS_DARK, where it is tinted white. A NULL in the theme's own column draws nothing at
-    // all rather than the other set's image (his answer, 21 Dec 2026).
-    val monochromeLogo = tokens.isDark
-    val companyLogo by produceState<android.graphics.Bitmap?>(initialValue = null, logoName, monochromeLogo) {
+    // The monochrome set in both themes, tinted by the theme: dark ink on the light themes, white on
+    // the dark ones. The coloured png set is not used by this card any more (his call, 21 Dec 2026,
+    // superseding the coloured-logo answer of an hour earlier). A company with no png_mono still
+    // draws nothing rather than falling back to the coloured art.
+    val logoInk = if (tokens.isDark) Color.White else Color(0xFF0F172A)
+    val companyLogo by produceState<android.graphics.Bitmap?>(initialValue = null, logoName) {
         value = if (logoName == null) null else withContext(Dispatchers.IO) {
             runCatching {
-                CompanyLogoStore.forManufacturer(ctx.applicationContext, logoName, monochrome = monochromeLogo)
+                CompanyLogoStore.forManufacturer(ctx.applicationContext, logoName, monochrome = true)
             }.getOrNull()
         }
     }
@@ -807,32 +808,23 @@ internal fun CatalogResultCard(
                 .drawWithContent {
                     val bmp = companyLogo
                     if (bmp != null && priceCellWidth > 0) {
-                        val maxW = 92.dp.toPx()
-                        val maxH = 44.dp.toPx()
+                        // The mark is the height of the card (his call, 21 Dec 2026). It keeps clear of
+                        // the price cell: it is centred in the band the price leaves free, behind the
+                        // text, and the card's own clip trims anything that hangs past a corner.
                         val aspect = bmp.width.toFloat() / bmp.height.coerceAtLeast(1).toFloat()
-                        var w = maxW
-                        var h = w / aspect.coerceAtLeast(0.01f)
-                        if (h > maxH) {
-                            h = maxH
-                            w = h * aspect
-                        }
-                        val pad = 12.dp.toPx()
-                        val gap = 10.dp.toPx()
-                        val x = if (layoutDirection == LayoutDirection.Rtl) {
-                            pad + priceCellWidth + gap
-                        } else {
-                            size.width - pad - priceCellWidth - gap - w
-                        }
-                        val y = ((size.height * 0.44f) - (h / 2f)).coerceAtLeast(4.dp.toPx())
+                        val h = size.height
+                        val w = h * aspect
+                        val pad = 10.dp.toPx()
+                        val gap = 8.dp.toPx()
+                        val freeStart = pad + priceCellWidth + gap
+                        val freeWidth = (size.width - freeStart - pad).coerceAtLeast(0f)
+                        val x = freeStart + ((freeWidth - w) / 2f)
                         drawImage(
                             image = bmp.asImageBitmap(),
-                            dstOffset = IntOffset(x.toInt(), y.toInt()),
+                            dstOffset = IntOffset(x.toInt(), 0),
                             dstSize = IntSize(w.toInt(), h.toInt()),
                             alpha = if (tokens.isDark) 0.11f else 0.085f,
-                            // Only the monochrome set is tinted: the coloured art is drawn as it is.
-                            colorFilter = if (monochromeLogo) {
-                                ColorFilter.tint(Color.White, BlendMode.SrcIn)
-                            } else null,
+                            colorFilter = ColorFilter.tint(logoInk, BlendMode.SrcIn),
                         )
                     }
                     drawContent()
@@ -1017,12 +1009,14 @@ private fun CatalogPriceCell(
             else -> 24.sp
         }
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            // One baseline for the three parts: the integer, its decimals, then the currency mark in
+            // the price's own colour family. The mark used to sit under the decimals in a fixed-height
+            // column and read as missing on the phone (his screenshot, 21 Dec 2026).
             Row(
                 modifier = Modifier
                     .then(modifier)
                     .padding(horizontal = 2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Text(
                     text = intPart,
@@ -1035,37 +1029,34 @@ private fun CatalogPriceCell(
                         letterSpacing = (-0.5).sp,
                     ),
                     maxLines = 1,
+                    modifier = Modifier.alignByBaseline(),
                 )
-                Column(
-                    modifier = Modifier.height(22.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    if (decPart.isNotEmpty()) {
-                        Text(
-                            text = decPart,
-                            style = TextStyle(
-                                fontFamily = PdFont.Poppins,
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = palette.priceDecimalColor.copy(alpha = if (isZeroDec) 0.42f else 0.85f),
-                                lineHeight = 11.sp,
-                            ),
-                            maxLines = 1,
-                        )
-                    }
+                if (decPart.isNotEmpty()) {
                     Text(
-                        text = if (isArabicView) "ج.م" else "EGP",
+                        text = decPart,
                         style = TextStyle(
-                            fontFamily = PdFont.Cairo,
-                            fontSize = 9.5.sp,
+                            fontFamily = PdFont.Poppins,
+                            fontSize = 10.5.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = palette.priceCurrencyColor,
+                            color = palette.priceDecimalColor.copy(alpha = if (isZeroDec) 0.42f else 0.85f),
                             lineHeight = 11.sp,
                         ),
                         maxLines = 1,
+                        modifier = Modifier.alignByBaseline(),
                     )
                 }
+                Text(
+                    text = if (isArabicView) "ج.م" else "EGP",
+                    style = TextStyle(
+                        fontFamily = PdFont.Cairo,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = palette.priceDecimalColor,
+                        lineHeight = 13.sp,
+                    ),
+                    maxLines = 1,
+                    modifier = Modifier.alignByBaseline(),
+                )
             }
         }
     } else {
