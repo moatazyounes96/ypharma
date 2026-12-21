@@ -124,6 +124,18 @@ object NotificationHelper {
     }
 
     fun showDoseNotification(context: Context, item: DoseEventWithPlan) {
+        // The same guard the data-update notification has always had. Without it the dose path called
+        // notify() on a phone where the permission was never granted: the system dropped the
+        // notification with no exception, so an alarm fired and nothing appeared. The reminders
+        // screen now says the permission is missing and asks for it; this guard keeps the two
+        // notification paths behaving the same (main, 21 Dec 2026).
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            android.util.Log.w("NotificationHelper", "dose notification dropped: POST_NOTIFICATIONS is not granted")
+            return
+        }
         // Reached from an alarm receiver, whose context carries the device locale. Without this the
         // whole notification - title, body and the three action buttons - came out in the phone's
         // language for a user who had set the app to Arabic.

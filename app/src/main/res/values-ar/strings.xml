@@ -36,6 +36,8 @@
     <string name="notification_refill_warning">تنبيه إعادة صرف: أوشك مخزون %1$s على النفاد (متبقي %2$s)</string>
 
     <!-- Dose Statuses -->
+    <string name="status_due">مستحقة</string>
+    <string name="status_overdue">متأخرة</string>
     <string name="status_pending">قادمة</string>
     <string name="status_taken">تم التناول</string>
     <string name="status_skipped">تم التخطي</string>

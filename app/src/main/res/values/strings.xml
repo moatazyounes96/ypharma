@@ -36,6 +36,8 @@
     <string name="notification_refill_warning">Refill required: %1$s is running low (%2$s remaining)</string>
 
     <!-- Dose Statuses -->
+    <string name="status_due">Due now</string>
+    <string name="status_overdue">Overdue</string>
     <string name="status_pending">Upcoming</string>
     <string name="status_taken">Taken</string>
     <string name="status_skipped">Skipped</string>

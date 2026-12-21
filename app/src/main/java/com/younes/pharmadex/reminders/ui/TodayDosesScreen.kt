@@ -80,6 +80,20 @@ fun TodayDosesScreen(
     val doseEventsRaw by repository.getEventsBetween(startEpoch, endEpoch).collectAsState(initial = emptyList())
     val doseEvents = remember(doseEventsRaw) { doseEventsRaw.sortedBy { it.event.effectiveAt() } }
     var editing by remember { mutableStateOf<DoseEventWithPlan?>(null) }
+    // An alarm whose notification the system drops is a dose that never reaches him, and until now
+    // that happened silently: the permission was only requested from a button inside Settings.
+    // The card below says so in one line and asks for it right here (main, 21 Dec 2026).
+    var notifGranted by remember {
+        mutableStateOf(
+            android.os.Build.VERSION.SDK_INT < 33 ||
+                androidx.core.content.ContextCompat.checkSelfPermission(
+                    context, android.Manifest.permission.POST_NOTIFICATIONS
+                ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        )
+    }
+    val notifPermLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { notifGranted = it }
     editing?.let { target ->
         SnoozeDialog(
             item = target,
@@ -142,6 +156,36 @@ fun TodayDosesScreen(
                     ActionDot(com.younes.pharmadex.ui.screens2.ddTokens(), com.younes.pharmadex.ui.components.PdIcons.Gear, if (arabic) "الإعدادات" else "Settings", onOpenSettings)
                 },
             )
+
+            if (!notifGranted) {
+                DdCard(
+                    tokens = com.younes.pharmadex.ui.screens2.ddTokens(),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    radius = 16.dp,
+                    padding = 12.dp,
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Text(
+                            if (arabic) "الإشعارات مقفولة: التذكيرات مش هتوصلك." else "Notifications are off: reminders will not reach you.",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp,
+                        )
+                        Text(
+                            if (arabic) "فعّلها من هنا، وإلا الجرعة بتفوت من غير ما تعرف." else "Turn them on here, otherwise a dose passes without you knowing.",
+                            fontSize = 12.sp,
+                            color = com.younes.pharmadex.ui.screens2.ddTokens().textSecondary,
+                        )
+                        Button(
+                            onClick = {
+                                if (android.os.Build.VERSION.SDK_INT >= 33) {
+                                    notifPermLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                                }
+                            },
+                            modifier = Modifier.padding(top = 6.dp),
+                        ) { Text(if (arabic) "تشغيل الإشعارات" else "Turn on notifications") }
+                    }
+                }
+            }
 
             // DATE STRIP (Yesterday, Today, Tomorrow + days)
             LazyRow(
@@ -301,12 +345,30 @@ fun DoseEventCard(
         DoseStatus.MISSED -> if (com.younes.pharmadex.ui.theme.LocalAppTheme.current.isDark) Color(0xFFF87171) else Color(0xFFDC2626)
     }
 
-    val statusText = when (event.status) {
-        DoseStatus.TAKEN -> stringResource(R.string.status_taken)
-        DoseStatus.PENDING -> stringResource(R.string.status_pending)
-        DoseStatus.SNOOZED -> stringResource(R.string.status_snoozed)
-        DoseStatus.SKIPPED -> stringResource(R.string.status_skipped)
-        DoseStatus.MISSED -> stringResource(R.string.status_missed)
+    // The label follows the clock, not only the stored status: a dose whose time has come is due,
+    // and after a two-hour window it is overdue. Status alone kept a 1:05 dose saying "قادمة" at
+    // 1:06 and an hour later (main, 21 Dec 2026). Ticked every 30 s so the card changes while the
+    // screen is open.
+    var nowMs by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(30_000)
+            nowMs = System.currentTimeMillis()
+        }
+    }
+    val dueAtMs = event.effectiveAt()
+    val clockDue = (event.status == DoseStatus.PENDING || event.status == DoseStatus.SNOOZED) && dueAtMs <= nowMs
+    val clockOverdue = clockDue && nowMs - dueAtMs > 2 * 60 * 60 * 1000L
+    val statusText = when {
+        clockOverdue -> stringResource(R.string.status_overdue)
+        clockDue -> stringResource(R.string.status_due)
+        else -> when (event.status) {
+            DoseStatus.TAKEN -> stringResource(R.string.status_taken)
+            DoseStatus.PENDING -> stringResource(R.string.status_pending)
+            DoseStatus.SNOOZED -> stringResource(R.string.status_snoozed)
+            DoseStatus.SKIPPED -> stringResource(R.string.status_skipped)
+            DoseStatus.MISSED -> stringResource(R.string.status_missed)
+        }
     }
 
     val cardShape = RoundedCornerShape(16.dp)
@@ -466,7 +528,11 @@ private fun SnoozeDialog(
 ) {
     val theme = LocalAppTheme.current
     val context = LocalContext.current
-    var shiftRest by remember { mutableStateOf(true) }
+    // The switch defaulted to ON and was forgotten every time the dialog opened, so snoozing one
+    // dose moved the rest of the day unless he unticked it again on that visit. It now starts from
+    // what he chose last time, and the first choice is one dose only (main, 21 Dec 2026).
+    val reminderPrefs = remember { context.getSharedPreferences("pd_reminder_prefs", android.content.Context.MODE_PRIVATE) }
+    var shiftRest by remember { mutableStateOf(reminderPrefs.getBoolean("snooze_shift_rest", false)) }
     val fmt: (Long) -> String = { com.younes.pharmadex.AppSettings.time(it, arabic) }
     val cur = item.event.effectiveAt()
     AlertDialog(
@@ -504,10 +570,16 @@ private fun SnoozeDialog(
                     colors = ButtonDefaults.buttonColors(containerColor = theme.accent)
                 ) { Text(if (arabic) "اختيار ميعاد محدد" else "Pick an exact time", color = Color.White, maxLines = 1, softWrap = false) }
                 Row(
-                    modifier = Modifier.fillMaxWidth().clickable { shiftRest = !shiftRest },
+                    modifier = Modifier.fillMaxWidth().clickable {
+                        shiftRest = !shiftRest
+                        reminderPrefs.edit().putBoolean("snooze_shift_rest", shiftRest).apply()
+                    },
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Checkbox(checked = shiftRest, onCheckedChange = { shiftRest = it })
+                    Checkbox(checked = shiftRest, onCheckedChange = {
+                        shiftRest = it
+                        reminderPrefs.edit().putBoolean("snooze_shift_rest", it).apply()
+                    })
                     Text(
                         if (arabic) "تحريك باقي جرعات اليوم لنفس الدواء بنفس المدة" else "Move the rest of today's doses of this medicine by the same amount",
                         fontSize = 13.sp

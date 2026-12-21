@@ -44,6 +44,12 @@ fun AddEditPlanScreen(
     onPlanSaved: () -> Unit = {}
 ) {
     val context = LocalContext.current
+    // Asked where a reminder is created, not behind a Settings button: an alarm whose notification
+    // the system drops is a dose that never reaches him, and the drop used to be silent (main, 21
+    // Dec 2026). The save goes ahead either way; the reminders screen says so if it is still off.
+    val notifPermLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { }
     val repository = remember { RemindersRepository.getInstance(context) }
     val scope = rememberCoroutineScope()
     val isEditing = editingPlanId != null && editingPlanId > 0L
@@ -751,6 +757,13 @@ fun AddEditPlanScreen(
                     if (customName.isBlank()) { showNameError = true; return@Button }
                     showNameError = false
                     if (isEditing && !planLoaded) return@Button
+                    if (android.os.Build.VERSION.SDK_INT >= 33 &&
+                        androidx.core.content.ContextCompat.checkSelfPermission(
+                            context, android.Manifest.permission.POST_NOTIFICATIONS
+                        ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                    ) {
+                        notifPermLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                    }
                     val doseValue = normalizeNumericInput(doseAmount).toDoubleOrNull()
                     if (doseValue == null || doseValue <= 0.0) {
                         showDoseError = true
