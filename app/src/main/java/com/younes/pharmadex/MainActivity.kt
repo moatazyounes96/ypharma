@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -609,7 +610,17 @@ private fun AppNavHost(
 
 
     Scaffold(containerColor = Color.Transparent) { padding ->
-        Box(Modifier.padding(padding)) {
+        // Every screen's Scaffold is transparent, and nothing painted the page behind them, so what
+        // showed through was the window colour rather than the theme he picked in Settings. One
+        // background here, from the active palette, puts every screen on its theme's page colour
+        // (main, 21 Dec 2026). A screen that paints its own canvas still wins, and the two that do
+        // are named in the report.
+        Box(
+            Modifier
+                .padding(padding)
+                .fillMaxSize()
+                .background(com.younes.pharmadex.ui.theme.LocalAppTheme.current.bgPage)
+        ) {
             NavHost(navController = nav, startDestination = "splash") {
                 composable("splash") {
                     // Keep the four-second brand minimum. A slow catalogue load can extend it
