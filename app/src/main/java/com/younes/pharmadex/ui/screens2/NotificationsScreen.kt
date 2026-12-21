@@ -500,7 +500,7 @@ fun NotificationsScreen(
                 // writer emits a reminder row today, so this tab stays hidden on real data.
                 buildList {
                     add(Triple("all", if (arabic) "الكل" else "All", items.size))
-                    add(Triple("talk", if (arabic) "توك" else "Talk", talkCount))
+                    add(Triple("talk", if (arabic) "المجتمع" else "Talk", talkCount))
                     add(Triple("updates", if (arabic) "التحديثات" else "Updates", updateCount))
                     if (reminderCount > 0) {
                         add(Triple("reminders", if (arabic) "التذكيرات" else "Reminders", reminderCount))
@@ -817,7 +817,7 @@ internal fun NotifRow(
     }
     val tag = when (category) {
         NotifCategory.UPDATE -> notifVersion(n.title, n.body) ?: (if (arabic) "تحديث" else "Update")
-        NotifCategory.TALK -> if (arabic) "توك" else "Talk"
+        NotifCategory.TALK -> if (arabic) "المجتمع" else "Talk"
         NotifCategory.REMINDER -> if (arabic) "تذكير" else "Reminder"
         NotifCategory.SYSTEM -> if (arabic) "النظام" else "System"
     }

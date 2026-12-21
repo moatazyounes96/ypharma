@@ -244,14 +244,18 @@ private fun ToolsHeader(tokens: FourTokens, arabic: Boolean, toolCount: Int) {
 private fun ToolGrid(cards: List<ToolCard>, tokens: FourTokens, arabic: Boolean, onOpen: (String) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         cards.chunked(2).forEach { pair ->
+            // No IntrinsicSize.Min here: measuring the row that way let a tile resolve to a shorter
+            // box than the card it drew, and the tap landed outside the clickable area - the second
+            // grid's cards stopped answering while the first row worked (QA, 20 Dec 2026). Each tile
+            // now carries its own minimum height, so the clickable always covers what is drawn.
             Row(
-                Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 pair.forEach { card ->
                     ToolTile(
                         card, tokens, arabic,
-                        Modifier.weight(1f).fillMaxHeight()
+                        Modifier.weight(1f)
                     ) { onOpen(card.key) }
                 }
                 if (pair.size == 1) Spacer(Modifier.weight(1f))
@@ -277,7 +281,7 @@ private fun ToolTile(
             // spec gave the second grid 112dp. The later instruction wins.
             .heightIn(min = 116.dp),
     ) {
-        Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().clickable(onClick = onClick)) {
             // The card's own glyph, faint and tilted behind the text. The card clips, so the part
             // that hangs past the corner is cut rather than drawn over the next card.
             Watermark(
@@ -285,8 +289,8 @@ private fun ToolTile(
                 tint = accent.copy(alpha = if (tokens.isDark) 0.17f else 0.15f),
                 size = 64.dp,
                 alignment = Alignment.BottomEnd,
-                offsetX = 10.dp,
-                offsetY = 12.dp,
+                offsetX = 0.dp,
+                offsetY = 0.dp,
             )
             Column(
                 Modifier.fillMaxSize().padding(16.dp),

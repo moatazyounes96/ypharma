@@ -612,9 +612,10 @@ private fun DdToolCard(tool: DdTool, tokens: DdTokens, modifier: Modifier = Modi
     ) {
         PdIcon(
             tool.icon, null, tool.accent.copy(alpha = 0.16f), size = tool.watermark,
+            // Flush with the corner: the 8dp offset pushed the glyph past the card's clip and it was
+            // drawn cut off (his design notes, 20 Dec 2026).
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .offset(x = 8.dp, y = 8.dp)
                 .graphicsLayer { rotationZ = -12f },
         )
         Column(

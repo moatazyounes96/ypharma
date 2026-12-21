@@ -1,1 +1,1 @@
-database tiles: verified/encrypted stated once, build date instead of the pack version id
+1.0.40: tools grid taps, watermark crops, tab name, database tile notes

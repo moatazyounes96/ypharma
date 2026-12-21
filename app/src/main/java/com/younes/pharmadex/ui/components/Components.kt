@@ -251,7 +251,7 @@ data class PdNavItem(val icon: androidx.compose.ui.graphics.vector.ImageVector, 
 val PdNavItems = listOf(
     PdNavItem(PdIcons.Search, "Medicines", "الأدوية", "search"),
     PdNavItem(PdIcons.Bell, "Notifications", "الإشعارات", "notifications"),
-    PdNavItem(PdIcons.Community, "Talk", "توك", "community"),
+    PdNavItem(PdIcons.Community, "Talk", "المجتمع", "community"),
     PdNavItem(PdIcons.Tools, "Tools", "أدوات", "tools"),
     PdNavItem(PdIcons.Gear, "Settings", "الإعدادات", "more")
 )
