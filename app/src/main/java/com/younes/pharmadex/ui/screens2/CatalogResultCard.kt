@@ -174,7 +174,10 @@ internal fun matchesDosageFilter(row: SearchIdxRow, filterId: String): Boolean {
 }
 
 internal fun numericPriceOf(row: SearchIdxRow): Double? {
-    val raw = (row.finalPrice?.takeIf { it.isNotBlank() } ?: row.price?.takeIf { it.isNotBlank() })?.trim()
+    // The pack's own price is the product's price; the community figure is a separate observation and
+    // only fills in when the pack carries none. Both surfaces read this same order, so a row and the
+    // page it opens cannot quote two numbers for one product (his QA, 21 Dec 2026).
+    val raw = (row.price?.takeIf { it.isNotBlank() } ?: row.finalPrice?.takeIf { it.isNotBlank() })?.trim()
         ?: return null
     val match = Regex("""\d+(?:[.,]\d+)?""").find(raw)?.value?.replace(',', '.') ?: return null
     return match.toDoubleOrNull()?.takeIf { it > 0.0 }
@@ -672,7 +675,7 @@ internal fun CatalogResultCard(
         }
     }
 
-    val priceText = (item.finalPrice?.takeIf { it.isNotBlank() } ?: item.price?.takeIf { it.isNotBlank() })?.trim()
+    val priceText = (item.price?.takeIf { it.isNotBlank() } ?: item.finalPrice?.takeIf { it.isNotBlank() })?.trim()
 
     val ctx = LocalContext.current
     // The search payload does not always carry the company, so a row without one resolves it from the

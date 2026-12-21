@@ -231,7 +231,9 @@ internal fun extractFacts(p: PackageDetail, ar: Boolean): DrugFacts {
     val regNo = p.registrationDisplay(ar)
     val priceLine = bulletLines(if (ar) (p.packsPriceAr ?: p.packsPriceEn) else p.packsPriceEn)
         .firstOrNull { Regex("^(price|السعر)\\s*[:：]", RegexOption.IGNORE_CASE).containsMatchIn(it) }
-    val num = (p.finalPrice ?: p.priceEgp)?.let { java.math.BigDecimal.valueOf(it).stripTrailingZeros().toPlainString() } ?: priceLine?.let { Regex("([0-9]+(?:[.,][0-9]+)?)").find(it)?.groupValues?.get(1) }
+    // Same order as the result card: the pack's price is the product's, the community figure is the
+    // fallback. This is what makes the row he tapped and the page he landed on agree.
+    val num = (p.priceEgp ?: p.finalPrice)?.let { java.math.BigDecimal.valueOf(it).stripTrailingZeros().toPlainString() } ?: priceLine?.let { Regex("([0-9]+(?:[.,][0-9]+)?)").find(it)?.groupValues?.get(1) }
     val cur = if (num != null) (if (ar) "ج.م" else "EGP") else null
     val shortForm = com.younes.pharmadex.ui.components.DosageForms.display(p.dosageFormShortEn, p.dosageFormShortAr, ar)
     val hasArLetters = { x: String -> x.any { it in '\u0600'..'\u06FF' } }
@@ -795,7 +797,7 @@ fun DetailScreen(
                             DdHeroCard(
                                 model = DdHeroModel(
                                     name = ddName,
-                                    priceNumber = ArNum.digitsOrNull(p.finalPrice?.let { priceDisplay(it.toString()) ?: it.toString() } ?: f.priceNum?.let { priceDisplay(it) ?: it }, ar),
+                                    priceNumber = ArNum.digitsOrNull((p.priceEgp ?: p.finalPrice)?.let { priceDisplay(it.toString()) ?: it.toString() } ?: f.priceNum?.let { priceDisplay(it) ?: it }, ar),
                                     priceCurrency = if (ar) "ج.م" else "EGP",
                                     currencyLeads = ar,
                                     concentrations = ddConc,
@@ -863,7 +865,7 @@ fun DetailScreen(
                         }
                     }
                     val availLabel = availabilityLabel(availabilityStatus, ar)
-                    val priceShown = ArNum.digitsOrNull(p.finalPrice?.let { priceDisplay(it.toString()) ?: it.toString() } ?: f.priceNum?.let { priceDisplay(it) ?: it }, ar)
+                    val priceShown = ArNum.digitsOrNull((p.priceEgp ?: p.finalPrice)?.let { priceDisplay(it.toString()) ?: it.toString() } ?: f.priceNum?.let { priceDisplay(it) ?: it }, ar)
                     // A price without its sale unit is the number that read as two different answers
                     // on two screens (his QA, 21 Dec 2026). The product's own pack size is printed
                     // beside the figure whenever the catalogue records it, and nothing is invented
@@ -871,8 +873,9 @@ fun DetailScreen(
                     val priceUnit = (if (ar) p.packSizeAr ?: p.packSizeEn else p.packSizeEn ?: p.packSizeAr)
                         ?.trim()?.takeIf { it.isNotEmpty() && it.any(Char::isDigit) }
                     val priceSub = when {
-                        p.finalPrice != null && priceUnit != null -> (if (ar) "ج.م · " else "EGP · ") + priceUnit
-                        p.finalPrice != null -> if (ar) "ج.م" else "EGP"
+                        (p.priceEgp != null || p.finalPrice != null) && priceUnit != null ->
+                            (if (ar) "ج.م · " else "EGP · ") + priceUnit
+                        p.priceEgp != null || p.finalPrice != null -> if (ar) "ج.م" else "EGP"
                         priceShown != null && priceUnit != null -> (if (ar) "من الكتالوج · " else "catalog · ") + priceUnit
                         priceShown != null -> if (ar) "من الكتالوج" else "catalog"
                         else -> ""
