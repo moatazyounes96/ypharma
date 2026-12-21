@@ -249,6 +249,47 @@ fun InteractionsScreen(
             // of the one before it. The width comes from the configuration and the cards stay in the
             // frame's Column, which is what lays them out down the page.
             Column(Modifier.fillMaxWidth()) {
+                val interStep = if (openPartner != null) 3 else step
+                val interStageName = when (interStep) {
+                    1 -> if (arabic) "اختيار الدواء" else "Select medicine"
+                    2 -> if (arabic) "التداخلات" else "Interactions"
+                    else -> if (arabic) "التفاصيل" else "Details"
+                }
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = if (arabic) "الخطوة $interStep من 3 · $interStageName" else "Step $interStep of 3 · $interStageName",
+                        style = ddSt(11.5f, FontWeight.Bold, tokens.textSecondary),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        for (i in 1..3) {
+                            val active = i == interStep
+                            val done = i < interStep
+                            Box(
+                                Modifier
+                                    .width(if (active) 24.dp else 18.dp)
+                                    .height(3.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        when {
+                                            active -> tokens.brand
+                                            done -> tokens.emerald
+                                            else -> tokens.cardBorder
+                                        },
+                                    ),
+                            )
+                        }
+                    }
+                }
                 val wide = LocalConfiguration.current.screenWidthDp >= 720
                 when (step) {
                     1 -> StepOne(
@@ -364,14 +405,19 @@ private fun InteractionsHeader(
                 bottom = if (step >= 2) 56.dp else 12.dp,
             ),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 36.dp),
+            ) {
                 if (onBack != null) {
                     Box(
                         Modifier
-                            .size(34.dp)
-                            .clip(RoundedCornerShape(11.dp))
+                            .align(Alignment.CenterStart)
+                            .size(36.dp)
+                            .clip(RoundedCornerShape(12.dp))
                             .background(Color.White.copy(alpha = 0.10f))
-                            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(11.dp))
+                            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(12.dp))
                             .clickable(onClick = onBack),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -379,51 +425,33 @@ private fun InteractionsHeader(
                             if (arabic) PdIcons.ArrowRight else PdIcons.ArrowLeft,
                             if (arabic) "رجوع" else "Back",
                             Color.White,
-                            size = 18.dp,
-                        )
-                    }
-                    Spacer(Modifier.width(10.dp))
-                }
-                FlowRow(
-                    verticalArrangement = Arrangement.Center,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.weight(1f),
-                ) {
-                    com.younes.pharmadex.ui.components.PdWordmark(
-                        sizeSp = 17f,
-                        onDark = true,
-                    )
-                    Box(
-                        Modifier
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.12f))
-                            .border(1.dp, Color.White.copy(alpha = 0.14f), CircleShape)
-                            .padding(horizontal = 8.dp, vertical = 3.dp),
-                    ) {
-                        Text(
-                            if (arabic) "فاحص التداخلات" else "Interactions",
-                            style = ddSt(10f, FontWeight.ExtraBold, Color.White.copy(alpha = 0.92f)),
-                            maxLines = 1,
+                            size = 20.dp,
                         )
                     }
                 }
+                com.younes.pharmadex.ui.components.PdWordmark(
+                    sizeSp = 24f,
+                    onDark = true,
+                    modifier = Modifier.align(Alignment.Center),
+                )
                 Box(
                     Modifier
-                        .size(34.dp)
-                        .clip(RoundedCornerShape(11.dp))
+                        .align(Alignment.CenterEnd)
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(12.dp))
                         .background(Color.White.copy(alpha = 0.10f))
-                        .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(11.dp))
+                        .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(12.dp))
                         .clickable(onClick = onReset),
                     contentAlignment = Alignment.Center,
                 ) {
-                    PdIcon(PdIcons.Refresh, if (arabic) "فحص جديد" else "New check", Color.White, size = 16.dp)
+                    PdIcon(PdIcons.Refresh, if (arabic) "فحص جديد" else "New check", Color.White, size = 18.dp)
                 }
             }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
             if (step == 1 || chosen == null) {
                 Text(
-                    if (arabic) "اختيار الدواء الأول" else "Choose the first medicine",
-                    style = ddSt(17f, FontWeight.ExtraBold, Color.White),
+                    if (arabic) "فاحص التداخلات" else "Drug Interactions",
+                    style = ddSt(16.5f, FontWeight.ExtraBold, Color.White),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.fillMaxWidth(),
@@ -481,29 +509,7 @@ private fun InteractionsHeader(
                     }
                 }
             }
-            Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                for (i in 1..3) {
-                    val active = i == step
-                    val done = i < step
-                    Box(
-                        Modifier
-                            .weight(1f)
-                            .height(4.dp)
-                            .clip(CircleShape)
-                            .background(
-                                when {
-                                    // The app's own accent, not a raw sky blue: the step bar was the
-                                    // one off-palette element on this screen (his design notes,
-                                    // 20 Dec 2026).
-                                    active -> tokens.brand
-                                    done -> tokens.emerald
-                                    else -> Color.White.copy(alpha = 0.20f)
-                                },
-                            ),
-                    )
-                }
-            }
+
         }
     }
 }

@@ -38,6 +38,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -760,34 +761,29 @@ internal fun CatalogResultCard(
         ?.let { if (isArabicView) isolateNumbers(it) else it }
     // form · route · pack · company: the line is drawn on one line and truncates its end, so the
     // company goes first and the pack next while the form and the route always survive.
-    // The status the order is built from, printed so the order is legible. The percentage stays
-    // internal: it is a sorting input, never a label (his correction, 21 Dec 2026).
-    val availText = availabilityLabel(item.availStatus, isArabicView)
-    val metaLine = listOf(availText, resultMetaLine(form, route, pack, company))
-        .filter { it.isNotBlank() }
-        .joinToString(" · ")
+    val localizedPack = pack?.let { if (isArabicView) formatArabicPackUnits(it) else it }
+    val availStatusKey = item.availStatus?.trim()?.lowercase()
+    val availText = if (!availStatusKey.isNullOrBlank()) availabilityLabel(availStatusKey, isArabicView) else null
+    // Compact pipe-separated metadata line: ١٥ جم | كريم | الشركة المصنعة
+    val metaLine = resultMetaLine(form, route, localizedPack, company)
     val logoName = companyNames.first?.takeIf { it.isNotBlank() }
         ?: companyNames.second?.takeIf { it.isNotBlank() }
-    // The pack carries two sets per company: the coloured logo and the white monochrome one. The
-    // light themes draw the coloured set and the dark themes the monochrome one, and a company with
-    // no logo in the theme's own set draws nothing at all (main, 21 Dec 2026).
-    val monochromeLogo = tokens.isDark
-    val companyLogo by produceState<android.graphics.Bitmap?>(initialValue = null, logoName, monochromeLogo) {
+    // Monochrome company logo watermark in the card background across both light and dark themes.
+    val companyLogo by produceState<android.graphics.Bitmap?>(initialValue = null, logoName) {
         value = if (logoName == null) null else withContext(Dispatchers.IO) {
             runCatching {
-                CompanyLogoStore.forManufacturer(ctx.applicationContext, logoName, monochrome = monochromeLogo)
+                CompanyLogoStore.forManufacturer(ctx.applicationContext, logoName, monochrome = true)
             }.getOrNull()
         }
     }
 
-    // The price cell's measured width, so the logo overlay can sit beside it. Measured, not assumed:
-    // the cell is widthIn(66..80).dp and its width follows the price text.
     var priceCellWidth by remember { mutableStateOf(0) }
 
     val cs = CategoryStyles.of(item.category)
-    val halo = categoryHaloColor(item.category, tokens.isDark)
-    val outerShape = RoundedCornerShape(18.dp)
-    val innerShape = RoundedCornerShape(15.dp)
+    val formKind = DosageForms.kindFor(item.shortFormEn ?: item.shortFormAr, item.category)
+    val form3dRes = DosageForm3dIcons.drawableFor(null, item.shortFormEn, item.shortFormAr, route, item.category)
+    val cardPalette = DosageForm3dIcons.cardPalette(formKind, item.category, tokens.isDark)
+    val cardShape = RoundedCornerShape(17.dp)
 
     Column(modifier.fillMaxWidth()) {
         if (showCategory) {
@@ -798,163 +794,159 @@ internal fun CatalogResultCard(
             )
         }
 
-        Box(
+        Column(
             Modifier
                 .fillMaxWidth()
-                .clip(outerShape)
-                .background(halo)
-                .padding(3.dp)
+                .clip(cardShape)
+                .background(cardPalette.background)
+                .border(1.dp, cardPalette.border, cardShape)
+                .clickable(onClick = onClick)
+                .drawWithContent {
+                    val bmp = companyLogo
+                    if (bmp != null && priceCellWidth > 0) {
+                        val maxW = 92.dp.toPx()
+                        val maxH = 44.dp.toPx()
+                        val aspect = bmp.width.toFloat() / bmp.height.coerceAtLeast(1).toFloat()
+                        var w = maxW
+                        var h = w / aspect.coerceAtLeast(0.01f)
+                        if (h > maxH) {
+                            h = maxH
+                            w = h * aspect
+                        }
+                        val pad = 12.dp.toPx()
+                        val gap = 10.dp.toPx()
+                        val x = if (layoutDirection == LayoutDirection.Rtl) {
+                            pad + priceCellWidth + gap
+                        } else {
+                            size.width - pad - priceCellWidth - gap - w
+                        }
+                        val y = ((size.height * 0.44f) - (h / 2f)).coerceAtLeast(4.dp.toPx())
+                        drawImage(
+                            image = bmp.asImageBitmap(),
+                            dstOffset = IntOffset(x.toInt(), y.toInt()),
+                            dstSize = IntSize(w.toInt(), h.toInt()),
+                            alpha = if (tokens.isDark) 0.11f else 0.085f,
+                            colorFilter = ColorFilter.tint(
+                                if (tokens.isDark) Color.White else Color(0xFF0F172A),
+                                BlendMode.SrcIn,
+                            ),
+                        )
+                    }
+                    drawContent()
+                }
         ) {
-            Column(
+            // Top Row: Frameless 3D Form Artwork + Name/Strength/Meta + Frameless Symmetrical Price
+            Row(
                 Modifier
                     .fillMaxWidth()
-                    .clip(innerShape)
-                    .background(tokens.card)
-                    .border(1.dp, tokens.cardBorder, innerShape)
-                    .clickable(onClick = onClick)
-                    // The company logo is a background layer: it takes no layout space, so the name, the
-                    // form chip, the meta line and the price lay out exactly as they do with no logo at all.
-                    // Drawn behind the content (drawContent comes after), on the leading side of the price
-                    // cell, 30% opacity, 84dp wide cap. No logo in the pack: nothing is drawn.
-                    .drawWithContent {
-                        val bmp = companyLogo
-                        if (bmp != null && priceCellWidth > 0) {
-                            val maxW = 84.dp.toPx()
-                            val maxH = 56.dp.toPx()
-                            val aspect = bmp.width.toFloat() / bmp.height.coerceAtLeast(1).toFloat()
-                            var w = maxW
-                            var h = w / aspect.coerceAtLeast(0.01f)
-                            if (h > maxH) {
-                                h = maxH
-                                w = h * aspect
-                            }
-                            val pad = 12.dp.toPx()
-                            val gap = 8.dp.toPx()
-                            val x = if (layoutDirection == LayoutDirection.Rtl) {
-                                pad + priceCellWidth + gap
-                            } else {
-                                size.width - pad - priceCellWidth - gap - w
-                            }
-                            // Bottom of the card, not the first row: at the row's centre the logo sat
-                            // directly behind the trade name and the strength line (his design notes,
-                            // 20 Dec 2026). It is a watermark, so it also goes a shade fainter.
-                            val y = (size.height - pad - h).coerceAtLeast(0f)
-                            drawImage(
-                                image = bmp.asImageBitmap(),
-                                dstOffset = IntOffset(x.toInt(), y.toInt()),
-                                dstSize = IntSize(w.toInt(), h.toInt()),
-                                alpha = 0.18f,
-                                // The pack's mono set is single-colour art, black with an alpha
-                                // channel, meant to be tinted by whoever draws it. Drawn raw on a
-                                // dark card it was black on #1A1D24: a watermark at 4/255 of
-                                // contrast, which is to say none (main, 21 Dec 2026). Tinting it
-                                // white keeps the art's own alpha and makes the dark themes read
-                                // like the light ones.
-                                colorFilter = if (monochromeLogo) {
-                                    ColorFilter.tint(Color.White, BlendMode.SrcIn)
-                                } else null,
-                            )
-                        }
-                        drawContent()
-                    }
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                // Top Row: Form Icon + Name/Strength/Meta + Price Cell
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                Box(
+                    Modifier.size(48.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    val iconShape = RoundedCornerShape(12.dp)
-                    val catAccent = sectionDotColor(item.category)
-                    Box(
-                        Modifier
-                            .size(40.dp)
-                            .clip(iconShape)
-                            .background(catAccent.copy(alpha = if (tokens.isDark) 0.14f else 0.09f))
-                            .border(1.dp, catAccent.copy(alpha = if (tokens.isDark) 0.24f else 0.18f), iconShape),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        PdIcon(formIcon(form), null, tint = catAccent, size = 19.dp)
-                    }
-
-                    Spacer(Modifier.width(10.dp))
-
-                    Column(Modifier.weight(1f)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text(
-                                text = displayName,
-                                style = ddSt(14f, FontWeight.ExtraBold, tokens.textPrimary, lh = 19f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false),
-                            )
-                            if (strength != null) {
-                                Spacer(Modifier.width(6.dp))
-                                val badgeBg = if (tokens.isDark) Color.White.copy(alpha = 0.09f) else Color(0xFF141926).copy(alpha = 0.06f)
-                                Box(
-                                    Modifier
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .background(badgeBg)
-                                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                                ) {
-                                    Text(
-                                        // Isolated as one left-to-right run: on an RTL line the bidi
-                                        // algorithm was reordering a combination strength into
-                                        // "mg + 125 mg 1000" and "mg / 5 ml + 31.25 mg / 5 ml 125", which
-                                        // reads as a different product (his round of 20 Dec 2026).
-                                        // U+2066 LRI ... U+2069 PDI keeps the numbers and units in the
-                                        // order they were written, whatever the line direction.
-                                        text = "\u2066" + strength + "\u2069",
-                                        style = ddSt(10.5f, FontWeight.Bold, tokens.textPrimary, lh = 15f),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                            }
-                        }
-                        if (metaLine.isNotBlank()) {
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = metaLine,
-                                style = ddSt(11f, FontWeight.SemiBold, tokens.textSecondary, lh = 15f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-
-                    Spacer(Modifier.width(8.dp))
-
-                    CatalogPriceCell(
-                        priceText = priceText,
-                        isArabicView = isArabicView,
-                        tokens = tokens,
-                        modifier = Modifier.onSizeChanged { priceCellWidth = it.width },
+                    Image(
+                        painter = painterResource(form3dRes),
+                        contentDescription = form,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize(),
                     )
                 }
 
-                // Compact Active-Ingredient Strip
-                if (displayIng != null) {
-                    Box(Modifier.fillMaxWidth().height(1.dp).background(tokens.divider.copy(alpha = 0.65f)))
+                Spacer(Modifier.width(9.dp))
+
+                Column(Modifier.weight(1f)) {
                     Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .background(if (tokens.isDark) Color.White.copy(alpha = 0.025f) else Color(0xFFF8FAFC))
-                            .padding(horizontal = 12.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
-                        PdIcon(PdIcons.Molecule, null, tint = tokens.emerald, size = 12.dp)
-                        Spacer(Modifier.width(6.dp))
                         Text(
-                            text = displayIng,
-                            style = ddSt(10.5f, FontWeight.SemiBold, tokens.textSecondary, lh = 15f),
+                            text = displayName,
+                            style = ddSt(14f, FontWeight.ExtraBold, tokens.textPrimary, lh = 18f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        if (strength != null) {
+                            Spacer(Modifier.width(6.dp))
+                            val badgeBg = if (tokens.isDark) Color.White.copy(alpha = 0.09f) else Color(0xFF111318).copy(alpha = 0.07f)
+                            Box(
+                                Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(badgeBg)
+                                    .padding(horizontal = 6.dp, vertical = 1.5.dp)
+                            ) {
+                                Text(
+                                    text = "\u2066" + strength + "\u2069",
+                                    style = ddSt(10f, FontWeight.ExtraBold, tokens.textPrimary, lh = 14f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                    if (metaLine.isNotBlank()) {
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = metaLine,
+                            style = ddSt(11.2f, FontWeight.SemiBold, tokens.textSecondary, lh = 15f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+
+                Spacer(Modifier.width(8.dp))
+
+                CatalogPriceCell(
+                    priceText = priceText,
+                    isArabicView = isArabicView,
+                    tokens = tokens,
+                    palette = cardPalette,
+                    modifier = Modifier.onSizeChanged { priceCellWidth = it.width },
+                )
+            }
+
+            // Compact Footer Strip: Active Ingredient (start) + Availability Pill (end)
+            if (displayIng != null || availText != null) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(if (tokens.isDark) Color.White.copy(alpha = 0.06f) else Color(0xFF0F172A).copy(alpha = 0.055f))
+                )
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .background(cardPalette.footerBg)
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (displayIng != null) {
+                        Row(
                             modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            PdIcon(PdIcons.Molecule, null, tint = tokens.textSecondary.copy(alpha = 0.8f), size = 12.dp)
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                text = displayIng,
+                                style = ddSt(11f, FontWeight.Bold, tokens.textSecondary, lh = 15f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    } else {
+                        Spacer(Modifier.weight(1f))
+                    }
+
+                    if (availText != null) {
+                        AvailabilityStatusPill(
+                            statusKey = availStatusKey,
+                            label = availText,
+                            isDark = tokens.isDark,
                         )
                     }
                 }
@@ -964,81 +956,135 @@ internal fun CatalogResultCard(
 }
 
 @Composable
+private fun AvailabilityStatusPill(
+    statusKey: String?,
+    label: String,
+    isDark: Boolean,
+) {
+    val (bg, fg) = when (statusKey) {
+        "available" -> if (isDark) Color(0x2E10B981) to Color(0xFF34D399) else Color(0xFFD1FAE5) to Color(0xFF047857)
+        "scarce" -> if (isDark) Color(0x2EF59E0B) to Color(0xFFFBBF24) else Color(0xFFFEF3C7) to Color(0xFFB45309)
+        "unavailable" -> if (isDark) Color(0x2EEF4444) to Color(0xFFF87171) else Color(0xFFFEE2E2) to Color(0xFFB91C1C)
+        else -> if (isDark) Color(0x1FFFFFFF) to Color(0xFF94A3B8) else Color(0xFFE2E8F0) to Color(0xFF475569)
+    }
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(bg)
+            .padding(horizontal = 8.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Box(Modifier.size(5.5.dp).clip(CircleShape).background(fg))
+        Text(
+            text = label,
+            style = ddSt(10f, FontWeight.ExtraBold, fg, lh = 14f),
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
 private fun CatalogPriceCell(
     priceText: String?,
     isArabicView: Boolean,
     tokens: DdTokens,
+    palette: CardGradientPalette,
     modifier: Modifier = Modifier,
 ) {
-    val priceShape = RoundedCornerShape(12.dp)
     if (priceText != null) {
-        val priceFontSize = when {
-            priceText.length >= 6 -> 13.sp
-            priceText.length >= 5 -> 14.sp
-            else -> 16.sp
+        val numeric = Regex("""\d+(?:[.,]\d+)?""").find(priceText)?.value?.replace(',', '.')?.toDoubleOrNull()
+        val intPart: String
+        val decPart: String
+        val isZeroDec: Boolean
+        if (numeric != null) {
+            val formatted = String.format(java.util.Locale.US, "%.2f", numeric)
+            val parts = formatted.split('.')
+            intPart = parts[0]
+            decPart = parts.getOrElse(1) { "00" }
+            isZeroDec = decPart == "00"
+        } else {
+            intPart = priceText
+            decPart = ""
+            isZeroDec = false
         }
-        Column(
-            Modifier
-                .then(modifier)
-                .widthIn(min = 66.dp, max = 80.dp)
-                .clip(priceShape)
-                .background(tokens.recessed)
-                .border(1.dp, tokens.recessedBorder, priceShape)
-                .padding(vertical = 6.dp, horizontal = 6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        val intSize = when {
+            intPart.length >= 5 -> 18.sp
+            intPart.length == 4 -> 21.sp
+            else -> 24.sp
+        }
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            Row(
+                modifier = Modifier
+                    .then(modifier)
+                    .padding(horizontal = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
                 Text(
-                    text = priceText,
+                    text = intPart,
                     style = TextStyle(
-                        fontFamily = PdFont.Cairo,
-                        fontSize = priceFontSize,
+                        fontFamily = PdFont.Poppins,
+                        fontSize = intSize,
                         fontWeight = FontWeight.ExtraBold,
-                        color = tokens.priceText,
-                        lineHeight = 20.sp,
+                        brush = palette.priceGradient,
+                        lineHeight = intSize,
+                        letterSpacing = (-0.5).sp,
                     ),
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
+                Column(
+                    modifier = Modifier.height(22.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    if (decPart.isNotEmpty()) {
+                        Text(
+                            text = decPart,
+                            style = TextStyle(
+                                fontFamily = PdFont.Poppins,
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = palette.priceDecimalColor.copy(alpha = if (isZeroDec) 0.42f else 0.85f),
+                                lineHeight = 11.sp,
+                            ),
+                            maxLines = 1,
+                        )
+                    }
+                    Text(
+                        text = if (isArabicView) "ج.م" else "EGP",
+                        style = TextStyle(
+                            fontFamily = PdFont.Cairo,
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = palette.priceCurrencyColor,
+                            lineHeight = 11.sp,
+                        ),
+                        maxLines = 1,
+                    )
+                }
             }
-            Spacer(Modifier.height(1.dp))
-            Text(
-                text = if (isArabicView) "ج.م" else "EGP",
-                style = ddSt(9.5f, FontWeight.Bold, tokens.emerald, lh = 12f),
-                maxLines = 1,
-            )
         }
     } else {
-        val dashColor = if (tokens.isDark) Color.White.copy(alpha = 0.16f) else Color(0xFF94A3B8).copy(alpha = 0.65f)
         Box(
             Modifier
                 .then(modifier)
-                .widthIn(min = 66.dp, max = 80.dp)
-                .clip(priceShape)
-                .drawBehind {
-                    val r = 12.dp.toPx()
-                    drawRoundRect(
-                        color = dashColor,
-                        cornerRadius = CornerRadius(r, r),
-                        style = Stroke(
-                            width = 1.dp.toPx(),
-                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f), 0f),
-                        ),
-                    )
-                }
-                .padding(vertical = 8.dp, horizontal = 4.dp),
+                .padding(horizontal = 4.dp, vertical = 4.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = if (isArabicView) "غير مسعّر" else "No price",
-                style = ddSt(9.5f, FontWeight.Bold, tokens.textSecondary.copy(alpha = 0.85f), lh = 12f),
+                style = ddSt(9.5f, FontWeight.Bold, tokens.textSecondary.copy(alpha = 0.78f), lh = 12f),
                 maxLines = 2,
                 textAlign = TextAlign.Center,
             )
         }
     }
 }
+
+private fun formatArabicPackUnits(raw: String): String = raw
+    .replace(Regex("""\b(?:gm|g)\b""", RegexOption.IGNORE_CASE), "جم")
+    .replace(Regex("""\bml\b""", RegexOption.IGNORE_CASE), "مل")
 
 private val STRENGTH_RE = Regex(
     """^\s*\d+(?:[.,]\d+)?\s*(?:[-–]\s*\d+(?:[.,]\d+)?\s*)?""" +
@@ -1064,6 +1110,6 @@ private fun formIcon(form: String?): ImageVector =
  */
 internal fun resultMetaLine(form: String?, route: String?, pack: String?, company: String?): String {
     fun clean(v: String?): String? = v?.trim()?.takeIf { it.isNotEmpty() && it != "—" && it != "-" && it != "null" }
-    // The order is the line's priority, because the card draws one line and truncates its end.
-    return listOfNotNull(clean(form), clean(route), clean(pack), clean(company)).joinToString(" · ")
+    // Compact pipe-separated format: ١٥ جم | كريم | الشركة المصنعة (with route preserved if present).
+    return listOfNotNull(clean(pack), clean(form), clean(route), clean(company)).joinToString(" | ")
 }

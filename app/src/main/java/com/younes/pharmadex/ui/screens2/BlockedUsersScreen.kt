@@ -40,10 +40,11 @@ fun BlockedUsersScreen(arabic: Boolean = false, onBack: () -> Unit = {}) {
     LaunchedEffect(Unit) { load() }
     Scaffold(containerColor = Color.Transparent,
         topBar = {
-            TopAppBar(
-                title = { Text(if (arabic) "المستخدمون المحظورون" else "Blocked users", fontWeight = FontWeight.Bold, color = ddTokens().textPrimary) },
-                navigationIcon = { TextButton(onClick = onBack) { Text(if (arabic) "رجوع" else "Back", color = ddTokens().textPrimary) } },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
+            DdCurvedHeader(
+                tokens = ddTokens(),
+                ar = arabic,
+                title = if (arabic) "المستخدمون المحظورون" else "Blocked users",
+                onBack = onBack,
             )
         }
     ) { pad ->

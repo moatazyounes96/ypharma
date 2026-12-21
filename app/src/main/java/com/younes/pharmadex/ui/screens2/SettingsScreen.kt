@@ -339,45 +339,12 @@ fun SettingsScreen(
 /** The header: 28dp bottom curve, the 36dp back control, the title centred on the screen. */
 @Composable
 private fun SettingsHeader(arabic: Boolean, tokens: DdTokens, onBack: () -> Unit) {
-    val shape = RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)
-    com.younes.pharmadex.ui.theme.HeaderStatusBarColor(tokens.header, tokens.headerTop)
-    Box(Modifier.fillMaxWidth().clip(shape).background(tokens.header)) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                Modifier
-                    .size(36.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color.White.copy(alpha = 0.10f))
-                    .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(12.dp))
-                    .clickable(onClick = onBack),
-                contentAlignment = Alignment.Center
-            ) {
-                // Mirrored by hand, not by a left/right chevron: the arrow points the way the page goes.
-                PdIcon(
-                    if (arabic) PdIcons.ArrowRight else PdIcons.ArrowLeft,
-                    if (arabic) "رجوع" else "Back",
-                    tokens.headerInk,
-                    size = 20.dp
-                )
-            }
-            Text(
-                text = if (arabic) "الإعدادات والمظهر" else "Settings & Appearance",
-                style = ddSt(16f, FontWeight.ExtraBold, tokens.headerInk),
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
-            // Same width as the back control, so the title sits on the screen's centre line.
-            Spacer(Modifier.size(36.dp))
-        }
-        tokens.headerHairline?.let { hair ->
-            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(1.dp).background(hair))
-        }
-    }
+    DdCurvedHeader(
+        tokens = tokens,
+        ar = arabic,
+        title = if (arabic) "الإعدادات والمظهر" else "Settings & Appearance",
+        onBack = onBack,
+    )
 }
 
 /**

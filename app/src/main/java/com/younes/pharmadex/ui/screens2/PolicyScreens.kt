@@ -61,10 +61,11 @@ private fun sections(which: String, arabic: Boolean): Pair<String, List<Pair<Str
 fun PolicyScreen(which: String, arabic: Boolean = false, onBack: () -> Unit = {}) {
     val (title, body) = sections(which, arabic)
     Scaffold(containerColor = Color.Transparent, topBar = {
-        TopAppBar(
-            title = { Text(title, fontWeight = FontWeight.Bold, color = ddTokens().textPrimary) },
-            navigationIcon = { TextButton(onClick = onBack) { Text(if (arabic) "رجوع" else "Back", color = ddTokens().textPrimary) } },
-            colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
+        DdCurvedHeader(
+            tokens = ddTokens(),
+            ar = arabic,
+            title = title,
+            onBack = onBack,
         )
     }) { pad ->
         Column(

@@ -203,37 +203,54 @@ fun ToolsHubContent(
 @Composable
 private fun ToolsHeader(tokens: FourTokens, arabic: Boolean, toolCount: Int) {
     FourHeader(tokens) {
-        Row(
+        Column(
             Modifier
                 .fillMaxWidth()
                 .then(PdTestStatusBarInset.current?.let { Modifier.padding(top = it) } ?: Modifier.statusBarsPadding())
-                .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 14.dp),
         ) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    if (arabic) "أدوات" else "Tools",
-                    style = fourStyle(arabic, 20f, FontWeight.ExtraBold, tokens.onHeader, lineHeight = 24f),
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    if (arabic) "كل ما تحتاجه في الاستخدام اليومي، في مكان واحد"
-                    else "Everything you use day to day, in one place",
-                    style = fourStyle(arabic, 12f, FontWeight.Medium, tokens.onHeaderMuted, lineHeight = 17f),
-                )
-            }
-            Spacer(Modifier.width(12.dp))
             Box(
                 Modifier
-                    .clip(CircleShape)
-                    .background(Color(0x1AFFFFFF))
-                    .border(1.dp, Color(0x26FFFFFF), CircleShape)
-                    .padding(horizontal = 10.dp, vertical = 5.dp)
+                    .fillMaxWidth()
+                    .heightIn(min = 36.dp),
+                contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    if (arabic) "$toolCount أدوات" else "$toolCount tools",
-                    style = fourStyle(arabic, 11f, FontWeight.ExtraBold, Color.White, lineHeight = 14f),
+                com.younes.pharmadex.ui.components.PdWordmark(
+                    sizeSp = 24f,
+                    onDark = true,
                 )
+            }
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        if (arabic) "أدوات" else "Tools",
+                        style = fourStyle(arabic, 17f, FontWeight.ExtraBold, tokens.onHeader, lineHeight = 22f),
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        if (arabic) "كل ما تحتاجه في الاستخدام اليومي، في مكان واحد"
+                        else "Everything you use day to day, in one place",
+                        style = fourStyle(arabic, 11.5f, FontWeight.Medium, tokens.onHeaderMuted, lineHeight = 16f),
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Box(
+                    Modifier
+                        .clip(CircleShape)
+                        .background(Color(0x1AFFFFFF))
+                        .border(1.dp, Color(0x26FFFFFF), CircleShape)
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                ) {
+                    Text(
+                        if (arabic) "$toolCount أدوات" else "$toolCount tools",
+                        style = fourStyle(arabic, 11f, FontWeight.ExtraBold, Color.White, lineHeight = 14f),
+                    )
+                }
             }
         }
     }

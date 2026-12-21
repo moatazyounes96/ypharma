@@ -307,32 +307,46 @@ fun VerificationContent(
 @Composable
 private fun VerificationHeader(tokens: FourTokens, arabic: Boolean, onBack: () -> Unit) {
     FourHeader(tokens) {
-        Row(
+        Column(
             Modifier
                 .fillMaxWidth()
                 .then(PdTestStatusBarInset.current?.let { Modifier.padding(top = it) } ?: Modifier.statusBarsPadding())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .padding(horizontal = 16.dp, vertical = 10.dp),
         ) {
-            val shape = RoundedCornerShape(12.dp)
             Box(
                 Modifier
-                    .size(36.dp)
-                    .clip(shape)
-                    .background(Color(0x1AFFFFFF))
-                    .border(1.dp, Color(0x1AFFFFFF), shape)
-                    .clickable(onClick = onBack),
-                contentAlignment = Alignment.Center,
+                    .fillMaxWidth()
+                    .heightIn(min = 36.dp),
             ) {
-                PdIcon(PdIcons.ArrowBack, contentDescription = null, tint = Color.White, size = 18.dp)
-            }
-            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                Text(
-                    if (arabic) "توثيق الحساب" else "Account Verification",
-                    style = fourStyle(arabic, 16f, FontWeight.ExtraBold, Color.White, lineHeight = 20f),
+                val shape = RoundedCornerShape(12.dp)
+                Box(
+                    Modifier
+                        .align(Alignment.CenterStart)
+                        .size(36.dp)
+                        .clip(shape)
+                        .background(Color(0x1AFFFFFF))
+                        .border(1.dp, Color(0x1AFFFFFF), shape)
+                        .clickable(onClick = onBack),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    PdIcon(
+                        if (arabic) PdIcons.ArrowRight else PdIcons.ArrowLeft,
+                        contentDescription = if (arabic) "رجوع" else "Back",
+                        tint = Color.White,
+                        size = 20.dp,
+                    )
+                }
+                com.younes.pharmadex.ui.components.PdWordmark(
+                    sizeSp = 24f,
+                    onDark = true,
+                    modifier = Modifier.align(Alignment.Center),
                 )
             }
-            Spacer(Modifier.size(36.dp))
+            Text(
+                if (arabic) "توثيق الحساب" else "Account Verification",
+                style = fourStyle(arabic, 16f, FontWeight.ExtraBold, Color.White, lineHeight = 20f),
+                modifier = Modifier.padding(top = 8.dp),
+            )
         }
     }
 }

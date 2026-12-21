@@ -77,54 +77,79 @@ internal fun DdCurvedHeader(
     title: String,
     subtitle: String? = null,
     onBack: (() -> Unit)? = null,
+    topEndAction: (@Composable () -> Unit)? = null,
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
     com.younes.pharmadex.ui.theme.HeaderStatusBarColor(tokens.header, tokens.headerTop)
     Box(Modifier.fillMaxWidth().clip(DdHeaderShape).background(tokens.header)) {
-        // 10dp, the same band the Settings header uses: at 14dp the inner pages lost a full row of
-        // content to the header alone, which is what his design note called out (20 Dec 2026).
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 10.dp),
         ) {
-            if (onBack != null) {
-                Box(
-                    Modifier
-                        .size(36.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Color.White.copy(alpha = 0.10f))
-                        .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(12.dp))
-                        .clickable(onClick = onBack),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    // Mirrored by hand: the arrow points the way the page goes, in both languages.
-                    PdIcon(
-                        if (ar) PdIcons.ArrowRight else PdIcons.ArrowLeft,
-                        if (ar) "رجوع" else "Back",
-                        tokens.headerInk,
-                        size = 20.dp,
-                    )
+            // Row 1: Unified brand row with the original pharmadex PNG wordmark centred.
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 36.dp),
+            ) {
+                if (onBack != null) {
+                    Box(
+                        Modifier
+                            .align(Alignment.CenterStart)
+                            .size(36.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color.White.copy(alpha = 0.10f))
+                            .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(12.dp))
+                            .clickable(onClick = onBack),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        PdIcon(
+                            if (ar) PdIcons.ArrowRight else PdIcons.ArrowLeft,
+                            if (ar) "رجوع" else "Back",
+                            tokens.headerInk,
+                            size = 20.dp,
+                        )
+                    }
+                }
+                com.younes.pharmadex.ui.components.PdWordmark(
+                    sizeSp = 24f,
+                    onDark = true,
+                    modifier = Modifier.align(Alignment.Center),
+                )
+                if (topEndAction != null) {
+                    Box(Modifier.align(Alignment.CenterEnd)) {
+                        topEndAction()
+                    }
                 }
             }
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = ddSt(16f, FontWeight.ExtraBold, tokens.headerInk),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (!subtitle.isNullOrBlank()) {
-                    Spacer(Modifier.height(2.dp))
+            // Row 2: Page title, optional subtitle, and any screen-owned trailing controls.
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Column(Modifier.weight(1f)) {
                     Text(
-                        text = subtitle,
-                        style = ddSt(11.5f, FontWeight.Medium, tokens.headerInk.copy(alpha = 0.74f)),
-                        maxLines = 2,
+                        text = title,
+                        style = ddSt(16f, FontWeight.ExtraBold, tokens.headerInk),
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    if (!subtitle.isNullOrBlank()) {
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = subtitle,
+                            style = ddSt(11.5f, FontWeight.Medium, tokens.headerInk.copy(alpha = 0.74f)),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
+                trailing()
             }
-            trailing()
         }
         tokens.headerHairline?.let { hair ->
             Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(1.dp).background(hair))

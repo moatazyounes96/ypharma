@@ -72,13 +72,12 @@ fun StorageScreen(arabic: Boolean, onBack: () -> Unit, onSelectTab: (String) -> 
         t != null && t.length >= 15 && !t.equals(h.name, true)
     }
     Column(Modifier.fillMaxSize()) {
-        PdHeader {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                PdBackButton(onClick = onBack)
-                Spacer(Modifier.width(PdSpace.S10))
-                Text(if (arabic) "التخزين" else "Storage", style = (if (arabic) PdType.DrugName.ar() else PdType.DrugName).copy(color = androidx.compose.ui.graphics.Color.White))
-            }
-        }
+        DdCurvedHeader(
+            tokens = ddTokens(),
+            ar = arabic,
+            title = if (arabic) "التخزين" else "Storage",
+            onBack = onBack,
+        )
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = PdSpace.ScreenPadding)) {
             Spacer(Modifier.height(PdSpace.S14))
             Box(

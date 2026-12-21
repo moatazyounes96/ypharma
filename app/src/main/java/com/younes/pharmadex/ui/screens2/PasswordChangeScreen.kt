@@ -71,18 +71,12 @@ fun PasswordChangeScreen(arabic: Boolean = false, email: String = "", onBack: ()
     }
 
     Column(Modifier.fillMaxSize()) {
-        com.younes.pharmadex.ui.theme.HeaderStatusBarColor(com.younes.pharmadex.ui.theme.LocalAppTheme.current.bgSurface)
-        Row(
-            Modifier.fillMaxWidth().background(com.younes.pharmadex.ui.theme.LocalAppTheme.current.bgSurface).padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Box(Modifier.size(36.dp).clip(CircleShape).background(PdColor.SurfaceSubtle).clickable { onBack() }, contentAlignment = Alignment.Center) {
-                com.younes.pharmadex.ui.components.PdGlyph(
-                    if (arabic) com.younes.pharmadex.ui.components.PdIcons.ArrowRight else com.younes.pharmadex.ui.components.PdIcons.ArrowLeft, 20.dp, PdColor.Navy)
-            }
-            Text(t("تغيير كلمة المرور", "Change password"), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = PdColor.Navy)
-            Spacer(Modifier.size(36.dp))
-        }
+        DdCurvedHeader(
+            tokens = ddTokens(),
+            ar = arabic,
+            title = t("تغيير كلمة المرور", "Change password"),
+            onBack = onBack,
+        )
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
             Spacer(Modifier.height(16.dp))
             PdSectionCard {

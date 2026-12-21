@@ -36,10 +36,11 @@ import androidx.compose.ui.graphics.Color
 fun SupportScreen(arabic: Boolean = false, onBack: () -> Unit = {}) {
     val uri = LocalUriHandler.current
     Scaffold(containerColor = Color.Transparent, topBar = {
-        TopAppBar(
-            title = { Text(if (arabic) "دعم التطبيق" else "Support the app", fontWeight = FontWeight.Bold, color = ddTokens().textPrimary) },
-            navigationIcon = { TextButton(onClick = onBack) { Text(if (arabic) "رجوع" else "Back", color = ddTokens().textPrimary) } },
-            colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
+        DdCurvedHeader(
+            tokens = ddTokens(),
+            ar = arabic,
+            title = if (arabic) "دعم التطبيق" else "Support the app",
+            onBack = onBack,
         )
     }) { pad ->
         Column(

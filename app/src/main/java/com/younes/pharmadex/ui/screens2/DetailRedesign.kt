@@ -184,54 +184,84 @@ internal fun DdTopBar(
     onLanguage: () -> Unit,
     onSaved: () -> Unit,
 ) {
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 10.dp),
     ) {
+        // Row 1: Unified brand row with centred pharmadex PNG wordmark.
         Box(
             Modifier
-                .size(36.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(Color.White.copy(alpha = 0.10f))
-                .clickable(onClick = onBack),
-            contentAlignment = Alignment.Center,
+                .fillMaxWidth()
+                .heightIn(min = 36.dp),
         ) {
-            // Mirrored by the layout direction, never by a hard-coded left/right chevron.
-            PdIcon(if (ar) PdIcons.ChevronRight else PdIcons.ChevronLeft, if (ar) "رجوع" else "Back", tokens.headerInk, size = 20.dp)
-        }
-        Text(
-            title,
-            style = ddSt(14f, FontWeight.Bold, tokens.headerInk),
-            modifier = Modifier.weight(1f),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Box(
-            Modifier
-                .height(36.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(Color.White.copy(alpha = 0.10f))
-                .clickable(onClick = onLanguage)
-                .padding(horizontal = 12.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(if (ar) "EN" else "ع", style = ddSt(12f, FontWeight.Bold, tokens.headerInk))
-        }
-        Box(
-            Modifier
-                .size(36.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(Color.White.copy(alpha = 0.10f))
-                .clickable(onClick = onSaved),
-            contentAlignment = Alignment.Center,
-        ) {
-            PdIcon(
-                PdIcons.Bookmark,
-                if (ar) "حفظ المنتج" else "Save product",
-                if (saved) tokens.brand else tokens.headerInk,
-                size = 20.dp,
+            Box(
+                Modifier
+                    .align(Alignment.CenterStart)
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color.White.copy(alpha = 0.10f))
+                    .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(12.dp))
+                    .clickable(onClick = onBack),
+                contentAlignment = Alignment.Center,
+            ) {
+                PdIcon(
+                    if (ar) PdIcons.ArrowRight else PdIcons.ArrowLeft,
+                    if (ar) "رجوع" else "Back",
+                    tokens.headerInk,
+                    size = 20.dp,
+                )
+            }
+            com.younes.pharmadex.ui.components.PdWordmark(
+                sizeSp = 24f,
+                onDark = true,
+                modifier = Modifier.align(Alignment.Center),
             )
+            Box(
+                Modifier
+                    .align(Alignment.CenterEnd)
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color.White.copy(alpha = 0.10f))
+                    .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(12.dp))
+                    .clickable(onClick = onSaved),
+                contentAlignment = Alignment.Center,
+            ) {
+                PdIcon(
+                    PdIcons.Bookmark,
+                    if (ar) "حفظ المنتج" else "Save product",
+                    if (saved) tokens.brand else tokens.headerInk,
+                    size = 20.dp,
+                )
+            }
+        }
+        // Row 2: Page category title + compact language switcher.
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(top = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                title,
+                style = ddSt(15.5f, FontWeight.ExtraBold, tokens.headerInk),
+                modifier = Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Box(
+                Modifier
+                    .height(30.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color.White.copy(alpha = 0.10f))
+                    .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(10.dp))
+                    .clickable(onClick = onLanguage)
+                    .padding(horizontal = 10.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(if (ar) "EN" else "ع", style = ddSt(11.5f, FontWeight.Bold, tokens.headerInk))
+            }
         }
     }
 }

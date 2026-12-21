@@ -805,6 +805,22 @@ fun DoseScreen(
         },
         bottomBar = { PdBottomNav(activeId = "tools", arabic = arabic, onSelect = onSelectTab) },
     ) {
+        DoseStepper(
+            step = if (sourceSteps) stage - 1 else stage,
+            steps = if (sourceSteps) 3 else 4,
+            tokens = four,
+            ar = arabic,
+            stageLabel = when (stage) {
+                1 -> if (arabic) "الدواء" else "Medicine"
+                2 -> if (arabic) "بيانات المريض" else "Patient"
+                3 -> if (arabic) "المراجعة" else "Review"
+                else -> if (arabic) "النتيجة" else "Result"
+            },
+            onStepClick = { target ->
+                val destination = if (sourceSteps) target + 1 else target
+                if (destination in 1 until stage) stage = destination
+            },
+        )
         if (reviewPending) {
             val missingChanging = releaseUnknown && com.younes.pharmadex.data.DeviceDb.dosesDb(ctx) == null
             // Off by the person's own choice is not a missing download: the card says so and the
