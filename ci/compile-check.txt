@@ -1,1 +1,1 @@
-1.0.36: leaflet and quota wording - a pack that is not on the phone says so
+1.0.37: alternatives read the prices pack and say when it is absent; Arabic pack size

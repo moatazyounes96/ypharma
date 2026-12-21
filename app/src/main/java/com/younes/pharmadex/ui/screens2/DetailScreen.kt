@@ -802,7 +802,10 @@ fun DetailScreen(
                                     // pack's description is only a fallback, and it is printed only when
                                     // PackSize can read a size out of it. Otherwise nothing is drawn.
                                     packLabel = (
-                                        (if (ar) p.packSizeAr?.takeIf { it.isNotBlank() } ?: p.packSizeEn else p.packSizeEn)
+                                        (if (ar) p.packSizeAr?.takeIf { it.isNotBlank() }
+                                            ?: com.younes.pharmadex.data.PackSize.arabic(p.packSizeEn)
+                                            ?: p.packSizeEn
+                                         else p.packSizeEn)
                                             ?.trim()?.takeIf { it.isNotEmpty() && it.any(Char::isDigit) }
                                             ?: com.younes.pharmadex.data.PackSize.of(
                                                 if (ar) p.displayPackDescriptionAr else p.displayPackDescriptionEn,
@@ -924,7 +927,9 @@ fun DetailScreen(
                     Box(Modifier.padding(start = PdSpace.ScreenPadding, end = PdSpace.ScreenPadding, top = 16.dp)) {
                         DdToolsGrid(ddTools, dd)
                     }
-                    if (sheet == 1) AlternativesSheet(alts ?: emptyList(), ar, { sheet = 0 }, { rn, cat, pid -> onOpenItemWithId?.invoke(rn, cat, pid) ?: onOpenItem(rn, cat) }, p.category, unlisted = !(isCos || p.category.equals("drugs", true) || p.category.equals("drug", true)), same = altsSame, failed = altsFailed)
+                    if (sheet == 1) AlternativesSheet(alts ?: emptyList(), ar, { sheet = 0 }, { rn, cat, pid -> onOpenItemWithId?.invoke(rn, cat, pid) ?: onOpenItem(rn, cat) }, p.category, unlisted = !(isCos || p.category.equals("drugs", true) || p.category.equals("drug", true)), same = altsSame, failed = altsFailed,
+                        pricesOnPhone = com.younes.pharmadex.data.DeviceDb.hasDatabase(localCtx, com.younes.pharmadex.data.DeviceDb.Part.Prices),
+                        pricesChosen = com.younes.pharmadex.data.PackPrefs.isChosen(localCtx, com.younes.pharmadex.data.DeviceDb.Part.Prices))
 
                     // ===== MANUFACTURER + REGISTRATION: one card (Moa's redesign, 10 Dec 2026) =====
                     val visibleMaker = f.manufacturer?.takeIf { !ar || it.any { c -> c in '\u0600'..'\u06FF' && c.isLetter() } }
@@ -1735,8 +1740,18 @@ private fun similarCount(n: Int, sameStrength: Boolean, ar: Boolean): String =
 
 @Composable
 private fun AlternativesSheet(items: List<CloudCatalogRepository.AltRow>, ar: Boolean, onClose: () -> Unit, onOpen: (Long, String, String?) -> Unit, category: String, unlisted: Boolean = false,
-                              same: List<CloudCatalogRepository.AltRow> = emptyList(), failed: Boolean = false) {
+                              same: List<CloudCatalogRepository.AltRow> = emptyList(), failed: Boolean = false,
+                              pricesOnPhone: Boolean = true, pricesChosen: Boolean = true) {
     SheetFrame(if (ar) "البدائل" else "Alternatives", ar, onClose) {
+        // A price the phone does not hold is not "no price": the prices pack carries a row for every
+        // Panadol product and for its peers (checked in the served pack, 21 Dec 2026), so a dash
+        // here used to accuse the catalogue of a hole that is not there.
+        if (!pricesOnPhone) {
+            Text(
+                if (!pricesChosen) (if (ar) "حزمة الأسعار مقفولة باختيارك" else "The prices pack is off by your choice")
+                else (if (ar) "حزمة الأسعار غير محمّلة، فالأسماء بدون أسعار." else "The prices pack is not downloaded, so these rows carry no prices."),
+                style = st(11f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(bottom = 6.dp))
+        }
         Text(if (unlisted) (if (ar) "الكتالوج لا يحتفظ ببيانات مشابهات لهذا القسم بعد" else "The catalog does not hold same-ingredient data for this category yet")
             else (if (ar) "نفس المادة الفعالة ونفس التركيز، نفس الشكل أولاً ثم الأرخص" else "Same active ingredient and strength, same form first, then cheapest"),
             style = st(12f, FontWeight.Normal, DC.Muted))
@@ -1780,7 +1795,7 @@ private fun AlternativesSheet(items: List<CloudCatalogRepository.AltRow>, ar: Bo
                     Text((if (ar) a.nameAr ?: a.nameEn else a.nameEn ?: a.nameAr) ?: "—", style = st(14f, FontWeight.Bold, DC.Ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text((if (ar) a.formAr ?: a.formEn else a.formEn ?: a.formAr) ?: "", style = st(12f, FontWeight.Normal, DC.Muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                Column(horizontalAlignment = Alignment.End) {
+                if (pricesOnPhone) Column(horizontalAlignment = Alignment.End) {
                     Text(egp(a.price, ar), style = st(15f, FontWeight.ExtraBold, DC.MintDark))
                     val (t, c) = when (a.availability) {
                         "available" -> (if (ar) "متوفر" else "Available") to DC.Green

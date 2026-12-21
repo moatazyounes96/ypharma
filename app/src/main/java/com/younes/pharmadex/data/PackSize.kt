@@ -35,6 +35,56 @@ object PackSize {
         "liquid" to setOf("مل", "ml"),
     )
 
+    /**
+     * The same pack size with its unit in Arabic, for a pack that carries only the English string.
+     *
+     * 13,696 products in the medicines pack have pack_size_en and no pack_size_ar, so Arabic mode
+     * printed "20 tablets" (QA on 1.0.30, 20 Dec 2026). The count is the pack's own; only the unit is
+     * translated, and a unit this does not know is left alone rather than guessed at.
+     */
+    fun arabic(packSizeEn: String?): String? {
+        val raw = packSizeEn?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val m = PATTERN.find(raw) ?: return null
+        val count = m.groupValues[1]
+        val unit = m.groupValues[2].lowercase()
+        val n = count.replace(',', '.').toDoubleOrNull()
+        val ar = when (unit) {
+            "tablet", "tablets" -> when {
+                n == null -> "قرص"
+                n == 1.0 -> "قرص"
+                n == 2.0 -> "قرصان"
+                n <= 10.0 -> "أقراص"
+                else -> "قرصًا"
+            }
+            "capsule", "capsules" -> when {
+                n == null -> "كبسولة"
+                n == 1.0 -> "كبسولة"
+                n == 2.0 -> "كبسولتان"
+                n <= 10.0 -> "كبسولات"
+                else -> "كبسولة"
+            }
+            "sachet", "sachets" -> when {
+                n == null -> "كيس"
+                n == 1.0 -> "كيس"
+                n == 2.0 -> "كيسان"
+                n <= 10.0 -> "أكياس"
+                else -> "كيسًا"
+            }
+            "suppository", "suppositories" -> when {
+                n == null -> "لبوسة"
+                n == 1.0 -> "لبوسة"
+                n == 2.0 -> "لبوستان"
+                n <= 10.0 -> "لبوسات"
+                else -> "لبوسة"
+            }
+            "ml" -> "مل"
+            "g" -> "جم"
+            "l" -> "لتر"
+            else -> return null
+        }
+        return "$count $ar"
+    }
+
     private fun formFamily(form: String?): String? {
         val f = form?.lowercase().orEmpty()
         return when {

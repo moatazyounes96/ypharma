@@ -507,7 +507,9 @@ internal object LocalDetail {
                 formEn = row.formEn,
                 formAr = row.formAr,
                 price = price,
-                availability = null,
+                // The prices pack records a market status per product; the sheet drew "Availability
+                // unknown" for every row because this was hardcoded null.
+                availability = StaticCatalog.availabilityFor(ctx, id),
                 sameForm = row.formEn != null && row.formEn.equals(reference.formEn, true),
                 strengthEn = row.strength,
                 strengthAr = row.strength,
