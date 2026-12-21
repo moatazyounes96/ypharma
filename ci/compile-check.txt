@@ -1,1 +1,1 @@
-1.0.43 QA batch: cancellable unpack, alef fold on the live search path, one price rule, alternatives order, leaflet download, method chips, interactions headline, role note
+1.0.43 QA batch: cancellable unpack + stage, alef fold on the SQL path, alternatives order, leaflet download, method chips, interactions label, role note

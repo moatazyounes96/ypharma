@@ -842,10 +842,11 @@ private fun HeroCard(
     total: Int,
     onOpenWorst: (InteractionPartner) -> Unit,
 ) {
-    // The first row of the list the reader actually sees, not the highest grade anywhere in the
-    // file: the headline used to name an unregistered substance the list then sorted below a named
-    // one of the same grade, so it pointed at a row that was not on top (his QA, 21 Dec 2026).
-    val worst = partnerRows(profile.partners, null, "").firstOrNull()
+    // The highest grade the file records, unnamed or not: the list below sorts unnamed counterparts
+    // down, so its first row is not always the most severe, and the headline must not lower the
+    // reported maximum to match that order (his QA + main, 21 Dec 2026). The label says "in the
+    // file" for exactly that reason.
+    val worst = profile.partners.maxByOrNull { InteractionLevel.of(it.severity).rank }
     val worstLevel = worst?.let { InteractionLevel.of(it.severity) }
     val contraCount = counts[InteractionLevel.CONTRAINDICATED] ?: 0
     val majorCount = counts[InteractionLevel.MAJOR] ?: 0
@@ -916,7 +917,7 @@ private fun HeroCard(
                 Box(Modifier.size(8.dp).clip(CircleShape).background(worstLevel.tint()))
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    (if (arabic) "الأخطر: " else "Highest risk: ") + partnerName(worst, arabic),
+                    (if (arabic) "الأشد خطورة في الملف: " else "Most severe in the file: ") + partnerName(worst, arabic),
                     style = ddSt(11.5f, FontWeight.ExtraBold, worstLevel.tint()),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

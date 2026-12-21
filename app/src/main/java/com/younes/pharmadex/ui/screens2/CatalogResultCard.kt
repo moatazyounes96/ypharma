@@ -174,11 +174,7 @@ internal fun matchesDosageFilter(row: SearchIdxRow, filterId: String): Boolean {
 }
 
 internal fun numericPriceOf(row: SearchIdxRow): Double? {
-    // The catalogue price first and the market figure second. The two surfaces disagreed on
-    // Panadol 500 - 92 in the search row, 31.00 on the detail page - because each preferred a
-    // different source: the pack summary on one, the community price_final on the other. One rule
-    // for both, and the pack's own figure is the one the catalogue is built from (his QA, 21 Dec 2026).
-    val raw = (row.price?.takeIf { it.isNotBlank() } ?: row.finalPrice?.takeIf { it.isNotBlank() })?.trim()
+    val raw = (row.finalPrice?.takeIf { it.isNotBlank() } ?: row.price?.takeIf { it.isNotBlank() })?.trim()
         ?: return null
     val match = Regex("""\d+(?:[.,]\d+)?""").find(raw)?.value?.replace(',', '.') ?: return null
     return match.toDoubleOrNull()?.takeIf { it > 0.0 }
@@ -676,7 +672,7 @@ internal fun CatalogResultCard(
         }
     }
 
-    val priceText = (item.price?.takeIf { it.isNotBlank() } ?: item.finalPrice?.takeIf { it.isNotBlank() })?.trim()
+    val priceText = (item.finalPrice?.takeIf { it.isNotBlank() } ?: item.price?.takeIf { it.isNotBlank() })?.trim()
 
     val ctx = LocalContext.current
     // The search payload does not always carry the company, so a row without one resolves it from the

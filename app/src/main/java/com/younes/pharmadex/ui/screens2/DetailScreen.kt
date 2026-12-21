@@ -231,9 +231,7 @@ internal fun extractFacts(p: PackageDetail, ar: Boolean): DrugFacts {
     val regNo = p.registrationDisplay(ar)
     val priceLine = bulletLines(if (ar) (p.packsPriceAr ?: p.packsPriceEn) else p.packsPriceEn)
         .firstOrNull { Regex("^(price|السعر)\\s*[:：]", RegexOption.IGNORE_CASE).containsMatchIn(it) }
-    // Same rule as the result card: the catalogue's pack price first, so the row he tapped and the
-    // page he landed on cannot quote two different numbers for one product (his QA, 21 Dec 2026).
-    val num = (p.priceEgp ?: p.finalPrice)?.let { java.math.BigDecimal.valueOf(it).stripTrailingZeros().toPlainString() } ?: priceLine?.let { Regex("([0-9]+(?:[.,][0-9]+)?)").find(it)?.groupValues?.get(1) }
+    val num = (p.finalPrice ?: p.priceEgp)?.let { java.math.BigDecimal.valueOf(it).stripTrailingZeros().toPlainString() } ?: priceLine?.let { Regex("([0-9]+(?:[.,][0-9]+)?)").find(it)?.groupValues?.get(1) }
     val cur = if (num != null) (if (ar) "ج.م" else "EGP") else null
     val shortForm = com.younes.pharmadex.ui.components.DosageForms.display(p.dosageFormShortEn, p.dosageFormShortAr, ar)
     val hasArLetters = { x: String -> x.any { it in '\u0600'..'\u06FF' } }
@@ -794,7 +792,7 @@ fun DetailScreen(
                             DdHeroCard(
                                 model = DdHeroModel(
                                     name = ddName,
-                                    priceNumber = ArNum.digitsOrNull((p.priceEgp ?: p.finalPrice)?.let { priceDisplay(it.toString()) ?: it.toString() } ?: f.priceNum?.let { priceDisplay(it) ?: it }, ar),
+                                    priceNumber = ArNum.digitsOrNull(p.finalPrice?.let { priceDisplay(it.toString()) ?: it.toString() } ?: f.priceNum?.let { priceDisplay(it) ?: it }, ar),
                                     priceCurrency = if (ar) "ج.م" else "EGP",
                                     currencyLeads = ar,
                                     concentrations = ddConc,
@@ -862,8 +860,8 @@ fun DetailScreen(
                         }
                     }
                     val availLabel = availabilityLabel(availabilityStatus, ar)
-                    val priceShown = ArNum.digitsOrNull((p.priceEgp ?: p.finalPrice)?.let { priceDisplay(it.toString()) ?: it.toString() } ?: f.priceNum?.let { priceDisplay(it) ?: it }, ar)
-                    val priceSub = if (p.priceEgp != null || p.finalPrice != null) (if (ar) "ج.م" else "EGP") else if (priceShown != null) (if (ar) "من الكتالوج" else "catalog") else ""
+                    val priceShown = ArNum.digitsOrNull(p.finalPrice?.let { priceDisplay(it.toString()) ?: it.toString() } ?: f.priceNum?.let { priceDisplay(it) ?: it }, ar)
+                    val priceSub = if (p.finalPrice != null) (if (ar) "ج.م" else "EGP") else if (priceShown != null) (if (ar) "من الكتالوج" else "catalog") else ""
                     // How many pairs the dataset records for this product, for the fourth tile.
                     // null until the lookup answers, and null again when the answer is "no record" or
                     // the lookup failed: a 0 on the tile would read as reassurance, and this screen
