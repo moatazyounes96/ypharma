@@ -22,19 +22,13 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -42,10 +36,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -541,7 +532,6 @@ internal fun CatalogResultsList(
     tokens: DdTokens,
     onItemClick: (SearchIdxRow) -> Unit,
     modifier: Modifier = Modifier,
-    query: String? = null,
 ) {
     val exactRows = remember(rows, sortMode) {
         if (sortMode == CatalogSortMode.MATCH) rows.filter { !it.nearMatch } else emptyList()
@@ -553,9 +543,7 @@ internal fun CatalogResultsList(
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(top = 6.dp, bottom = 14.dp),
-        // No gap: the rows share one sheet, and the divider between them is the frame line each row
-        // draws for itself.
-        verticalArrangement = Arrangement.spacedBy(0.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (sortMode == CatalogSortMode.MATCH) {
             if (exactRows.isNotEmpty()) {
@@ -576,8 +564,6 @@ internal fun CatalogResultsList(
                         isArabicView = arabic,
                         showCategory = false,
                         first = idx == 0,
-                        last = idx == exactRows.lastIndex,
-                        query = query,
                         modifier = if (idx == 0) Modifier.drawWithContent {
                             drawContent()
                             Perf.end("type-to-first-row")
@@ -621,8 +607,6 @@ internal fun CatalogResultsList(
                         isArabicView = arabic,
                         showCategory = false,
                         first = exactRows.isEmpty() && idx == 0,
-                        last = idx == nearRows.lastIndex,
-                        query = query,
                         modifier = if (exactRows.isEmpty() && idx == 0) Modifier.drawWithContent {
                             drawContent()
                             Perf.end("type-to-first-row")
@@ -651,8 +635,6 @@ internal fun CatalogResultsList(
                     isArabicView = arabic,
                     showCategory = false,
                     first = idx == 0,
-                    last = idx == rows.lastIndex,
-                    query = query,
                     modifier = if (idx == 0) Modifier.drawWithContent {
                         drawContent()
                         Perf.end("type-to-first-row")
@@ -677,8 +659,6 @@ internal fun CatalogResultCard(
     showCategory: Boolean,
     first: Boolean,
     modifier: Modifier = Modifier,
-    last: Boolean = true,
-    query: String? = null,
     onClick: () -> Unit,
 ) {
     val tokens = ddTokens()
@@ -803,28 +783,9 @@ internal fun CatalogResultCard(
     var priceCellWidth by remember { mutableStateOf(0) }
 
     val cs = CategoryStyles.of(item.category)
-    // The unified sheet, as he specified it: one surface for the whole result list, so a row is only
-    // rounded where the sheet ends and the line between two rows is the sheet's own divider. The
-    // list stays lazy, so the corners follow the position in the list rather than a wrapper.
-    val sheetBg = if (tokens.isDark) Color(0xFF151820) else Color(0xFFFFFFFF)
-    val frameColor = if (tokens.isDark) Color.White.copy(alpha = 0.08f) else Color(0xFFE9EEF5)
-    val sheetRadius = 20.dp
-    val rowShape = RoundedCornerShape(
-        topStart = if (first) sheetRadius else 0.dp,
-        topEnd = if (first) sheetRadius else 0.dp,
-        bottomStart = if (last) sheetRadius else 0.dp,
-        bottomEnd = if (last) sheetRadius else 0.dp,
-    )
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val accent = sectionDotColor(item.category)
-    // The category tint: it starts on the reading side and fades out across the row, so two rows of
-    // different departments read differently without a second border.
-    val tintBrush = remember(item.category, tokens.isDark, rtl) {
-        val near = accent.copy(alpha = if (tokens.isDark) 0.13f else 0.08f)
-        val mid = accent.copy(alpha = if (tokens.isDark) 0.04f else 0.025f)
-        if (rtl) Brush.horizontalGradient(1f to near, 0.55f to mid, 0f to Color.Transparent)
-        else Brush.horizontalGradient(0f to near, 0.45f to mid, 1f to Color.Transparent)
-    }
+    val halo = categoryHaloColor(item.category, tokens.isDark)
+    val outerShape = RoundedCornerShape(18.dp)
+    val innerShape = RoundedCornerShape(15.dp)
 
     Column(modifier.fillMaxWidth()) {
         if (showCategory) {
@@ -836,24 +797,18 @@ internal fun CatalogResultCard(
         }
 
         Box(
-            Modifier.fillMaxWidth()
+            Modifier
+                .fillMaxWidth()
+                .clip(outerShape)
+                .background(halo)
+                .padding(3.dp)
         ) {
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .clip(rowShape)
-                    .background(sheetBg)
-                    .background(tintBrush)
-                    // The frame is the sheet's outline, not each row's: the sides always, the top edge
-                    // as the divider above every row but the first, and the bottom edge only where the
-                    // sheet ends. That is one 1.dp line between neighbours, not two.
-                    .drawBehind {
-                        val w = 1.dp.toPx()
-                        if (!first) drawLine(frameColor, Offset(0f, 0f), Offset(size.width, 0f), w)
-                        if (last) drawLine(frameColor, Offset(0f, size.height), Offset(size.width, size.height), w)
-                        drawLine(frameColor, Offset(0f, 0f), Offset(0f, size.height), w)
-                        drawLine(frameColor, Offset(size.width, 0f), Offset(size.width, size.height), w)
-                    }
+                    .clip(innerShape)
+                    .background(tokens.card)
+                    .border(1.dp, tokens.cardBorder, innerShape)
                     .clickable(onClick = onClick)
                     // The company logo is a background layer: it takes no layout space, so the name, the
                     // form chip, the meta line and the price lay out exactly as they do with no logo at all.
@@ -861,63 +816,33 @@ internal fun CatalogResultCard(
                     // cell, 30% opacity, 84dp wide cap. No logo in the pack: nothing is drawn.
                     .drawWithContent {
                         val bmp = companyLogo
-                        if (bmp != null) {
-                            // His watermark, as specified: a 42 to 48.dp mark on the leading side of the
-                            // price column, centred vertically, tilted -12 degrees, tinted with the
-                            // department's accent at 0.07 in the light themes and 0.08 in the dark ones,
-                            // and faded to nothing at its edges so it never reads as a picture.
-                            val side = 46.dp.toPx()
+                        if (bmp != null && priceCellWidth > 0) {
+                            val maxW = 84.dp.toPx()
+                            val maxH = 56.dp.toPx()
                             val aspect = bmp.width.toFloat() / bmp.height.coerceAtLeast(1).toFloat()
-                            var w = side
-                            var h = side / aspect.coerceAtLeast(0.01f)
-                            if (h > side) {
-                                h = side
+                            var w = maxW
+                            var h = w / aspect.coerceAtLeast(0.01f)
+                            if (h > maxH) {
+                                h = maxH
                                 w = h * aspect
                             }
                             val pad = 12.dp.toPx()
                             val gap = 8.dp.toPx()
-                            val priceCol = if (priceCellWidth > 0) priceCellWidth.toFloat() else 66.dp.toPx()
                             val x = if (layoutDirection == LayoutDirection.Rtl) {
-                                pad + priceCol + gap
+                                pad + priceCellWidth + gap
                             } else {
-                                size.width - pad - priceCol - gap - w
+                                size.width - pad - priceCellWidth - gap - w
                             }
-                            val y = (size.height - h) / 2f
-                            val cx = x + w / 2f
-                            val cy = y + h / 2f
-                            val alpha = if (tokens.isDark) 0.08f else 0.07f
-                            val tint = ColorFilter.tint(accent)
-                            val image = bmp.asImageBitmap()
-                            drawIntoCanvas { canvas ->
-                                val layer = canvas.saveLayer(
-                                    Rect(x - w, y - h, x + w * 2f, y + h * 2f),
-                                    androidx.compose.ui.graphics.Paint(),
-                                )
-                                rotate(-12f, pivot = Offset(cx, cy)) {
-                                    drawImage(
-                                        image = image,
-                                        srcOffset = IntOffset.Zero,
-                                        srcSize = IntSize(bmp.width, bmp.height),
-                                        dstOffset = IntOffset(x.toInt(), y.toInt()),
-                                        dstSize = IntSize(w.toInt(), h.toInt()),
-                                        alpha = alpha,
-                                        colorFilter = tint,
-                                    )
-                                }
-                                // The soft edge: a radial fade painted over the mark with DstIn, so the
-                                // middle survives and the rim disappears.
-                                drawRect(
-                                    brush = Brush.radialGradient(
-                                        colors = listOf(Color.Black, Color.Black, Color.Transparent),
-                                        center = Offset(cx, cy),
-                                        radius = maxOf(w, h) * 0.72f,
-                                    ),
-                                    size = Size(w * 3f, h * 3f),
-                                    topLeft = Offset(cx - w * 1.5f, cy - h * 1.5f),
-                                    blendMode = BlendMode.DstIn,
-                                )
-                                canvas.restoreToCount(layer)
-                            }
+                            // Bottom of the card, not the first row: at the row's centre the logo sat
+                            // directly behind the trade name and the strength line (his design notes,
+                            // 20 Dec 2026). It is a watermark, so it also goes a shade fainter.
+                            val y = (size.height - pad - h).coerceAtLeast(0f)
+                            drawImage(
+                                image = bmp.asImageBitmap(),
+                                dstOffset = IntOffset(x.toInt(), y.toInt()),
+                                dstSize = IntSize(w.toInt(), h.toInt()),
+                                alpha = 0.18f,
+                            )
                         }
                         drawContent()
                     }
@@ -929,28 +854,17 @@ internal fun CatalogResultCard(
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    // The availability bar on the leading edge, his spec: 4 by 38.dp, fully rounded,
-                    // green when available, amber when scarce, red when out.
-                    Box(
-                        Modifier
-                            .width(4.dp)
-                            .height(38.dp)
-                            .clip(CircleShape)
-                            .background(availabilityBarColor(item.availStatus, tokens.isDark))
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    val iconShape = RoundedCornerShape(5.dp)
+                    val iconShape = RoundedCornerShape(12.dp)
                     val catAccent = sectionDotColor(item.category)
-                    // His spec: the dosage form as an 18.dp glyph on a light category tint, never the
-                    // medical cross, in place of the molecule icon that used to sit here.
                     Box(
                         Modifier
-                            .size(18.dp)
+                            .size(40.dp)
                             .clip(iconShape)
-                            .background(catAccent.copy(alpha = if (tokens.isDark) 0.18f else 0.12f)),
+                            .background(catAccent.copy(alpha = if (tokens.isDark) 0.14f else 0.09f))
+                            .border(1.dp, catAccent.copy(alpha = if (tokens.isDark) 0.24f else 0.18f), iconShape),
                         contentAlignment = Alignment.Center,
                     ) {
-                        PdIcon(formIcon(form), null, tint = catAccent, size = 12.dp)
+                        PdIcon(formIcon(form), null, tint = catAccent, size = 19.dp)
                     }
 
                     Spacer(Modifier.width(10.dp))
@@ -962,14 +876,14 @@ internal fun CatalogResultCard(
                         ) {
                             Text(
                                 text = displayName,
-                                style = ddSt(13.8f, FontWeight.ExtraBold, tokens.textPrimary, lh = 19f),
+                                style = ddSt(14f, FontWeight.ExtraBold, tokens.textPrimary, lh = 19f),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f, fill = false),
                             )
                             if (strength != null) {
                                 Spacer(Modifier.width(6.dp))
-                                val badgeBg = if (tokens.isDark) Color(0xFF222734) else Color(0xFFF1F5F9)
+                                val badgeBg = if (tokens.isDark) Color.White.copy(alpha = 0.09f) else Color(0xFF141926).copy(alpha = 0.06f)
                                 Box(
                                     Modifier
                                         .clip(RoundedCornerShape(6.dp))
@@ -984,8 +898,7 @@ internal fun CatalogResultCard(
                                         // U+2066 LRI ... U+2069 PDI keeps the numbers and units in the
                                         // order they were written, whatever the line direction.
                                         text = "\u2066" + strength + "\u2069",
-                                        style = ddSt(10.5f, FontWeight.Bold, tokens.textPrimary, lh = 15f)
-                                            .copy(fontFeatureSettings = "tnum"),
+                                        style = ddSt(10.5f, FontWeight.Bold, tokens.textPrimary, lh = 15f),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
@@ -993,24 +906,10 @@ internal fun CatalogResultCard(
                             }
                         }
                         if (metaLine.isNotBlank()) {
-                            Spacer(Modifier.height(3.dp))
-                            // His line, in his order and his weights: the status first, bold and in its
-                            // own colour, then the form, the size and the company in one medium line.
-                            val statusColor = availabilityTextColor(item.availStatus, tokens.isDark)
-                            val rest = resultMetaLine(form, null, pack, company)
+                            Spacer(Modifier.height(2.dp))
                             Text(
-                                text = buildAnnotatedString {
-                                    withStyle(SpanStyle(color = statusColor, fontWeight = FontWeight.Bold)) {
-                                        append(availText)
-                                    }
-                                    if (rest.isNotBlank()) {
-                                        withStyle(SpanStyle(color = tokens.textSecondary, fontWeight = FontWeight.Medium)) {
-                                            append(" · ")
-                                            append(rest)
-                                        }
-                                    }
-                                },
-                                style = ddSt(11f, FontWeight.Medium, tokens.textSecondary, lh = 15f),
+                                text = metaLine,
+                                style = ddSt(11f, FontWeight.SemiBold, tokens.textSecondary, lh = 15f),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -1027,71 +926,30 @@ internal fun CatalogResultCard(
                     )
                 }
 
-                // His third line: the dosage form as a glyph, then each active ingredient as its own
-                // soft pill. The pill whose ingredient matches what was typed is the one he asked to
-                // mark, in sky blue, and the match runs across scripts: "gent" marks جنتامايسين
-                // because the row carries the English ingredient too (main, 21 Dec 2026).
-                val pillParts = (displayIng ?: "")
-                    .split("+", "،")
-                    .map { it.trim() }
-                    .filter { it.isNotEmpty() }
-                if (pillParts.isNotEmpty()) {
-                    val q = query?.trim()?.lowercase()?.takeIf { it.length >= 2 }
-                    val highlight = Color(0xFF0EA5E9)
+                // Compact Active-Ingredient Strip
+                if (displayIng != null) {
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(tokens.divider.copy(alpha = 0.65f)))
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .padding(top = 3.dp),
+                            .background(if (tokens.isDark) Color.White.copy(alpha = 0.025f) else Color(0xFFF8FAFC))
+                            .padding(horizontal = 12.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        pillParts.take(3).forEach { part ->
-                            val matched = q != null && listOfNotNull(part, item.ingredientEn, item.ingredientAr)
-                                .any { it.lowercase().contains(q) }
-                            Text(
-                                text = part,
-                                style = ddSt(10.5f, FontWeight.Bold, if (matched) highlight else tokens.textSecondary),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(7.dp))
-                                    .background(
-                                        if (matched) highlight.copy(alpha = if (tokens.isDark) 0.15f else 0.11f)
-                                        else if (tokens.isDark) Color.White.copy(alpha = 0.04f) else Color(0xFFF8FAFC)
-                                    )
-                                    .border(
-                                        1.dp,
-                                        if (matched) highlight.copy(alpha = 0.24f)
-                                        else if (tokens.isDark) Color.White.copy(alpha = 0.06f) else Color(0xFFEDF1F6),
-                                        RoundedCornerShape(7.dp),
-                                    )
-                                    .padding(horizontal = 8.dp, vertical = 2.dp),
-                            )
-                        }
+                        PdIcon(PdIcons.Molecule, null, tint = tokens.emerald, size = 12.dp)
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = displayIng,
+                            style = ddSt(10.5f, FontWeight.SemiBold, tokens.textSecondary, lh = 15f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
                     }
                 }
             }
         }
     }
-}
-
-/** The status word's colour in the meta line: the same signal as the bar, readable as text. */
-private fun availabilityTextColor(status: String?, dark: Boolean): Color = when (status?.trim()?.lowercase()) {
-    "available" -> if (dark) Color(0xFF34D399) else Color(0xFF0C915B)
-    "scarce" -> if (dark) Color(0xFFFBBF24) else Color(0xFFB45309)
-    "unavailable" -> if (dark) Color(0xFFF87171) else Color(0xFFDC2626)
-    else -> if (dark) Color(0xFF94A3B8) else Color(0xFF64748B)
-}
-
-/**
- * The availability bar's colour, per theme: available is the green, scarce the amber, out the red,
- * and a row with no recorded status stays neutral rather than claiming scarcity.
- */
-private fun availabilityBarColor(status: String?, dark: Boolean): Color = when (status?.trim()?.lowercase()) {
-    "available" -> if (dark) Color(0xFF34D399) else Color(0xFF10B981)
-    "scarce" -> if (dark) Color(0xFFFBBF24) else Color(0xFFF59E0B)
-    "unavailable" -> Color(0xFFEF4444)
-    else -> if (dark) Color(0xFF475569) else Color(0xFFCBD5E1)
 }
 
 @Composable
@@ -1101,60 +959,72 @@ private fun CatalogPriceCell(
     tokens: DdTokens,
     modifier: Modifier = Modifier,
 ) {
-    // His spec, as written: a fixed 66.dp column, a hairline separating it from the row, no box and no
-    // frame around the number, no currency mark at all, always two decimals, the integer at 21.sp
-    // ExtraBold and the fraction at 11.sp at 0.78 alpha sharing one baseline, the whole number
-    // isolated left-to-right with tabular figures (main, 21 Dec 2026).
-    val hairline = if (tokens.isDark) Color.White.copy(alpha = 0.06f) else Color(0xFFEEF2F7)
-    val accentPrice = if (tokens.isDark) Color(0xFF38BDF8) else Color(0xFF0284C7)
-    val value = priceText?.trim()?.replace(",", "")?.toDoubleOrNull()
-    val formatted = value?.let { String.format(java.util.Locale.US, "%.2f", it) }
-    Row(
-        modifier
-            .width(66.dp)
-            .heightIn(min = 38.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.width(1.dp).height(34.dp).background(hairline))
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-            Row(
-                Modifier.weight(1f).padding(start = 8.dp),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.Bottom,
-            ) {
-                if (formatted == null) {
-                    Text(
-                        text = "—",
-                        style = ddSt(14f, FontWeight.ExtraBold, tokens.textSecondary),
-                        maxLines = 1,
-                    )
-                } else {
-                    Text(
-                        text = formatted.substringBefore('.'),
-                        modifier = Modifier.alignByBaseline(),
-                        style = TextStyle(
-                            fontFamily = PdFont.Cairo,
-                            fontSize = 21.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = accentPrice,
-                            fontFeatureSettings = "tnum",
+    val priceShape = RoundedCornerShape(12.dp)
+    if (priceText != null) {
+        val priceFontSize = when {
+            priceText.length >= 6 -> 13.sp
+            priceText.length >= 5 -> 14.sp
+            else -> 16.sp
+        }
+        Column(
+            Modifier
+                .then(modifier)
+                .widthIn(min = 66.dp, max = 80.dp)
+                .clip(priceShape)
+                .background(tokens.recessed)
+                .border(1.dp, tokens.recessedBorder, priceShape)
+                .padding(vertical = 6.dp, horizontal = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Text(
+                    text = priceText,
+                    style = TextStyle(
+                        fontFamily = PdFont.Cairo,
+                        fontSize = priceFontSize,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = tokens.priceText,
+                        lineHeight = 20.sp,
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(Modifier.height(1.dp))
+            Text(
+                text = if (isArabicView) "ج.م" else "EGP",
+                style = ddSt(9.5f, FontWeight.Bold, tokens.emerald, lh = 12f),
+                maxLines = 1,
+            )
+        }
+    } else {
+        val dashColor = if (tokens.isDark) Color.White.copy(alpha = 0.16f) else Color(0xFF94A3B8).copy(alpha = 0.65f)
+        Box(
+            Modifier
+                .then(modifier)
+                .widthIn(min = 66.dp, max = 80.dp)
+                .clip(priceShape)
+                .drawBehind {
+                    val r = 12.dp.toPx()
+                    drawRoundRect(
+                        color = dashColor,
+                        cornerRadius = CornerRadius(r, r),
+                        style = Stroke(
+                            width = 1.dp.toPx(),
+                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f), 0f),
                         ),
-                        maxLines = 1,
-                    )
-                    Text(
-                        text = "." + formatted.substringAfter('.'),
-                        modifier = Modifier.alignByBaseline(),
-                        style = TextStyle(
-                            fontFamily = PdFont.Cairo,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = accentPrice.copy(alpha = 0.78f),
-                            fontFeatureSettings = "tnum",
-                        ),
-                        maxLines = 1,
                     )
                 }
-            }
+                .padding(vertical = 8.dp, horizontal = 4.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = if (isArabicView) "غير مسعّر" else "No price",
+                style = ddSt(9.5f, FontWeight.Bold, tokens.textSecondary.copy(alpha = 0.85f), lh = 12f),
+                maxLines = 2,
+                textAlign = TextAlign.Center,
+            )
         }
     }
 }
