@@ -248,14 +248,32 @@ jobs:
           # Reads the sealed file that is actually published, through the app's own reader. It is
           # excluded from the unit-test task by category and runs here on every build, so a network
           # failure is a red step and never a silent gap.
-          ./gradlew :app:testDebugUnitTest -PnetworkTests --tests "com.younes.pharmadex.RealPublishedFileTest" --stacktrace 2>&1 | tee -a real-file-test.log
+          #
+          # Three attempts, because this is the only step in the job that talks to the CDN and it is
+          # the one that goes red on its own: runs 558 and 559 both died here in about two minutes on
+          # the same commit, and run 560 read the same published file through the same key and passed
+          # (21 Dec 2026). A real failure still fails: the last attempt's XML is what the step reports,
+          # and the artifact upload below keeps its log.
           xml=app/build/test-results/testDebugUnitTest/TEST-com.younes.pharmadex.RealPublishedFileTest.xml
+          for attempt in 1 2 3; do
+            rm -f "$xml"
+            ./gradlew :app:testDebugUnitTest -PnetworkTests --tests "com.younes.pharmadex.RealPublishedFileTest" --stacktrace 2>&1 | tee -a real-file-test.log
+            if [ ! -f "$xml" ]; then
+              echo "::warning::attempt $attempt produced no result - the test did not run"
+            elif grep -q 'failures="0"' "$xml"; then
+              echo "published-file test passed on attempt $attempt: $(grep -o 'tests="[0-9]*"' "$xml" | head -1)"
+              exit 0
+            else
+              echo "::warning::attempt $attempt failed: $(grep -o 'failures="[0-9]*"' "$xml" | head -1)"
+            fi
+            if [ "$attempt" -lt 3 ]; then sleep 30; fi
+          done
           if [ ! -f "$xml" ]; then
             echo "::error::the published-file test produced no result - it did not run"
-            exit 1
+          else
+            echo "::error::the published-file test failed three times"
           fi
-          grep -q 'failures="0"' "$xml" || { echo "::error::the published-file test failed"; exit 1; }
-          echo "published-file test passed: $(grep -o 'tests="[0-9]*"' "$xml" | head -1)"
+          exit 1
 
       # The step above fails as one red line with nothing to read: the test's own log and its result
       # XML live inside the runner and are gone with it. Two builds in a row (#558, #559) failed there
