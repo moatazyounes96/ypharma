@@ -124,7 +124,11 @@ internal object LocalDetail {
      * that was retired on 2026-12-15, so it answered "nothing" for every query (his QA, 21 Dec 2026).
      * Null means the pack is not on this phone.
      */
-    fun lasaCandidates(ctx: Context, firstChar: String, limit: Int = 900): List<CloudCatalogRepository.LasaCand>? {
+        // The whole first letter, not the first 900 rows. A letter holds 5,000-7,000 products in this
+    // catalogue (5,477 under "p", 7,141 under "c"), so the old cap handed the similarity pass an
+    // arbitrary slice chosen by storage order, and the pass could not see the pair it was looking for
+    // (user crawl addendum, 21 Dec 2026). One letter is a few thousand small rows, which is nothing.
+    fun lasaCandidates(ctx: Context, firstChar: String, limit: Int = 20000): List<CloudCatalogRepository.LasaCand>? {
         val db = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: return null
         val f = firstChar.trim().lowercase().take(1)
         if (f.isEmpty()) return emptyList()

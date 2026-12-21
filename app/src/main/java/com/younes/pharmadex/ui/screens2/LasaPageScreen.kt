@@ -71,6 +71,9 @@ fun LasaPageScreen(arabic: Boolean, onBack: () -> Unit, onSelectTab: (String) ->
     var base by remember { mutableStateOf<CloudCatalogRepository.LasaCand?>(null) }
     var loading by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
+    // What this check actually compared, so an empty answer can say what it looked at instead of a
+    // bare "no similar names" (user crawl addendum, 21 Dec 2026: three silent negatives in a row).
+    var compared by remember { mutableStateOf(0) }
     var reloadTick by remember { mutableStateOf(0) }
     val ctx = LocalContext.current
     LaunchedEffect(query, reloadTick) {
@@ -112,6 +115,7 @@ fun LasaPageScreen(arabic: Boolean, onBack: () -> Unit, onSelectTab: (String) ->
         }
         if (fetched == null) { results = emptyList(); base = null; loading = false; failed = true; return@LaunchedEffect }
         val cands = fetched.distinctBy { it.key }
+        compared = cands.size
         val me = cands.firstOrNull { baseName(it.name) == qb } ?: cands.firstOrNull { baseName(it.name).startsWith(qb) }
         base = me
         val myBase = me?.let { baseName(it.name) } ?: qb
@@ -121,7 +125,12 @@ fun LasaPageScreen(arabic: Boolean, onBack: () -> Unit, onSelectTab: (String) ->
             val cb = baseName(c.name)
             val cIng = ing(c.ingredient)
             val differentIng = if (myIng.isNotEmpty()) cIng.isNotEmpty() && cIng != myIng else cIng.isNotEmpty()
-            cb.length >= 4 && cb != myBase && !cb.startsWith(myBase) && !myBase.startsWith(cb) && lev(myBase, cb) <= maxOf(1, minOf(myBase.length, cb.length) / 4) &&
+            // Two edits minimum. At one edit a seven-letter name only matched a one-letter change, and
+            // real pairs in this catalogue sat just outside it: panadol against Patanol (olopatadine),
+            // Pantazol (pantoprazole) and Pansol (sodium chloride) are all distance 2 and were dropped,
+            // which is why the check answered "no similar names" for panadol (addendum, 21 Dec 2026,
+            // checked against the medicines pack itself).
+            cb.length >= 4 && cb != myBase && !cb.startsWith(myBase) && !myBase.startsWith(cb) && lev(myBase, cb) <= maxOf(2, minOf(myBase.length, cb.length) / 4) &&
                 differentIng && seen.add(cb)
         }.sortedBy { lev(myBase, baseName(it.name)) }.take(20)
         loading = false
@@ -201,9 +210,20 @@ fun LasaPageScreen(arabic: Boolean, onBack: () -> Unit, onSelectTab: (String) ->
 
         if (baseName(query).length >= 3 && !loading && !failed && results.isEmpty()) {
             DdCard(tokens = tokens, radius = 24.dp) {
+                // An empty answer is a fact about this catalogue, not a clean bill of health, so it
+                // says which names it looked at and how many. The old line, "No similar names", read
+                // as "this name is safe from confusion" (addendum, 21 Dec 2026).
+                val first = baseName(query).firstOrNull()?.toString() ?: ""
                 Text(
-                    if (arabic) "لا توجد أسماء مشابهة بمواد فعالة مختلفة"
-                    else "No similar names with a different active ingredient",
+                    if (arabic) {
+                        "لا يوجد في هذا الملف اسم قريب من «" + query.trim() + "» بمادة فعالة مختلفة. " +
+                            "تمت المقارنة مع " + compared + " اسمًا يبدأ بحرف «" + first + "». " +
+                            "هذا ليس شهادة بأن الاسم غير قابل للالتباس."
+                    } else {
+                        "No name in this catalogue is close to \"" + query.trim() + "\" with a different " +
+                            "active ingredient. Compared " + compared + " names starting with \"" + first + "\". " +
+                            "That is not a statement that the name cannot be confused."
+                    },
                     style = ddSt(12f, FontWeight.Medium, tokens.textSecondary),
                     modifier = Modifier.fillMaxWidth(),
                     textAlign = TextAlign.Center,

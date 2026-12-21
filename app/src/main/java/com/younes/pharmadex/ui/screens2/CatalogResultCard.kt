@@ -199,6 +199,29 @@ internal val CATALOG_DOSAGE_FILTERS = listOf(
     CatalogDosageFilter("cream", "كريم وجل", "Cream & Gel", PdFormIcons.FormCream),
 )
 
+/**
+ * The form chips for a section that is not the drug list.
+ *
+ * Cosmetics, supplements and the rest were showing All forms / Tablets / Syrup / Suspension while
+ * every result was a cream, a shampoo or an oil (user crawl addendum, 21 Dec 2026). These are the
+ * forms the cosmetics department actually holds, taken from the pack's own form column, most common
+ * first.
+ */
+internal val COSMETIC_DOSAGE_FILTERS = listOf(
+    CatalogDosageFilter("all", "كل الأشكال", "All forms", null),
+    CatalogDosageFilter("c_cream", "كريم", "Cream", PdFormIcons.FormCream),
+    CatalogDosageFilter("c_lotion", "لوشن", "Lotion", PdFormIcons.FormCream),
+    CatalogDosageFilter("c_gel", "جل", "Gel", PdFormIcons.FormCream),
+    CatalogDosageFilter("c_shampoo", "شامبو", "Shampoo", PdFormIcons.FormSuspension),
+    CatalogDosageFilter("c_wash", "غسول وصابون", "Wash & soap", PdFormIcons.FormSuspension),
+    CatalogDosageFilter("c_oil", "زيت", "Oil", PdFormIcons.FormSuspension),
+    CatalogDosageFilter("c_spray", "سبراي", "Spray", PdFormIcons.FormInjectionInfusionSolution),
+)
+
+/** The chip row this section deserves: the drug forms for medicines, the cosmetic ones otherwise. */
+internal fun dosageFiltersFor(department: String?): List<CatalogDosageFilter> =
+    if (department?.trim()?.lowercase() == "cosmetics") COSMETIC_DOSAGE_FILTERS else CATALOG_DOSAGE_FILTERS
+
 internal fun matchesDosageFilter(row: SearchIdxRow, filterId: String): Boolean {
     if (filterId == "all") return true
     val text = listOfNotNull(row.shortFormEn, row.shortFormAr).joinToString(" ").lowercase()
@@ -210,6 +233,14 @@ internal fun matchesDosageFilter(row: SearchIdxRow, filterId: String): Boolean {
         "suppository" -> text.contains("suppos") || text.contains("لبوس") || text.contains("تحاميل")
         "injection" -> text.contains("inject") || text.contains("ampoul") || text.contains("vial") || text.contains("infus") || text.contains("pen") || text.contains("حقن") || text.contains("أمبول") || text.contains("امبول") || text.contains("فيال")
         "cream" -> text.contains("cream") || text.contains("gel") || text.contains("oint") || text.contains("lotion") || text.contains("كريم") || text.contains("جل") || text.contains("مرهم") || text.contains("لوشن")
+        // The cosmetic forms: matched on the pack's own form words, in both languages.
+        "c_cream" -> text.contains("cream") || text.contains("كريم")
+        "c_lotion" -> text.contains("lotion") || text.contains("لوشن")
+        "c_gel" -> text.contains("gel") || text.contains("جل")
+        "c_shampoo" -> text.contains("shampoo") || text.contains("شامبو")
+        "c_wash" -> text.contains("wash") || text.contains("soap") || text.contains("cleanser") || text.contains("غسول") || text.contains("صابون")
+        "c_oil" -> text.contains("oil") || text.contains("زيت")
+        "c_spray" -> text.contains("spray") || text.contains("سبراي") || text.contains("بخاخ")
         else -> true
     }
 }
@@ -394,6 +425,8 @@ internal fun SearchFilterStrip(
     sortMode: CatalogSortMode,
     onCycleSort: () -> Unit,
     modifier: Modifier = Modifier,
+    // The section decides which forms are worth offering: a cosmetics result is never a syrup.
+    formFilters: List<CatalogDosageFilter> = CATALOG_DOSAGE_FILTERS,
 ) {
     Row(
         modifier
@@ -409,7 +442,7 @@ internal fun SearchFilterStrip(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             contentPadding = PaddingValues(vertical = 2.dp),
         ) {
-            items(CATALOG_DOSAGE_FILTERS, key = { it.id }) { filter ->
+            items(formFilters, key = { it.id }) { filter ->
                 val active = selectedDosageForm == filter.id
                 val chipShape = RoundedCornerShape(999.dp)
                 Row(

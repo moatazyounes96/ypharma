@@ -207,6 +207,8 @@ fun SearchScreen(
             }
 
             if (text.isNotBlank() || selectedCategory != null) {
+                // The same rule as home: a form from one section does not carry into the next.
+                LaunchedEffect(selectedCategory) { selectedFilter = "all" }
                 SearchFilterStrip(
                     tokens = tokens,
                     arabic = ar,
@@ -214,6 +216,7 @@ fun SearchScreen(
                     onSelectDosageForm = { selectedFilter = it },
                     sortMode = sortMode,
                     onCycleSort = { sortMode = sortMode.next() },
+                    formFilters = dosageFiltersFor(selectedCategory),
                 )
             }
 

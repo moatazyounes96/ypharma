@@ -353,6 +353,9 @@ fun HomeScreen(
                             )
                         }
                     }
+                    // A form chosen in one section means nothing in the next: "Tablets" carried into
+                    // Cosmetics hid every cream (addendum, 21 Dec 2026), so the section change clears it.
+                    LaunchedEffect(category) { dosageFilter = "all" }
                     SearchFilterStrip(
                         tokens = tokens,
                         arabic = ar,
@@ -360,6 +363,7 @@ fun HomeScreen(
                         onSelectDosageForm = { dosageFilter = it },
                         sortMode = sortMode,
                         onCycleSort = { sortMode = sortMode.next() },
+                        formFilters = dosageFiltersFor(category),
                     )
                 }
                 // At a large font scale the suggestion list and the results cannot both fit above the
