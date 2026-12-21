@@ -123,6 +123,8 @@ internal fun UpdateSectionCard(arabic: Boolean, tokens: DdTokens?, onOpenUpdates
         UpdStage.DlFailed -> if (arabic) "فشل التحميل. حاول مرة أخرى." else "Download failed. Try again."
     }
 
+    // Recomputed on every stage change: the person may grant the permission in Settings and come back.
+    val canInstallNow = remember(stage) { AppUpdater.canInstall(ctx) }
     val busy = stage == UpdStage.Checking || stage == UpdStage.Downloading
     val buttonLabel = when (stage) {
         UpdStage.Ready -> if (arabic) "تثبيت" else "Install"
@@ -294,6 +296,26 @@ internal fun UpdateSectionCard(arabic: Boolean, tokens: DdTokens?, onOpenUpdates
                     PdIcon(PdIcons.Refresh, null, Color.White, size = 14.dp)
                     Spacer(Modifier.width(8.dp))
                     Text(buttonLabel, style = ddSt(12f, FontWeight.ExtraBold, Color.White))
+                }
+                // Said before the 30 MB is fetched, not after: on a fresh phone Android has not granted
+                // "install unknown apps" to Pharmadex, and the install screen is a dead end the person
+                // only discovers at the end (user crawl, 21 Dec 2026). One line, and the switch itself.
+                if (!canInstallNow) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        if (arabic) "أندرويد لم يسمح لـ Pharmadex بتثبيت التطبيقات بعد. فعّل «تثبيت تطبيقات غير معروفة» من هذه الشاشة، وإلا سيتوقف التثبيت في آخره."
+                        else "Android has not allowed Pharmadex to install apps yet. Turn on \"Install unknown apps\" from here, or the install will stop at the end.",
+                        style = ddSt(10.5f, FontWeight.Medium, tokens.textSecondary, lh = 15f),
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        if (arabic) "فتح الإذن" else "Open the permission",
+                        style = ddSt(11f, FontWeight.ExtraBold, tokens.brandInk),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { AppUpdater.openInstallPermission(ctx) }
+                            .padding(horizontal = 8.dp, vertical = 5.dp),
+                    )
                 }
             }
 
