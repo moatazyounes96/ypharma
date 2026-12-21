@@ -1805,7 +1805,10 @@ private fun PackPricesCard(productId: String?, ar: Boolean) {
             com.younes.pharmadex.data.LocalDetail.packs(ctx, productId)
         }
     }
-    if (rows.size < 2) return
+    // One priced pack is worth showing: a pharmacist checking a price wants the pack and its
+    // price, not only the summary range, and the block used to vanish below two rows exactly when
+    // it was most useful (main, 21 Dec 2026). Only priced rows reach here.
+    if (rows.isEmpty()) return
     val ordered = rows.map { pk ->
         val size = com.younes.pharmadex.data.PackSize.of(pk.descriptionEn ?: pk.descriptionAr, null)
         val n = size?.substringBefore(' ')?.replace(',', '.')?.toDoubleOrNull()
