@@ -7,3 +7,4 @@ compile check 2026-12-21T20:53:57Z: lasa same-ingredient case
 compile check 2026-12-21T20:54:34Z: label-derived text marked
 compile check 2026-12-21T20:55:06Z: discard guard + first-run back
 compile check 2026-12-21T20:55:37Z: 200pct reflow
+compile check 2026-12-21T20:55:56Z: install permission note
