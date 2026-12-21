@@ -10,3 +10,4 @@ compile check 2026-12-21T20:55:37Z: 200pct reflow
 compile check 2026-12-21T20:55:56Z: install permission note
 compile check 2026-12-21T20:56:29Z: talk offline states
 compile check 2026-12-21T20:57:54Z: update persistence
+compile check 2026-12-21T21:08:02Z: sign-out placement
