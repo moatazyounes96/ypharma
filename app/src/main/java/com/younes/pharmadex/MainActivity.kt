@@ -1244,6 +1244,7 @@ private fun AppNavHost(
                         onBack = { nav.popBackStack() },
                         onSignIn = { nav.navigate("login") },
                         onOpenSettings = { nav.navigate("more") { launchSingleTop = true } },
+                        onOpenUpdates = { nav.navigate("updates") { launchSingleTop = true } },
                         onAlternatives = { nav.navigate("alternatives") },
                         onInteractions = { id, name ->
                             nav.navigate("interactions?productId=$id&productName=${Uri.encode(name)}")

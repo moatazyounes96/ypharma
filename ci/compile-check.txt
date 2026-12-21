@@ -1,1 +1,1 @@
-pack prices card
+leaflet button opens the updates screen

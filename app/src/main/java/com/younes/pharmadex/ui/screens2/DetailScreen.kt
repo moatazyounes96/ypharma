@@ -531,7 +531,10 @@ fun DetailScreen(
     onOpenItemWithId: ((Long, String, String?) -> Unit)? = null,
     // The reviews card asks a guest to sign in; the host passes the app's own login route.
     onSignIn: () -> Unit = {},
-    onOpenSettings: () -> Unit = {}
+    onOpenSettings: () -> Unit = {},
+    // The database page, not the Settings root: the leaflet card sends the reader to the pack that
+    // carries leaflets, and Settings has no data section to land on (his QA, 21 Dec 2026).
+    onOpenUpdates: () -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
     var isArabicView by remember { mutableStateOf(arabic) }
@@ -1096,7 +1099,7 @@ fun DetailScreen(
                                 DdPrimaryButton(
                                     label = if (ar) "تنزيل حزمة النشرات" else "Download the leaflet pack",
                                     tokens = ddTokens(),
-                                    onClick = onOpenSettings,
+                                    onClick = onOpenUpdates,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
