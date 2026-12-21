@@ -38,6 +38,10 @@ object AppUpdater {
         object Failed : Check()
     }
 
+    private const val UPDATE_PREFS = "app_update_ready"
+    private const val KEY_READY_VERSION = "ready_version"
+    private const val KEY_READY_SHA = "ready_sha"
+
     fun installedVersionCode(ctx: Context): Long = try {
         val pi = ctx.packageManager.getPackageInfo(ctx.packageName, 0)
         if (Build.VERSION.SDK_INT >= 28) pi.longVersionCode else @Suppress("DEPRECATION") pi.versionCode.toLong()
@@ -179,6 +183,42 @@ object AppUpdater {
             }
         }
         throw SecurityException("Too many redirects")
+    }
+
+    /**
+     * Keep a verified download for the next time the app is opened.
+     *
+     * The file was written into the cache and the page reset to idle on the next launch, so a person
+     * who downloaded an update and closed the app before installing fetched the whole 30 MB again
+     * (user crawl, 21 Dec 2026). A verified file now moves into the app's own storage, keyed by the
+     * version it belongs to, and is reused only when the version and the hash still match.
+     */
+    fun keepReady(ctx: Context, u: AppUpdate, file: File): File? = try {
+        val dir = File(ctx.filesDir, "updates").apply { mkdirs() }
+        dir.listFiles()?.forEach { it.delete() }
+        val dest = File(dir, "pharmadex-" + u.versionCode + ".apk")
+        val moved = file.renameTo(dest) ||
+            runCatching { file.copyTo(dest, overwrite = true); file.delete(); true }.getOrDefault(false)
+        if (moved) {
+            ctx.getSharedPreferences(UPDATE_PREFS, Context.MODE_PRIVATE).edit()
+                .putLong(KEY_READY_VERSION, u.versionCode)
+                .putString(KEY_READY_SHA, u.sha256)
+                .apply()
+            dest
+        } else null
+    } catch (_: Exception) {
+        null
+    }
+
+    /** The kept file for this version, or null when there is none or it belongs to another build. */
+    fun readyFile(ctx: Context, u: AppUpdate): File? = try {
+        val p = ctx.getSharedPreferences(UPDATE_PREFS, Context.MODE_PRIVATE)
+        if (p.getLong(KEY_READY_VERSION, 0L) != u.versionCode) return null
+        if (!p.getString(KEY_READY_SHA, "").equals(u.sha256, ignoreCase = true)) return null
+        File(File(ctx.filesDir, "updates"), "pharmadex-" + u.versionCode + ".apk")
+            .takeIf { it.isFile && it.length() > 0L }
+    } catch (_: Exception) {
+        null
     }
 
     fun download(ctx: Context, u: AppUpdate, onProgress: (Long, Long) -> Unit): Download {

@@ -58,7 +58,10 @@ internal fun UpdateSectionCard(arabic: Boolean, tokens: DdTokens?, onOpenUpdates
                     update = r.update
                     AppUpdateCache.latest = r.update
                     AppUpdateCache.checkedUpToDate = false
-                    stage = UpdStage.Available
+                    // A verified file kept from an earlier session means this is not a download, it is
+                    // an install: the 30 MB is not fetched twice (user crawl, 21 Dec 2026).
+                    val kept = withContext(Dispatchers.IO) { AppUpdater.readyFile(ctx, r.update) }
+                    if (kept != null) { file = kept; stage = UpdStage.Ready } else stage = UpdStage.Available
                     onOpenUpdates()
                 }
                 AppUpdater.Check.UpToDate -> {
@@ -80,7 +83,11 @@ internal fun UpdateSectionCard(arabic: Boolean, tokens: DdTokens?, onOpenUpdates
                 AppUpdater.download(ctx, u) { d, t -> if (t > 0) progress = (d.toFloat() / t).coerceIn(0f, 1f) }
             }
             when (r) {
-                is AppUpdater.Download.Ready -> { file = r.file; stage = UpdStage.Ready }
+                is AppUpdater.Download.Ready -> {
+                    // Verified: keep it, so closing the app before installing no longer throws it away.
+                    file = withContext(Dispatchers.IO) { AppUpdater.keepReady(ctx, u, r.file) } ?: r.file
+                    stage = UpdStage.Ready
+                }
                 AppUpdater.Download.HashMismatch -> stage = UpdStage.HashBad
                 AppUpdater.Download.WrongSignature -> stage = UpdStage.SigBad
                 AppUpdater.Download.UnreadableArchive -> stage = UpdStage.DlFailed
