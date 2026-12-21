@@ -81,8 +81,10 @@ internal fun DdCurvedHeader(
 ) {
     com.younes.pharmadex.ui.theme.HeaderStatusBarColor(tokens.header, tokens.headerTop)
     Box(Modifier.fillMaxWidth().clip(DdHeaderShape).background(tokens.header)) {
+        // 10dp, the same band the Settings header uses: at 14dp the inner pages lost a full row of
+        // content to the header alone, which is what his design note called out (20 Dec 2026).
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {

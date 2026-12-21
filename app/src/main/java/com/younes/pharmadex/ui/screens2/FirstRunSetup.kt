@@ -220,7 +220,7 @@ private fun ReadyBody(arabic: Boolean, tokens: DdTokens, onContinue: () -> Unit)
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                if (arabic) "كل الملفات محمّلة ومتحققة. مفيش حاجة تتنزّل تاني."
+                if (arabic) "كل الملفات محمَّلة ومتحقَّقة. لا يوجد ما يُنزَّل مرة أخرى."
                 else "Every file is downloaded and verified. There is nothing left to download.",
                 style = ddSt(12f, FontWeight.Medium, tokens.textSecondary),
             )

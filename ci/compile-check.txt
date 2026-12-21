@@ -1,1 +1,1 @@
-1.0.42: result-card watermark off the strength line, interactions step bar on palette
+1.0.42: MSA sweep of user-visible Arabic, shorter inner-page headers, collapsed appearance card

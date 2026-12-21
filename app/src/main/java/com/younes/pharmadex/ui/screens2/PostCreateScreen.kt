@@ -242,7 +242,7 @@ fun PostCreateScreen(
                         (r.error ?: "").contains("INVALID_INPUT") ->
                             if (arabic) "تعذر النشر: بيانات المنشور غير مكتملة." else "Could not post: the post data was incomplete."
                         (r.error ?: "").contains("QUOTA_REACHED") ->
-                            if (arabic) "وصلت للحد اليومي للنشر." else "You have reached today's posting limit."
+                            if (arabic) "وصلت إلى الحد اليومي للنشر." else "You have reached today's posting limit."
                         else -> if (arabic) "تعذر النشر. حاول مرة أخرى." else "Could not post. Please try again."
                     }
                 }

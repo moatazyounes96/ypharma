@@ -99,7 +99,7 @@ internal fun UpdateSectionCard(arabic: Boolean, tokens: DdTokens?, onOpenUpdates
     val status = when (stage) {
         UpdStage.Idle -> null
         UpdStage.Checking -> if (arabic) "جارٍ التحقق..." else "Checking..."
-        UpdStage.UpToDate -> if (arabic) "كل حاجة محدّثة" else "Everything is up to date"
+        UpdStage.UpToDate -> if (arabic) "كل شيء محدَّث" else "Everything is up to date"
         UpdStage.Failed -> if (arabic) "تعذر التحقق من التحديث. تأكد من الإنترنت." else "Could not check for updates. Check your connection."
         UpdStage.Available -> (if (arabic) "تحديث متاح: " else "Update available: ") + (update?.versionName ?: "")
         UpdStage.Downloading -> if (arabic) isolateNumbers("جارٍ التحميل ${(progress * 100).toInt()}%") else "Downloading ${(progress * 100).toInt()}%"

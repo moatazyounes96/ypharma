@@ -616,13 +616,51 @@ private fun SettingsAppearanceCard(
     accentColors: List<Color>,
     onAccent: (Int) -> Unit
 ) {
+    // Collapsed until he opens it (his design note on the length of Settings, 20 Dec 2026): the four
+    // pickers are the tallest card on the page and they are set once. Closed, one line says what is
+    // chosen now, so nothing has to be opened to read the current look.
+    var open by rememberSaveable { mutableStateOf(false) }
+    val styleName = if (arabic) {
+        if (appStyle == AppStyle.GLASS) "الزجاجي" else "الأساسي"
+    } else {
+        if (appStyle == AppStyle.GLASS) "Glass" else "Classic"
+    }
+    val modeName = if (arabic) {
+        when (themeMode) { ThemeMode.LIGHT -> "فاتح"; ThemeMode.DARK -> "داكن"; else -> "تلقائي" }
+    } else {
+        when (themeMode) { ThemeMode.LIGHT -> "Light"; ThemeMode.DARK -> "Dark"; else -> "Auto" }
+    }
+    val accentName = if (arabic) glassAccentNamesAr.getOrElse(accentIndex) { "" }
+    else glassAccentNamesEn.getOrElse(accentIndex) { "" }
     DdCard(tokens, radius = 24.dp, padding = 16.dp) {
-        SettingsCardHeader(
-            text = if (arabic) "المظهر والتخصيص البصري" else "Appearance & Customization",
-            tokens = tokens,
-            icon = PdIcons.Palette,
-            tint = accent
-        )
+        Row(
+            Modifier.fillMaxWidth().clickable { open = !open },
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(Modifier.weight(1f)) {
+                SettingsCardHeader(
+                    text = if (arabic) "المظهر والتخصيص البصري" else "Appearance & Customization",
+                    tokens = tokens,
+                    icon = PdIcons.Palette,
+                    tint = accent
+                )
+            }
+            PdIcon(
+                PdIcons.ChevronDown,
+                if (arabic) "فتح خيارات المظهر" else "Open appearance options",
+                tokens.textSecondary,
+                size = 16.dp,
+                modifier = Modifier.graphicsLayer(rotationZ = if (open) 180f else 0f)
+            )
+        }
+        if (!open) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = listOf(styleName, modeName, accentName).filter { it.isNotBlank() }.joinToString(" · "),
+                style = ddSt(11.5f, FontWeight.SemiBold, tokens.textSecondary)
+            )
+        }
+        if (open) {
         Spacer(Modifier.height(14.dp))
 
         SettingsLabel(if (arabic) "النمط البصري" else "Visual Style", tokens)
@@ -701,6 +739,7 @@ private fun SettingsAppearanceCard(
                 }
             }
         }
+        }
     }
 }
 
@@ -716,7 +755,7 @@ private fun SettingsTierCard(arabic: Boolean, tokens: DdTokens, accent: Color) {
     // something has actually been used - and then as a plain remaining count, not "49 / 50".
     val quotaStatus = when {
         limit == -1 -> if (arabic) "غير محدود" else "Unlimited"
-        blocked -> if (arabic) "وصلت للحد ($used/$limit)" else "Limit reached ($used/$limit)"
+        blocked -> if (arabic) "وصلت إلى الحد ($used/$limit)" else "Limit reached ($used/$limit)"
         used <= 0 -> if (arabic) "باقتك المجانية: $limit بحثًا يوميًا" else "Free plan: $limit searches a day"
         else -> if (arabic) "متبقي $remaining بحثًا اليوم" else "$remaining searches left today"
     }
@@ -854,9 +893,9 @@ private fun SettingsTierCard(arabic: Boolean, tokens: DdTokens, accent: Color) {
                                 redeemMsg = when (res.error) {
                                     "EXPIRED" -> if (arabic) "الكود منتهي أو وصل لآخر عدد استخدامات." else "This code expired or reached its use limit."
                                     "LOWER_PLAN" -> if (arabic) "باقتك الحالية أعلى من باقة هذا الكود." else "Your current plan is higher than this code's plan."
-                                    "RATE_LIMIT" -> if (arabic) "محاولات كثيرة. حاول تاني بعد شوية." else "Too many attempts. Try again later."
-                                    "NETWORK" -> if (arabic) "مفيش اتصال بالإنترنت. حاول تاني." else "No connection. Try again."
-                                    else -> if (arabic) "الكود غير صحيح. تأكد من الكتابة وحاول تاني." else "Wrong code. Check it and try again."
+                                    "RATE_LIMIT" -> if (arabic) "محاولات كثيرة. حاول مرة أخرى بعد قليل." else "Too many attempts. Try again later."
+                                    "NETWORK" -> if (arabic) "لا يوجد اتصال بالإنترنت. حاول مرة أخرى." else "No connection. Try again."
+                                    else -> if (arabic) "الكود غير صحيح. تحقق من الكتابة وحاول مرة أخرى." else "Wrong code. Check it and try again."
                                 }
                             }
                         }

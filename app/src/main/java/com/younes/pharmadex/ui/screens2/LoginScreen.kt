@@ -133,7 +133,7 @@ fun SignupCropScreen(
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = if (arabic) "اسحب الصورة وكبّرها أو صغّرها. المربع الأبيض هو اللي هيتستخدم." else "Drag and pinch the photo. The white square is what gets used.",
+                text = if (arabic) "اسحب الصورة وكبّرها أو صغّرها. المربع الأبيض هو المستخدَم." else "Drag and pinch the photo. The white square is what gets used.",
                 color = Color(0xFFB9C4D6), fontSize = 13.sp,
                 fontFamily = if (arabic) PdFont.Cairo else PdFont.Quicksand
             )
@@ -281,7 +281,7 @@ fun LoginScreen(
         AuthStore.Result.NETWORK -> if (arabic) "تعذر الاتصال بالخادم. تأكد من الإنترنت وحاول مرة أخرى." else "Couldn't reach the server. Check your connection and try again."
         AuthStore.Result.RATE_LIMIT -> if (arabic) "محاولات كثيرة. انتظر دقيقة وحاول مرة أخرى." else "Too many attempts. Wait a minute and try again."
         AuthStore.Result.RESET_SENT -> if (arabic) "أرسلنا كود إعادة تعيين كلمة المرور إلى بريدك." else "We sent a password reset code to your email."
-        AuthStore.Result.VALIDATION -> if (arabic) "راجع البيانات اللي كتبتها." else "Check the details you entered."
+        AuthStore.Result.VALIDATION -> if (arabic) "راجع البيانات التي كتبتها." else "Check the details you entered."
         AuthStore.Result.SESSION_EXPIRED -> if (arabic) "انتهت الجلسة. سجّل الدخول مرة أخرى." else "Your session expired. Sign in again."
         AuthStore.Result.NOT_REGISTERED -> if (arabic) "هذا البريد غير مسجل لدينا." else "This email is not registered with us."
         AuthStore.Result.SAME_PASSWORD -> if (arabic) "كلمة المرور الجديدة يجب أن تختلف عن القديمة." else "The new password must be different from the old one."
@@ -298,7 +298,7 @@ fun LoginScreen(
             else -> {
                 exitArmed = true
                 messageIsError = false
-                message = if (arabic) "اضغط رجوع مرة تانية للخروج." else "Press back again to exit."
+                message = if (arabic) "اضغط رجوع مرة أخرى للخروج." else "Press back again to exit."
             }
         }
     }
@@ -398,8 +398,8 @@ fun LoginScreen(
                         if (hErr != null) {
                             busy = false
                             message = when (hErr) {
-                                "HANDLE_TAKEN" -> if (arabic) "اسم المستخدم ده محجوز، اختر غيره." else "That handle is taken. Pick another."
-                                "HANDLE_RESERVED" -> if (arabic) "اسم المستخدم ده محجوز للنظام، اختر غيره." else "That handle is reserved. Pick another."
+                                "HANDLE_TAKEN" -> if (arabic) "اسم المستخدم هذا محجوز، اختر غيره." else "That handle is taken. Pick another."
+                                "HANDLE_RESERVED" -> if (arabic) "اسم المستخدم هذا محجوز للنظام، اختر غيره." else "That handle is reserved. Pick another."
                                 else -> if (arabic) "اسم المستخدم لازم يكون من 3 إلى 30 حرفًا إنجليزيًا صغيرة أو أرقام أو _ أو ." else "Use 3-30 lowercase letters, numbers, dot or underscore."
                             }
                             messageIsError = true

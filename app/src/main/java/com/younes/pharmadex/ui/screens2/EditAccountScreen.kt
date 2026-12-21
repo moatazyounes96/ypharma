@@ -204,8 +204,8 @@ fun EditAccountScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenVe
         val code = r?.data?.optString("error")?.takeIf { it.isNotBlank() }
         pHandleMsg = when (code) {
             null -> null
-            "HANDLE_TAKEN" -> t("الاسم ده محجوز، جرّب غيره.", "That name is taken.")
-            "HANDLE_RESERVED" -> t("الاسم ده محجوز للنظام، جرّب غيره.", "That name is reserved.")
+            "HANDLE_TAKEN" -> t("هذا الاسم محجوز، اختر غيره.", "That name is taken.")
+            "HANDLE_RESERVED" -> t("هذا الاسم محجوز للنظام، اختر غيره.", "That name is reserved.")
             else -> t("من 3 إلى 30 حرف: حروف صغيرة وأرقام ونقطة أو شرطة سفلية.", "3-30 characters: lowercase letters, digits, dot or underscore.")
         }
         pHandleOk = (r != null && r.ok && code == null)
@@ -291,7 +291,7 @@ fun EditAccountScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenVe
             AuthStore.Result.SAME_PASSWORD -> t("كلمة المرور الجديدة يجب أن تختلف عن القديمة.", "The new password must be different from the old one.")
             AuthStore.Result.EXISTS -> t("هذا البريد مستخدم بالفعل.", "This email is already in use.")
             AuthStore.Result.SESSION_EXPIRED -> t("انتهت الجلسة. سجّل الدخول مرة أخرى.", "Your session expired. Sign in again.")
-            AuthStore.Result.VALIDATION -> t("راجع البيانات اللي كتبتها.", "Check the details you entered.")
+            AuthStore.Result.VALIDATION -> t("راجع البيانات التي كتبتها.", "Check the details you entered.")
             AuthStore.Result.RATE_LIMIT -> t("محاولات كثيرة. انتظر دقيقة وحاول مرة أخرى.", "Too many attempts. Wait a minute and try again.")
             else -> t("تعذر الاتصال بالخادم. حاول مرة أخرى.", "Couldn't reach the server. Try again.")
         }
@@ -401,7 +401,7 @@ fun EditAccountScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenVe
                             pOk = r.ok
                             pMsg = if (r.ok) t("تم حفظ الملف العام.", "Public profile saved.")
                             else if (err.contains("HANDLE_TAKEN")) t("اسم المستخدم محجوز، جرّب غيره.", "That username is taken. Try another.")
-                            else if (err.contains("HANDLE_RESERVED")) t("اسم المستخدم ده محجوز للنظام.", "That username is reserved.")
+                            else if (err.contains("HANDLE_RESERVED")) t("اسم المستخدم هذا محجوز للنظام.", "That username is reserved.")
                             else if (err.contains("HANDLE_INVALID")) t("اسم المستخدم من 3 إلى 30 حرف: حروف صغيرة وأرقام ونقطة أو شرطة سفلية.", "Handle must be 3-30 characters: lowercase letters, digits, dot or underscore.")
                             else if (err.contains("HANDLE_COOLDOWN")) {
                                 val d = com.younes.pharmadex.data.Username.cooldownDays(err) ?: com.younes.pharmadex.data.Username.COOLDOWN_DAYS
@@ -418,7 +418,7 @@ fun EditAccountScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenVe
             onToggleEmail = { emailOpen = !emailOpen },
             onNewEmail = { newEmail = it },
             onSendEmailLink = {
-                run(t("أرسلنا رابط التأكيد. البريد بيتغير بعد ما تأكده.", "Confirmation link sent. The email changes once you confirm it.")) { AuthStore.changeEmail(newEmail) }
+                run(t("أرسلنا رابط التأكيد. يتغير البريد بعد تأكيده.", "Confirmation link sent. The email changes once you confirm it.")) { AuthStore.changeEmail(newEmail) }
             },
             onOpenPassword = { showPwScreen = true },
         ),
@@ -1155,7 +1155,7 @@ private fun SecurityCard(ui: EditAccountUi, actions: EditAccountActions, tokens:
                         )
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            if (arabic) "هنبعت رابط تأكيد للبريد الجديد. البريد الحالي هو اللي بتدخل بيه لحد ما تأكد الجديد."
+                            if (arabic) "سنرسل رابط تأكيد إلى البريد الجديد. ويبقى البريد الحالي هو المستخدم للدخول حتى تأكيد الجديد."
                             else "We send a confirmation link to the new address. Your current email stays your login until you confirm the new one.",
                             style = fourStyle(arabic, 11f, FontWeight.Normal, tokens.textSecondary, lineHeight = 16f),
                         )

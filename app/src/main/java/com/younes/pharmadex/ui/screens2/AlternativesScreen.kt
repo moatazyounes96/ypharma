@@ -161,7 +161,7 @@ fun AlternativesScreen(
                 tokens = tokens,
                 ar = arabic,
                 title = if (arabic) "البدائل" else "Alternatives",
-                subtitle = if (arabic) "نفس المجموعة العلاجية (ATC مستوى 3)، مش نفس الجزيء"
+                subtitle = if (arabic) "نفس المجموعة العلاجية (ATC مستوى 3)، وليس نفس الجزيء"
                            else "Same therapeutic group (ATC level 3), not the same molecule",
                 onBack = {
                     // Back steps out of the picked medicine first, then out of the screen.
@@ -195,7 +195,7 @@ fun AlternativesScreen(
                 if (!loading && query.isBlank()) {
                     Spacer(Modifier.height(14.dp))
                     Text(
-                        if (arabic) "اكتب اسم الدواء عشان تشوف بدايله من نفس المجموعة العلاجية."
+                        if (arabic) "اكتب اسم الدواء لعرض بدائله من المجموعة العلاجية نفسها."
                         else "Type a drug name to see its alternatives in the same therapeutic group.",
                         style = ddSt(12f, FontWeight.Medium, tokens.textSecondary),
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp),
@@ -205,7 +205,7 @@ fun AlternativesScreen(
                 if (!loading && hitsFailed && query.trim().length >= 2) {
                     Spacer(Modifier.height(10.dp))
                     Text(
-                        if (arabic) "تعذر البحث دلوقتي. دي مش \"مفيش نتائج\"، ده رد مجاش."
+                        if (arabic) "تعذر البحث الآن. هذا ليس \"لا توجد نتائج\"، بل إن الرد لم يصل."
                         else "Couldn't search just now. That is not \"no results\": the reply never arrived.",
                         style = ddSt(12f, FontWeight.Medium, tokens.textSecondary),
                         modifier = Modifier.fillMaxWidth(),
@@ -296,7 +296,7 @@ fun AlternativesScreen(
             if (peersLoaded && peersFailed) {
                 DdCard(tokens = tokens, radius = 24.dp) {
                     Text(
-                        if (arabic) "مقدرناش نتحقق دلوقتي" else "Couldn't check now",
+                        if (arabic) "لم نتمكن من التحقق الآن" else "Couldn't check now",
                         style = ddSt(12f, FontWeight.Medium, tokens.textSecondary),
                         modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
                         textAlign = TextAlign.Center,
@@ -307,7 +307,7 @@ fun AlternativesScreen(
                 // Nothing was compared, so nothing may be claimed: this is not "no alternatives".
                 DdCard(tokens = tokens, radius = 24.dp) {
                     Text(
-                        if (arabic) "المنتج ده مش مسجل له مادة فعالة ولا كود تصنيف، فمفيش أساس نقارن بيه ونقول إن مفيش بدائل."
+                        if (arabic) "هذا المنتج ليس مسجلًا له مادة فعالة ولا كود تصنيف، فلا يوجد أساس للمقارنة أو للحكم بغياب البدائل."
                         else "This product has no active ingredient or classification code recorded, so there is nothing to compare it on and no basis for saying there are no alternatives.",
                         style = ddSt(13f, FontWeight.Bold, tokens.textPrimary),
                     )
@@ -316,7 +316,7 @@ fun AlternativesScreen(
             if (peersLoaded && peers.isEmpty() && !peersFailed && !peersNoBasis) {
                 DdCard(tokens = tokens, radius = 24.dp) {
                     Text(
-                        if (arabic) "مفيش منتجات تانية بنفس المادة الفعالة من شركة تانية في الكتالوج."
+                        if (arabic) "لا توجد منتجات أخرى بالمادة الفعالة نفسها من شركة أخرى في الكتالوج."
                         else "No other products on the same active ingredient from another company in the catalog.",
                         style = ddSt(13f, FontWeight.Bold, tokens.textPrimary),
                     )
@@ -354,7 +354,7 @@ fun AlternativesScreen(
             if (atcLoaded && atcFailed) {
                 DdCard(tokens = tokens, radius = 24.dp) {
                     Text(
-                        if (arabic) "ملف الفهرس مش منزّل على هذا الهاتف بعد، فمش قادرين نقرا مجموعة ATC. نزّله من الإعدادات ثم التحديثات."
+                        if (arabic) "ملف الفهرس غير منزَّل على هذا الهاتف بعد، فلا يمكن قراءة مجموعة ATC. نزّله من الإعدادات ثم التحديثات."
                         else "The catalogue file is not on this phone yet, so the ATC group cannot be read. Download it from Settings, then Updates.",
                         style = ddSt(13f, FontWeight.Bold, tokens.textPrimary),
                     )
@@ -366,7 +366,7 @@ fun AlternativesScreen(
                 // classification code, and the app says so in plain words instead of guessing one.
                 DdCard(tokens = tokens, radius = 24.dp) {
                     Text(
-                        if (arabic) "المنتج ده مالوش كود تصنيف علاجي لسه، فمفيش بدائل علاجية نقدر نعرضها."
+                        if (arabic) "هذا المنتج ليس له كود تصنيف علاجي بعد، فلا توجد بدائل علاجية يمكن عرضها."
                         else "This product has no therapeutic classification code yet, so there are no therapeutic alternatives to show.",
                         style = ddSt(13f, FontWeight.Bold, tokens.textPrimary),
                     )
@@ -391,7 +391,7 @@ fun AlternativesScreen(
                 if (a.peers.isEmpty()) {
                     DdCard(tokens = tokens, radius = 24.dp) {
                         Text(
-                            if (arabic) "مفيش منتجات تانية في نفس المجموعة العلاجية في الكتالوج."
+                            if (arabic) "لا توجد منتجات أخرى في المجموعة العلاجية نفسها في الكتالوج."
                             else "No other products in the same therapeutic group in the catalog.",
                             style = ddSt(13f, FontWeight.Bold, tokens.textPrimary),
                         )

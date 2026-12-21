@@ -602,7 +602,7 @@ fun DetailScreen(
             }
             val fresh: Resource<PackageDetail> = if (local != null) Resource.Success(local)
                 else Resource.Error(
-                    if (isArabicView) "المنتج مش موجود في الملفات اللي على الهاتف."
+                    if (isArabicView) "المنتج غير موجود في الملفات الموجودة على الهاتف."
                     else "This product is not in the files on this phone."
                 )
             if (fresh is Resource.Success || offlineRow == null) detailState = fresh
@@ -707,7 +707,7 @@ fun DetailScreen(
                                 PdIcon(PdIcons.Shield, contentDescription = null, tint = dd.brand, size = 24.dp)
                             }
                             Text(
-                                text = if (ar) "وصلت للحد اليومي للبحث" else "Daily Search Limit Reached",
+                                text = if (ar) "وصلت إلى الحد اليومي للبحث" else "Daily Search Limit Reached",
                                 style = ddSt(16f, FontWeight.ExtraBold, dd.textPrimary),
                             )
                             Text(
@@ -899,8 +899,8 @@ fun DetailScreen(
                                 when {
                                     a.isNotEmpty() -> similarCount(a.size, sameStrength = true, ar = ar)
                                     altsSame.isNotEmpty() -> similarCount(altsSame.size, sameStrength = false, ar = ar)
-                                    altsFailed -> if (ar) "مقدرناش نتحقق دلوقتي" else "Couldn't check now"
-                                    isCos -> if (ar) "مفيش نتائج من نفس الماركة" else "No same-brand results"
+                                    altsFailed -> if (ar) "لم نتمكن من التحقق الآن" else "Couldn't check now"
+                                    isCos -> if (ar) "لا توجد نتائج من العلامة نفسها" else "No same-brand results"
                                     p.category.equals("drugs", true) || p.category.equals("drug", true) -> if (ar) "لا توجد مشابهات" else "No similar medicines"
                                     else -> if (ar) "غير مدرج" else "Not listed"
                                 }
@@ -924,7 +924,7 @@ fun DetailScreen(
                             title = if (ar) "التداخلات" else "Interactions",
                             sub = when {
                                 interactionsOffByChoice -> if (ar) "مقفول باختيارك" else "Off by your choice"
-                                interactionsMissing -> if (ar) "التداخلات مش منزّلة" else "Interactions not downloaded"
+                                interactionsMissing -> if (ar) "التداخلات غير منزَّلة" else "Interactions not downloaded"
                                 interactionPairs != null -> if (ar) "${interactionPairs} مسجّل" else "${interactionPairs} recorded"
                                 else -> if (ar) "فحص الأمان" else "Safety check"
                             },
@@ -1233,7 +1233,7 @@ private fun DrugCommunitySection(rowNo: Long, ar: Boolean, onSignIn: () -> Unit 
     ) {
         DdReviewsHeader(
             ar = ar,
-            countLabel = if (ratingsFailed) (if (ar) "مقدرناش نحمّل التقييمات" else "Couldn't load ratings")
+            countLabel = if (ratingsFailed) (if (ar) "لم نتمكن من تحميل التقييمات" else "Couldn't load ratings")
                          else if (count == 0) (if (ar) "لا توجد تقييمات بعد" else "No ratings yet")
                          else (if (ar) "$count تقييم" else "$count ratings"),
             tokens = dd,
@@ -1766,7 +1766,7 @@ private fun AlternativesSheet(items: List<CloudCatalogRepository.AltRow>, ar: Bo
         if (items.isEmpty() && same.isEmpty() && failed) {
             // The request never answered. Saying "no other products" here would be a clinical claim
             // about the catalogue that nothing established.
-            Text(if (ar) "مقدرناش نتحقق من البدائل دلوقتي. ده مش \"مفيش بدائل\"، ده رد مجاش."
+            Text(if (ar) "لم نتمكن من التحقق من البدائل الآن. هذا لا يعني \"لا توجد بدائل\"، بل إن الرد لم يصل."
                  else "Couldn't check alternatives just now. That is not \"no alternatives\": the reply never arrived.",
                 style = st(12f, FontWeight.Normal, DC.Muted))
         } else if (items.isEmpty() && same.isEmpty()) {

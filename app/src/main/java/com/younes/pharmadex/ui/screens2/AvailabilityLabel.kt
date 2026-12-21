@@ -5,5 +5,5 @@ internal fun availabilityLabel(status: String?, arabic: Boolean): String = when 
     "available" -> if (arabic) "متوفر" else "Available"
     "scarce" -> if (arabic) "شحيح" else "Scarce"
     "unavailable" -> if (arabic) "غير موجود" else "Not found"
-    else -> if (arabic) "مفيش بيانات" else "No data recorded"
+    else -> if (arabic) "لا توجد بيانات" else "No data recorded"
 }

@@ -701,11 +701,11 @@ internal fun EngineNeedInputCard(
     val title = when {
         ageMissing -> if (arabic) "أدخل العمر" else "Enter the age"
         weightMissing -> if (arabic) "أدخل الوزن" else "Enter the weight"
-        else -> if (arabic) "مفيش طريقة حساب متاحة" else "No calculation method is available"
+        else -> if (arabic) "لا توجد طريقة حساب متاحة" else "No calculation method is available"
     }
     val body = when {
         ageMissing -> if (arabic) {
-            "كل قاعدة جرعة في هذا المستحضر مربوطة بفئة عمرية، فمن غير العمر مفيش طريقة تتطابق. اكتب العمر بالسنين أو الشهور وهتظهر الطرق المتاحة."
+            "كل قاعدة جرعة في هذا المستحضر مرتبطة بفئة عمرية، فبدون العمر لا تتطابق أي طريقة. اكتب العمر بالسنين أو الشهور لتظهر الطرق المتاحة."
         } else {
             "Every dosing rule for this medicine is written for an age band, so nothing can be matched without the age. Enter the age in years or months and the available methods appear."
         }
@@ -715,7 +715,7 @@ internal fun EngineNeedInputCard(
             "This medicine's methods are dosed per kilogram, so they need the weight. Enter the weight in kg."
         }
         else -> if (arabic) {
-            "ملف الجرعات مسجّل طرق لهذا المستحضر، لكن مفيش طريقة منها ينفع تشتغل بالمدخلات الحالية."
+            "ملف الجرعات يسجّل طرقًا لهذا المستحضر، لكن لا توجد طريقة منها تعمل بالمدخلات الحالية."
         } else {
             "The dosing file records methods for this medicine, but none of them can run on the values entered."
         }
@@ -743,7 +743,7 @@ internal fun EngineNoRuleCard(
 ) {
     DdCard(tokens = tokens, radius = 24.dp) {
         Text(
-            if (arabic) "مفيش جرعة موثّقة لهذه الفئة العمرية" else "No verified dose for this age group",
+            if (arabic) "لا توجد جرعة موثّقة لهذه الفئة العمرية" else "No verified dose for this age group",
             style = ddSt(14f, FontWeight.Black, tokens.textPrimary),
         )
         Spacer(Modifier.height(6.dp))
@@ -1007,12 +1007,12 @@ internal fun EngineDoseResultSection(
                 }
             }
 
-            // Transparent breakdown ("إزاي اتحسبت؟")
+            // Transparent breakdown ("كيف تم الحساب؟")
             Spacer(Modifier.height(10.dp))
             DdCard(tokens = tokens, radius = 20.dp) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        if (arabic) "إزاي اتحسبت؟" else "How it was calculated",
+                        if (arabic) "كيف تم الحساب؟" else "How it was calculated",
                         style = ddSt(12f, FontWeight.ExtraBold, tokens.textPrimary),
                         modifier = Modifier.weight(1f),
                     )
@@ -1088,7 +1088,7 @@ internal fun EngineDoseResultSection(
                     form = form,
                     dosesPerDay = dpd,
                     rangeNote = if (!range) null else if (arabic) {
-                        "المصدر يعطي مدى للجرعة، والتذكير يبدأ بالحد الأدنى — تقدر تعدّله."
+                        "المصدر يعطي مدى للجرعة، والتذكير يبدأ بالحد الأدنى — يمكنك تعديله."
                     } else {
                         "Range dose; reminder starts at the low end — editable."
                     },
@@ -1141,7 +1141,7 @@ internal fun EngineInputPicker(
             DdCardTitle(if (arabic) "ابدأ بالمدخل" else "Start with the input", tokens)
             Spacer(Modifier.height(4.dp))
             Text(
-                if (arabic) "اختار اللي عندك: وزن المريض أو عمره. الطرق اللي تحت بتتفلتر على اختيارك."
+                if (arabic) "اختر المتاح لديك: وزن المريض أو عمره. تُصفَّى الطرق أدناه حسب اختيارك."
                 else "Pick what you have: the patient's weight, or their age. The methods below follow your choice.",
                 style = ddSt(10f, FontWeight.Medium, tokens.textSecondary, lh = 14f),
             )
@@ -1261,9 +1261,9 @@ internal fun EngineNoMethodForInputCard(
     DdCard(tokens = tokens, radius = 24.dp) {
         Text(
             if (mode == "age") {
-                if (arabic) "مفيش طريقة حساب بالسن للدواء ده." else "This medicine has no by-age method."
+                if (arabic) "لا توجد طريقة حساب بالسن لهذا الدواء." else "This medicine has no by-age method."
             } else {
-                if (arabic) "مفيش طريقة حساب بالوزن للدواء ده." else "This medicine has no by-weight method."
+                if (arabic) "لا توجد طريقة حساب بالوزن لهذا الدواء." else "This medicine has no by-weight method."
             },
             style = ddSt(12f, FontWeight.Bold, tokens.textPrimary, lh = 17f),
         )
@@ -1406,7 +1406,7 @@ internal fun EngineRangeHint(
     )
     if (out) {
         Text(
-            if (arabic) "الرقم اللي كتبته برا المدى المسموح للدواء ده."
+            if (arabic) "الرقم الذي كتبته خارج المدى المسموح لهذا الدواء."
             else "What you typed is outside the range this medicine allows.",
             style = ddSt(10f, FontWeight.Bold, tokens.accentDanger, lh = 14f),
         )
@@ -1425,7 +1425,7 @@ internal fun EngineRangeCard(
     val text = engRangeText(range, arabic, showAge = showAge, showWeight = showWeight) ?: return
     DdCard(tokens = tokens, radius = 24.dp) {
         Text(
-            if (arabic) "المدخل برا المدى اللي الدواء ده متسجل عليه."
+            if (arabic) "المدخل خارج المدى المسجَّل لهذا الدواء."
             else "The input is outside the range this medicine is recorded for.",
             style = ddSt(12f, FontWeight.Bold, tokens.textPrimary, lh = 17f),
         )

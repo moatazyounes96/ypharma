@@ -2069,10 +2069,10 @@ fun DoseScreen(
                                                 val perMl = state.concentrationMgPerMl
                                                 when {
                                                     perMl != null && arabic ->
-                                                        "الحساب على " + component + " (" + ArNum.digits(fmt(perMl * 5.0), true) + " مجم/٥ مل)، مش على التركيز المركب"
+                                                        "الحساب على " + component + " (" + ArNum.digits(fmt(perMl * 5.0), true) + " مجم/٥ مل)، وليس على التركيز المركب"
                                                     perMl != null ->
                                                         "Calculated on " + component + " (" + fmt(perMl * 5.0) + " mg / 5 ml), not on the combined strength"
-                                                    arabic -> "الحساب على " + component + "، مش على التركيز المركب"
+                                                    arabic -> "الحساب على " + component + "، وليس على التركيز المركب"
                                                     else -> "Calculated on " + component + ", not on the combined strength"
                                                 }
                                             }
@@ -3177,7 +3177,7 @@ private fun RuleCard(
                             dosesPerDay = dosesPerDay,
                             // The source states a range; a plan holds one number. Say which end.
                             rangeNote = if (!range) null else if (arabic)
-                                "المصدر يعطي مدى للجرعة، والتذكير يبدأ بالحد الأدنى - تقدر تعدّله."
+                                "المصدر يعطي مدى للجرعة، والتذكير يبدأ بالحد الأدنى - يمكنك تعديله."
                             else
                                 "The source gives a range and a reminder holds one number, so it starts at the low end - you can change it.",
                         )

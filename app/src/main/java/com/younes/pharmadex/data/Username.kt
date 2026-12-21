@@ -64,7 +64,7 @@ object Username {
                 else "Lowercase letters, digits, dot or underscore only."
             }
         }
-        if (s in reserved) return if (arabic) "اسم المستخدم ده محجوز للنظام." else "That username is reserved."
+        if (s in reserved) return if (arabic) "اسم المستخدم هذا محجوز للنظام." else "That username is reserved."
         return null
     }
 

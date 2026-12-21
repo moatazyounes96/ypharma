@@ -646,9 +646,9 @@ fun NotificationsScreen(
             // A reminder row is not a dose action. The copy says so, because a dialog that only says
             // "removed from your inbox" leaves him guessing whether the medicine was recorded.
             body = when {
-                isDose && arabic -> "هيتشال من الإشعارات بس، والجرعة زي ما هي."
+                isDose && arabic -> "سيُزال من الإشعارات فقط، والجرعة كما هي."
                 isDose -> "It leaves the inbox only. The dose itself is unchanged."
-                arabic -> "هيتشال من عندك بس."
+                arabic -> "سيُزال من حسابك فقط."
                 else -> "It will be removed from your inbox only."
             },
             confirm = if (arabic) "حذف" else "Delete",
@@ -680,7 +680,7 @@ fun NotificationsScreen(
     if (confirmAll) {
         DdConfirmDialog(
             title = if (arabic) "حذف كل الإشعارات؟" else "Delete all notifications?",
-            body = if (arabic) "هيتشالوا من عندك كلهم." else "All of them will be removed from your inbox.",
+            body = if (arabic) "ستُزال جميعها من حسابك." else "All of them will be removed from your inbox.",
             confirm = if (arabic) "حذف الكل" else "Delete all",
             cancel = if (arabic) "إلغاء" else "Cancel",
             onConfirm = {
@@ -1018,7 +1018,7 @@ private fun NotifEmptyCard(tokens: DdTokens, arabic: Boolean, forTab: Boolean) {
         Spacer(Modifier.height(14.dp))
         Text(
             text = if (forTab) {
-                if (arabic) "مفيش إشعارات في القسم ده" else "Nothing in this tab"
+                if (arabic) "لا توجد إشعارات في هذا القسم" else "Nothing in this tab"
             } else {
                 if (arabic) "لا توجد إشعارات حالياً" else "No notifications right now"
             },
@@ -1029,9 +1029,9 @@ private fun NotifEmptyCard(tokens: DdTokens, arabic: Boolean, forTab: Boolean) {
         Spacer(Modifier.height(6.dp))
         Text(
             text = if (forTab) {
-                if (arabic) "جرّب تبويب تاني." else "Try another tab."
+                if (arabic) "جرّب تبويبًا آخر." else "Try another tab."
             } else {
-                if (arabic) "تحديثات التطبيق وردود توك هتظهر هنا." else "App updates and Talk replies will show up here."
+                if (arabic) "تحديثات التطبيق وردود «المجتمع» ستظهر هنا." else "App updates and Talk replies will show up here."
             },
             style = ddSt(11.5f, FontWeight.Medium, tokens.textSecondary, lh = 17f),
             modifier = Modifier.fillMaxWidth(),
@@ -1053,7 +1053,7 @@ private fun NotifErrorCard(tokens: DdTokens, arabic: Boolean, onRetry: () -> Uni
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            text = if (arabic) "اتأكد من الاتصال وحاول تاني." else "Check your connection and try again.",
+            text = if (arabic) "تحقق من الاتصال وحاول مرة أخرى." else "Check your connection and try again.",
             style = ddSt(11.5f, FontWeight.Medium, tokens.textSecondary, lh = 17f),
             modifier = Modifier.fillMaxWidth(),
             textAlign = TextAlign.Center,
@@ -1262,8 +1262,8 @@ internal fun splitTalkActor(body: String): Pair<String, String> {
     val text = body.trim()
     if (text.isEmpty()) return "" to ""
     val markers = listOf(
-        " علّق على البوست بتاعك",
-        " عمل لايك على البوست بتاعك",
+        " علّق على منشورك",
+        " أعجب بمنشورك",
         " commented",
         " liked your post",
         " replied",

@@ -225,7 +225,7 @@ internal fun DbSectionCard(
                     if (arabic) "الملفات الأساسية محدّثة (حزمة النشرات الاختيارية غير منشورة حاليًا)."
                     else "Core files are up to date (optional leaflet pack is not published yet)."
                 } else {
-                    if (arabic) "كل حاجة محدّثة." else "Everything is up to date."
+                    if (arabic) "كل شيء محدَّث." else "Everything is up to date."
                 }
             }
             if (thenDownload) {
@@ -361,14 +361,14 @@ internal fun DbSectionCard(
                         .padding(12.dp),
                 ) {
                     Text(
-                        (if (arabic) "الإشعار اللي فتحته: " else "The notification you opened: ") +
+                        (if (arabic) "الإشعار الذي فتحته: " else "The notification you opened: ") +
                             (if (arabic) focusPart.labelAr else focusPart.labelEn),
                         style = ddSt(12f, FontWeight.ExtraBold, tokens.textPrimary),
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
                         (if (arabic) "المثبّت: " else "On the phone: ") +
-                            (if (held > 0L) "v" + held else (if (arabic) "مش منزّل" else "not installed")) +
+                            (if (held > 0L) "v" + held else (if (arabic) "غير منزَّل" else "not installed")) +
                             (if (offered != null) (if (arabic) " · الجديد: v" else " · new: v") + offered else ""),
                         style = ddSt(11.5f, FontWeight.Bold, tokens.textSecondary),
                     )
@@ -382,14 +382,14 @@ internal fun DbSectionCard(
                     if (counts != null && (counts.products > 0L || counts.pairs > 0L || counts.doseRules > 0L)) {
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            (if (arabic) "اللي بيتغير: " else "What changes: ") + focusChangeText(counts, arabic),
+                            (if (arabic) "ما يتغير: " else "What changes: ") + focusChangeText(counts, arabic),
                             style = ddSt(11.5f, FontWeight.Medium, tokens.textSecondary),
                         )
                     }
                     if (!stillOffered) {
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            if (arabic) "النسخة دي على الهاتف بالفعل." else "This build is already on the phone.",
+                            if (arabic) "هذه النسخة على الهاتف بالفعل." else "This build is already on the phone.",
                             style = ddSt(11f, FontWeight.Bold, tokens.emerald),
                         )
                     }
@@ -974,29 +974,29 @@ internal fun plainReasonText(reason: String?, arabic: Boolean): String? {
             val need = parts.getOrNull(2)?.toLongOrNull()
             if (free != null && need != null) {
                 (if (arabic) "محتاجة " else "Needs ") + mb(need) +
-                    (if (arabic) " ميجا فاضية عشان تتشفّر، والمتاح " else " MB free to encrypt, ") + mb(free) +
+                    (if (arabic) " ميجا فارغة للتشفير، والمتاح " else " MB free to encrypt, ") + mb(free) +
                     (if (arabic) " ميجا." else " MB available.")
             } else {
-                if (arabic) "المساحة مش كافية للتشفير." else "Not enough space to encrypt."
+                if (arabic) "المساحة غير كافية للتشفير." else "Not enough space to encrypt."
             }
         }
-        "no_space" -> if (arabic) "المساحة مش كافية للتشفير." else "Not enough space to encrypt."
-        "no_passphrase" -> if (arabic) "مفتاح التشفير مش متاح على الجهاز." else "The device's encryption key is unavailable."
+        "no_space" -> if (arabic) "المساحة غير كافية للتشفير." else "Not enough space to encrypt."
+        "no_passphrase" -> if (arabic) "مفتاح التشفير غير متاح على الجهاز." else "The device's encryption key is unavailable."
         "cipher_export_failed" ->
-            if (arabic) "التشفير فشل — هيتم تلقائيًا في المحاولة الجاية."
+            if (arabic) "فشل التشفير — ستتم المحاولة تلقائيًا في المرة القادمة."
             else "Encryption failed; it will be tried again automatically."
         "cipher_proof_failed" ->
-            if (arabic) "النسخة المشفّرة مقدرتش تتفتح — هيتم تلقائيًا في المحاولة الجاية."
+            if (arabic) "لم يتم فتح النسخة المشفَّرة — ستتم المحاولة تلقائيًا في المرة القادمة."
             else "The encrypted copy could not be opened; it will be tried again automatically."
         // The two notes the database itself writes when the swap breaks. Without them the card fell
         // through to the vague line below and said nothing the owner could act on (main, 20 Dec).
         "migration_interrupted" ->
-            if (arabic) "التشفير اتقطع في النص — هيتعاد في التشغيل الجاي."
+            if (arabic) "انقطع التشفير في المنتصف — ستتم إعادته في التشغيل القادم."
             else "Encryption was interrupted; it will be retried on the next launch."
         "migration_failed" ->
-            if (arabic) "التشفير فشل — هيتعاد في التشغيل الجاي."
+            if (arabic) "فشل التشفير — ستتم إعادته في التشغيل القادم."
             else "Encryption failed; it will be retried on the next launch."
-        else -> if (arabic) "التشفير هيتعاد تلقائيًا." else "Encryption will be retried automatically."
+        else -> if (arabic) "ستتم إعادة التشفير تلقائيًا." else "Encryption will be retried automatically."
     }
 }
 

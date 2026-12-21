@@ -1571,7 +1571,7 @@ internal fun InteractionDetailSheetBody(
                 if (partner.evidenceLevel == "ddinter2.0-level-definition") {
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        if (arabic) "تعريف درجة من المصدر (DDInter 2.0)، مش وصف خاص بالزوج ده."
+                        if (arabic) "تعريف الدرجة من المصدر (DDInter 2.0)، وليس وصفًا خاصًا بهذا الزوج."
                         else "Source level definition (DDInter 2.0), not a description of this pair.",
                         style = ddSt(10.5f, FontWeight.Medium, tokens.textSecondary, lh = 15f),
                     )

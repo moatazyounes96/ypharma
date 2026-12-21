@@ -73,7 +73,7 @@ fun SupportScreen(arabic: Boolean = false, onBack: () -> Unit = {}) {
                         Text("InstaPay", color = ddTokens().textPrimary, fontSize = 13.sp)
                     }
                     Text(
-                        if (arabic) "اللينك يفتح صفحة إنستاباي الخاصة بنا في المتصفح، ولا يتم أي دفع داخل التطبيق."
+                        if (arabic) "يفتح الرابط صفحة إنستاباي الخاصة بنا في المتصفح، ولا يتم أي دفع داخل التطبيق."
                         else "The link opens our InstaPay page in the browser; nothing is paid inside the app.",
                         fontSize = 11.sp, color = PdColor.TextMuted
                     )

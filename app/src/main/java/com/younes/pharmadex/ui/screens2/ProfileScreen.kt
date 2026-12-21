@@ -95,8 +95,8 @@ fun ProfileScreen(
         val code = r?.data?.optString("error")?.takeIf { it.isNotBlank() }
         handleErr = when (code) {
             null -> null
-            "HANDLE_TAKEN" -> if (arabic) "الاسم ده محجوز، جرّب غيره." else "That name is taken."
-            "HANDLE_RESERVED" -> if (arabic) "الاسم ده محجوز للنظام، جرّب غيره." else "That name is reserved."
+            "HANDLE_TAKEN" -> if (arabic) "هذا الاسم محجوز، اختر غيره." else "That name is taken."
+            "HANDLE_RESERVED" -> if (arabic) "هذا الاسم محجوز للنظام، اختر غيره." else "That name is reserved."
             else -> if (arabic) "من 3 إلى 30 حرف: حروف صغيرة وأرقام ونقطة أو شرطة سفلية." else "3-30 characters: lowercase letters, digits, dot or underscore."
         }
         handleAvail = (r != null && r.ok && code == null)
@@ -185,14 +185,14 @@ fun ProfileScreen(
                                 val err = r.error ?: ""
                                 handleErr = when {
                                     d != null -> if (arabic) "تقدر تغيّره بعد $d يوم." else "You can change it in $d days."
-                                    err.contains("HANDLE_TAKEN") -> if (arabic) "الاسم ده محجوز، جرّب غيره." else "That name is taken."
-                                    err.contains("HANDLE_RESERVED") -> if (arabic) "الاسم ده محجوز للنظام، جرّب غيره." else "That name is reserved."
+                                    err.contains("HANDLE_TAKEN") -> if (arabic) "هذا الاسم محجوز، اختر غيره." else "That name is taken."
+                                    err.contains("HANDLE_RESERVED") -> if (arabic) "هذا الاسم محجوز للنظام، اختر غيره." else "That name is reserved."
                                     err.contains("HANDLE_INVALID") -> if (arabic) "من 3 إلى 30 حرف: حروف صغيرة وأرقام ونقطة أو شرطة سفلية." else "3-30 characters: lowercase letters, digits, dot or underscore."
                                     err.contains("BIO_TOO_LONG") -> if (arabic) "النبذة أطول من 400 حرف." else "Bio is over 400 characters."
                                     err.contains("LOCATION_TOO_LONG") -> if (arabic) "المكان أطول من 80 حرف." else "Location is over 80 characters."
                                     err.contains("TOO_MANY_SPECIALTIES") -> if (arabic) "6 تخصصات كحد أقصى." else "Six specialties at most."
-                                    err.contains("AUTH_REQUIRED") -> if (arabic) "سجّل الدخول تاني." else "Sign in again."
-                                    else -> if (arabic) "تعذر الحفظ. جرّب تاني." else "Couldn't save. Try again."
+                                    err.contains("AUTH_REQUIRED") -> if (arabic) "سجّل الدخول مرة أخرى." else "Sign in again."
+                                    else -> if (arabic) "تعذر الحفظ. حاول مرة أخرى." else "Couldn't save. Try again."
                                 }
                             }
                         }

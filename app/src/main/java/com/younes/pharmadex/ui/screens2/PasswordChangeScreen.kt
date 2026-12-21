@@ -87,7 +87,7 @@ fun PasswordChangeScreen(arabic: Boolean = false, email: String = "", onBack: ()
             Spacer(Modifier.height(16.dp))
             PdSectionCard {
                 Text(
-                    t("قبل ما نغيّر كلمة المرور، لازم نتأكد إن ده حسابك.",
+                    t("قبل تغيير كلمة المرور، يجب التأكد من أن هذا حسابك.",
                       "Before the password changes, we need to confirm this is your account."),
                     color = PdColor.TextMuted, fontSize = 12.sp
                 )
