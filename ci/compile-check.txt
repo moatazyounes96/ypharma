@@ -1,1 +1,2 @@
 sign-up confirmation, detail price from the summary, pair source text named
+compile check 2026-12-21T20:40:35Z: crawl fixes + update sizes/deep-link/auto-check
