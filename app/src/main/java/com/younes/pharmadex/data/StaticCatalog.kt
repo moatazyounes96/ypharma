@@ -315,6 +315,37 @@ internal object StaticCatalog {
 
     /** How many products the file holds, for the updates page and for a sanity check. */
     fun productCount(ctx: Context): Long = DeviceDb.productCount(ctx)
+    /** Status and percentage for one page of results, read once per search rather than per row. */
+    class Avail(val status: String?, val pct: Double?)
+
+    fun availabilityBatch(ctx: Context, ids: List<String>): Map<String, Avail> {
+        if (ids.isEmpty()) return emptyMap()
+        val db = DeviceDb.open(ctx, DeviceDb.Part.Prices) ?: return emptyMap()
+        val out = HashMap<String, Avail>(ids.size * 2)
+        for (chunk in ids.distinct().chunked(400)) {
+            val marks = chunk.joinToString(",") { "?" }
+            try {
+                db.rawQuery(
+                    "SELECT pd_med, availability_status, availability_pct FROM product_price_summary " +
+                        "WHERE pd_med IN ($marks)",
+                    chunk.toTypedArray(),
+                ).use { c ->
+                    while (c.moveToNext()) {
+                        val id = c.getString(0) ?: continue
+                        out[id] = Avail(
+                            if (c.isNull(1)) null else c.getString(1),
+                            if (c.isNull(2)) null else c.getDouble(2),
+                        )
+                    }
+                }
+            } catch (_: Exception) {
+                // A prices pack without the column is a pack from before this rule: the order then
+                // falls back to relevance, which is what the screen showed before it existed.
+            }
+        }
+        return out
+    }
+
     /** The recorded market status, keyed by the same pd_med code used by the detail screen. */
     fun availabilityFor(ctx: Context, productId: String): String? {
         if (productId.isBlank()) return null

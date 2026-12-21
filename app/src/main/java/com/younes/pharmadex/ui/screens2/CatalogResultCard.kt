@@ -91,13 +91,46 @@ internal suspend fun loadCatalogResults(
             runCatching { local.searchFromDb(localContext.applicationContext, query, dept) }.getOrNull()
         }
     } else null
-    if (fromDb != null) return Resource.Success(fromDb)
+    if (fromDb != null) {
+        return Resource.Success(
+            if (localContext == null) fromDb
+            else withContext(Dispatchers.IO) { orderByAvailability(localContext.applicationContext, fromDb) }
+        )
+    }
 
     val found = withContext(Dispatchers.Default) {
         local.search(query, dept)
     }
     found?.let { return Resource.Success(it) }
     return networkSearch(query, dept, onPartial)
+}
+
+/**
+ * His rule, 21 Dec 2026: available first, then scarce, then unavailable; inside each status the
+ * higher recorded percentage first; a product with no price row has no status at all, so it goes
+ * last as its own group instead of being called unavailable. The percentage is a sorting input and
+ * is never printed - the card shows the status only. sortedWith is stable, so inside equal status
+ * and percentage the relevance order the search produced is kept and a name match still wins.
+ */
+internal fun orderByAvailability(
+    ctx: android.content.Context,
+    rows: List<SearchIdxRow>,
+): List<SearchIdxRow> {
+    if (rows.size < 2) return rows
+    val info = com.younes.pharmadex.data.StaticCatalog.availabilityBatch(ctx, rows.mapNotNull { it.productId })
+    if (info.isEmpty()) return rows
+    fun rank(s: String?): Int = when (s?.trim()?.lowercase()) {
+        "available" -> 0
+        "scarce" -> 1
+        "unavailable" -> 2
+        else -> 3
+    }
+    return rows
+        .map { r -> info[r.productId]?.let { r.copy(availStatus = it.status, availPct = it.pct) } ?: r }
+        .sortedWith(
+            compareBy<SearchIdxRow> { rank(it.availStatus) }
+                .thenByDescending { it.availPct ?: -1.0 }
+        )
 }
 
 internal fun openCatalogResult(
@@ -725,7 +758,12 @@ internal fun CatalogResultCard(
         ?.let { if (isArabicView) isolateNumbers(it) else it }
     // form · route · pack · company: the line is drawn on one line and truncates its end, so the
     // company goes first and the pack next while the form and the route always survive.
-    val metaLine = resultMetaLine(form, route, pack, company)
+    // The status the order is built from, printed so the order is legible. The percentage stays
+    // internal: it is a sorting input, never a label (his correction, 21 Dec 2026).
+    val availText = availabilityLabel(item.availStatus, isArabicView)
+    val metaLine = listOf(availText, resultMetaLine(form, route, pack, company))
+        .filter { it.isNotBlank() }
+        .joinToString(" · ")
     val logoName = companyNames.first?.takeIf { it.isNotBlank() }
         ?: companyNames.second?.takeIf { it.isNotBlank() }
     val companyLogo by produceState<android.graphics.Bitmap?>(initialValue = null, logoName) {

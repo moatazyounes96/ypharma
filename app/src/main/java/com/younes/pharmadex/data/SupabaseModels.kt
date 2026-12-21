@@ -35,6 +35,10 @@ data class SearchIdxRow(
     // Daily market check (price_final), filled after the search; null = never checked.
     val availOk: Int? = null,
     val availChecked: Int? = null,
+    /** The prices pack's own status for this product: available, scarce, unavailable, or null. */
+    val availStatus: String? = null,
+    /** The recorded percentage. A sorting input only - it is never printed on a card. */
+    val availPct: Double? = null,
     val finalPrice: String? = null,
     /** Canonical form code from the medicines pack; null when only the static file is installed. */
     val formCode: String? = null,
