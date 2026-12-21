@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -39,10 +40,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
@@ -782,6 +787,8 @@ internal fun CatalogResultCard(
     }
 
     var priceCellWidth by remember { mutableStateOf(0) }
+    // The ingredient row's height, so the watermark can stop just above it.
+    var footerHeight by remember { mutableStateOf(0) }
 
     val cs = CategoryStyles.of(item.category)
     val formKind = DosageForms.kindFor(item.shortFormEn ?: item.shortFormAr, item.category)
@@ -808,24 +815,40 @@ internal fun CatalogResultCard(
                 .drawWithContent {
                     val bmp = companyLogo
                     if (bmp != null && priceCellWidth > 0) {
-                        // The mark is the height of the card (his call, 21 Dec 2026). It keeps clear of
-                        // the price cell: it is centred in the band the price leaves free, behind the
-                        // text, and the card's own clip trims anything that hangs past a corner.
+                        // His five points on the mark, 21 Dec 2026, approved from the mockup: upright,
+                        // at most a third of the card's width, 5% on the light themes and 6% on the dark
+                        // ones, filling the card from its top edge down and clipped just above the
+                        // ingredient row, and starting just inside the price column so the price keeps
+                        // clean space of its own. It is drawn behind the content (drawContent comes
+                        // after), so the price, the name and the meta line all sit on top of it.
                         val aspect = bmp.width.toFloat() / bmp.height.coerceAtLeast(1).toFloat()
-                        val h = size.height
-                        val w = h * aspect
                         val pad = 10.dp.toPx()
                         val gap = 8.dp.toPx()
-                        val freeStart = pad + priceCellWidth + gap
-                        val freeWidth = (size.width - freeStart - pad).coerceAtLeast(0f)
-                        val x = freeStart + ((freeWidth - w) / 2f)
-                        drawImage(
-                            image = bmp.asImageBitmap(),
-                            dstOffset = IntOffset(x.toInt(), 0),
-                            dstSize = IntSize(w.toInt(), h.toInt()),
-                            alpha = if (tokens.isDark) 0.11f else 0.085f,
-                            colorFilter = ColorFilter.tint(logoInk, BlendMode.SrcIn),
-                        )
+                        // The band runs from the card's top to the divider over the ingredient row.
+                        val bandBottom = (size.height - footerHeight).coerceAtLeast(0f)
+                        var h = bandBottom
+                        var w = h * aspect
+                        val maxW = size.width / 3f
+                        if (w > maxW) {
+                            w = maxW
+                            h = w / aspect.coerceAtLeast(0.01f)
+                        }
+                        // Just inside the price column, which sits on the trailing edge in both
+                        // directions: to its right in Arabic, to its left in English.
+                        val x = if (layoutDirection == LayoutDirection.Rtl) {
+                            pad + priceCellWidth + gap
+                        } else {
+                            size.width - pad - priceCellWidth - gap - w
+                        }
+                        clipRect(top = 0f, bottom = bandBottom) {
+                            drawImage(
+                                image = bmp.asImageBitmap(),
+                                dstOffset = IntOffset(x.toInt(), 0),
+                                dstSize = IntSize(w.toInt(), h.toInt()),
+                                alpha = if (tokens.isDark) 0.06f else 0.05f,
+                                colorFilter = ColorFilter.tint(logoInk, BlendMode.SrcIn),
+                            )
+                        }
                     }
                     drawContent()
                 }
@@ -884,7 +907,7 @@ internal fun CatalogResultCard(
                     if (metaLine.isNotBlank()) {
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            text = metaLine,
+                            text = resultMetaLineStyled(form, route, localizedPack, company),
                             style = ddSt(11.2f, FontWeight.SemiBold, tokens.textSecondary, lh = 15f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -915,6 +938,7 @@ internal fun CatalogResultCard(
                     Modifier
                         .fillMaxWidth()
                         .background(cardPalette.footerBg)
+                        .onSizeChanged { footerHeight = it.height }
                         .padding(horizontal = 10.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1009,14 +1033,15 @@ private fun CatalogPriceCell(
             else -> 24.sp
         }
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-            // One baseline for the three parts: the integer, its decimals, then the currency mark in
-            // the price's own colour family. The mark used to sit under the decimals in a fixed-height
-            // column and read as missing on the phone (his screenshot, 21 Dec 2026).
+            // His close-up of 21 Dec 2026: the integer large, the two decimals smaller beside it, and
+            // the currency mark small on its own line UNDER the decimals, in the same colour as them.
+            // Not inline after the number, which is how 1.0.53 and 1.0.54 read it.
             Row(
                 modifier = Modifier
                     .then(modifier)
                     .padding(horizontal = 2.dp),
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalAlignment = Alignment.Top,
             ) {
                 Text(
                     text = intPart,
@@ -1029,34 +1054,39 @@ private fun CatalogPriceCell(
                         letterSpacing = (-0.5).sp,
                     ),
                     maxLines = 1,
-                    modifier = Modifier.alignByBaseline(),
                 )
-                if (decPart.isNotEmpty()) {
+                // The two decimals start on the integer's own top edge, not on its baseline (his
+                // correction of the first mockup, 21 Dec 2026). Both texts top-align, and the small
+                // one is nudged up by the part of the font's ascent a smaller size does not spend.
+                Column(
+                    modifier = Modifier.offset(y = (-(intSize.value - 10.5f) * 0.34f).dp),
+                    horizontalAlignment = Alignment.Start,
+                ) {
+                    if (decPart.isNotEmpty()) {
+                        Text(
+                            text = decPart,
+                            style = TextStyle(
+                                fontFamily = PdFont.Poppins,
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = palette.priceDecimalColor.copy(alpha = if (isZeroDec) 0.42f else 0.85f),
+                                lineHeight = 11.sp,
+                            ),
+                            maxLines = 1,
+                        )
+                    }
                     Text(
-                        text = decPart,
+                        text = if (isArabicView) "ج.م" else "EGP",
                         style = TextStyle(
-                            fontFamily = PdFont.Poppins,
-                            fontSize = 10.5.sp,
+                            fontFamily = PdFont.Cairo,
+                            fontSize = 8.5.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = palette.priceDecimalColor.copy(alpha = if (isZeroDec) 0.42f else 0.85f),
-                            lineHeight = 11.sp,
+                            color = palette.priceDecimalColor.copy(alpha = if (isZeroDec) 0.62f else 0.85f),
+                            lineHeight = 10.sp,
                         ),
                         maxLines = 1,
-                        modifier = Modifier.alignByBaseline(),
                     )
                 }
-                Text(
-                    text = if (isArabicView) "ج.م" else "EGP",
-                    style = TextStyle(
-                        fontFamily = PdFont.Cairo,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = palette.priceDecimalColor,
-                        lineHeight = 13.sp,
-                    ),
-                    maxLines = 1,
-                    modifier = Modifier.alignByBaseline(),
-                )
             }
         }
     } else {
@@ -1106,4 +1136,29 @@ internal fun resultMetaLine(form: String?, route: String?, pack: String?, compan
     fun clean(v: String?): String? = v?.trim()?.takeIf { it.isNotEmpty() && it != "—" && it != "-" && it != "null" }
     // Compact pipe-separated format: ١٥ جم | كريم | الشركة المصنعة (with route preserved if present).
     return listOfNotNull(clean(pack), clean(form), clean(route), clean(company)).joinToString(" | ")
+}
+
+/**
+ * The same line as [resultMetaLine], with the dosage form set in bold: his close-up of the price asks
+ * for the form to carry more weight than the pack and the company beside it. The parts and their
+ * order are shared with [resultMetaLine], so a missing field still leaves no trace.
+ */
+internal fun resultMetaLineStyled(form: String?, route: String?, pack: String?, company: String?): AnnotatedString {
+    fun clean(v: String?): String? = v?.trim()?.takeIf { it.isNotEmpty() && it != "—" && it != "-" && it != "null" }
+    val parts = listOfNotNull(
+        clean(pack)?.let { it to false },
+        clean(form)?.let { it to true },
+        clean(route)?.let { it to false },
+        clean(company)?.let { it to false },
+    )
+    return buildAnnotatedString {
+        parts.forEachIndexed { index, (text, bold) ->
+            if (index > 0) append(" | ")
+            if (bold) {
+                withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(text) }
+            } else {
+                append(text)
+            }
+        }
+    }
 }
