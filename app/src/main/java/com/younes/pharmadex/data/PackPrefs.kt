@@ -23,6 +23,7 @@ object PackPrefs {
 
     /** What a fresh install starts with, before the person touches a switch. */
     fun defaultOn(part: DeviceDb.Part): Boolean = when (part) {
+        DeviceDb.Part.Search,
         DeviceDb.Part.Medicines,
         DeviceDb.Part.Logos,
         DeviceDb.Part.Interactions,

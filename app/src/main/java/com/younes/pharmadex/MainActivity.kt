@@ -109,6 +109,15 @@ class MainActivity : ComponentActivity() {
             "start ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) android=${android.os.Build.VERSION.SDK_INT} " +
                 "device=${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}",
         )
+        // The search index is read into memory once, off the frame thread, so the first keystroke does
+        // not pay for it. Until it is ready the search falls back to the pack statement.
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+            com.younes.pharmadex.data.SearchIndex.ensure(applicationContext)
+            com.younes.pharmadex.data.PdTrace.note(
+                "searchIndex",
+                "ready=${com.younes.pharmadex.data.SearchIndex.ready} rows=${com.younes.pharmadex.data.SearchIndex.size}",
+            )
+        }
         HomeSlideDebug.apply(intent)
         AppSettings.init(this)
         com.younes.pharmadex.ui.theme.AppThemeState.init(applicationContext)

@@ -67,6 +67,9 @@ internal fun FirstRunSetupScreen(
     // their manifest, so a part the Worker does not serve is absent rather than "waiting".
     val parts = remember {
         listOf(
+            // The search index first: it is 11 MB against the medicines pack's 48, and search works as
+            // soon as it lands, without waiting for the 229 MB the drug pages need.
+            DeviceDb.Part.Search,
             DeviceDb.Part.Medicines,
             DeviceDb.Part.Interactions,
             DeviceDb.Part.Doses,

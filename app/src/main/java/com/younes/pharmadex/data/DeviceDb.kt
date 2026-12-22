@@ -238,6 +238,23 @@ object DeviceDb {
             metaName = "doses.v1.meta",
             optional = true,
         ),
+        /**
+         * The search index: one row per product carrying only what a result row draws. It is the pack
+         * the search reads from memory, so a keystroke never waits on the 229 MB medicines pack. It has
+         * its own version and is downloaded first; optional, because a build that required it would
+         * break a phone before the pack reaches the worker.
+         */
+        Search(
+            key = "search",
+            labelAr = "فهرس البحث",
+            labelEn = "Search index",
+            codec = "xz",
+            dbName = "search.v1.db",
+            partName = "search.v1.db.part",
+            versionName = "search.v1.version",
+            metaName = "search.v1.meta",
+            optional = true,
+        ),
         Prices(
             key = "prices",
             labelAr = "الأسعار",
