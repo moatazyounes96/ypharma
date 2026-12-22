@@ -128,7 +128,9 @@ class AuthFlowTest {
     @Test fun emptySignInIsRejectedAndNotLoggedIn() {
         var ok = false
         rule.setContent { LoginScreen(arabic = false, onLoginSuccess = { ok = true }) }
-        rule.onNodeWithText("Sign In to pharmadex").performScrollTo().performClick()
+        // The screen's own labels: the segmented control and the submit button both read "Sign In",
+        // and the submit button is the lower of the two.
+        rule.onAllNodesWithText("Sign In").onLast().performScrollTo().performClick()
         rule.onNodeWithText("Enter your email.").assertExists()
         assertFalse(ok); assertTrue(calls.isEmpty())
     }
@@ -136,7 +138,7 @@ class AuthFlowTest {
     @Test fun registerMismatchShowsMessage() {
         var ok = 0
         rule.setContent { LoginScreen(arabic = false, onLoginSuccess = { ok++ }) }
-        rule.onAllNodesWithText("Create Account")[0].performClick()
+        rule.onAllNodesWithText("Sign Up")[0].performClick()
         rule.onAllNodes(hasSetTextAction())[0].performTextInput("tester@example.com")
         rule.onAllNodes(hasSetTextAction())[1].performTextInput("pass1234")
         rule.onAllNodes(hasSetTextAction())[2].performTextInput("pass9999")

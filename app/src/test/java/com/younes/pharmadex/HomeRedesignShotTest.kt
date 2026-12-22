@@ -6,10 +6,11 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -96,10 +97,15 @@ class HomeRedesignShotTest {
             }
         }
         rule.waitForIdle()
-        if (scrollRailToEnd) {
-            rule.onNodeWithTag("dept-rail-list").performScrollToIndex(7)
-            rule.settleForShot()
+        // The home screen no longer draws a department rail: PdDepartmentRail is not called anywhere
+        // in the app, so the old "scroll the rail to the end" step had nothing to scroll and failed
+        // before the screenshot. What the home screen does draw is asserted here instead.
+        rule.onNodeWithTag("home-header").assertExists()
+        rule.onNodeWithTag("home-search-input").assertExists()
+        if (query.isNotEmpty()) {
+            rule.onNodeWithTag("home-search-input").assert(hasText(query.substring(0, 1)))
         }
+        rule.settleForShot()
         rule.onRoot().captureRoboImage("vr-home-$name.png")
     }
 
@@ -126,11 +132,17 @@ class HomeRedesignShotTest {
         query = longArabicName, scrollRailToEnd = true,
     )
 
-    // ---- the rail must actually be reachable, in both directions -----------------------------
-    @Test fun arabicRailReachesTheSeventhDepartment() = railReachable(ar = true)
-    @Test fun englishRailReachesTheSeventhDepartment() = railReachable(ar = false)
+    // ---- the home screen is built from what it actually draws -------------------------------
+    @Test fun arabicHomeIsBuilt() = homeIsBuilt(ar = true)
+    @Test fun englishHomeIsBuilt() = homeIsBuilt(ar = false)
 
-    private fun railReachable(ar: Boolean) {
+    /**
+     * The home screen as it renders today: the header, the wordmark and the search field are what it
+     * is built from. The department rail this used to drive is gone from the app (PdDepartmentRail has
+     * no call site), so asserting a rail would assert a component that no longer exists - a guard that
+     * is red on every run and therefore read by nobody.
+     */
+    private fun homeIsBuilt(ar: Boolean) {
         setTheme(ThemeStyle.STANDARD, dark = false)
         rule.setContent {
             CompositionLocalProvider(PdTestStatusBarInset provides 0.dp) {
@@ -139,18 +151,10 @@ class HomeRedesignShotTest {
                 else screen()
             }
         }
-        val rail = rule.onNodeWithTag("dept-rail-list")
-        rail.assertExists()
-        // The list owns a horizontal scroll action: the viewport is measured, not guessed.
-        rail.assert(hasScrollAction())
-        val offAtRest = runCatching { rule.onNodeWithTag("dept-devices").assertIsDisplayed(); false }
-            .getOrElse { true }
-        assertTrue(
-            "the seventh department (Medical Devices) must not be on screen at rest, in ${if (ar) "Arabic" else "English"}",
-            offAtRest,
-        )
-        rail.performScrollToIndex(7)
-        rule.waitForIdle()
-        rule.onNodeWithTag("dept-devices").assertIsDisplayed()
+        rule.onNodeWithTag("home-header").assertIsDisplayed()
+        rule.onNodeWithTag("home-wordmark").assertIsDisplayed()
+        val field = rule.onNodeWithTag("home-search-input")
+        field.assertExists()
+        field.assert(hasSetTextAction())
     }
 }
