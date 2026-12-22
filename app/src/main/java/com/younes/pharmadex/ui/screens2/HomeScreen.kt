@@ -190,15 +190,15 @@ fun HomeScreen(
                     // runs on its own dispatcher and the UI races it against a plain delay, which
                     // always fires; whatever the database is doing, the screen leaves the loading
                     // state and says what happened.
-                    val rowsFound = kotlinx.coroutines.coroutineScope {
-                        val work = kotlinx.coroutines.async(Dispatchers.IO) {
+                    val rowsFound = coroutineScope {
+                        val work = async(Dispatchers.IO) {
                             runCatching { loadCatalogResults(term, category, localContext = dbCtx) }.getOrNull()
                         }
-                        val timer = kotlinx.coroutines.async {
+                        val timer = async {
                             delay(8_000)
                             null
                         }
-                        val first = kotlinx.coroutines.selects.select<Resource<List<SearchIdxRow>>?> {
+                        val first = select<Resource<List<SearchIdxRow>>?> {
                             work.onAwait { it }
                             timer.onAwait { null }
                         }
