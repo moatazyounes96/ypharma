@@ -816,45 +816,21 @@ object DeviceDb {
             val enc = File(ctx.filesDir, part.partName + ".enc")
             val encBytes = plain.length()
             val freeNow = freeBytes()
-            // One way to an encrypted copy, and it needs room for a second database beside the first:
-            // the keyed destination is created and the plaintext is pulled into it with
-            // sqlcipher_export (SQLCipher's documented recipe for encrypting an existing database).
-            // PRAGMA rekey cannot do this - it only re-keys a database that is already encrypted, and
-            // it refuses a plaintext one ("no codec attached to db") - so a phone without the room
-            // keeps its plaintext copy untouched, says so on the card, and is encrypted later, on a
-            // launch where the space is there (see retryEncryption).
             val needForCipher = encBytes + CIPHER_HEADROOM_BYTES
             freeAtSecure = freeNow
             needAtSecure = needForCipher
-            val copyFits = secureRouteFor(freeNow, encBytes) == "copy"
-            if (pass == null) {
-                note = "no_passphrase:free=$freeNow:need=$needForCipher"
-            } else if (copyFits) {
-                onPhase("secure", 0L, encBytes)
-                val copyNote = copyExport(plain, enc, part, pass, encBytes, onPhase)
-                if (copyNote == null) {
-                    plain.delete()
-                    staged = enc
-                    route = "copy"
-                } else {
-                    note = "cipher_export_failed:" + copyNote + ":free=$freeNow:need=$needForCipher"
-                }
-            } else {
-                note = "no_space_for_cipher:$freeNow:$needForCipher"
-                android.util.Log.w(
-                    "PdDbCipher",
-                    "${part.key}: encryption deferred, needs $needForCipher bytes, $freeNow free",
-                )
-            }
-            if (note == null) {
-                notePlainAtRest(ctx, part, null)
-                onPhase("secure", encBytes, encBytes)
-            } else {
-                // The copy stays exactly as it arrived: a plaintext database that works is worth more
-                // than an encryption step that risks it (main, 19 Dec).
-                notePlainAtRest(ctx, part, note)
-                android.util.Log.w("PdDbCipher", "${part.key}: stored without encryption, $note")
-            }
+            // The encrypted copy is made AFTER the pack is installed and usable, never inside the
+            // install. Doing it here is what hung his updates page at "التشفير: جار التأمين" on the
+            // 286 MB pack: sqlcipher_export writes a second full database, and on a Redmi that is tens
+            // of minutes during which the card has nothing to show and the pack is not installed yet
+            // (his report, 22 Dec 2026). The plaintext copy opens and searches exactly as well; the
+            // encryption runs in the background from startup and from the updates screen, with byte
+            // progress, and it survives the app being killed because the plaintext stays until the
+            // encrypted copy is proved and swapped in (see encryptPending).
+            note = "encryption_queued"
+            if (pass == null) note = "no_passphrase"
+            notePlainAtRest(ctx, part, note)
+            PdTrace.note("db.secure", "${part.key} queued bytes=$encBytes free=$freeNow need=$needForCipher")
         }
         if (tSecure0 > 0L) {
             tSecureMs = System.currentTimeMillis() - tSecure0
@@ -1155,12 +1131,17 @@ object DeviceDb {
             }
             if (!f.isFile || f.length() == 0L || !isPlainSqliteHeader(f)) continue
             if (migrationRefusalReason(f, onMainThread = false, freeBytes = freeBytesOnDevice(ctx)) != null) continue
+            PdTrace.note("db.secure", "${part.key} encrypting ${f.length()} bytes in the background")
+            val tEnc = System.currentTimeMillis()
             synchronized(dbLock) { close(part) }
             if (migratePlaintextInPlace(ctx, f, part, pass)) {
                 notePlainAtRest(ctx, part, null)
                 synchronized(dbLock) { migrationRefusals.remove(part) }
                 converted++
+                PdTrace.done("db.secure", tEnc, "${part.key} done")
                 android.util.Log.i("PdDbCipher", "${part.key}: deferred encryption done on a later launch")
+            } else {
+                PdTrace.done("db.secure", tEnc, "${part.key} failed")
             }
         }
         converted

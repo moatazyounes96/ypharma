@@ -258,6 +258,13 @@ internal object DbRun {
                                 staticGeneration++
                             }
                             anyGeneration++
+                            // The encrypted copy is made here, after the pack is installed and usable,
+                            // not inside the install: that is what hung the card at the encryption step
+                            // on the 286 MB pack (22 Dec 2026). Fire and forget, with the trace keeping
+                            // the timing.
+                            scope.launch {
+                                runCatching { DeviceDb.retryEncryption(app) }
+                            }
                         }
                         (result.download as? DeviceDb.Download.Ready)?.let {
                             CatalogueAutoUpdate.recordInstalled(app, result.part, it.version)
