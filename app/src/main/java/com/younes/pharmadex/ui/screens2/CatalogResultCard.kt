@@ -63,6 +63,7 @@ import com.younes.pharmadex.Recents
 import com.younes.pharmadex.SearchHit
 import com.younes.pharmadex.data.CompanyLogoStore
 import com.younes.pharmadex.data.DeviceDb
+import com.younes.pharmadex.data.LegalClassStore
 import com.younes.pharmadex.data.OfflineBundle
 import com.younes.pharmadex.data.Resource
 import com.younes.pharmadex.data.SearchIdxRow
@@ -777,6 +778,14 @@ internal fun CatalogResultCard(
     val priceText = (item.price?.takeIf { it.isNotBlank() } ?: item.finalPrice?.takeIf { it.isNotBlank() })?.trim()
 
     val ctx = LocalContext.current
+
+    // The legal classification, when this product has one: from the caller when it already knows,
+    // otherwise from the classification pack by PD-MED code. Null means the sheet does not classify
+    // it, and then neither the strip nor the box is drawn.
+    val legalEntry = remember(item.productId, legalClass, legalRefRow) {
+        val fromPack = if (legalClass == null) LegalClassStore.of(ctx.applicationContext, item.productId) else null
+        LegalClass.of(legalClass ?: fromPack?.cls)?.let { cls -> cls to (legalRefRow ?: fromPack?.refRow) }
+    }
     // The search payload does not always carry the company, so a row without one resolves it from the
     // catalogue on the phone by product id - the same join the detail page reads.
     val companyNames by produceState<Pair<String?, String?>>(
@@ -988,7 +997,7 @@ internal fun CatalogResultCard(
                     // The class strip sits on its own full-width line between the name and the meta
                     // line, so it never squeezes the name and never truncates the manufacturer. A
                     // product the sheet does not classify draws nothing here at all.
-                    LegalClass.of(legalClass)?.let { cls ->
+                    legalEntry?.let { (cls, _) ->
                         LegalClassStrip(cls = cls, arabic = isArabicView, tokens = tokens)
                     }
                     if (metaLine.isNotBlank()) {

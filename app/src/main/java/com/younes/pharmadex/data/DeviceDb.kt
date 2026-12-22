@@ -259,6 +259,22 @@ object DeviceDb {
             versionName = "leaflet.v1.version",
             metaName = "leaflet.v1.meta",
             optional = true,
+        ),
+        /**
+         * The Egyptian legal classification (جداول المخدرات), one row per PD-MED code. Optional and
+         * small (about 7 KB sealed): a product the sheet does not classify draws nothing at all, so
+         * a phone without this pack simply shows no strip and no box.
+         */
+        Classification(
+            key = "classification",
+            labelAr = "التصنيف القانوني",
+            labelEn = "Legal classification",
+            codec = "xz",
+            dbName = "classification.v1.db",
+            partName = "classification.v1.db.part",
+            versionName = "classification.v1.version",
+            metaName = "classification.v1.meta",
+            optional = true,
         );
 
         /** The version file, on the only host that serves the packs. */
