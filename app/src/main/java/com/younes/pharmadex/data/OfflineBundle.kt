@@ -249,7 +249,7 @@ internal object OfflineBundle {
     fun load(ctx: Context) = synchronized(this) {
         if (rows.isNotEmpty()) return
         val db = DeviceDb.openSearch(ctx) ?: return
-        val loaded = try { readAll(db) } catch (_: Exception) { emptyList() }
+        val loaded = try { readAll(db, DeviceDb.pricePrefix(ctx)) } catch (_: Exception) { emptyList() }
         rows = loaded
         searchHandle = db
         ftsReady = try {
@@ -282,10 +282,10 @@ internal object OfflineBundle {
      * file to fall back to (owner's decision, 17 Dec 2026). A phone without the medicines pack shows
      * the download state instead of an older copy.
      */
-    private fun catalogueSql(): String =
+    private fun catalogueSql(prefix: String): String =
         CATALOGUE_SQL.replace(
             "/*PRICE_COLS*/",
-            if (DeviceDb.hasSearchPacks()) priceCols(ctx) else "NULL, NULL, NULL",
+            if (DeviceDb.hasSearchPacks()) priceCols(prefix) else "NULL, NULL, NULL",
         )
 
     /**
@@ -294,7 +294,7 @@ internal object OfflineBundle {
      * projection that names a column the pack does not have - cannot be seen without running the
      * statement against a schema.
      */
-    internal fun catalogueSqlForTest(): String = catalogueSql()
+    internal fun catalogueSqlForTest(): String = catalogueSql("prices.")
 
     /**
      * Whether an empty result means "the catalogue could not be read" rather than "nothing matched".
@@ -306,9 +306,9 @@ internal object OfflineBundle {
     internal fun searchIsUnreadable(rowCount: Int, failedTiers: Int): Boolean =
         rowCount == 0 && failedTiers > 0
 
-    private fun readAll(db: DeviceDb.DbHandle): List<Row> {
+    private fun readAll(db: DeviceDb.DbHandle, prefix: String): List<Row> {
         val out = ArrayList<Row>(90_000)
-        db.rawQuery(catalogueSql().replace("/*WHERE*/", "").replace("/*LIMIT*/", ""), null).use { c ->
+        db.rawQuery(catalogueSql(prefix).replace("/*WHERE*/", "").replace("/*LIMIT*/", ""), null).use { c ->
             while (c.moveToNext()) out.add(rowFrom(c))
         }
         return out
@@ -401,7 +401,7 @@ internal object OfflineBundle {
         fun run(where: String, args: List<String>, cap: Int) {
             val thisTier = tier++
             if (out.count { it.second.priceEgp != null } >= limit) return
-            val sql = catalogueSql().replace("/*WHERE*/", "WHERE " + where + deptClause)
+            val sql = catalogueSql(DeviceDb.pricePrefix(ctx)).replace("/*WHERE*/", "WHERE " + where + deptClause)
                 .replace("/*LIMIT*/", "LIMIT $cap")
             val full = if (target != null) args + target else args
             try {
@@ -495,8 +495,7 @@ internal object OfflineBundle {
                  ORDER BY pk.price_egp ASC LIMIT 1)"""
 
     /** [PRICE_COLS] with the price tables resolved in whichever file actually holds them. */
-    private fun priceCols(ctx: android.content.Context): String =
-        PRICE_COLS.replace("{PRICES}", DeviceDb.pricePrefix(ctx))
+    private fun priceCols(prefix: String): String = PRICE_COLS.replace("{PRICES}", prefix)
 
     private const val CATALOGUE_SQL = """
         SELECT p.pd_med,
