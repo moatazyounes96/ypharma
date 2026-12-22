@@ -63,12 +63,12 @@ object SearchIndex {
         val t0 = System.currentTimeMillis()
         try {
             withContext(Dispatchers.IO) {
-                val db = DeviceDb.open(ctx, DeviceDb.Part.Search) ?: return@withContext
+                val db = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: return@withContext
                 val out = ArrayList<Row>(100_000)
                 db.rawQuery(
                     "SELECT pd_med, name_en, name_ar, name_key, name_key_ar, name_squash, name_squash_ar, " +
                         "co_en, co_ar, co_key, ing_en, ing_ar, ing_key, strength, form_en, form_ar, " +
-                        "pack_size, price, dept, adv FROM s",
+                        "pack_size, price, dept, adv FROM search_row",
                     null,
                 ).use { c ->
                     while (c.moveToNext()) {
@@ -106,6 +106,8 @@ object SearchIndex {
                 PdTrace.done("searchIndex", t0, "rows=${rows.size}")
             }
         } catch (e: Exception) {
+            // A pack that predates the table has no search_row: the index stays unloaded and the
+            // search falls back to the bounded pack query, never to a scan.
             PdTrace.note("searchIndex", "failed ${e.message}")
         } finally {
             loading = false

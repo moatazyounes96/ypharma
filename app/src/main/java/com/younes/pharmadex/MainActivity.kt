@@ -109,12 +109,10 @@ class MainActivity : ComponentActivity() {
             "start ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) android=${android.os.Build.VERSION.SDK_INT} " +
                 "device=${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}",
         )
-        // The search index is read into memory once, off the frame thread, so the first keystroke does
-        // not pay for it. Until it is ready the search falls back to the pack statement.
+        // The search index is a table inside the medicines pack; it is read into memory once, off the
+        // frame thread, so the first keystroke does not pay for it. Until it is ready the search
+        // answers from the bounded pack query instead of waiting.
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
-            // Fetch the index pack first if this phone never got it - it is optional, so nothing else
-            // would ever ask for it, and without it every keystroke falls back to the 229 MB pack.
-            com.younes.pharmadex.data.DeviceDb.ensureSearchPack(applicationContext)
             com.younes.pharmadex.data.SearchIndex.ensure(applicationContext)
             com.younes.pharmadex.data.PdTrace.note(
                 "searchIndex",

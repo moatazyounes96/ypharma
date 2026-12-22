@@ -238,23 +238,6 @@ object DeviceDb {
             metaName = "doses.v1.meta",
             optional = true,
         ),
-        /**
-         * The search index: one row per product carrying only what a result row draws. It is the pack
-         * the search reads from memory, so a keystroke never waits on the 229 MB medicines pack. It has
-         * its own version and is downloaded first; optional, because a build that required it would
-         * break a phone before the pack reaches the worker.
-         */
-        Search(
-            key = "search",
-            labelAr = "فهرس البحث",
-            labelEn = "Search index",
-            codec = "xz",
-            dbName = "search.v1.db",
-            partName = "search.v1.db.part",
-            versionName = "search.v1.version",
-            metaName = "search.v1.meta",
-            optional = true,
-        ),
         Prices(
             key = "prices",
             labelAr = "الأسعار",
@@ -1004,39 +987,6 @@ object DeviceDb {
 
     /** The one file that has not arrived yet, if the phone is missing exactly one. */
     fun firstMissing(ctx: Context): Part? = Part.values().firstOrNull { !hasDatabase(ctx, it) }
-
-    /**
-     * Fetch the search index if this phone does not have it yet.
-     *
-     * The index is optional, which is right - a phone must never be blocked on a pack - but "optional"
-     * must not mean "never": on a phone that installed before the pack existed, nothing in the first
-     * run would ever ask for it, so it would sit absent forever and every keystroke would fall back to
-     * the 229 MB catalogue (his trace, 22 Dec 2026: searchIndex ready=false rows=0, and the search that
-     * hangs is the fallback). This runs at startup, costs one small version request when the pack is
-     * already there, and the download is 11 MB.
-     */
-    suspend fun ensureSearchPack(ctx: Context): Boolean {
-        if (hasDatabase(ctx, Part.Search)) return true
-        if (!PackPrefs.isChosen(ctx, Part.Search)) return false
-        val t0 = System.currentTimeMillis()
-        val check = check(ctx, Part.Search)
-        if (check !is Check.Newer) {
-            PdTrace.done("searchPack", t0, "no newer build: $check")
-            return hasDatabase(ctx, Part.Search)
-        }
-        PdTrace.note("searchPack", "downloading ${check.meta.version} bytes=${check.meta.bytes}")
-        val outcome = download(
-            ctx = ctx,
-            part = Part.Search,
-            meta = check.meta,
-            onProgress = { done, total -> PdTrace.note("searchPack", "$done/$total") },
-            manifest = check.meta.raw,
-            pinned = pinnedManifestKey(),
-            fileKey = catalogueFileKey(),
-        )
-        PdTrace.done("searchPack", t0, "outcome=$outcome present=${hasDatabase(ctx, Part.Search)}")
-        return hasDatabase(ctx, Part.Search)
-    }
 
     // ---------------------------------------------------------------- one file, unqualified
     //
@@ -1836,8 +1786,6 @@ object DeviceDb {
             Part.Prices -> listOf("product_pack_price")
             // The classification pack proves itself by the one table it carries.
             Part.Classification -> listOf("classification")
-            // The search index carries one table, s, one row per product.
-            Part.Search -> listOf("s")
         }
         return tables.any { table ->
             try {

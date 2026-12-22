@@ -118,9 +118,6 @@ private val RELEASES = listOf(
 
 /** The live offline packs served by the catalogue backend. */
 private val UPDATES_LIVE_PARTS = listOf(
-    // The search index first: 11 MB, and it is what makes search instant, so it is the one pack worth
-    // fetching before the 229 MB catalogue.
-    DeviceDb.Part.Search,
     DeviceDb.Part.Medicines,
     DeviceDb.Part.Leaflets,
     DeviceDb.Part.Interactions,
