@@ -172,7 +172,7 @@ fun HomeScreen(
                     mutableStateOf<Resource<List<SearchIdxRow>>>(Resource.Loading)
                 }
                 var rankedSuggestions by remember { mutableStateOf(emptyList<String>()) }
-                LaunchedEffect(term, ar, category, refresh, staticGeneration) {
+                LaunchedEffect(term, ar, category, refresh) {
                     if (HomeSuggestionOverride != null || term.length < 2) rankedSuggestions = emptyList()
                     if (term.isEmpty() || (robolectricRuntime && SearchPreviewOverride == null)) {
                         hits = Resource.Success(emptyList())

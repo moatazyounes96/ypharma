@@ -58,21 +58,19 @@ internal fun FirstRunSetupScreen(
     onReady: () -> Unit,
 ) {
     val ctx = LocalContext.current
-    // The packs the first run installs (owner's rule, 20 Dec 2026): medicines is required - there is
-    // no search without it - and the company logos come with it because they are the only source of
-    // a company logo. Interactions, dose rules and prices are on by default; leaflets, at 321 MB,
-    // are off by default. Each row carries its own switch and the answer is kept on the phone, so a
-    // pack switched off is never fetched again behind the person's back, and a pack switched off is
-    // never reported as a failure. Every row and the total still come from the parts that answer
-    // their manifest, so a part the Worker does not serve is absent rather than "waiting".
+    // The packs the first run installs, and only the ones that still exist as files (22 Dec 2026):
+    // the medicines pack carries prices, logos, the legal classification and the search index now, so
+    // offering Prices and Logos beside it advertised two downloads that no longer exist and inflated
+    // the total he saw on the bar (his screenshot, 22 Dec 2026: 104.3 MB for a set that fetches far
+    // less). Medicines is required; interactions and doses are on by default; leaflets are off by
+    // default because they are the largest file. Each row carries its own switch, and the total is the
+    // sum of the rows that are actually fetched.
     val parts = remember {
         listOf(
             DeviceDb.Part.Medicines,
             DeviceDb.Part.Interactions,
             DeviceDb.Part.Doses,
-            DeviceDb.Part.Prices,
             DeviceDb.Part.Leaflets,
-            DeviceDb.Part.Logos,
         )
     }
     var chosen by remember { mutableStateOf(parts.associateWith { PackPrefs.isChosen(ctx, it) }) }

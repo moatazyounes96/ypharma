@@ -1402,30 +1402,15 @@ object DeviceDb {
             val pass = getOrCreateDbPassphrase(ctx)
             if (pass != null) {
                 if (isPlainSqliteHeader(f) && migrationRefusals[part] == null) {
-                    // Safe in-place migration of legacy unencrypted SQLite files on existing devices.
-                    val reason = migrationRefusalReason(
-                        f,
-                        onMainThread = Looper.myLooper() != null && Looper.myLooper() == Looper.getMainLooper(),
-                        freeBytes = freeBytesOnDevice(ctx),
-                    )
-                    if (reason == null) {
-                        PdTrace.note("db.migrate", "${part.key} begin bytes=${f.length()} free=${freeBytesOnDevice(ctx)}")
-                        val tMig = System.currentTimeMillis()
-                        val migrated = migratePlaintextInPlace(ctx, f, part, pass)
-                        PdTrace.done("db.migrate", tMig, "${part.key} ok=$migrated")
-                        if (!migrated) {
-                            migrationRefusals[part] = "migration_failed"
-                            notePlainAtRest(ctx, part, "migration_failed")
-                        }
-                    } else {
-                        migrationRefusals[part] = reason
-                        PdTrace.note("db.migrate", "${part.key} deferred $reason bytes=${f.length()}")
-                        notePlainAtRest(ctx, part, reason)
-                        android.util.Log.w(
-                            "PdDbMigrate",
-                            "${part.key}: encryption deferred this launch, $reason; the plaintext copy stays readable",
-                        )
-                    }
+                    // Nothing happens here, and that is the fix. This block used to re-encrypt the whole
+                    // pack inside open() - a 29-second copy on the 286 MB file, holding the database
+                    // lock the entire time, which is why the very next openSearch call read 28,957 ms
+                    // and every search behind it timed out (his trace, 22 Dec 2026: the same call that
+                    // read 0 ms a moment earlier). A plaintext pack opens plainly and immediately; the
+                    // encrypted copy is the background job's business, and it only runs when the app has
+                    // been left (see retryEncryption).
+                    migrationRefusals[part] = "deferred_to_background"
+                    PdTrace.note("db.migrate", "${part.key} left for the background, not opened encrypted")
                 }
                 if (!isPlainSqliteHeader(f)) {
                     try {
@@ -1503,13 +1488,18 @@ object DeviceDb {
         // owner's decision on 17 Dec 2026: a phone without the medicines pack shows the download state
         // rather than an older copy.
         val base = open(ctx, Part.Medicines) ?: return null
+        PdTrace.done("db.openSearch.step", t0, "open ${System.currentTimeMillis() - t0}ms")
         // The merged medicines file carries the price tables itself; the separate file is attached
         // only on a phone that still has it and does not yet have the merged pack.
+        val tMerge = System.currentTimeMillis()
         if (!hasMergedPrices(ctx)) attach(base, ctx, Part.Prices)
+        PdTrace.note("db.openSearch.step", "merged-check ${System.currentTimeMillis() - tMerge}ms")
         // The catalogue is 130 MB and the connection's default page cache is 2 MB, so a scan over
         // every product re-reads and re-decrypts the same pages from the start (his 1.0.26 plan,
         // 20 Dec 2026). 16 MB of pages keeps the hot tables resident for the session.
+        val tPragma = System.currentTimeMillis()
         try { base.execSql("PRAGMA cache_size = -16384") } catch (_: Exception) {}
+        PdTrace.note("db.openSearch.step", "cache_size ${System.currentTimeMillis() - tPragma}ms")
         PdTrace.done("db.openSearch", t0, "merged=${mergedPrices}")
         base
     }
