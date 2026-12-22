@@ -846,7 +846,7 @@ fun DetailScreen(
                                 scheduleBadge = LegalClassText.pill(cls, ar),
                                 subtitle = LegalClassText.body(cls, ar),
                                 legalReference = LegalClassText.referenceLabel(ar) + ": " +
-                                    LegalClassText.referenceWithRow(cls, legalEntry.refRow, ar),
+                                    LegalClassText.referenceWithRow(cls, legalEntry?.refRow, ar),
                                 footnoteAr = LegalClassText.footnote(true),
                                 footnoteEn = LegalClassText.footnote(false),
                                 style = legalClassStyle(cls, dd.isDark),
