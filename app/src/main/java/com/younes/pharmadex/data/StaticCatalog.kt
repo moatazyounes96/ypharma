@@ -66,17 +66,21 @@ internal object StaticCatalog {
         FROM product p
         LEFT JOIN department d ON d.department_id = p.department_id
         LEFT JOIN dosage_form df ON df.dosage_form_id = p.dosage_form_id
-        LEFT JOIN prices.product_price_summary ps ON ps.pd_med = p.pd_med
+        LEFT JOIN {PRICES}product_price_summary ps ON ps.pd_med = p.pd_med
     """
+
+    /** [FROM] with the price table resolved in whichever file actually holds it. */
+    private fun fromFor(ctx: android.content.Context): String =
+        FROM.replace("{PRICES}", DeviceDb.pricePrefix(ctx))
 
     /** [COLUMNS] with the price column as NULL when the prices pack is not attached. */
     private fun columns(): String =
         if (DeviceDb.hasSearchPacks()) COLUMNS else COLUMNS.replace("ps.price_from_egp", "NULL")
 
     /** [FROM] without the prices join when the prices pack is not attached. */
-    private fun from(): String = if (DeviceDb.hasSearchPacks()) FROM else FROM.replace(
-        "LEFT JOIN prices.product_price_summary ps ON ps.pd_med = p.pd_med", "",
-    )
+    private fun from(ctx: android.content.Context): String =
+        if (DeviceDb.hasSearchPacks()) fromFor(ctx)
+        else FROM.replace("LEFT JOIN {PRICES}product_price_summary ps ON ps.pd_med = p.pd_med", "")
 
     private fun row(c: android.database.Cursor): Row = Row(
         productId = c.getString(0) ?: "",
@@ -216,7 +220,7 @@ internal object StaticCatalog {
     fun rowFor(ctx: Context, productId: String): Row? {
         val db = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: return null
         return try {
-            db.rawQuery("SELECT ${columns()} ${from()} WHERE p.pd_med = ? LIMIT 1", arrayOf(productId)).use { c ->
+            db.rawQuery("SELECT ${columns()} ${from(ctx)} WHERE p.pd_med = ? LIMIT 1", arrayOf(productId)).use { c ->
                 if (c.moveToFirst()) row(c) else null
             }
         } catch (_: Exception) {
@@ -265,7 +269,7 @@ internal object StaticCatalog {
             if (dept != null) v.toList() + dept else v.toList()
 
         // 1. the name is the query, exactly
-        run("SELECT ${columns()} ${from()} WHERE (p.name_key = ? OR p.name_key_ar = ?)$deptClause LIMIT ${limit * 2}",
+        run("SELECT ${columns()} ${from(ctx)} WHERE (p.name_key = ? OR p.name_key_ar = ?)$deptClause LIMIT ${limit * 2}",
             args(q, q))
         // 2. the name starts with it. A range, not a LIKE: SQLite's LIKE is case-insensitive for
         // ASCII, so it cannot use the BINARY index on name_key and scans all 81,191 rows - 210 ms
@@ -274,7 +278,7 @@ internal object StaticCatalog {
         // means in a byte-ordered index.
         val hi = q + "\uFFFF"
         run(
-            "SELECT ${columns()} ${from()} WHERE ((p.name_key >= ? AND p.name_key < ?) OR (p.name_key_ar >= ? AND p.name_key_ar < ?))$deptClause LIMIT ${limit * 4}",
+            "SELECT ${columns()} ${from(ctx)} WHERE ((p.name_key >= ? AND p.name_key < ?) OR (p.name_key_ar >= ? AND p.name_key_ar < ?))$deptClause LIMIT ${limit * 4}",
             args(q, hi, q, hi)
         )
         val qLike = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
@@ -285,17 +289,17 @@ internal object StaticCatalog {
             val fold = qLike.replace("ا", "")
             if (fold.isNotEmpty() && fold != qLike) {
                 run(
-                    "SELECT ${columns()} ${from()} WHERE (replace(p.name_key_ar,'ا','') = ? OR replace(p.name_key_ar,'ا','') LIKE ? ESCAPE '\\')$deptClause LIMIT ${limit * 3}",
+                    "SELECT ${columns()} ${from(ctx)} WHERE (replace(p.name_key_ar,'ا','') = ? OR replace(p.name_key_ar,'ا','') LIKE ? ESCAPE '\\')$deptClause LIMIT ${limit * 3}",
                     args(fold, "$fold %")
                 )
             }
         }
         // 3. a word in the name starts with it
-        run("SELECT ${columns()} ${from()} WHERE (p.name_key LIKE ? ESCAPE '\\' OR p.name_key_ar LIKE ? ESCAPE '\\')$deptClause LIMIT ${limit * 6}",
+        run("SELECT ${columns()} ${from(ctx)} WHERE (p.name_key LIKE ? ESCAPE '\\' OR p.name_key_ar LIKE ? ESCAPE '\\')$deptClause LIMIT ${limit * 6}",
             args("% $qLike%", "% $qLike%"))
         // 4. an active ingredient starts with it
         run(
-            """SELECT ${columns()} ${from()}
+            """SELECT ${columns()} ${from(ctx)}
                JOIN product_ingredient pi ON pi.pd_med = p.pd_med
                JOIN ingredient i ON i.pd_ing = pi.pd_ing
                WHERE (i.name_key LIKE ? ESCAPE '\' OR i.inn_name_ar LIKE ? ESCAPE '\')$deptClause
@@ -303,7 +307,7 @@ internal object StaticCatalog {
             args("$qLike%", "$qLike%")
         )
         // 5. the name contains it
-        run("SELECT ${columns()} ${from()} WHERE (p.name_key LIKE ? ESCAPE '\\' OR p.name_key_ar LIKE ? ESCAPE '\\')$deptClause LIMIT ${limit * 8}",
+        run("SELECT ${columns()} ${from(ctx)} WHERE (p.name_key LIKE ? ESCAPE '\\' OR p.name_key_ar LIKE ? ESCAPE '\\')$deptClause LIMIT ${limit * 8}",
             args("%$qLike%", "%$qLike%"))
         // Priced first, then unpriced; inside each group the tier order, and inside a tier the order
         // the queries returned. sortedWith is stable, so nothing else moves.
@@ -320,7 +324,8 @@ internal object StaticCatalog {
 
     fun availabilityBatch(ctx: Context, ids: List<String>): Map<String, Avail> {
         if (ids.isEmpty()) return emptyMap()
-        val db = DeviceDb.open(ctx, DeviceDb.Part.Prices) ?: return emptyMap()
+        val db = DeviceDb.open(ctx, DeviceDb.Part.Prices)
+            ?: DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: return emptyMap()
         val out = HashMap<String, Avail>(ids.size * 2)
         for (chunk in ids.distinct().chunked(400)) {
             val marks = chunk.joinToString(",") { "?" }

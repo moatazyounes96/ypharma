@@ -285,7 +285,7 @@ internal object OfflineBundle {
     private fun catalogueSql(): String =
         CATALOGUE_SQL.replace(
             "/*PRICE_COLS*/",
-            if (DeviceDb.hasSearchPacks()) PRICE_COLS else "NULL, NULL, NULL",
+            if (DeviceDb.hasSearchPacks()) priceCols(ctx) else "NULL, NULL, NULL",
         )
 
     /**
@@ -485,14 +485,18 @@ internal object OfflineBundle {
      * product list that disappears because a price is missing.
      */
     private const val PRICE_COLS = """
-               (SELECT ps.price_from_egp FROM prices.product_price_summary ps
+               (SELECT ps.price_from_egp FROM {PRICES}product_price_summary ps
                  WHERE ps.pd_med = p.pd_med),
-               (SELECT pk.pack_description_en FROM prices.product_pack_price pk
+               (SELECT pk.pack_description_en FROM {PRICES}product_pack_price pk
                  WHERE pk.pd_med = p.pd_med AND pk.is_current = 1 AND pk.price_egp > 0
                  ORDER BY pk.price_egp ASC LIMIT 1),
-               (SELECT pk.pack_description_ar FROM prices.product_pack_price pk
+               (SELECT pk.pack_description_ar FROM {PRICES}product_pack_price pk
                  WHERE pk.pd_med = p.pd_med AND pk.is_current = 1 AND pk.price_egp > 0
                  ORDER BY pk.price_egp ASC LIMIT 1)"""
+
+    /** [PRICE_COLS] with the price tables resolved in whichever file actually holds them. */
+    private fun priceCols(ctx: android.content.Context): String =
+        PRICE_COLS.replace("{PRICES}", DeviceDb.pricePrefix(ctx))
 
     private const val CATALOGUE_SQL = """
         SELECT p.pd_med,

@@ -46,7 +46,8 @@ object CompanyLogoStore {
         val v = DeviceDb.storedVersion(ctx, DeviceDb.Part.Logos)
         if (v == keysVersion && keys.isNotEmpty()) return keys
         val fresh = runCatching {
-            val db = DeviceDb.open(ctx, DeviceDb.Part.Logos) ?: return@runCatching null
+            val db = DeviceDb.open(ctx, DeviceDb.Part.Logos)
+                ?: DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: return@runCatching null
             db.rawQuery("SELECT name_key FROM logo", null).use { c ->
                 val out = HashSet<String>(c.count.coerceAtLeast(16))
                 while (c.moveToNext()) c.getString(0)?.trim()?.takeIf { it.isNotEmpty() }?.let { out.add(it) }
@@ -95,7 +96,8 @@ object CompanyLogoStore {
     /** One logo's bytes out of the pack, decoded. Null when the pack is absent or has no row. */
     private fun logoFromPack(ctx: Context, key: String, monochrome: Boolean): Bitmap? {
         testPackLogo?.let { return it }
-        val db = runCatching { DeviceDb.open(ctx, DeviceDb.Part.Logos) }.getOrNull() ?: return null
+        val db = runCatching { DeviceDb.open(ctx, DeviceDb.Part.Logos) }.getOrNull()
+            ?: runCatching { DeviceDb.open(ctx, DeviceDb.Part.Medicines) }.getOrNull() ?: return null
         if (!monochrome) return runCatching { blobFor(db, key, "png") }.getOrNull()
         // The monochrome set arrived with pack 2026122102. A NULL in png_mono means this company has
         // no mono logo, and then the dark themes draw no watermark at all rather than the coloured

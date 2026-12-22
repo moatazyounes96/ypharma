@@ -72,11 +72,12 @@ import java.util.Locale
 private val LIVE_PARTS = listOf(
     DeviceDb.Part.Medicines,
     DeviceDb.Part.Leaflets,
-    DeviceDb.Part.Logos,
     DeviceDb.Part.Interactions,
     DeviceDb.Part.Doses,
-    DeviceDb.Part.Prices,
+    DeviceDb.Part.Classification,
 )
+// Prices and logos are not separate downloads any more: they were merged into the medicines pack on
+// 22 Dec 2026, so the page must not offer a file that no longer exists.
 
 @Composable
 internal fun DbSectionCard(

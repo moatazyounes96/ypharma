@@ -31,7 +31,8 @@ internal object LocalDetail {
         return try {
             db.rawQuery(
                 "SELECT pk.pack_id, pk.pack_description_en, pk.pack_description_ar, pk.price_egp, pk.price_date " +
-                    "FROM product p JOIN prices.product_pack_price pk ON pk.pd_med = p.pd_med " +
+                    "FROM product p JOIN " + com.younes.pharmadex.data.DeviceDb.pricePrefix(ctx) +
+                    "product_pack_price pk ON pk.pd_med = p.pd_med " +
                     // A "pack price" row with no price is not a pack in a price list: the shipped
                     // prices pack carries rows whose description is a whole leaflet scraped by
                     // mistake (Panadol Advance, pack 19998, 23 Nov), and they rendered as a wall of
@@ -169,7 +170,8 @@ internal object LocalDetail {
      */
     fun summaryPrice(ctx: Context, productId: String): Double? {
         if (productId.isBlank()) return null
-        val db = DeviceDb.open(ctx, DeviceDb.Part.Prices) ?: return null
+        val db = DeviceDb.open(ctx, DeviceDb.Part.Prices)
+            ?: DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: return null
         return try {
             db.rawQuery(
                 "SELECT price_from_egp FROM product_price_summary WHERE pd_med = ? LIMIT 1",

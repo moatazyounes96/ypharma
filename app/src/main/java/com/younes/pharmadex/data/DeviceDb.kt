@@ -1465,7 +1465,9 @@ object DeviceDb {
         // owner's decision on 17 Dec 2026: a phone without the medicines pack shows the download state
         // rather than an older copy.
         val base = open(ctx, Part.Medicines) ?: return null
-        attach(base, ctx, Part.Prices)
+        // The merged medicines file carries the price tables itself; the separate file is attached
+        // only on a phone that still has it and does not yet have the merged pack.
+        if (!hasMergedPrices(ctx)) attach(base, ctx, Part.Prices)
         // The catalogue is 130 MB and the connection's default page cache is 2 MB, so a scan over
         // every product re-reads and re-decrypts the same pages from the start (his 1.0.26 plan,
         // 20 Dec 2026). 16 MB of pages keeps the hot tables resident for the session.
@@ -1482,8 +1484,35 @@ object DeviceDb {
      * instead, so a missing pack costs the canonical names, never the products.
      */
     fun hasSearchPacks(): Boolean = synchronized(dbLock) {
-        Part.Prices in attachedParts
+        Part.Prices in attachedParts || mergedPrices
     }
+
+    /**
+     * True once the medicines file carries the price tables itself.
+     *
+     * The prices and logos packs were merged into the medicines pack (22 Dec 2026): one file holds
+     * products, prices/availability and logos. A phone that has the merged file resolves those tables
+     * in the main schema; a phone still on the older separate prices file resolves them through the
+     * `prices` alias. The statements therefore take their prefix from what is actually on disk,
+     * rather than from a find-and-replace that would leave one of the two phones broken.
+     */
+    @Volatile private var mergedPrices: Boolean = false
+
+    fun hasMergedPrices(ctx: Context): Boolean {
+        if (mergedPrices) return true
+        val db = open(ctx, Part.Medicines) ?: return false
+        val yes = try {
+            db.rawQuery("SELECT 1 FROM sqlite_master WHERE type='table' AND name='product_price_summary' LIMIT 1", null)
+                .use { it.moveToFirst() }
+        } catch (_: Exception) {
+            false
+        }
+        if (yes) mergedPrices = true
+        return yes
+    }
+
+    /** "prices." while the separate file is what the phone has, "" once the tables are in the medicines file. */
+    fun pricePrefix(ctx: Context): String = if (hasMergedPrices(ctx)) "" else "prices."
 
     private fun attach(handle: DbHandle, ctx: Context, part: Part) {
         if (!attachedParts.add(part)) return
