@@ -321,7 +321,11 @@ fun UpdatesScreen(
         if (checkingApp || apkDownloading) return
         checkingApp = true; appUpToDate = false; appFailed = false; appMessage = null
         scope.launch {
-            when (val r = withContext(Dispatchers.IO) { AppUpdater.check(ctx) }) {
+            // A check that never answers leaves the screen spinning for ever, which is what he saw
+            // (22 Dec 2026). Every branch now ends the spinner, and a check that runs out of time says
+            // so instead of pretending to still be working.
+            val r = withTimeoutOrNull(20_000) { withContext(Dispatchers.IO) { AppUpdater.check(ctx) } }
+            when (r) {
                 is AppUpdater.Check.Available -> {
                     update = r.update
                     AppUpdateCache.latest = r.update
@@ -335,9 +339,10 @@ fun UpdatesScreen(
                     appUpToDate = true
                     checkingApp = false
                 }
-                AppUpdater.Check.Failed -> {
+                else -> {
                     appFailed = true
                     checkingApp = false
+                    com.younes.pharmadex.data.PdTrace.note("updates", "app check failed or timed out")
                 }
             }
         }
@@ -347,18 +352,28 @@ fun UpdatesScreen(
         if (checkingDb) return
         checkingDb = true; dbFailed = false; dbMessage = null
         scope.launch {
-            val found = withContext(Dispatchers.IO) {
-                val out = LinkedHashMap<DeviceDb.Part, DeviceDb.Meta>()
-                var coreFailed = false
-                var optLeafletFailed = false
-                for (p in UPDATES_LIVE_PARTS) {
-                    when (val r = DeviceDb.check(ctx, p)) {
-                        is DeviceDb.Check.Newer -> out[p] = r.meta
-                        DeviceDb.Check.UpToDate -> Unit
-                        DeviceDb.Check.Failed -> if (p.optional) optLeafletFailed = true else coreFailed = true
+            val found = withTimeoutOrNull(25_000) {
+                withContext(Dispatchers.IO) {
+                    val out = LinkedHashMap<DeviceDb.Part, DeviceDb.Meta>()
+                    var coreFailed = false
+                    var optLeafletFailed = false
+                    for (p in UPDATES_LIVE_PARTS) {
+                        when (val r = DeviceDb.check(ctx, p)) {
+                            is DeviceDb.Check.Newer -> out[p] = r.meta
+                            DeviceDb.Check.UpToDate -> Unit
+                            DeviceDb.Check.Failed -> if (p.optional) optLeafletFailed = true else coreFailed = true
+                        }
                     }
+                    Triple(out, coreFailed, optLeafletFailed)
                 }
-                Triple(out, coreFailed, optLeafletFailed)
+            }
+            if (found == null) {
+                // The manifests did not all answer in time: say so, and let the rows show what is on
+                // the phone rather than leaving the header spinning.
+                checkingDb = false
+                dbFailed = true
+                com.younes.pharmadex.data.PdTrace.note("updates", "db check timed out")
+                return@launch
             }
             newerDb = found.first
             dbFailed = found.second
