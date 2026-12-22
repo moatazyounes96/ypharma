@@ -1803,6 +1803,8 @@ object DeviceDb {
             Part.Prices -> listOf("product_pack_price")
             // The classification pack proves itself by the one table it carries.
             Part.Classification -> listOf("classification")
+            // The search index carries one table, s, one row per product.
+            Part.Search -> listOf("s")
         }
         return tables.any { table ->
             try {
