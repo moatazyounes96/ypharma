@@ -155,6 +155,87 @@ internal object StaticCatalog {
         }
     }
 
+    /** One company's own price for a product, for the multi-company card and its price sheet. */
+    data class CompanyPrice(
+        val companyEn: String?,
+        val companyAr: String?,
+        val price: Double?,
+    )
+
+    private val companyPriceCache = HashMap<String, List<CompanyPrice>>()
+
+    /**
+     * Every company that makes this product, with its own price.
+     *
+     * His note of 22 Dec 2026: a product sold by more than one company says "أكتر من شركة" on the card
+     * and opens a sheet with each company's price. The pack has no many-to-many table, so "the same
+     * product" is read as the same trade-name key with the same strength and the same dosage form, and
+     * each row in that group is one company's version of it. Measured on the live merged pack
+     * (2026122203): 313 groups, 633 of 97,638 products - mostly plain generics such as paracetamol
+     * 500 mg, which is what the phrase means. The price is the prices pack's own range low for that
+     * company's row; a row with no price keeps a null rather than borrowing one.
+     */
+    fun companyPrices(ctx: Context, productId: String): List<CompanyPrice> {
+        if (productId.isBlank()) return emptyList()
+        synchronized(companyPriceCache) { companyPriceCache[productId] }?.let { return it }
+        val db = DeviceDb.openSearch(ctx) ?: return emptyList()
+        val out = ArrayList<CompanyPrice>()
+        try {
+            db.rawQuery(
+                """SELECT c.name_en, c.name_ar, ps.price_from_egp, ps.price_to_egp
+                   FROM product p
+                   LEFT JOIN company c ON c.company_id = p.company_id
+                   LEFT JOIN prices.product_price_summary ps ON ps.pd_med = p.pd_med
+                   WHERE p.name_key <> ''
+                     AND p.name_key = (SELECT name_key FROM product WHERE pd_med = ?)
+                     AND IFNULL(p.strength_display, '') = (SELECT IFNULL(strength_display, '') FROM product WHERE pd_med = ?)
+                     AND IFNULL(p.dosage_form_id, -1) = (SELECT IFNULL(dosage_form_id, -1) FROM product WHERE pd_med = ?)
+                   ORDER BY ps.price_from_egp""",
+                arrayOf(productId, productId, productId),
+            ).use { cur ->
+                while (cur.moveToNext()) {
+                    val en = if (cur.isNull(0)) null else cur.getString(0)
+                    val ar = if (cur.isNull(1)) null else cur.getString(1)
+                    if (en.isNullOrBlank() && ar.isNullOrBlank()) continue
+                    val price = when {
+                        !cur.isNull(2) -> cur.getDouble(2)
+                        !cur.isNull(3) -> cur.getDouble(3)
+                        else -> null
+                    }
+                    out.add(CompanyPrice(en, ar, price))
+                }
+            }
+        } catch (_: Exception) {
+            return emptyList()
+        }
+        // One row per company: the pack can carry two rows for the same maker, and the card counts
+        // companies, not rows.
+        val seen = HashSet<String>()
+        val deduped = out.filter { seen.add((it.companyEn ?: it.companyAr ?: "").trim().lowercase()) }
+        synchronized(companyPriceCache) { companyPriceCache[productId] = deduped }
+        return deduped
+    }
+
+    /**
+     * Whether the pack marks this product as advertised.
+     *
+     * The flag is a column in the medicines pack - `product.is_advertised`, an integer that defaults to
+     * 0 on every row, so nothing is advertised until a row is set. The app reads it defensively: a pack
+     * built before the column existed answers false and the card draws its normal tint. Chosen over an
+     * admin flag because it needs no network and no new table, and because the card already reads the
+     * product row for everything else it shows.
+     */
+    fun isAdvertised(ctx: Context, productId: String): Boolean {
+        if (productId.isBlank()) return false
+        val db = DeviceDb.openSearch(ctx) ?: return false
+        return try {
+            db.rawQuery("SELECT is_advertised FROM product WHERE pd_med = ? LIMIT 1", arrayOf(productId))
+                .use { cur -> cur.moveToFirst() && !cur.isNull(0) && cur.getInt(0) != 0 }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     /**
      * The two catalogue fields the search payload does not carry: the standardised route
      * (product.route_std_en / route_std_ar) and the product row's own pack size (product.pack_size_en

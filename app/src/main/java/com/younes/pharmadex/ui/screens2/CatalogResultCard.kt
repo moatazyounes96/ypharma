@@ -14,7 +14,9 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -817,6 +819,31 @@ internal fun CatalogResultCard(
             }
         }
     }
+    // His note of 22 Dec 2026: a product made by more than one company says "أكتر من شركة" instead of
+    // naming one of them, drops its logo, shows the highest price marked "أعلى سعر", and opens a sheet
+    // with each company's price when the price is tapped. Everything here is presentation: the rows
+    // come from the merged pack the phone already has.
+    var showPrices by remember(item.productId) { mutableStateOf(false) }
+    val companyPrices by produceState<List<StaticCatalog.CompanyPrice>>(
+        initialValue = emptyList(),
+        item.productId,
+    ) {
+        value = if (item.productId.isNullOrBlank()) emptyList() else withContext(Dispatchers.IO) {
+            runCatching { StaticCatalog.companyPrices(ctx.applicationContext, item.productId!!) }
+                .getOrDefault(emptyList())
+        }
+    }
+    val companyCount = remember(companyPrices) {
+        companyPrices.map { (it.companyEn ?: it.companyAr ?: "").trim().lowercase() }.filter { it.isNotEmpty() }.distinct().size
+    }
+    val multiCompany = companyCount > 1
+    // Nothing is advertised today: the pack's column defaults to 0 on every row, so this is false
+    // unless a row is set.
+    val advertised by produceState(initialValue = false, item.productId) {
+        value = if (item.productId.isNullOrBlank()) false else withContext(Dispatchers.IO) {
+            runCatching { StaticCatalog.isAdvertised(ctx.applicationContext, item.productId!!) }.getOrDefault(false)
+        }
+    }
     // The route and the product row's own pack size are not in the search payload, so they come from
     // the pack by product id, the same way a missing company does.
     val extras by produceState<StaticCatalog.CardExtras?>(
@@ -853,8 +880,11 @@ internal fun CatalogResultCard(
     val availStatusKey = item.availStatus?.trim()?.lowercase()
     val availText = if (!availStatusKey.isNullOrBlank()) availabilityLabel(availStatusKey, isArabicView) else null
     // Compact pipe-separated metadata line: ١٥ جم | كريم | الشركة المصنعة
-    val metaLine = resultMetaLine(form, route, localizedPack, company)
-    val logoName = companyNames.first?.takeIf { it.isNotBlank() }
+    val multiCompanyLabel = if (isArabicView) "أكتر من شركة" else "More than one company"
+    val companyForLine = if (multiCompany) multiCompanyLabel else company
+    val metaLine = resultMetaLine(form, route, localizedPack, companyForLine)
+    // No watermark logo on a multi-company card: one company's mark would claim a single maker.
+    val logoName = if (multiCompany) null else companyNames.first?.takeIf { it.isNotBlank() }
         ?: companyNames.second?.takeIf { it.isNotBlank() }
     // The monochrome set in both themes, tinted by the theme: dark ink on the light themes, white on
     // the dark ones. The coloured png set is not used by this card any more (his call, 21 Dec 2026,
@@ -868,6 +898,12 @@ internal fun CatalogResultCard(
             }.getOrNull()
         }
     }
+
+    // More than one price on the card means the highest one, marked as such.
+    val highestPriceText = companyPrices.mapNotNull { it.price }.maxOrNull()?.let { v ->
+        if (v % 1.0 == 0.0) v.toLong().toString() else String.format(java.util.Locale.US, "%.2f", v)
+    }
+    val shownPrice = if (multiCompany && highestPriceText != null) highestPriceText else priceText
 
     var priceCellWidth by remember { mutableStateOf(0) }
     // The ingredient row's height, so the watermark can stop just above it.
@@ -893,6 +929,16 @@ internal fun CatalogResultCard(
                 .fillMaxWidth()
                 .clip(cardShape)
                 .background(cardPalette.background)
+                // His note of 22 Dec 2026: every card carries its own type's colour, the same colour as
+                // that type's filter-chip dot - human medicines the green, then each type's own dot
+                // colour. A tint over the card's palette, never a flood. An advertised product takes the
+                // gold instead; nothing is advertised today, so no card draws gold.
+                .background(
+                    when {
+                        advertised -> Color(0xFFF5C542).copy(alpha = if (tokens.isDark) 0.22f else 0.16f)
+                        else -> sectionDotColor(item.category).copy(alpha = if (tokens.isDark) 0.10f else 0.05f)
+                    }
+                )
                 .border(1.dp, cardPalette.border, cardShape)
                 .clickable(onClick = onClick)
                 .drawWithContent {
@@ -1019,7 +1065,7 @@ internal fun CatalogResultCard(
                     if (metaLine.isNotBlank()) {
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            text = resultMetaLineStyled(form, route, localizedPack, company),
+                            text = resultMetaLineStyled(form, route, localizedPack, companyForLine),
                             style = ddSt(11.2f, FontWeight.SemiBold, tokens.textSecondary, lh = 15f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -1030,11 +1076,14 @@ internal fun CatalogResultCard(
                 Spacer(Modifier.width(8.dp))
 
                 CatalogPriceCell(
-                    priceText = priceText,
+                    priceText = shownPrice,
                     isArabicView = isArabicView,
                     tokens = tokens,
                     palette = cardPalette,
-                    modifier = Modifier.onSizeChanged { priceCellWidth = it.width },
+                    priceLabel = if (multiCompany) (if (isArabicView) "أعلى سعر" else "Highest price") else null,
+                    modifier = Modifier
+                        .onSizeChanged { priceCellWidth = it.width }
+                        .then(if (multiCompany) Modifier.clickable { showPrices = true } else Modifier),
                 )
             }
 
@@ -1084,6 +1133,59 @@ internal fun CatalogResultCard(
             }
         }
     }
+
+    if (showPrices && companyCount > 1) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { showPrices = false },
+            sheetState = sheetState,
+            containerColor = tokens.panel,
+        ) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    text = if (isArabicView) "أسعار الشركات" else "Prices by company",
+                    style = ddSt(15f, FontWeight.Black, tokens.textPrimary, lh = 20f),
+                )
+                Text(
+                    text = displayName,
+                    style = ddSt(11.5f, FontWeight.SemiBold, tokens.textSecondary, lh = 16f),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                companyPrices.forEach { cp ->
+                    val name = (if (isArabicView) cp.companyAr?.takeIf { hasArabicLetters(it) } ?: cp.companyEn else cp.companyEn)
+                        ?.trim()
+                        ?.takeIf { it.isNotEmpty() } ?: return@forEach
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Text(
+                            text = if (isArabicView && !hasArabicLetters(name)) ltrRun(name) else name,
+                            style = ddSt(12.5f, FontWeight.Bold, tokens.textPrimary, lh = 18f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            text = cp.price?.let { v ->
+                                val n = if (v % 1.0 == 0.0) v.toLong().toString() else String.format(java.util.Locale.US, "%.2f", v)
+                                if (isArabicView) "$n ج.م" else "EGP $n"
+                            } ?: (if (isArabicView) "غير مسعّر" else "No price"),
+                            style = ddSt(13f, FontWeight.Black, tokens.textPrimary, lh = 18f),
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -1121,6 +1223,7 @@ private fun CatalogPriceCell(
     isArabicView: Boolean,
     tokens: DdTokens,
     palette: CardGradientPalette,
+    priceLabel: String? = null,
     modifier: Modifier = Modifier,
 ) {
     if (priceText != null) {
@@ -1144,14 +1247,26 @@ private fun CatalogPriceCell(
             intPart.length == 4 -> 21.sp
             else -> 24.sp
         }
+        Column(modifier = modifier, horizontalAlignment = Alignment.End) {
+            if (priceLabel != null) {
+                Text(
+                    text = priceLabel,
+                    style = TextStyle(
+                        fontFamily = PdFont.Cairo,
+                        fontSize = 8.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = palette.priceDecimalColor.copy(alpha = 0.78f),
+                        lineHeight = 11.sp,
+                    ),
+                    maxLines = 1,
+                )
+            }
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             // His close-up of 21 Dec 2026: the integer large, the two decimals smaller beside it, and
             // the currency mark small on its own line UNDER the decimals, in the same colour as them.
             // Not inline after the number, which is how 1.0.53 and 1.0.54 read it.
             Row(
-                modifier = Modifier
-                    .then(modifier)
-                    .padding(horizontal = 2.dp),
+                modifier = Modifier.padding(horizontal = 2.dp),
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
                 verticalAlignment = Alignment.Top,
             ) {
@@ -1173,7 +1288,10 @@ private fun CatalogPriceCell(
                 // share of a small size above the cap, so the column drops by the difference: the two
                 // boxes top-align, and the 00 lands 0.2dp under the integer's cap line.
                 Column(
-                    modifier = Modifier.offset(y = ((intSize.value - 10.5f) * 0.12f).dp),
+                    // His note of 22 Dec 2026: the 00 sits lower and the ج.م right under it. The column
+                    // drops a touch more and its two lines are tightened, so the currency closes the gap
+                    // the earlier lockup left under the decimals.
+                    modifier = Modifier.offset(y = ((intSize.value - 10.5f) * 0.22f).dp),
                     horizontalAlignment = Alignment.Start,
                 ) {
                     if (decPart.isNotEmpty()) {
@@ -1184,7 +1302,7 @@ private fun CatalogPriceCell(
                                 fontSize = 10.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = palette.priceDecimalColor.copy(alpha = if (isZeroDec) 0.42f else 0.85f),
-                                lineHeight = 11.sp,
+                                lineHeight = 10.sp,
                             ),
                             maxLines = 1,
                         )
@@ -1196,12 +1314,13 @@ private fun CatalogPriceCell(
                             fontSize = 8.5.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = palette.priceDecimalColor.copy(alpha = if (isZeroDec) 0.62f else 0.85f),
-                            lineHeight = 10.sp,
+                            lineHeight = 9.sp,
                         ),
                         maxLines = 1,
                     )
                 }
             }
+        }
         }
     } else {
         Box(

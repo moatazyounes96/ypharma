@@ -321,9 +321,11 @@ internal fun DdPriceLockup(
                 maxLines = 1,
                 softWrap = false,
             )
+            // His note of 22 Dec 2026: the currency sits exactly under the decimals, so the two are one
+            // tight block - no gap between them and no lifted baseline on the currency.
             Column(
-                Modifier.padding(start = 1.5.dp, bottom = (intSize * 0.14f).dp),
-                verticalArrangement = Arrangement.spacedBy(1.dp),
+                Modifier.padding(start = 1.5.dp, bottom = (intSize * 0.10f).dp),
+                verticalArrangement = Arrangement.spacedBy(0.dp),
                 horizontalAlignment = Alignment.Start,
             ) {
                 if (decPart != null) {
@@ -336,7 +338,7 @@ internal fun DdPriceLockup(
                 }
                 Text(
                     currency,
-                    style = ddSt(9f, FontWeight.SemiBold, currencyColor.copy(alpha = 0.72f), lh = 10f),
+                    style = ddSt(9f, FontWeight.SemiBold, currencyColor.copy(alpha = 0.72f), lh = 9f),
                     maxLines = 1,
                     softWrap = false,
                 )
@@ -381,13 +383,8 @@ internal fun DdHeroCard(
                 // ---- identity row: the name takes the free space, the price badge never shrinks ----
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        if (leadingVisual != null) leadingVisual() else Box(
-                            Modifier.size(40.dp).clip(RoundedCornerShape(16.dp))
-                                .background(Color(0xFF0EA5E9).copy(alpha = 0.13f)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            PdIcon(PdIcons.Pill, null, Color(0xFF0EA5E9), size = 22.dp)
-                        }
+                        // Same note: the hero carries no round pill tile any more.
+                        leadingVisual?.invoke()
                         Text(
                             model.name,
                             // At 200% text the name broke inside a word and truncated ("Panado l /
@@ -1500,20 +1497,10 @@ internal fun DdObsidianDrugHero(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    if (leadingVisual != null) {
-                        leadingVisual()
-                    } else {
-                        Box(
-                            Modifier
-                                .size(52.dp)
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(Color.White.copy(alpha = 0.08f))
-                                .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(16.dp)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            PdIcon(formIcon, null, Color(0xFF38BDF8), size = 28.dp)
-                        }
-                    }
+                    // His note of 22 Dec 2026: the round pill tile above the hero goes completely, and
+                    // the product name takes its place at the edge of the card. Only a caller that
+                    // passes its own leading visual still gets one there.
+                    leadingVisual?.invoke()
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
                             name,

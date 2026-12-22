@@ -20,6 +20,21 @@ object CommunityApi {
 
     class ApiResult(val ok: Boolean, val status: Int, val data: JSONObject?, val error: String?)
 
+    /**
+     * True when the call failed because of the session, not the network or the server's data.
+     *
+     * His report of 22 Dec 2026: the Talk tab showed "تعذر تحميل المنشورات" - a broken-section panel -
+     * for what is almost always an expired token. A token answer is not a broken section, so the feed
+     * now retries once after a silent refresh and, if the token is still refused, asks the person to
+     * sign in instead of telling them the section does not work.
+     */
+    fun isTokenFailure(r: ApiResult): Boolean {
+        if (r.ok) return false
+        if (r.status == 401 || r.status == 403) return true
+        val e = r.error.orEmpty()
+        return e == "AUTH_REQUIRED" || e.contains("PGRST301") || e.contains("JWT", ignoreCase = true)
+    }
+
     private suspend fun action(action: String, payload: JSONObject, key: String? = null): ApiResult {
         val body = JSONObject().put("p_action", action).put("p_payload", payload)
         if (key != null) body.put("p_key", key)
@@ -35,8 +50,16 @@ object CommunityApi {
      * Home feed: foryou | following | trending, optional hashtag filter, cursor paging.
      * [drug] must be the exact talk_posts.drug_id string (read from a post), never a product id or a display name.
      */
-    suspend fun feed2(scope: String = "foryou", tag: String = "", cursor: String = "", drug: String = "") =
-        rpc("talk_feed", JSONObject().put("p_scope", scope).put("p_tag", tag).put("p_cursor", cursor).put("p_limit", 20).put("p_drug", drug))
+    suspend fun feed2(scope: String = "foryou", tag: String = "", cursor: String = "", drug: String = ""): ApiResult {
+        val body = JSONObject().put("p_scope", scope).put("p_tag", tag).put("p_cursor", cursor).put("p_limit", 20).put("p_drug", drug)
+        val first = rpc("talk_feed", body)
+        if (!isTokenFailure(first)) return first
+        // One silent refresh, one retry. A session that is merely stale recovers here and the person
+        // never sees anything; a session that is genuinely gone comes back as a token failure again and
+        // the screen asks them to sign in.
+        if (!AuthStore.refreshSession()) return first
+        return rpc("talk_feed", body)
+    }
 
     /** Top hashtags with post counts: {data:{tags:[{tag,count}]}}. */
     suspend fun hashtags() = rpc("talk_hashtags", JSONObject().put("p_limit", 14))

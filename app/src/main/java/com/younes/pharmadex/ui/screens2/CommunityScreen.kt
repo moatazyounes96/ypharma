@@ -139,7 +139,10 @@ fun CommunityScreen(
         val r = com.younes.pharmadex.data.CommunityApi.feed2(effScope, tagFilter ?: "", "", effDrug)
         if (!r.ok) {
             if (cached == null) live = emptyList()
-            loadMsg = if (r.error == "AUTH_REQUIRED") (if (arabic) "سجّل الدخول لعرض talk" else "Sign in to see talk")
+            // A refused or expired session is not a broken section: it asks for sign-in, which is a
+            // path the person can act on. The failure panel is kept for a real transport failure.
+            loadMsg = if (com.younes.pharmadex.data.CommunityApi.isTokenFailure(r))
+                          (if (arabic) "سجّل الدخول لعرض talk" else "Sign in to see talk")
                       else (if (arabic) "تعذر تحميل المنشورات" else "Could not load posts")
         } else {
             val out = parsePosts(com.younes.pharmadex.data.CommunityApi.items(r))

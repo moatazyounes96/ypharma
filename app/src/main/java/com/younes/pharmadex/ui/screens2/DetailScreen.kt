@@ -1559,18 +1559,30 @@ private fun LeafletAccordion(
                     } else {
                         // A numbered item keeps the record's own number and gets no bullet beside it;
                         // text the record did not number keeps the bullet.
+                        // His note of 22 Dec 2026: the leaflet's own sub-headings inside a section
+                        // ("الرضاعة الطبيعية", "الخصوبة") were drawn as body lines while "الحمل" was a
+                        // heading. Any line inside the body that the heading rule recognises now takes
+                        // the same bold head style as the section head, with no bullet and no number;
+                        // every ordinary line keeps its bullet or its own number.
+                        var prevLine: String? = null
                         bodyRaw.forEach { raw ->
                             val marker = leafletMarker(raw)
                             val heading = leafletHeading(raw)
                             val text = cleanLeafletLine(raw)
-                            if (heading != null) {
-                                // "[H]" in the record marks the line as a header: the marker is markup
-                                // and never printed, and the line takes the section's bold head style.
-                                Text(heading, style = ddSt(14f, FontWeight.Bold, dd.textPrimary, 19f), softWrap = true)
-                            } else if (text.isNotBlank()) {
-                                if (marker != null) DdNumberedRow(marker, text, dd, color = dd.textSecondary)
-                                else DdBulletRow(text, dd, dot = tone.color, color = dd.textSecondary)
+                            when {
+                                heading != null -> {
+                                    // "[H]" in the record marks the line as a header: the marker is markup
+                                    // and never printed, and the line takes the section's bold head style.
+                                    Text(heading, style = ddSt(14f, FontWeight.Bold, dd.textPrimary, 19f), softWrap = true)
+                                }
+                                text.isBlank() -> Unit
+                                looksLikeHeading(text, prevLine) -> {
+                                    Text(text, style = ddSt(14f, FontWeight.Bold, dd.textPrimary, 19f), softWrap = true)
+                                }
+                                marker != null -> DdNumberedRow(marker, text, dd, color = dd.textSecondary)
+                                else -> DdBulletRow(text, dd, dot = tone.color, color = dd.textSecondary)
                             }
+                            if (text.isNotBlank()) prevLine = text
                         }
                     }
                 }
