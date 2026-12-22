@@ -84,7 +84,13 @@ class RealPublishedFileTest {
     private fun chain(key: String, part: com.younes.pharmadex.data.DeviceDb.Part) {
         note("== $key ==")
         note("STEP 1 version url: " + part.versionUrl)
-        val manifest = fetch(part.versionUrl).toString(Charsets.UTF_8)
+        // The cache buster the app itself puts on both URLs. The edge holds a version file it served
+        // earlier, and a plain fetch here read a manifest from two days ago against today's object:
+        // the chain then failed at STEP 4 for a reason no phone would ever hit, because check() and
+        // download() both bust (build 605, 22 Dec 2026). The assertions below are unchanged - this
+        // only makes the test read what the app reads.
+        val bust = System.currentTimeMillis().toString()
+        val manifest = fetch(part.versionUrl + "?v=" + bust).toString(Charsets.UTF_8)
         val meta = com.younes.pharmadex.data.DeviceDb.parseMeta(manifest)
         assertEquals("STEP 1: the version file did not parse", true, meta != null)
         meta!!
@@ -108,7 +114,7 @@ class RealPublishedFileTest {
         val urls = listOf(part.urlFor(file!!))
         note("STEP 3 file url: " + urls)
 
-        val bytes = fetch(urls.first())
+        val bytes = fetch(urls.first() + "?v=" + bust)
         val got = sha256(bytes)
         note("STEP 4 fetched " + bytes.size + " bytes sha256=" + got)
         assertEquals("STEP 4: the file's sha256 is not the one the manifest signs", meta.sha256, got)
