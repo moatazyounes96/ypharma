@@ -41,3 +41,4 @@ compile 2026-12-22T13:53:45Z his four files: running -> PartStage.Active
 compile 2026-12-22T13:56:53Z his lockup revision: no divider, tighter block, larger integer
 retry 2026-12-22T14:29:54Z published-file step: CDN object now matches the manifest (67b350e9, 45,820,548 B)
 retry 2026-12-22T14:38:52Z published-file guard, third run
+ci compile-check
