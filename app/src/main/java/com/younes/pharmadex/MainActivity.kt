@@ -330,7 +330,15 @@ fun AppRoot() {
     androidx.compose.runtime.LaunchedEffect(Unit) {
         Perf.mark("app-root-composed")
         // The legacy name index may try its own refresh. Do not put it in front of offline search.
+        //
+        // His report of 22 Dec 2026: after an update the search sat on the shimmer for ever. The name
+        // index is read out of the pack on the first launch after a pack replacement, and that read
+        // holds the same encrypted handle the search uses - so a search issued while it ran queued
+        // behind tens of thousands of rows and never answered. It is not needed to search (the pack
+        // answers the query directly), so it now waits until the app has settled instead of racing the
+        // first search the person makes.
         launch {
+            kotlinx.coroutines.delay(45_000)
             try {
                 com.younes.pharmadex.data.NameIndex.ensure(baseCtx.applicationContext)
             } catch (e: kotlinx.coroutines.CancellationException) {

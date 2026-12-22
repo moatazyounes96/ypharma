@@ -60,6 +60,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Home / Medicines screen, redesigned to Moa's spec and mockup (10 Dec 2026).
@@ -191,19 +192,15 @@ fun HomeScreen(
                     // always fires; whatever the database is doing, the screen leaves the loading
                     // state and says what happened.
                     val rowsFound = coroutineScope {
+                        // The work runs on its own dispatcher and the wait is cancelled at eight
+                        // seconds, so the screen leaves the loading state even when the database call
+                        // itself cannot be interrupted. The call keeps running in the background and
+                        // its answer is discarded - a search that is still busy is not an error.
                         val work = async(Dispatchers.IO) {
                             runCatching { loadCatalogResults(term, category, localContext = dbCtx) }.getOrNull()
                         }
-                        val timer = async {
-                            delay(8_000)
-                            null
-                        }
-                        val first = select<Resource<List<SearchIdxRow>>?> {
-                            work.onAwait { it }
-                            timer.onAwait { null }
-                        }
-                        timer.cancel()
-                        first ?: Resource.Error("search timed out", isOffline = true)
+                        withTimeoutOrNull(8_000) { work.await() }
+                            ?: Resource.Error("search is still working", isOffline = true)
                     }
                     Perf.begin("results-to-row")
                     hits = rowsFound
