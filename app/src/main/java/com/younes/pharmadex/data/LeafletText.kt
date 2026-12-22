@@ -72,7 +72,11 @@ object LeafletText {
             // With real bullets, a bullet starts a new item unless the previous line was cut off.
             // The lowercase rule is the English wrap artifact and applies only to artifact
             // sections; anywhere else a line joins only when the previous one was cut off.
-            val continuation = if (artifact) {
+            // A heading is never joined to the paragraph under it. The merge exists to repair wrapped
+            // prose, and gluing a sub-heading ("الحمل", "الرضاعة الطبيعية", "الخصوبة") to the sentence
+            // below turned the leaflet's own headings into body text (his note, 22 Dec 2026). The same
+            // rule the screen uses to draw a head decides it, so the two cannot disagree.
+            val continuation = if (looksLikeHeading(previous)) false else if (artifact) {
                 !endsSentence(previous) || startsLowercase(body)
             } else {
                 !endsSentence(previous)
