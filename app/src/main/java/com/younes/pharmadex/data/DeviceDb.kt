@@ -7,6 +7,8 @@ import android.os.Looper
 import android.os.StatFs
 import java.security.SecureRandom
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.tukaani.xz.XZInputStream
 import java.io.File
@@ -126,11 +128,10 @@ object DeviceDb {
     private const val MIGRATION_HEADROOM_BYTES = 16L * 1024L * 1024L
 
     /**
-     * At-rest re-encryption of an installed pack. On, but only as the background job (main's choice,
-     * 23 Dec 2026): the pack stays 57 MB compressed on the wire and is encrypted on the phone after
-     * install, on a launch where the app has been left, never on the open path.
+     * At-rest re-encryption of an installed pack. Off as a background job: the copy now runs on the
+     * securing screen in front of the person, so it is never in the background (his decision, 23 Dec 2026).
      */
-    private const val AUTO_ENCRYPTION = true
+    private const val AUTO_ENCRYPTION = false
 
     /**
      * The key every published pack is encrypted with before it is signed (main, 23 Dec 2026).
@@ -1192,6 +1193,80 @@ object DeviceDb {
             }
         }
         converted
+    }
+
+    /**
+     * The parts this phone holds as plaintext right now, in the order the securing screen takes them.
+     *
+     * Read once when the app opens and again whenever a pack finishes installing. An empty list is the
+     * normal case: it means every pack on the phone is already encrypted.
+     */
+    fun partsAwaitingEncryption(ctx: Context): List<Part> = Part.values().filter { part ->
+        if (!hasDatabase(ctx, part)) return@filter false
+        val f = File(ctx.filesDir, part.dbName)
+        f.isFile && f.length() > 0L && isPlainSqliteHeader(f)
+    }
+
+    /**
+     * Encrypts [part] where it lies, in front of the person waiting, and says how far it has got.
+     *
+     * His decision (23 Dec 2026): the copy is not a background job. It is one step the app shows,
+     * with the real byte count, and it is finished before he uses the app - so the app is never slow
+     * underneath him because a copy is running. His own measurement of this step is 5.5 s alone and
+     * 29 s when it competes with other work, which is the whole reason nothing else runs during it.
+     *
+     * Resumable: if the app is killed mid-copy, [migratePlaintextInPlace] leaves the plaintext under
+     * the backup name and the next launch puts it back and starts the same step again.
+     */
+    suspend fun secureInForeground(
+        ctx: Context,
+        part: Part,
+        onProgress: (done: Long, total: Long) -> Unit,
+    ): Boolean = kotlinx.coroutines.coroutineScope {
+        kotlinx.coroutines.withContext(Dispatchers.IO) {
+            if (!isSqlCipherAvailable()) return@withContext false
+            val pass = getOrCreateDbPassphrase(ctx) ?: return@withContext false
+            val f = File(ctx.filesDir, part.dbName)
+            // An interrupted swap leaves the plaintext under the backup name and nothing at the real
+            // name. Put it back first, then secure it like any other plaintext file.
+            if (!f.isFile || f.length() == 0L) {
+                val backup = File(ctx.filesDir, part.dbName + PLAIN_BACKUP_SUFFIX)
+                if (backup.isFile && backup.length() > 0L) {
+                    synchronized(dbLock) { close(part) }
+                    if (!backup.renameTo(f)) return@withContext false
+                }
+            }
+            if (!f.isFile || !isPlainSqliteHeader(f)) return@withContext true
+            if (migrationRefusalReason(f, onMainThread = false, freeBytes = freeBytesOnDevice(ctx)) != null) {
+                PdTrace.note("db.secure", "${part.key} needs room before it can be secured")
+                return@withContext false
+            }
+            synchronized(dbLock) { close(part) }
+            val total = f.length()
+            onProgress(0L, total)
+            val t0 = System.currentTimeMillis()
+            // The copy writes into <name>.migrating, so its length is the honest count of bytes done.
+            val poll = launch {
+                val enc = File(ctx.filesDir, part.dbName + ".migrating")
+                while (true) {
+                    val done = if (enc.isFile) enc.length() else 0L
+                    onProgress(if (done > total) total else done, total)
+                    delay(120)
+                }
+            }
+            val ok = try {
+                migratePlaintextInPlace(ctx, f, part, pass)
+            } finally {
+                poll.cancel()
+            }
+            if (ok) {
+                notePlainAtRest(ctx, part, null)
+                synchronized(dbLock) { migrationRefusals.remove(part) }
+                onProgress(total, total)
+            }
+            PdTrace.done("db.secure", t0, "${part.key} ${if (ok) "secured" else "failed"} in front of the user")
+            ok
+        }
     }
 
     private fun isPlainSqliteHeader(file: File): Boolean {

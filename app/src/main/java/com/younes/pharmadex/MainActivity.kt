@@ -463,6 +463,9 @@ fun AppNav(
                 onCancel = { RecoveryPending.value = false }
             )
         }
+        // The one step that holds the app after a pack installs: the pack on disk is encrypted before
+        // anything can read it. Drawn last, so it covers every screen and every dialog underneath.
+        com.younes.pharmadex.ui.screens2.DataSecuringScreen(arabic = lang == AppLanguage.ARABIC)
     }
 }
 
