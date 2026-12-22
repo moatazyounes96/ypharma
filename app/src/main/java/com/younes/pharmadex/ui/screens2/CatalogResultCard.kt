@@ -721,6 +721,10 @@ internal fun CatalogResultCard(
     showCategory: Boolean,
     first: Boolean,
     modifier: Modifier = Modifier,
+    /** T1..T4 from the classification pack, or null when the sheet does not classify this product. */
+    legalClass: String? = null,
+    /** The sheet's own classification cell for this row, appended after the class reference. */
+    legalRefRow: String? = null,
     onClick: () -> Unit,
 ) {
     val tokens = ddTokens()
@@ -980,6 +984,12 @@ internal fun CatalogResultCard(
                                 strengthBadge()
                             }
                         }
+                    }
+                    // The class strip sits on its own full-width line between the name and the meta
+                    // line, so it never squeezes the name and never truncates the manufacturer. A
+                    // product the sheet does not classify draws nothing here at all.
+                    LegalClass.of(legalClass)?.let { cls ->
+                        LegalClassStrip(cls = cls, arabic = isArabicView, tokens = tokens)
                     }
                     if (metaLine.isNotBlank()) {
                         Spacer(Modifier.height(2.dp))
