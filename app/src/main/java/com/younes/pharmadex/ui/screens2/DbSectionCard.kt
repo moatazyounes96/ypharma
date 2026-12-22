@@ -432,7 +432,7 @@ internal fun DbSectionCard(
         }
 
         var packsExpanded by remember(collapsiblePacks) { mutableStateOf(!collapsiblePacks) }
-        val hasActiveWork = effectiveParts.values.any { it.running } || newer.isNotEmpty()
+        val hasActiveWork = effectiveParts.values.any { it.stage == PartStage.Active } || newer.isNotEmpty()
         val showPacks = !collapsiblePacks || packsExpanded || hasActiveWork
 
         if (collapsiblePacks) {
