@@ -331,9 +331,17 @@ internal fun DdHeroCard(
                         }
                         Text(
                             model.name,
-                            style = ddSt(21f, FontWeight.ExtraBold, tokens.textPrimary, 27f),
+                            // At 200% text the name broke inside a word and truncated ("Panado l /
+                            // Adva...") because the price badge keeps its width beside it (his
+                            // verdicts on 1.0.62, 22 Dec 2026). Above 1.5x the name gives up some of
+                            // its size and takes a fourth line instead, so it keeps its words.
+                            style = if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f) {
+                                ddSt(17f, FontWeight.ExtraBold, tokens.textPrimary, 22f)
+                            } else {
+                                ddSt(21f, FontWeight.ExtraBold, tokens.textPrimary, 27f)
+                            },
                             softWrap = true,
-                            maxLines = 3,
+                            maxLines = if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f) 4 else 3,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f).testTag("detail-primary-name"),
                         )
@@ -657,7 +665,10 @@ private fun DdToolCard(tool: DdTool, tokens: DdTokens, modifier: Modifier = Modi
                 tool.sub,
                 style = ddSt(11f, FontWeight.SemiBold, tool.accent),
                 softWrap = true,
-                maxLines = 2,
+                // The card is three across on a phone, so at 200% the second line ran out of room and
+                // "24 similar medicines, same strength" was cut to "24 similar medicines, sa..." (his
+                // verdicts on 1.0.62, 22 Dec 2026). A third line is cheaper than a lost fact.
+                maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
             )
         }

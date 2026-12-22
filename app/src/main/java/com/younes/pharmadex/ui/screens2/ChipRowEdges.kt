@@ -7,58 +7,58 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 
+/** The colour of a token brush when it is one flat colour, which is what a scrim needs. */
+internal fun Brush.flatColor(fallback: Color): Color = (this as? SolidColor)?.value ?: fallback
+
 /**
  * The two things a chip row has to do at the edge of the screen: stop at it, and show that it goes on.
  *
- * The user crawl of 21 Dec 2026 and his verdicts on 1.0.61 both land here: a chip cut at the screen
- * edge reads as the end of the list, and on the home screen the cut chip was drawn *under* the sort
- * control, so the row looked broken rather than scrollable. Clipping is the first half - a row that
- * cannot draw outside its box cannot run under the control beside it - and the fade is the second:
- * the row thins out on the side it continues towards, in the reading direction, so the cut looks
- * like a cut.
+ * Clipping is the first half - a row that cannot draw outside its box cannot run under a control
+ * beside it. The second is a scrim: the row fades into the surface behind it on the side it continues
+ * towards, in the reading direction.
  *
- * The fade thins the chips themselves (a destination-in mask over the row's own layer) rather than
- * painting a colour over them, so it needs no knowledge of the page behind: the glass themes draw a
- * gradient there, and a scrim of one guessed colour would show as a band.
+ * The first version faded the chips themselves with a destination-in mask over an offscreen layer.
+ * It rendered in the JVM frames and not on his phone: two builds later the device still showed a chip
+ * cut mid-label with no fade at all (his verdicts on 1.0.61 and 1.0.62, 22 Dec 2026). A scrim is a
+ * plain gradient rectangle of the surface colour - it cannot be skipped by a device that will not
+ * composite an offscreen layer, which is why the fade is one now. The caller passes the colour behind
+ * the row, because only the caller knows which surface the row is sitting on.
  */
 @Composable
-internal fun Modifier.chipRowEdges(state: LazyListState, fadeWidthDp: Int = 26): Modifier {
+internal fun Modifier.chipRowEdges(
+    state: LazyListState,
+    fadeColor: Color,
+    fadeWidthDp: Int = 26,
+): Modifier {
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val moreForward = state.canScrollForward
     val moreBack = state.canScrollBackward
     return this
         .clipToBounds()
-        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
         .drawWithContent {
             drawContent()
             val fadeWidth = fadeWidthDp.dp.toPx()
-            // The band is drawn, not the whole canvas: a drawRect with no size covers the layer, and
-            // the clamped gradient then wipes the row instead of fading its edge (the first render
-            // of this change showed an empty chip row, 22 Dec 2026).
             fun fadeAt(atStart: Boolean) {
                 val left = if (atStart) 0f else size.width - fadeWidth
                 drawRect(
                     brush = Brush.horizontalGradient(
                         colors = if (atStart) {
-                            listOf(Color.Transparent, Color.Black)
+                            listOf(fadeColor, fadeColor.copy(alpha = 0f))
                         } else {
-                            listOf(Color.Black, Color.Transparent)
+                            listOf(fadeColor.copy(alpha = 0f), fadeColor)
                         },
                         startX = left,
                         endX = left + fadeWidth,
                     ),
                     topLeft = Offset(left, 0f),
                     size = Size(fadeWidth, size.height),
-                    blendMode = BlendMode.DstIn,
                 )
             }
             // In RTL the row continues towards the left edge, which is where "forward" ends.

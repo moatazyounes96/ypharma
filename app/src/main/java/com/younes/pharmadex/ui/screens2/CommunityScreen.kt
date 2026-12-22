@@ -475,7 +475,7 @@ fun CommunityScreen(
                 // "#العناية بالبشرة" in half once the font grew.
                 val tagRowState = androidx.compose.foundation.lazy.rememberLazyListState()
                 LazyRow(
-                    Modifier.fillMaxWidth().chipRowEdges(tagRowState),
+                    Modifier.fillMaxWidth().chipRowEdges(tagRowState, theme.bgSurface),
                     state = tagRowState,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     contentPadding = PaddingValues(start = 16.dp, end = 34.dp),

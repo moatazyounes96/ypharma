@@ -453,7 +453,7 @@ internal fun SearchFilterStrip(
         // continues on; the padding at the end lets the last chip clear the fade instead of sitting
         // inside it.
         val chipState = rememberLazyListState()
-        Box(Modifier.weight(1f).chipRowEdges(chipState)) {
+        Box(Modifier.weight(1f).chipRowEdges(chipState, tokens.card.flatColor(tokens.recessed))) {
         LazyRow(
             modifier = Modifier
                 .fillMaxWidth()

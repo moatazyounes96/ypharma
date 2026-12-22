@@ -1942,6 +1942,12 @@ internal fun InteractionDetailSheetBody(
                         style = ddSt(10.5f, FontWeight.Medium, tokens.textSecondary, lh = 15f),
                     )
                 }
+                // The label-derived rows carry the same sentence in both fields, so the card printed
+                // it twice on one card (his verdicts on 1.0.62, 22 Dec 2026). Once is enough: the
+                // second block is skipped when it would repeat the first word for word.
+                val mechText = partner.mechanism?.trim().orEmpty()
+                val mgmtText = partner.management?.trim().orEmpty()
+                if (!(mgmtText.isNotEmpty() && mgmtText == mechText)) {
                 Spacer(Modifier.height(10.dp))
                 DdDivider(tokens)
                 Spacer(Modifier.height(10.dp))
@@ -1955,6 +1961,7 @@ internal fun InteractionDetailSheetBody(
                     else "No text in the source.",
                     style = ddSt(12f, FontWeight.Medium, tokens.textPrimary, lh = 19f),
                 )
+                }
                 // The wording is the source's own. When the source wrote it in another language, the
                 // card says so instead of dropping the row: hiding a clinical interaction is worse
                 // than showing it in the language the file has (main, 19 Dec 2026).

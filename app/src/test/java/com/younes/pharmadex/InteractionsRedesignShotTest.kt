@@ -366,4 +366,29 @@ class InteractionsRedesignShotTest {
         InteractionsFrameOpenPartner = profile.partners.first { it.ingredientId == "i-iron" }
         shoot("int-step3-sheet-light", glass = false, dark = false) { InteractionsScreen(arabic = true) }
     }
+
+    /**
+     * The row whose sentence was lifted from another product's leaflet.
+     *
+     * The aspirin x paracetamol row carries a COMBOGESIC sentence in the pack, and the screen read
+     * the wrong column to decide it was label text, so the row kept quoting it through two builds
+     * (his verdicts on 1.0.61 and 1.0.62). This frame is the check: the row must name the pair and
+     * the grade and say where the wording comes from, and the sentence itself must be in the sheet,
+     * once, with its caveat.
+     */
+    @Test fun labelDerivedRowAndSheet() {
+        val combogesic = "Intervention: Concomitant use of COMBOGESIC and analgesic doses of aspirin is " +
+            "not generally recommended because of the increased risk of bleeding [ see Warnings and " +
+            "Precautions (5.3) ]."
+        val aspirin = partner(
+            "i-asa", "Acetylsalicylic Acid", "major", combogesic, combogesic, "PD-ING-0002",
+        ).copy(evidenceLevel = "label-derived")
+        val profile = sampleProfile().copy(partners = listOf(aspirin) + sampleProfile().partners)
+        InteractionsFrameChosen = ChosenDrug(1L, "بانادول أدفانس", "500 mg", "أقراص")
+        InteractionsProfileOverride = ProfileLookup.Loaded(profile)
+        InteractionsFrameOpenPartner = null
+        shoot("int-label-derived-row", glass = false, dark = false) { InteractionsScreen(arabic = true) }
+        InteractionsFrameOpenPartner = aspirin
+        shoot("int-label-derived-sheet", glass = false, dark = false) { InteractionsScreen(arabic = true) }
+    }
 }

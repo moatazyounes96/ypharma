@@ -185,6 +185,14 @@ internal object LocalInteractionsFivePack {
          * says so (pack agent, 19 Dec 2026).
          */
         val provenance: String? = null,
+        /**
+         * `interaction_text.evidence_level`: where the wording itself comes from. 'label-derived' is
+         * the row whose sentence was lifted from one product's leaflet - the aspirin x paracetamol
+         * row quotes COMBOGESIC that way. The screen read `provenance` for this and that column is
+         * empty on exactly those rows, so the label flag never reached the row and the sentence kept
+         * being quoted as if it were the pair's own (his verdicts on 1.0.62, 22 Dec 2026).
+         */
+        val evidenceLevel: String? = null,
     )
 
     /**
@@ -201,7 +209,8 @@ internal object LocalInteractionsFivePack {
         // pack older than either still has to answer. The widest question is asked first and one
         // group is dropped per refusal, so a device holding an older pack loses the newer column
         // instead of the whole list. The six-column question is what every pack has answered.
-        queryPairs(db, medCode, "t.text_lang, t.mechanism_ar, t.management_ar, t.provenance")
+        queryPairs(db, medCode, "t.text_lang, t.mechanism_ar, t.management_ar, t.provenance, t.evidence_level")
+            ?: queryPairs(db, medCode, "t.text_lang, t.mechanism_ar, t.management_ar, t.provenance")
             ?: queryPairs(db, medCode, "t.text_lang, t.mechanism_ar, t.management_ar")
             ?: legacyPairs(db, medCode)
 
@@ -242,6 +251,7 @@ internal object LocalInteractionsFivePack {
                         descriptionAr = if (cols > 7 && !c.isNull(7)) c.getString(7) else null,
                         recommendationAr = if (cols > 8 && !c.isNull(8)) c.getString(8) else null,
                         provenance = if (cols > 9 && !c.isNull(9)) c.getString(9) else null,
+                        evidenceLevel = if (cols > 10 && !c.isNull(10)) c.getString(10) else null,
                     )
                 }
             }
@@ -366,7 +376,7 @@ internal object LocalInteractionsFivePack {
                 citation = null,
                 sourceName = p.source ?: dataset,
                 sourceUrl = null,
-                evidenceLevel = p.provenance,
+                evidenceLevel = p.evidenceLevel ?: p.provenance,
                 lowEvidence = false,
                 withinProduct = own.any { it.code == p.code },
                 textLang = p.textLang,
