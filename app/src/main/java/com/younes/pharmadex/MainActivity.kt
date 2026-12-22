@@ -113,11 +113,10 @@ class MainActivity : ComponentActivity() {
         // frame thread, so the first keystroke does not pay for it. Until it is ready the search
         // answers from the bounded pack query instead of waiting.
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
-            com.younes.pharmadex.data.SearchIndex.ensure(applicationContext)
-            com.younes.pharmadex.data.PdTrace.note(
-                "searchIndex",
-                "ready=${com.younes.pharmadex.data.SearchIndex.ready} rows=${com.younes.pharmadex.data.SearchIndex.size}",
-            )
+            // The self-check runs first and does the load itself: it times the open, the search rows, the
+            // index and three fixed queries, and writes the answer to the trace. If the data path is
+            // broken on this phone, that is where it says so, without the screen being involved.
+            com.younes.pharmadex.data.SelfCheck.run(applicationContext)
         }
         HomeSlideDebug.apply(intent)
         AppSettings.init(this)
