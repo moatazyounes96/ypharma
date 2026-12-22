@@ -10,6 +10,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
@@ -25,6 +26,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.Brush
@@ -435,10 +437,42 @@ internal fun SearchFilterStrip(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        // The chips are cut at the screen edge with nothing to say the row continues: at 200% text
+        // the third chip stops mid-word and reads as the end of the list (user crawl, 21 Dec 2026).
+        // The row fades out on the side it continues towards, in the reading direction, so a cut
+        // looks like a cut. A colour overlay would have to know the page's gradient; fading the
+        // content itself works on any background and in both themes.
+        val chipState = rememberLazyListState()
+        val chipsRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+        val chipsMoreForward = chipState.canScrollForward
+        val chipsMoreBack = chipState.canScrollBackward
+        Box(
+            Modifier
+                .weight(1f)
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                .drawWithContent {
+                    drawContent()
+                    val fadeWidth = 26.dp.toPx()
+                    fun fadeAt(atStart: Boolean) {
+                        drawRect(
+                            brush = Brush.horizontalGradient(
+                                colors = listOf(Color.Black, Color.Transparent),
+                                startX = if (atStart) 0f else size.width,
+                                endX = if (atStart) fadeWidth else size.width - fadeWidth,
+                            ),
+                            blendMode = BlendMode.DstIn,
+                        )
+                    }
+                    // In RTL the row continues towards the left edge, which is where "forward" ends.
+                    if (chipsMoreForward) fadeAt(atStart = chipsRtl)
+                    if (chipsMoreBack) fadeAt(atStart = !chipsRtl)
+                },
+        ) {
         LazyRow(
             modifier = Modifier
-                .weight(1f)
+                .fillMaxWidth()
                 .testTag("search-form-chips"),
+            state = chipState,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             contentPadding = PaddingValues(vertical = 2.dp),
         ) {
@@ -475,6 +509,7 @@ internal fun SearchFilterStrip(
                     )
                 }
             }
+        }
         }
 
         val sortShape = RoundedCornerShape(12.dp)
