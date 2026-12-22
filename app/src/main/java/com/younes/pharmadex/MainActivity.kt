@@ -69,6 +69,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        com.younes.pharmadex.data.AppVisibility.onResume()
         presenceJob?.cancel()
         // RESUMED only: no background heartbeat, service or worker.
         presenceJob = lifecycleScope.launch {
@@ -85,6 +86,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onPause() {
+        com.younes.pharmadex.data.AppVisibility.onPause()
         presenceJob?.cancel()
         presenceJob = null
         super.onPause()

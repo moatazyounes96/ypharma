@@ -1111,9 +1111,20 @@ object DeviceDb {
      */
     suspend fun retryEncryption(ctx: Context): Int = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         if (!isSqlCipherAvailable()) return@withContext 0
+        // Never while a screen is up, and never before the app has been left once in this process: the
+        // copy takes minutes on a large pack, and doing it under the user is what made a search wait 29
+        // seconds for a fresh open on a saturated CPU (his trace, 22 Dec 2026).
+        if (AppVisibility.visible || !AppVisibility.leftOnce) {
+            PdTrace.note("db.secure", "deferred: the app is in use")
+            return@withContext 0
+        }
         val pass = getOrCreateDbPassphrase(ctx) ?: return@withContext 0
         var converted = 0
         for (part in Part.values()) {
+            if (AppVisibility.visible) {
+                PdTrace.note("db.secure", "stopped: the app came back to the foreground")
+                break
+            }
             if (plainAtRest(ctx, part) == null) continue
             val f = File(ctx.filesDir, part.dbName)
             // An interrupted in-place swap leaves the plaintext copy under the backup name and
@@ -1175,16 +1186,25 @@ object DeviceDb {
     private fun getOrCreateDbPassphrase(ctx: Context): String? = synchronized(passphraseLock) {
         try {
             val store = SecureStore(ctx, "pd_db_cipher_prefs")
-            store.getString("db_passphrase_v1")?.takeIf { it.length >= 32 }?.let { return@synchronized it }
-            val bytes = ByteArray(32)
-            SecureRandom().nextBytes(bytes)
-            val hex = bytes.joinToString("") { "%02x".format(it) }
-            store.putString("db_passphrase_v1", hex)
-            store.getString("db_passphrase_v1")?.takeIf { it.length >= 32 } ?: hex
+            val hex = store.getString("db_passphrase_v1")?.takeIf { it.length >= 32 } ?: run {
+                val bytes = ByteArray(32)
+                SecureRandom().nextBytes(bytes)
+                bytes.joinToString("") { "%02x".format(it) }.also { store.putString("db_passphrase_v1", it) }
+            }
+            // A raw key, not a passphrase. SQLCipher treats a bare string as a passphrase and runs
+            // PBKDF2 over it - 256,000 iterations of SHA-512 on a Redmi, which his trace measured at 7
+            // to 29 seconds per open (22 Dec 2026). The stored value is already 32 random bytes in hex,
+            // so handing it over as x'...' uses it directly as the key and skips the derivation
+            // entirely; the page reads, which are cheap, are all that is left.
+            "x'" + hex + "'"
         } catch (_: Throwable) {
             null
         }
     }
+
+    /** The bare hex form, for a file that was written before the raw key above: the legacy shape. */
+    private fun legacyPassphrase(key: String): String =
+        if (key.startsWith("x'") && key.endsWith("'")) key.substring(2, key.length - 1) else key
 
     /**
      * Writes [encFile] as an encrypted copy of the plaintext [plainFile].
@@ -1419,8 +1439,24 @@ object DeviceDb {
                             )
                         )
                     } catch (_: Throwable) {
-                        // Keystore key lost or corrupt ciphertext: return null so startup gate offers re-download.
-                        null
+                        // A file written before the raw key above opens with the passphrase form and
+                        // pays PBKDF2 once; the next copy this app makes uses the raw key. Without this
+                        // fallback, every phone that already holds an encrypted pack would lose it.
+                        try {
+                            PdTrace.note("db.open", "${part.key} raw key refused, trying the legacy passphrase")
+                            DbHandle.wrap(
+                                net.zetetic.database.sqlcipher.SQLiteDatabase.openDatabase(
+                                    f.path,
+                                    legacyPassphrase(pass),
+                                    null,
+                                    net.zetetic.database.sqlcipher.SQLiteDatabase.OPEN_READONLY,
+                                    null,
+                                )
+                            )
+                        } catch (_: Throwable) {
+                            // Keystore key lost or corrupt ciphertext: return null so startup gate offers re-download.
+                            null
+                        }
                     }
                 } else {
                     try {
