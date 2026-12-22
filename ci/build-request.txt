@@ -1,5 +1,5 @@
 version_code=1371
 version_name=1.0.64
-commit=19fb6ad68d43eeead35777f5dfbcbd56a4e376a4
+commit=56ef6d560f7afe9d23d01e2e95b3529f4b945f65
 publish=true
 abis=universal
