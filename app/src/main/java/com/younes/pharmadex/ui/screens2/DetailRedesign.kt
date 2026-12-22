@@ -410,23 +410,23 @@ internal fun DdHeroCard(
                             val active = index == model.selectedConcentration
                             Box(
                                 Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(if (active) tokens.emerald else tokens.recessed)
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(if (active) tokens.emerald.copy(alpha = 0.14f) else tokens.recessed)
                                     .border(
                                         1.dp,
-                                        if (active) tokens.emerald else tokens.recessedBorder,
-                                        RoundedCornerShape(8.dp),
+                                        if (active) tokens.emerald.copy(alpha = 0.34f) else tokens.recessedBorder,
+                                        RoundedCornerShape(999.dp),
                                     )
                                     .clickable { onSelectConcentration(index) }
-                                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                                    .padding(horizontal = 11.dp, vertical = 4.dp),
                             ) {
                                 val chipText: @Composable () -> Unit = {
                                     Text(
                                         label,
                                         style = ddSt(
-                                            12f,
+                                            11.5f,
                                             FontWeight.ExtraBold,
-                                            if (active) Color.White else tokens.textSecondary,
+                                            if (active) tokens.emerald else tokens.textSecondary,
                                         ),
                                         maxLines = 1,
                                     )

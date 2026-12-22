@@ -126,6 +126,8 @@ class LegalClassBoxShotTest {
 
     @Test fun boxAr100Light() = frame("legal-box-ar-100-light", true, false, 1.0f)
 
+    @Test fun boxAr100Dark() = frame("legal-box-ar-100-dark", true, true, 1.0f)
+
     @Test fun boxAr150Light() = frame("legal-box-ar-150-light", true, false, 1.5f)
 
     @Test fun boxAr200Light() = frame("legal-box-ar-200-light", true, false, 2.0f)
