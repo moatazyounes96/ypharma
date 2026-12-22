@@ -151,7 +151,7 @@ object SearchIndex {
         if (q.isEmpty()) return null
         val qs = q.replace(" ", "")
         val qa = qs.replace("ا", "")
-        val target = dept?.let { CategoryLabels.normalizeDepartment(it) }
+        val target = dept?.let { com.younes.pharmadex.CategoryLabels.normalizeDepartment(it) }
         val out = ArrayList<Triple<Int, Double, Row>>(limit * 2)
         val seen = HashSet<String>(limit * 4)
 
