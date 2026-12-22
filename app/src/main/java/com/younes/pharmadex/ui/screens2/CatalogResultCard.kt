@@ -586,6 +586,17 @@ internal fun SearchGroupHeader(
 // Shared Grouped Results List (used by both SearchScreen and HomeScreen)
 // ---------------------------------------------------------------------------------------------
 
+/**
+ * Search grouping, his order of 22 Dec 2026: human medicines first, then biologicals, then every
+ * other department (cosmetics, supplements, herbal, devices, biocides, other). Only the group order
+ * changes; the relevance order inside a group is left exactly as the search returned it.
+ */
+internal fun categoryGroup(category: String?): Int = when (category?.trim()?.lowercase()) {
+    "drugs", "drug", "medicines", "medicine", "human" -> 0
+    "biological", "biologicals", "biologic", "biologics" -> 1
+    else -> 2
+}
+
 @Composable
 internal fun CatalogResultsList(
     rows: List<SearchIdxRow>,
@@ -596,11 +607,16 @@ internal fun CatalogResultsList(
     onItemClick: (SearchIdxRow) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val exactRows = remember(rows, sortMode) {
-        if (sortMode == CatalogSortMode.MATCH) rows.filter { !it.nearMatch } else emptyList()
+    // His ask of 22 Dec 2026: human and biological products come first, ahead of the other
+    // departments (cosmetics and the rest stay in the list, below). A stable sort, so the relevance
+    // order inside each group is exactly the order the search produced - this groups the list, it
+    // does not re-rank it.
+    val orderedRows = remember(rows) { rows.sortedBy { categoryGroup(it.category) } }
+    val exactRows = remember(orderedRows, sortMode) {
+        if (sortMode == CatalogSortMode.MATCH) orderedRows.filter { !it.nearMatch } else emptyList()
     }
-    val nearRows = remember(rows, sortMode) {
-        if (sortMode == CatalogSortMode.MATCH) rows.filter { it.nearMatch } else emptyList()
+    val nearRows = remember(orderedRows, sortMode) {
+        if (sortMode == CatalogSortMode.MATCH) orderedRows.filter { it.nearMatch } else emptyList()
     }
 
     LazyColumn(
@@ -684,13 +700,13 @@ internal fun CatalogResultsList(
             item(key = "hdr-sorted") {
                 SearchGroupHeader(
                     label = sortMode.label(arabic),
-                    count = rows.size,
+                    count = orderedRows.size,
                     dotColor = sectionDotColor(selectedCategory),
                     tokens = tokens,
                 )
             }
             itemsIndexed(
-                rows,
+                orderedRows,
                 key = { idx, r -> "sorted-${r.productId ?: r.rowNo}-$idx" },
             ) { idx, row ->
                 CatalogResultCard(

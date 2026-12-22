@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -286,6 +287,70 @@ internal fun DdArch(tokens: DdTokens) {
 // 2) Hero card
 // ---------------------------------------------------------------------------------------------
 
+/**
+ * The price, drawn the way he sketched it on 22 Dec 2026: the integer large, and beside it one small
+ * two-line block - the decimals on top, the currency under them - with a hairline between the two
+ * zones. Before this the pieces sat loose around the number: the decimals floated above the
+ * integer's cap and the currency hung below its baseline, so it read as three stray numbers.
+ *
+ * The currency arrives already worded for the screen (the Arabic mark or EGP), so the lockup never
+ * mixes languages itself: it draws exactly the one string it is given.
+ */
+@Composable
+internal fun DdPriceLockup(
+    number: String?,
+    currency: String,
+    priceColor: Color,
+    currencyColor: Color,
+    intSize: Float = 26f,
+    modifier: Modifier = Modifier,
+) {
+    if (number.isNullOrBlank()) return
+    val parts = number.trim().split('.', '٫')
+    val intPart = parts.firstOrNull().orEmpty()
+    val decPart = parts.getOrNull(1)?.take(2)?.takeIf { it.isNotBlank() }
+    // The block is exactly as tall as the integer's line, so the decimals sit on its cap line and the
+    // currency on its baseline, and the divider spans both.
+    val blockHeight = (intSize * 0.92f).dp
+    DdLtr {
+        Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                intPart,
+                style = ddSt(intSize, FontWeight.Black, priceColor, lh = intSize),
+                maxLines = 1,
+                softWrap = false,
+            )
+            Box(
+                Modifier
+                    .padding(horizontal = 6.dp)
+                    .width(1.dp)
+                    .height(blockHeight)
+                    .background(priceColor.copy(alpha = 0.38f)),
+            )
+            Column(
+                Modifier.height(blockHeight),
+                verticalArrangement = if (decPart == null) Arrangement.Center else Arrangement.SpaceBetween,
+                horizontalAlignment = Alignment.Start,
+            ) {
+                if (decPart != null) {
+                    Text(
+                        decPart,
+                        style = ddSt(11.5f, FontWeight.ExtraBold, priceColor.copy(alpha = 0.88f), lh = 12f),
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+                Text(
+                    currency,
+                    style = ddSt(10f, FontWeight.ExtraBold, currencyColor, lh = 12f),
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
+        }
+    }
+}
+
 internal data class DdHeroModel(
     val name: String,
     val priceNumber: String?,
@@ -346,45 +411,13 @@ internal fun DdHeroCard(
                             modifier = Modifier.weight(1f).testTag("detail-primary-name"),
                         )
                     }
-                    model.priceNumber?.let { num ->
-                        val parts = num.trim().split('.')
-                        val intPart = parts.firstOrNull().orEmpty()
-                        val decPart = parts.getOrNull(1)?.take(2)
-                        DdLtr {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                modifier = Modifier
-                                    .padding(horizontal = 4.dp, vertical = 2.dp),
-                            ) {
-                                Text(
-                                    intPart,
-                                    style = ddSt(26f, FontWeight.Black, tokens.priceText, lh = 26f),
-                                    maxLines = 1,
-                                    softWrap = false,
-                                )
-                                Column(
-                                    verticalArrangement = Arrangement.Center,
-                                    horizontalAlignment = Alignment.Start,
-                                ) {
-                                    if (!decPart.isNullOrBlank()) {
-                                        Text(
-                                            decPart,
-                                            style = ddSt(11.5f, FontWeight.ExtraBold, tokens.priceText.copy(alpha = 0.88f), lh = 12f),
-                                            maxLines = 1,
-                                            softWrap = false,
-                                        )
-                                    }
-                                    Text(
-                                        model.priceCurrency,
-                                        style = ddSt(10f, FontWeight.ExtraBold, tokens.textSecondary, lh = 12f),
-                                        maxLines = 1,
-                                        softWrap = false,
-                                    )
-                                }
-                            }
-                        }
-                    }
+                    DdPriceLockup(
+                        number = model.priceNumber,
+                        currency = model.priceCurrency,
+                        priceColor = tokens.priceText,
+                        currencyColor = tokens.textSecondary,
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                    )
                 }
 
                 // ---- concentrations ----
@@ -1325,6 +1358,11 @@ internal fun DdObsidianDrugHero(
     form: String?,
     packLabel: String?,
     formIcon: ImageVector,
+    /**
+     * The bundled 3D dosage-form image the search cards already draw, used in the "dosage form" tile
+     * instead of the line-art glyph (his ask, 22 Dec 2026). Null keeps the glyph.
+     */
+    formDrawable: Int? = null,
     tokens: DdTokens,
     onBack: () -> Unit,
     onLanguage: () -> Unit,
@@ -1528,44 +1566,12 @@ internal fun DdObsidianDrugHero(
                     }
                 }
 
-                // Symmetrical Dotless Split Price Lockup (no dot!)
-                priceNumber?.let { num ->
-                    val parts = num.trim().split('.', '٫')
-                    val intPart = parts.firstOrNull().orEmpty()
-                    val decPart = parts.getOrNull(1)?.take(2)
-                    DdLtr {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Text(
-                                intPart,
-                                style = ddSt(26f, FontWeight.Black, Color(0xFF38BDF8), lh = 26f),
-                                maxLines = 1,
-                                softWrap = false,
-                            )
-                            Column(
-                                verticalArrangement = Arrangement.Center,
-                                horizontalAlignment = Alignment.Start,
-                            ) {
-                                if (!decPart.isNullOrBlank()) {
-                                    Text(
-                                        decPart,
-                                        style = ddSt(11.5f, FontWeight.ExtraBold, Color(0xFF38BDF8).copy(alpha = 0.88f), lh = 12f),
-                                        maxLines = 1,
-                                        softWrap = false,
-                                    )
-                                }
-                                Text(
-                                    priceCurrency,
-                                    style = ddSt(10f, FontWeight.ExtraBold, Color.White.copy(alpha = 0.80f), lh = 12f),
-                                    maxLines = 1,
-                                    softWrap = false,
-                                )
-                            }
-                        }
-                    }
-                }
+                DdPriceLockup(
+                    number = priceNumber,
+                    currency = priceCurrency,
+                    priceColor = Color(0xFF38BDF8),
+                    currencyColor = Color.White.copy(alpha = 0.80f),
+                )
             }
 
             // Row 4: Integrated 3-Column Clinical Specs Strip with tilted background watermarks
@@ -1596,6 +1602,7 @@ internal fun DdObsidianDrugHero(
                             value = fm,
                             icon = formIcon,
                             tint = Color(0xFF34D399),
+                            imageRes = formDrawable,
                         )
                     }
                     packValue?.let { pk ->
@@ -1621,6 +1628,7 @@ private fun RowScope.DdHeroSpecCell(
     value: String,
     icon: ImageVector,
     tint: Color,
+    imageRes: Int? = null,
 ) {
     Box(
         Modifier
@@ -1633,13 +1641,27 @@ private fun RowScope.DdHeroSpecCell(
             .clipToBounds(),
         contentAlignment = Alignment.Center,
     ) {
-        PdIcon(
-            icon, null, tint.copy(alpha = 0.18f), size = 44.dp,
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .offset(x = 4.dp, y = 6.dp)
-                .graphicsLayer { rotationZ = -12f },
-        )
+        if (imageRes != null) {
+            // The same 3D image the search card draws, upright in the corner and at full strength: a
+            // photograph of a capsule has no outline to tint, so it is not washed down like the
+            // line-art watermark it replaces.
+            Image(
+                painter = painterResource(imageRes),
+                contentDescription = null,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .offset(x = 2.dp, y = 4.dp)
+                    .size(40.dp),
+            )
+        } else {
+            PdIcon(
+                icon, null, tint.copy(alpha = 0.18f), size = 44.dp,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .offset(x = 4.dp, y = 6.dp)
+                    .graphicsLayer { rotationZ = -12f },
+            )
+        }
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -1711,37 +1733,24 @@ internal fun DdActiveIngredientCard(
                     }
                     Text(label, style = ddSt(11.5f, FontWeight.ExtraBold, tokens.emerald))
                 }
-                if (ingredients.size == 1) {
-                    ingredients.first().second?.takeIf { it.isNotBlank() }?.let { dose ->
-                        Box(
-                            Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(tokens.emerald.copy(alpha = 0.08f))
-                                .border(1.dp, tokens.emerald.copy(alpha = 0.24f), RoundedCornerShape(10.dp))
-                                .padding(horizontal = 10.dp, vertical = 3.dp),
-                        ) {
-                            val dText: @Composable () -> Unit = {
-                                Text(dose, style = ddSt(10.5f, FontWeight.ExtraBold, tokens.emerald), maxLines = 1)
-                            }
-                            if (com.younes.pharmadex.hasArabicLetters(dose)) dText() else DdLtr { dText() }
-                        }
-                    }
-                }
             }
+            // His correction of 22 Dec 2026: each ingredient's strength sits beside that ingredient's
+            // own name on the same line, not above it. A single-ingredient product used to carry its
+            // chip up in the card's header row, which read as a label for the whole card; it now
+            // travels with the name like every other row.
             ingredients.forEach { (ingName, dose) ->
                 Row(
                     Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
                         ingName,
                         style = ddSt(13.5f, FontWeight.ExtraBold, tokens.textPrimary),
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f, fill = false),
                         softWrap = true,
                     )
-                    if (ingredients.size > 1 && !dose.isNullOrBlank()) {
-                        Spacer(Modifier.width(8.dp))
+                    if (!dose.isNullOrBlank()) {
                         Box(
                             Modifier
                                 .clip(RoundedCornerShape(10.dp))
@@ -1749,7 +1758,10 @@ internal fun DdActiveIngredientCard(
                                 .border(1.dp, tokens.emerald.copy(alpha = 0.24f), RoundedCornerShape(10.dp))
                                 .padding(horizontal = 9.dp, vertical = 2.dp),
                         ) {
-                            Text(dose, style = ddSt(10.5f, FontWeight.ExtraBold, tokens.emerald), maxLines = 1)
+                            val dText: @Composable () -> Unit = {
+                                Text(dose, style = ddSt(10.5f, FontWeight.ExtraBold, tokens.emerald), maxLines = 1)
+                            }
+                            if (com.younes.pharmadex.hasArabicLetters(dose)) dText() else DdLtr { dText() }
                         }
                     }
                 }

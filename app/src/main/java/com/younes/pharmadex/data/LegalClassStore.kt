@@ -18,6 +18,18 @@ object LegalClassStore {
     @Volatile
     private var cache: Map<String, Entry>? = null
 
+    /**
+     * True once the pack has been read in this process.
+     *
+     * The store used to answer the same null for "the pack is not on this phone" and "the pack has no
+     * row for this code", so a phone holding an old or half-installed copy drew nothing on a
+     * classified product and nothing said why (Tramadol, 22 Dec 2026). The two answers are different
+     * facts and are now readable apart.
+     */
+    @Volatile
+    var packRead: Boolean = false
+        private set
+
     /** The classification for one product, or null when the pack is absent or the row is not there. */
     fun of(ctx: Context, pdMed: String?): Entry? {
         if (pdMed.isNullOrBlank()) return null
@@ -36,11 +48,18 @@ object LegalClassStore {
             return null
         }
         cache = loaded
+        packRead = true
         return loaded[pdMed]
     }
 
-    /** Drops the in-memory copy: the pack was replaced, or the screen wants a fresh read. */
+    /**
+     * Drops the in-memory copy: the pack was replaced, or the screen wants a fresh read.
+     *
+     * The pack installer calls this. Without it the map built before an install stayed in force for
+     * the rest of the session, so a pack that landed mid-session was ignored until the app restarted.
+     */
     fun invalidate() {
         cache = null
+        packRead = false
     }
 }

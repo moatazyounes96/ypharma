@@ -890,6 +890,9 @@ object DeviceDb {
         }
         close(part)
         if (part == Part.Static) OfflineBundle.reset()
+        // A pack that just landed must be the one the screens read from now on: the classification
+        // store keeps its own map for the life of the process, so the install is what clears it.
+        if (part == Part.Classification) LegalClassStore.invalidate()
         // One line per install, with the time each stage took and which way the copy was encrypted.
         // The stage times were only in logcat, which is not readable from here, so every question
         // about how long an install takes on a real phone was answered by guessing (main, 19 Dec).

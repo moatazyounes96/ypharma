@@ -847,6 +847,16 @@ fun DetailScreen(
                             form = f.form,
                             packLabel = heroPack,
                             formIcon = formStyleFor(p, f.form).icon,
+                            // The 3D dosage-form image the search cards already draw, resolved the
+                            // same way they resolve it, so the tile and the list never disagree
+                            // (his ask, 22 Dec 2026).
+                            formDrawable = com.younes.pharmadex.ui.components.DosageForm3dIcons.drawableFor(
+                                null,
+                                p.dosageFormShortEn,
+                                p.dosageFormShortAr,
+                                f.route,
+                                p.category,
+                            ),
                             tokens = dd,
                             onBack = onBack,
                             onLanguage = toggleLangAction,
@@ -1032,7 +1042,7 @@ fun DetailScreen(
                             ) {
                                 sections.forEachIndexed { idx, sec ->
                                     DdCard(dd, radius = 18.dp, padding = 0.dp) {
-                                        LeafletAccordion(sec, ar, p, dd, defaultOpen = idx == 0)
+                                        LeafletAccordion(sec, ar, p, dd, defaultOpen = false)
                                     }
                                 }
                             }
