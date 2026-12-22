@@ -449,16 +449,10 @@ internal object OfflineBundle {
         // reached the path the search box uses (his QA, 21 Dec 2026). Both sides lose every alef and
         // the match is anchored to a word boundary, so «بندولين» - a different brand - is not swept
         // in. A scan, so it runs only when the indexed tiers came back nearly empty.
-        // 1b: the alef-folded prefix. A scan, so it runs only when the indexed tiers came back nearly
-        // empty - and never when this phone has no search index, because on the 229 MB pack that scan
-        // is the hang itself (his trace, 22 Dec 2026: a keystroke logged a start and never an end).
-        if (out.size < 3 && SearchIndex.ready) {
-            val fold = like.replace("ا", "")
-            if (fold.isNotEmpty() && fold != like) {
-                run("(replace(p.name_key_ar,'ا','') = ? OR replace(p.name_key_ar,'ا','') LIKE ? ESCAPE '\\')",
-                    listOf(fold, "$fold %"), limit * 3)
-            }
-        }
+        // 1b and the four LIKE scans that used to sit here are gone. On the 286 MB pack each of them
+        // decrypted the whole table from the first page, and a query that reached one never came back
+        // (his trace, 22 Dec 2026: a keystroke logged a start and no end). What replaces them is the
+        // trigram index above and the near-match tier below, both of which read an index.
         // 1c: the trigram index, when the pack carries it. Tiers 2-4 below are four LIKE scans over
         // 97,638 rows, and on a phone every one of them decrypts that table from the start: since the
         // merged pack grew to 229 MB a query that misses the indexed tiers never comes back (his
@@ -473,23 +467,50 @@ internal object OfflineBundle {
                 run("(p.pd_med IN (${ids.joinToString(",") { "?" }}))", ids, limit * 4)
             }
         }
-        if (!ftsAnswered && SearchIndex.ready) {
-            // The four LIKE scans, kept only as a last resort on a phone that also has the index, where
-            // they are rare and the index answers first. On a phone without the index they are the
-            // reason a search never comes back, so they are not run at all: an answer that is only
-            // exact and prefix matches is worth more than a query that never returns.
-            // 2: a word in the name starts with it - one LIKE per delimiter the tier uses
-            val delims = listOf(' ', '-', '/', '(')
-            val wordClause = delims.joinToString(" OR ") {
-                "(p.name_key LIKE ? ESCAPE '\\' OR p.name_key_ar LIKE ? ESCAPE '\\')"
+        if (!ftsAnswered) {
+            // The four LIKE scans are gone from the path entirely: they were the hang, and an answer
+            // built from the indexed tiers is worth more than a query that never returns.
+            PdTrace.note("search", "no trigram answer; indexed tiers only")
+        }
+        // 5: near matches, from an index. The candidates come from a prefix range on the first
+        // character and a length window, so the table is never scanned; the edit distance runs in
+        // memory over at most a few thousand names. This is what finds Amoxicillin from "amoxicilin"
+        // and Tramadol from "ترامدول" without the pack-wide scan that used to cost minutes.
+        if (out.size < 3 && qs.length >= 4) {
+            val first = qs.substring(0, 1)
+            val hiFirst = first + "\uFFFF"
+            val cand = ArrayList<Pair<String, String>>()
+            try {
+                db.rawQuery(
+                    "SELECT pd_med, name_key, name_key_ar FROM search_row " +
+                        "WHERE (name_key >= ? AND name_key < ?) OR (name_key_ar >= ? AND name_key_ar < ?) " +
+                        "LIMIT 4000",
+                    arrayOf(first, hiFirst, first, hiFirst),
+                ).use { c ->
+                    while (c.moveToNext()) {
+                        val pd = c.getString(0) ?: continue
+                        cand.add(pd to ((c.getString(1) ?: "") + " " + (c.getString(2) ?: "")))
+                    }
+                }
+            } catch (_: Exception) {
+                // A pack without the table has no near-match tier; the literal tiers still answered.
             }
-            run("($wordClause)", delims.flatMap { listOf("%$it$like%", "%$it$like%") }, limit * 3)
-            // 3: an active ingredient contains it
-            run("(i.name_key LIKE ? ESCAPE '\\' OR i.inn_name_ar LIKE ? ESCAPE '\\')",
-                listOf("%$like%", "%$like%"), limit * 2)
-            // 4: the name contains it
-            run("(p.name_key LIKE ? ESCAPE '\\' OR p.name_key_ar LIKE ? ESCAPE '\\')",
-                listOf("%$like%", "%$like%"), limit * 4)
+            val near = ArrayList<Pair<Int, String>>()
+            for ((pd, names) in cand) {
+                var best = 0
+                for (w in names.split(' ')) {
+                    if (w.length < 4 || kotlin.math.abs(w.length - qs.length) > 2) continue
+                    val d = editDistance(qs, w)
+                    if (d <= 2 && (best == 0 || d < best)) best = d
+                }
+                if (best > 0) near.add(best to pd)
+            }
+            if (near.isNotEmpty()) {
+                near.sortBy { it.first }
+                val ids = near.take(limit).map { it.second }
+                PdTrace.note("search", "near tier ${ids.size} candidates")
+                run("(p.pd_med IN (${ids.joinToString(",") { "?" }}))", ids, limit)
+            }
         }
         // No rows and at least one broken tier is "the catalogue could not be read", not "nothing
         // matched". Null sends the caller down its fallback path, which ends in a message that says
@@ -807,6 +828,25 @@ internal object OfflineBundle {
      * The index is FTS5 with the trigram tokenizer, so a quoted query is a substring search: "cillin"
      * finds Amoxycillin from the index, which the scan tier only reached by walking every row.
      */
+    /** Bounded edit distance, used by the near-match tier. */
+    private fun editDistance(a: String, b: String, cap: Int = 2): Int {
+        if (kotlin.math.abs(a.length - b.length) > cap) return cap + 1
+        var prev = IntArray(b.length + 1) { it }
+        for (i in 1..a.length) {
+            val cur = IntArray(b.length + 1)
+            cur[0] = i
+            var best = i
+            for (j in 1..b.length) {
+                val v = minOf(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + if (a[i - 1] == b[j - 1]) 0 else 1)
+                cur[j] = v
+                if (v < best) best = v
+            }
+            if (best > cap) return cap + 1
+            prev = cur
+        }
+        return prev[b.length]
+    }
+
     private fun ftsIds(db: DeviceDb.DbHandle, ql: String, limit: Int): List<String> {
         val q = ql.trim()
         if (q.replace(" ", "").length < 3) return emptyList()

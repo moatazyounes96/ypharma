@@ -68,7 +68,7 @@ import com.younes.pharmadex.data.DeviceDb
 import com.younes.pharmadex.data.LegalClassStore
 import com.younes.pharmadex.data.OfflineBundle
 import com.younes.pharmadex.data.PdTrace
-import com.younes.pharmadex.data.SearchIndex
+
 import com.younes.pharmadex.data.Resource
 import com.younes.pharmadex.data.SearchIdxRow
 import com.younes.pharmadex.data.StaticCatalog
@@ -106,14 +106,11 @@ internal suspend fun loadCatalogResults(
     // the bottom is the caller's own (the dose screen passes none).
     val fromDb = if (localContext != null) {
         withContext(Dispatchers.IO) {
-            // The index pack answers first when it is on the phone: 97,638 rows in memory, no page of the
-            // 229 MB medicines pack decrypted per keystroke. Null means the index has not arrived or has
-            // not loaded yet, and the pack statement below is the answer then - a phone that never got
-            // the index pack still searches.
-            SearchIndex.search(query, dept)?.let { rows ->
-                PdTrace.note("ui.search", "index rows=${rows.size}")
-                return@withContext rows
-            }
+            // One road, and it is a query against the pack: the indexed tiers answer in milliseconds even
+            // on an encrypted 286 MB file, and nothing is loaded into memory first. The in-memory index
+            // this used to wait for took 16-18 seconds to build on his phone and every keystroke issued
+            // in that window queued behind it (his trace, 22 Dec 2026) - so it is gone from this path.
+            PdTrace.note("ui.search", "begin len=${query.length}")
             runCatching { local.searchFromDb(localContext.applicationContext, query, dept) }.getOrNull()
         }
     } else null

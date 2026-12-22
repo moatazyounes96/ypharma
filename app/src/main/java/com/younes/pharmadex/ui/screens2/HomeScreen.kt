@@ -207,7 +207,7 @@ fun HomeScreen(
                                 // The trace has to say this happened: a search that starts and never
                                 // logs an end is the signature of a query still inside the database,
                                 // and the whole point of this line is that the two cases look different.
-                                com.younes.pharmadex.data.PdTrace.note("ui.search", "timeout at 8s, index=${com.younes.pharmadex.data.SearchIndex.ready}")
+                                com.younes.pharmadex.data.PdTrace.note("ui.search", "timeout at 8s, the query is still inside the pack")
                                 Resource.Error("search is still working", isOffline = true)
                             }
                     }

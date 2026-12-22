@@ -54,10 +54,8 @@ object SelfCheck {
             return@withContext
         }
 
-        // The index load is what the search box waits for; report it separately from the queries.
-        val indexT = System.currentTimeMillis()
-        SearchIndex.ensure(ctx)
-        PdTrace.done("selfcheck.index", indexT, "ready=${SearchIndex.ready} rows=${SearchIndex.size}")
+        // No index load here: the search path no longer waits for one. The queries below go through the
+        // same function the search box uses, against the pack that is installed.
 
         for ((label, query) in listOf(
             "one-char" to "t",
@@ -66,14 +64,7 @@ object SelfCheck {
         )) {
             val t = System.currentTimeMillis()
             val answer = withTimeoutOrNull(STEP_TIMEOUT_MS) {
-                val fromIndex = SearchIndex.search(query, null)
-                if (fromIndex != null) {
-                    PdTrace.note("selfcheck", "$label answered by the in-memory index")
-                    fromIndex
-                } else {
-                    PdTrace.note("selfcheck", "$label fell back to the pack query")
-                    OfflineBundle.searchFromDb(ctx, query, null)
-                }
+                OfflineBundle.searchFromDb(ctx, query, null)
             }
             val first = answer?.firstOrNull()?.tradeNameEn
             if (answer == null) {
