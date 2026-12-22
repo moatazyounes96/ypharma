@@ -78,49 +78,59 @@ jobs:
         id: request
         run: |
           set -euo pipefail
+          # The ABI set is part of the request, not a default. 1.0.58 shipped four ABIs from a dispatch
+          # that asked for universal_release; the marker route that replaced it built the next two
+          # releases arm-only without saying so (main, 22 Dec 2026). Whatever starts a build now
+          # names the set, and the publish guard refuses an APK that does not carry exactly it.
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            {
-              echo "VC=${VC}"
-              echo "VN=${{ inputs.version_name }}"
-              echo "PUBLISH=${{ inputs.publish }}"
-              echo "ARM64_ONLY=${ARM64_ONLY}"
-              echo "UNIVERSAL_RELEASE=${UNIVERSAL_RELEASE}"
-              echo "UNIVERSAL_APK=${{ inputs.universal_apk }}"
-              echo "RENDER_ALL=${{ inputs.render_all }}"
-            } >> "$GITHUB_ENV"
-            {
-              echo "vc=${{ inputs.version_code }}"
-              echo "publish=${{ inputs.publish }}"
-            } >> "$GITHUB_OUTPUT"
-            echo "dispatch: version_code=${{ inputs.version_code }} publish=${{ inputs.publish }}"
-            exit 0
+            if [ "${{ inputs.arm64_only }}" = "true" ]; then ABIS=arm64
+            elif [ "${{ inputs.universal_release }}" = "true" ]; then ABIS=universal
+            else ABIS=arm; fi
+            VC="${{ inputs.version_code }}"
+            VN="${{ inputs.version_name }}"
+            PUBLISH="${{ inputs.publish }}"
+            UNIVERSAL_APK="${{ inputs.universal_apk }}"
+            RENDER_ALL="${{ inputs.render_all }}"
+            want="dispatch"
+          else
+            f=ci/build-request.txt
+            [ -f "$f" ] || { echo "::error::this push carries no $f, so there is nothing to build"; exit 1; }
+            VC=$(sed -n 's/^version_code=//p' "$f" | tr -d '[:space:]')
+            VN=$(sed -n 's/^version_name=//p' "$f" | tr -d '[:space:]')
+            want=$(sed -n 's/^commit=//p' "$f" | tr -d '[:space:]')
+            PUBLISH=$(sed -n 's/^publish=//p' "$f" | tr -d '[:space:]')
+            ABIS=$(sed -n 's/^abis=//p' "$f" | tr -d '[:space:]')
+            UNIVERSAL_APK=false
+            RENDER_ALL=false
+            git rev-parse --verify --quiet "${want}^{commit}" >/dev/null || {
+              echo "::error::request names commit '$want', which is not in this history"; exit 1; }
+            if [ "$(git rev-list --count "$want"..HEAD -- app)" != "0" ]; then
+              echo "::error::app source differs between $want and ${GITHUB_SHA}; build the reviewed commit"
+              exit 1
+            fi
           fi
-          f=ci/build-request.txt
-          [ -f "$f" ] || { echo "::error::this push carries no $f, so there is nothing to build"; exit 1; }
-          vc=$(sed -n 's/^version_code=//p' "$f" | tr -d '[:space:]')
-          vn=$(sed -n 's/^version_name=//p' "$f" | tr -d '[:space:]')
-          want=$(sed -n 's/^commit=//p' "$f" | tr -d '[:space:]')
-          pub=$(sed -n 's/^publish=//p' "$f" | tr -d '[:space:]')
-          git rev-parse --verify --quiet "${want}^{commit}" >/dev/null || {
-            echo "::error::request names commit '$want', which is not in this history"; exit 1; }
-          if [ "$(git rev-list --count "$want"..HEAD -- app)" != "0" ]; then
-            echo "::error::app source differs between $want and ${GITHUB_SHA}; build the reviewed commit"
-            exit 1
-          fi
+          case "${ABIS:-}" in
+            arm)       ARM64_ONLY=false; UNIVERSAL_RELEASE=false; EXPECTED_ABIS="arm64-v8a,armeabi-v7a" ;;
+            arm64)     ARM64_ONLY=true;  UNIVERSAL_RELEASE=false; EXPECTED_ABIS="arm64-v8a" ;;
+            universal) ARM64_ONLY=false; UNIVERSAL_RELEASE=true;  EXPECTED_ABIS="arm64-v8a,armeabi-v7a,x86,x86_64" ;;
+            *) echo "::error::abi set '${ABIS:-}' is not one of arm, arm64, universal; name it in the request"; exit 1 ;;
+          esac
           {
-            echo "VC=$vc"
-            echo "VN=$vn"
-            echo "PUBLISH=$pub"
-            echo "ARM64_ONLY=false"
-            echo "UNIVERSAL_RELEASE=false"
-            echo "UNIVERSAL_APK=false"
-            echo "RENDER_ALL=false"
+            echo "VC=$VC"
+            echo "VN=$VN"
+            echo "PUBLISH=$PUBLISH"
+            echo "ARM64_ONLY=$ARM64_ONLY"
+            echo "UNIVERSAL_RELEASE=$UNIVERSAL_RELEASE"
+            echo "UNIVERSAL_APK=$UNIVERSAL_APK"
+            echo "RENDER_ALL=$RENDER_ALL"
+            echo "EXPECTED_ABIS=$EXPECTED_ABIS"
           } >> "$GITHUB_ENV"
           {
-            echo "vc=$vc"
-            echo "publish=$pub"
+            echo "vc=$VC"
+            echo "publish=$PUBLISH"
+            echo "abis=$EXPECTED_ABIS"
           } >> "$GITHUB_OUTPUT"
-          echo "request: version_code=$vc version_name=$vn publish=$pub commit=$want"
+          echo "request: version_code=$VC version_name=$VN publish=$PUBLISH commit=$want abis=$EXPECTED_ABIS"
 
       - name: Set up JDK 17
         uses: actions/setup-java@v5
@@ -445,19 +455,16 @@ jobs:
       - name: Publish guard - must pass the signed APK and refuse the unsigned one
         run: |
           set -euo pipefail
-          GUARD_ARGS=()
-          # The ABIs this run declares. A plain release carries arm64-v8a and armeabi-v7a
-          # (app/build.gradle), arm64_only clears the second, and universal_release is the one case
-          # that may ship more than the declared pair (x86_64 for BlueStacks) - so only that case
-          # passes --allow-extra-abis.
-          if [ "${ARM64_ONLY}" = "true" ]; then
-            GUARD_ARGS+=("--abi" "arm64-v8a")
-          elif [ "${UNIVERSAL_RELEASE}" = "true" ]; then
-            GUARD_ARGS+=("--abi" "arm64-v8a,armeabi-v7a,x86,x86_64" "--allow-extra-abis")
-          else
-            GUARD_ARGS+=("--abi" "arm64-v8a,armeabi-v7a")
-          fi
-          python3 tools/apk_guard.py --apk app-release-signed.apk --expect-version-code "${VC}" ${GUARD_ARGS[@]+"${GUARD_ARGS[@]}"}
+          # The ABI set comes from the request itself (arm, arm64 or universal), and the check is
+          # exact: every declared ABI present and nothing else. The old check only looked at the
+          # flags this job happened to set, so a route that never passed the universal flag could
+          # publish an arm-only APK as if that were the intent (1.0.59 and 1.0.60, 22 Dec 2026).
+          echo "expected ABIs: ${EXPECTED_ABIS}"
+          python3 tools/apk_guard.py \
+            --apk app-release-signed.apk \
+            --expect-version-code "${VC}" \
+            --expect-version-name "${VN}" \
+            --abi "${EXPECTED_ABIS}"
           if python3 tools/apk_guard.py \
                --apk app/build/outputs/apk/release/app-release-unsigned.apk \
                --expect-version-code "${VC}" \

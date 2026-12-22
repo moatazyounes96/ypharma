@@ -151,6 +151,10 @@ def main():
 
     ap.add_argument("--expect-version-code", type=_opt_int, required=True,
                     help="empty means no expected version code; the workflow passes the input through")
+    ap.add_argument("--expect-version-name", default="",
+                    help="versionName the APK must carry; empty means no expectation. The request that "
+                         "starts a build names the version, so a build that reports another one is not "
+                         "the build that was asked for")
     ap.add_argument("--expect-name", default="app-release-signed.apk",
                     help="file name the artifact must carry; pass an empty string to skip the check")
     ap.add_argument("--abi", default="arm64-v8a",
@@ -185,6 +189,9 @@ def main():
         # dispatch with publish off died at the guard (build 553, 21 Dec 2026).
         if args.expect_version_code is not None and info["version_code"] != args.expect_version_code:
             failures.append("version code is %r, expected %r" % (info["version_code"], args.expect_version_code))
+        want_name = (args.expect_version_name or "").strip()
+        if want_name and info["version_name"] != want_name:
+            failures.append("version name is %r, expected %r" % (info["version_name"], want_name))
         declared = [a.strip() for a in args.abi.split(",") if a.strip()]
         missing = [a for a in declared if a not in info["abis"]]
         if missing:
