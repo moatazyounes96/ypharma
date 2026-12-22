@@ -60,6 +60,7 @@ import com.younes.pharmadex.ui.theme.HeaderStatusBarColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
@@ -141,6 +142,74 @@ private fun formatShortDate(iso: String?): String {
         if (parsed != null) SimpleDateFormat("d MMM", Locale.US).format(parsed) else iso.take(10)
     } catch (_: Exception) {
         iso.take(10)
+    }
+}
+
+/** The table that carries each pack's data, for the row count on the diagnostics block. */
+private val PACK_PRIMARY_TABLE = mapOf(
+    DeviceDb.Part.Medicines to "product",
+    DeviceDb.Part.Interactions to "interaction_pair",
+    DeviceDb.Part.Doses to "dose_rule_engine",
+    DeviceDb.Part.Leaflets to "leaflet",
+    DeviceDb.Part.Leaflet to "leaflet",
+)
+
+/**
+ * What the app can actually see, pack by pack: the version on disk, whether it opened, and the row
+ * count of the table that carries the data. A screenshot of this block is a complete diagnosis of
+ * the data layer, which is the difference between "it does not work" and an answer (23 Dec 2026).
+ *
+ * The handles are the app's own cached ones, so nothing is opened twice and nothing is closed here:
+ * a pack that opens for this block is the same handle the search screen reads.
+ */
+@Composable
+private fun PackDiagnostics(arabic: Boolean, tokens: DdTokens) {
+    val ctx = LocalContext.current
+    var lines by remember { mutableStateOf<List<String>>(emptyList()) }
+    LaunchedEffect(Unit) {
+        val read = withContext(Dispatchers.IO) { UPDATES_LIVE_PARTS.map { describePack(ctx, it) } }
+        lines = read
+        com.younes.pharmadex.data.PdTrace.note("updates", "pack state: " + read.joinToString(" | "))
+    }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(tokens.recessed)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        Text(
+            text = if (arabic) "ما يراه التطبيق الآن" else "What the app can see now",
+            style = ddSt(11f, FontWeight.ExtraBold, tokens.textPrimary),
+        )
+        if (lines.isEmpty()) {
+            Text(
+                text = if (arabic) "جارٍ القراءة…" else "reading…",
+                style = ddSt(10f, FontWeight.Medium, tokens.textSecondary),
+            )
+        }
+        lines.forEach { line ->
+            Text(line, style = ddSt(10f, FontWeight.Medium, tokens.textSecondary))
+        }
+    }
+}
+
+/** One pack as the app finds it: version, whether it opens, and how many rows it can read. */
+private fun describePack(ctx: android.content.Context, part: DeviceDb.Part): String {
+    val label = part.labelEn
+    if (!DeviceDb.hasDatabase(ctx, part)) return "$label · not installed"
+    val version = DeviceDb.storedMeta(ctx, part)?.version ?: 0L
+    val db = DeviceDb.open(ctx, part) ?: return "$label · v$version · will not open"
+    val table = PACK_PRIMARY_TABLE[part]
+    if (table == null) return "$label · v$version · open"
+    return try {
+        val rows = db.rawQuery("SELECT count(*) FROM $table", null).use { c ->
+            if (c.moveToFirst()) c.getLong(0) else -1L
+        }
+        "$label · v$version · open · $rows rows"
+    } catch (e: Throwable) {
+        "$label · v$version · open · no $table: ${e.javaClass.simpleName}"
     }
 }
 
@@ -666,6 +735,12 @@ fun UpdatesScreen(
                         }
                     }
                 }
+
+                // What the app can actually see, pack by pack: installed version, whether it opened,
+                // and the row count it reads. This is the line that turns "it does not work" into an
+                // answer on one screenshot instead of another round trip (main, 23 Dec 2026).
+                Spacer(Modifier.height(10.dp))
+                PackDiagnostics(arabic = arabic, tokens = tokens)
             }
 
             // Security & Auto-update verification pill

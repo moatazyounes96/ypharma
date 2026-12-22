@@ -125,6 +125,24 @@ object DeviceDb {
      */
     private const val MIGRATION_HEADROOM_BYTES = 16L * 1024L * 1024L
 
+    /**
+     * At-rest re-encryption of an installed pack. On, but only as the background job (main's choice,
+     * 23 Dec 2026): the pack stays 57 MB compressed on the wire and is encrypted on the phone after
+     * install, on a launch where the app has been left, never on the open path.
+     */
+    private const val AUTO_ENCRYPTION = true
+
+    /**
+     * The key every published pack is encrypted with before it is signed (main, 23 Dec 2026).
+     *
+     * The packs are one file per part for every phone, so the key that opens them cannot be minted on
+     * one device. This is the trade the sealed download already makes, in its own words: the key ships
+     * inside the build and stops the file being read outside the app, not someone who unpacks the APK.
+     * What it buys is the thing that was missing - the pack is encrypted before it is ever downloaded,
+     * so no phone runs a 29-second copy to get there.
+     */
+    private const val PACK_DB_KEY_HEX = "45dcdb8d65ffedab92cae824a64ddc93fbc297889b31728c1207fafff7e75e4d"
+
     /** Slack above the encrypted copy's own size, for its journal and the filesystem's own blocks. */
     private const val CIPHER_HEADROOM_BYTES = 8L * 1024L * 1024L
 
@@ -1002,7 +1020,17 @@ object DeviceDb {
         val xz = n >= 6 &&
             head[0] == 0xFD.toByte() && head[1] == 0x37.toByte() && head[2] == 0x7A.toByte() &&
             head[3] == 0x58.toByte() && head[4] == 0x5A.toByte() && head[5] == 0x00.toByte()
-        return if (xz) XZInputStream(pb) else GZIPInputStream(pb)
+        val gzip = n >= 2 && head[0] == 0x1F.toByte() && head[1] == 0x8B.toByte()
+        // Neither: the file is the database itself, with no compression layer at all. The medicines
+        // pack is encrypted before it is sealed (23 Dec 2026), and ciphertext does not compress - an
+        // xz layer over it would cost a 296 MB decode on the phone and save nothing. So the sealed
+        // file is written straight through, which is also the cheapest install this app can do: one
+        // copy, one hash, one rename. The hash still decides whether the bytes are right.
+        return when {
+            xz -> XZInputStream(pb)
+            gzip -> GZIPInputStream(pb)
+            else -> pb
+        }
     }
 
     // ---------------------------------------------------------------- reading & SQLCipher at rest
@@ -1110,6 +1138,14 @@ object DeviceDb {
      * Runs off the main thread, closes the open handle first, and returns how many parts it converted.
      */
     suspend fun retryEncryption(ctx: Context): Int = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        // On, and only ever here: this runs off the main thread, only on a launch where the app has
+        // been left, and it stops as soon as the app comes back (main, 23 Dec 2026: the pack stays
+        // 57 MB on the wire, the phone encrypts it in the background, and nothing on the open or
+        // search path waits for it).
+        if (!AUTO_ENCRYPTION) {
+            PdTrace.note("db.secure", "off in this build")
+            return@withContext 0
+        }
         if (!isSqlCipherAvailable()) return@withContext 0
         // Never while a screen is up, and never before the app has been left once in this process: the
         // copy takes minutes on a large pack, and doing it under the user is what made a search wait 29
@@ -1201,6 +1237,23 @@ object DeviceDb {
             null
         }
     }
+
+    /**
+     * The keys a pack may have been written with, in the order worth trying: the device's own key
+     * (which is what this app writes when it encrypts a pack in the background), the same key in its
+     * pre-raw form, then the build's key, which only a pack published already-encrypted carries.
+     */
+    private fun openKeyCandidates(ctx: Context): List<String> = buildList {
+        getOrCreateDbPassphrase(ctx)?.let {
+            add(it)
+            add(legacyPassphrase(it))
+        }
+        pinnedPackKey()?.let { add(it) }
+    }
+
+    /** The pinned key in the form SQLCipher reads as a raw key rather than a passphrase. */
+    private fun pinnedPackKey(): String? =
+        if (PACK_DB_KEY_HEX.length == 64) "x'" + PACK_DB_KEY_HEX + "'" else null
 
     /** The bare hex form, for a file that was written before the raw key above: the legacy shape. */
     private fun legacyPassphrase(key: String): String =
@@ -1399,8 +1452,8 @@ object DeviceDb {
             return plain
         }
         val opened: DbHandle? = if (isSqlCipherAvailable()) {
-            val pass = getOrCreateDbPassphrase(ctx)
-            if (pass != null) {
+            val candidates = openKeyCandidates(ctx)
+            if (candidates.isNotEmpty()) {
                 if (isPlainSqliteHeader(f) && migrationRefusals[part] == null) {
                     // Nothing happens here, and that is the fix. This block used to re-encrypt the whole
                     // pack inside open() - a 29-second copy on the 286 MB file, holding the database
@@ -1413,36 +1466,33 @@ object DeviceDb {
                     PdTrace.note("db.migrate", "${part.key} left for the background, not opened encrypted")
                 }
                 if (!isPlainSqliteHeader(f)) {
-                    try {
-                        DbHandle.wrap(
-                            net.zetetic.database.sqlcipher.SQLiteDatabase.openDatabase(
-                                f.path,
-                                pass,
-                                null,
-                                net.zetetic.database.sqlcipher.SQLiteDatabase.OPEN_READONLY,
-                                null,
-                            )
-                        )
-                    } catch (_: Throwable) {
-                        // A file written before the raw key above opens with the passphrase form and
-                        // pays PBKDF2 once; the next copy this app makes uses the raw key. Without this
-                        // fallback, every phone that already holds an encrypted pack would lose it.
-                        try {
-                            PdTrace.note("db.open", "${part.key} raw key refused, trying the legacy passphrase")
+                    // The pack arrives encrypted, sealed and signed, keyed with this build's own key, so
+                    // opening it is one page read and nothing else happens to the file: no copy, no
+                    // export, no migration, no second pass. The device key and its pre-raw form stay in
+                    // the chain only for a phone that still holds a pack this app encrypted itself
+                    // before today. Each candidate is tried once, in order, and a miss is silent
+                    // because the next one is the answer.
+                    var handle: DbHandle? = null
+                    for ((index, candidate) in candidates.withIndex()) {
+                        handle = try {
                             DbHandle.wrap(
                                 net.zetetic.database.sqlcipher.SQLiteDatabase.openDatabase(
                                     f.path,
-                                    legacyPassphrase(pass),
+                                    candidate,
                                     null,
                                     net.zetetic.database.sqlcipher.SQLiteDatabase.OPEN_READONLY,
                                     null,
                                 )
                             )
                         } catch (_: Throwable) {
-                            // Keystore key lost or corrupt ciphertext: return null so startup gate offers re-download.
                             null
                         }
+                        if (handle != null) {
+                            PdTrace.note("db.open", "${part.key} opened with key ${index + 1} of ${candidates.size}")
+                            break
+                        }
                     }
+                    handle
                 } else {
                     try {
                         DbHandle.wrap(SQLiteDatabase.openDatabase(f.path, null, SQLiteDatabase.OPEN_READONLY))
