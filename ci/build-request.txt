@@ -1,5 +1,5 @@
 version_code=1374
 version_name=1.0.67
-commit=38edee582d8db1e0d87712cb90b7dc7307e7be40
+commit=e23fa841aafde3bc6b2e19ef1d88f370db106282
 publish=true
 abis=universal
