@@ -399,17 +399,27 @@ internal fun DbSectionCard(
             }
         }
 
-        // One sentence for the whole list instead of the same badge on every card.
-        val anyOnPhone = onDiskMap.any { (p, on) -> on && p in LIVE_PARTS }
-        val allHealthy = anyOnPhone && LIVE_PARTS.all { p -> onDiskMap[p] != true || plainMap[p] == null }
-        if (allHealthy) {
-            // Narrowed to what the check actually covers (user crawl, 21 Dec 2026): it said "every
-            // file on the phone" while the leaflet pack sat there as "not downloaded", which reads as
-            // a promise about packs that were never fetched. This speaks only about the files that
-            // are here, and says so.
+        // One sentence for the whole list instead of the same badge on every card - and now a count
+        // of the packs it is about, not a claim about "every file". He read the sentence as an
+        // assertion that stayed broken after it was narrowed (his verdicts on 1.0.61, 22 Dec 2026),
+        // because it still spoke in absolutes: it said the downloaded files are verified and
+        // encrypted whatever the state of each one. This counts the packs that are here and says how
+        // many of them carry a recorded build and how many are stored encrypted, which is true by
+        // construction and can be checked against the rows directly under it.
+        val onPhoneParts = LIVE_PARTS.filter { onDiskMap[it] == true }
+        if (onPhoneParts.isNotEmpty()) {
+            val verifiedParts = onPhoneParts.count { metas[it] != null }
+            val encryptedParts = onPhoneParts.count { plainMap[it] == null }
+            val allOk = verifiedParts == onPhoneParts.size && encryptedParts == onPhoneParts.size
+            val sentence = if (allOk) {
+                if (arabic) "الحزم المنزّلة على هذا الهاتف (${onPhoneParts.size}) موثّقة ومشفّرة كلها."
+                else "All ${onPhoneParts.size} packs on this phone are verified and encrypted."
+            } else {
+                if (arabic) "على هذا الهاتف ${onPhoneParts.size} حزمة: ${verifiedParts} موثّقة، و${encryptedParts} مشفّرة."
+                else "On this phone: ${onPhoneParts.size} packs, ${verifiedParts} verified, ${encryptedParts} encrypted."
+            }
             Text(
-                if (arabic) "الملفات المنزّلة على هذا الهاتف موثّقة ومشفّرة. الحزم التي لم تنزّلها ليست ضمنها."
-                else "The files downloaded on this phone are verified and encrypted. Packs you have not downloaded are not counted.",
+                sentence,
                 style = ddSt(11f, FontWeight.Medium, tokens.textSecondary),
                 modifier = Modifier.padding(bottom = 8.dp),
             )

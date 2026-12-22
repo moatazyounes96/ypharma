@@ -468,7 +468,18 @@ fun CommunityScreen(
                 }
             }
             if (tags.isNotEmpty()) {
-                LazyRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                // The row clips to its own box and fades towards the side it continues on: at 200%
+                // text the fourth chip was cut mid-label at the screen edge with no cue that the
+                // row went on (his verdicts on 1.0.61). The chips themselves are now sized by their
+                // own text instead of a width guessed from the label length, which is what cut
+                // "#العناية بالبشرة" in half once the font grew.
+                val tagRowState = androidx.compose.foundation.lazy.rememberLazyListState()
+                LazyRow(
+                    Modifier.fillMaxWidth().chipRowEdges(tagRowState),
+                    state = tagRowState,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    contentPadding = PaddingValues(start = 16.dp, end = 34.dp),
+                ) {
                     item {
                         val allOn = tagFilter == null
                         Box(
@@ -493,10 +504,11 @@ fun CommunityScreen(
                         val tagAr = label.any { it in '\u0600'..'\u06FF' }
                         // The chip is sized from its own tag and the tag is never cut: no fixed width,
                         // no ellipsis, no clipping. The allowance below is generous for both faces at
-                        // 11sp bold, and the row scrolls when the tags do not fit.
-                        val chipWidth = (24 + (label.length + 1) * 8).dp.coerceAtMost(300.dp)
+                        // Sized by the chip's own text: no fixed width, no ellipsis, no clipping. A
+                        // width worked out from the label's length ignored the font scale, which is
+                        // how a tag was cut in half at 200% text.
                         Box(
-                            Modifier.width(chipWidth).clip(RoundedCornerShape(20.dp))
+                            Modifier.clip(RoundedCornerShape(20.dp))
                                 .background(if (on) theme.accent else theme.bgSurface)
                                 .border(1.dp, if (on) theme.accent else theme.borderCard, RoundedCornerShape(20.dp))
                                 .clickable { tagFilter = if (on) null else tg }
@@ -510,7 +522,6 @@ fun CommunityScreen(
                                 maxLines = 1, softWrap = false,
                                 overflow = androidx.compose.ui.text.style.TextOverflow.Visible,
                                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                modifier = Modifier.fillMaxWidth()
                             )
                         }
                     }

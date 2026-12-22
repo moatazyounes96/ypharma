@@ -92,11 +92,13 @@ internal suspend fun loadCatalogResults(
     SearchPreviewOverride?.let { return Resource.Success(it) }
     val dept = PdCatalog.deptForAppCategory(category)
     val local = OfflineBundle
-    if (localContext != null && !local.ready && DeviceDb.hasDatabase(localContext)) {
-        withContext(Dispatchers.IO) {
-            local.load(localContext.applicationContext)
-        }
-    }
+    // The pack answers first, and it answers without loading the whole catalogue into memory. The
+    // in-memory index is 97,639 rows plus a trigram table and two sorts; a cold dose search used to
+    // pay for all of that inside a 20-second cap, and on his phone the cap is what turned a search
+    // into "the catalogue could not be searched" while the medicines pack sat complete on the disk
+    // (his verdicts on 1.0.61, 22 Dec 2026). searchFromDb is one statement against the pack.
+    // Nothing on this path reaches the network: there is no server search here, and the fallback at
+    // the bottom is the caller's own (the dose screen passes none).
     val fromDb = if (localContext != null) {
         withContext(Dispatchers.IO) {
             runCatching { local.searchFromDb(localContext.applicationContext, query, dept) }.getOrNull()
@@ -107,6 +109,13 @@ internal suspend fun loadCatalogResults(
             if (localContext == null) fromDb
             else withContext(Dispatchers.IO) { orderByAvailability(localContext.applicationContext, fromDb) }
         )
+    }
+    // Only when the pack could not answer is the in-memory index built - it is the slower road and
+    // the only reason to read every row.
+    if (localContext != null && !local.ready && DeviceDb.hasDatabase(localContext)) {
+        withContext(Dispatchers.IO) {
+            local.load(localContext.applicationContext)
+        }
     }
 
     val found = withContext(Dispatchers.Default) {
@@ -438,54 +447,20 @@ internal fun SearchFilterStrip(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        // The chips are cut at the screen edge with nothing to say the row continues: at 200% text
-        // the third chip stops mid-word and reads as the end of the list (user crawl, 21 Dec 2026).
-        // The row fades out on the side it continues towards, in the reading direction, so a cut
-        // looks like a cut. A colour overlay would have to know the page's gradient; fading the
-        // content itself works on any background and in both themes.
+        // The chips are cut at the screen edge with nothing to say the row continues, and on the home
+        // screen the cut chip was drawn under the sort control beside it (user crawl 21 Dec 2026; his
+        // verdicts on 1.0.61). chipRowEdges clips the row to its box and fades it towards the side it
+        // continues on; the padding at the end lets the last chip clear the fade instead of sitting
+        // inside it.
         val chipState = rememberLazyListState()
-        val chipsRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-        val chipsMoreForward = chipState.canScrollForward
-        val chipsMoreBack = chipState.canScrollBackward
-        Box(
-            Modifier
-                .weight(1f)
-                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                .drawWithContent {
-                    drawContent()
-                    val fadeWidth = 26.dp.toPx()
-                    // The band is drawn, not the whole canvas: a drawRect with no size covers the
-                    // layer, and the clamped gradient then wipes the row instead of fading its edge
-                    // (the first render of this change showed an empty chip row, 22 Dec 2026).
-                    fun fadeAt(atStart: Boolean) {
-                        val left = if (atStart) 0f else size.width - fadeWidth
-                        drawRect(
-                            brush = Brush.horizontalGradient(
-                                colors = if (atStart) {
-                                    listOf(Color.Transparent, Color.Black)
-                                } else {
-                                    listOf(Color.Black, Color.Transparent)
-                                },
-                                startX = left,
-                                endX = left + fadeWidth,
-                            ),
-                            topLeft = Offset(left, 0f),
-                            size = Size(fadeWidth, size.height),
-                            blendMode = BlendMode.DstIn,
-                        )
-                    }
-                    // In RTL the row continues towards the left edge, which is where "forward" ends.
-                    if (chipsMoreForward) fadeAt(atStart = chipsRtl)
-                    if (chipsMoreBack) fadeAt(atStart = !chipsRtl)
-                },
-        ) {
+        Box(Modifier.weight(1f).chipRowEdges(chipState)) {
         LazyRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("search-form-chips"),
             state = chipState,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
-            contentPadding = PaddingValues(vertical = 2.dp),
+            contentPadding = PaddingValues(vertical = 2.dp, end = 18.dp),
         ) {
             items(formFilters, key = { it.id }) { filter ->
                 val active = selectedDosageForm == filter.id

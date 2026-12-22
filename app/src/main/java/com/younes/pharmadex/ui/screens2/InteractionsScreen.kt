@@ -1673,17 +1673,22 @@ private fun PartnerRow(
             val reason = partner.mechanism?.trim()?.takeIf { it.isNotEmpty() }
             // A sentence lifted from one product's label can name that product: the aspirin row for
             // Panadol Advance reads "Concomitant use of COMBOGESIC and analgesic doses of aspirin..."
-            // (his morning item, still there in 1.0.58). The wording is the source's and is never
-            // rewritten here, so the row says what it is instead: label text, not this product's own
-            // sentence (user crawl, 21 Dec 2026).
+            // (his morning item, still there in 1.0.58, and still there in 1.0.61 behind a caveat line).
+            // A caveat above a sentence that names another product does not fix it: the row stops
+            // quoting the label entirely and says where the words come from instead. The sentence is
+            // not rewritten and is not lost - the detail sheet still carries it, with its source note
+            // (his verdicts on 1.0.61, 22 Dec 2026).
             val labelText = partner.evidenceLevel?.equals("label-derived", ignoreCase = true) == true
-            val reasonLine = reason?.let { r ->
-                val body = if (r.length > 90) r.take(90) + "…" else r
-                if (labelText) body + (if (arabic) " · نص نشرة منتج" else " · label text") else body
+            val reasonLine = reason?.takeIf { !labelText }?.let { r ->
+                if (r.length > 90) r.take(90) + "…" else r
             }
+            val labelLine = if (labelText) {
+                if (arabic) "مسجّل من نشرة منتج — النص الكامل بالداخل" else "From a product label - the wording is inside"
+            } else null
             val line = when {
                 spacing != null -> (if (arabic) "فصل " else "separate ") +
                     spacing.toString() + (if (arabic) " ساعات على الأقل" else " hours at least")
+                labelLine != null -> labelLine
                 reasonLine != null -> reasonLine
                 partner.withinProduct -> if (arabic) "بين مكوّنات هذا المستحضر نفسه" else "Between this product's own substances"
                 else -> if (arabic) "مسجّل في الملف بدون سبب مذكور" else "Recorded, with no reason stated"

@@ -423,9 +423,19 @@ fun DoseScreen(
         // saw on 1.0.21 (20 Dec 2026) for panadol and augmentin: the doses file was "ready" and the
         // screen answered with nothing. The catalogue's first open after a download can take a while,
         // so the wait is bounded and its end is a state the screen can say out loud.
-        val found = kotlinx.coroutines.withTimeoutOrNull(20_000) {
+        // The pack on the phone answers this search; nothing here calls the host. The 20-second cap
+        // that used to wrap it turned a slow first read into "the catalogue could not be searched"
+        // on a phone holding a complete pack (his verdicts on 1.0.61, 22 Dec 2026), so the search is
+        // awaited and only an actual throw is reported as a failure - with the reason logged, so the
+        // next report says which step failed instead of guessing.
+        val found = try {
             loadCatalogResults(q, null, localContext = ctx)
-        } ?: Resource.Error("search timed out", isOffline = true)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            android.util.Log.w("PdDoseSearch", "dose medicine search failed: ${e::class.java.simpleName}: ${e.message}")
+            Resource.Error(e.message ?: e::class.java.simpleName, isOffline = true)
+        }
         results = if (found is Resource.Success) found.data else emptyList()
         searchFailed = found !is Resource.Success
         searching = false
@@ -576,7 +586,11 @@ fun DoseScreen(
     val weight = if (weightText.isBlank()) null else parseWeightKg(weightText, maxKg = WEIGHT_MAX_KG)
     val weightOutOfRange = weightText.isNotBlank() && weight == null &&
         normalizeDigits(weightText.trim()).replace('٫', '.').replace('،', '.').replace(',', '.').toDoubleOrNull() != null
-    val ageMonths = normalizeDigits(ageMonthsText.trim()).replace('٫', '.').replace('،', '.').replace(',', '.').toDoubleOrNull()
+    // The age is whichever box the person filled: months when they typed months, years otherwise. The
+    // years box used to mirror into the months box (25 years showed 300 months), which read as a
+    // second, wrong age rather than the same age in another unit (his verdicts on 1.0.61, 22 Dec 2026).
+    fun _num(t: String): Double? = normalizeDigits(t.trim()).replace('٫', '.').replace('،', '.').replace(',', '.').toDoubleOrNull()
+    val ageMonths = _num(ageMonthsText) ?: _num(ageYearsText)?.times(12.0)
     val needsConfirm = weight != null && ClinicalReference.weightNeedsConfirmation(ageMonths, weight)
     // A weight band needs the weight box as much as a per-kg dose does (rule 350 is a fixed 1 g for
     // over 50 kg), and a child-only rule needs the age box even when it carries no age band.
@@ -1257,14 +1271,14 @@ fun DoseScreen(
                             ageMonthsText = ageMonthsText,
                             onAgeYearsChange = { t ->
                                 ageYearsText = t
-                                val parsed = normalizeDigits(t.trim()).replace('٫', '.').replace('،', '.').replace(',', '.').toDoubleOrNull()
-                                ageMonthsText = parsed?.let { fmt(it * 12.0) } ?: ""
+                                // One age, one box: the other one empties instead of showing the same
+                                // age converted, which is what put 300 months beside 25 years.
+                                ageMonthsText = ""
                                 engineEdge = null
                             },
                             onAgeMonthsChange = { t ->
                                 ageMonthsText = t
-                                val parsed = normalizeDigits(t.trim()).replace('٫', '.').replace('،', '.').replace(',', '.').toDoubleOrNull()
-                                ageYearsText = parsed?.let { fmt(it / 12.0) } ?: ""
+                                ageYearsText = ""
                                 engineEdge = null
                             },
                             heightCmText = heightCmText,
@@ -1436,8 +1450,7 @@ fun DoseScreen(
                             value = ageYearsText,
                             onValue = { t ->
                                 ageYearsText = t
-                                val parsed = normalizeDigits(t.trim()).replace('٫', '.').replace('،', '.').replace(',', '.').toDoubleOrNull()
-                                ageMonthsText = parsed?.let { fmt(it * 12.0) } ?: ""
+                                ageMonthsText = ""
                                 weightConfirmed = false
                             },
                             arabic = arabic,
@@ -1449,8 +1462,7 @@ fun DoseScreen(
                             value = ageMonthsText,
                             onValue = { t ->
                                 ageMonthsText = t
-                                val parsed = normalizeDigits(t.trim()).replace('٫', '.').replace('،', '.').replace(',', '.').toDoubleOrNull()
-                                ageYearsText = parsed?.let { fmt(it / 12.0) } ?: ""
+                                ageYearsText = ""
                                 weightConfirmed = false
                             },
                             arabic = arabic,
