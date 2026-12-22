@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -618,6 +619,13 @@ private fun DbPartTile(
     // copy, or an update on offer.
     val idleAbsent = !onDisk && !doneNow && !active && !stopped && !failed && stage == null && next == null
 
+    // At 200% text the name was cut to "التداخلات ال..." and the meta line to "اختياري · غير":
+    // the switch and the Download button keep their size, so the words have to wrap instead
+    // (user crawl, 21 Dec 2026). Two lines each, still ellipsised at the second.
+    val tileTight = LocalDensity.current.fontScale > 1.3f
+    val tileNameLines = if (tileTight) 2 else 1
+    val tileMetaLines = if (tileTight) 2 else 1
+
     val tileShape = RoundedCornerShape(16.dp)
     val tileBorder = when {
         active -> tokens.brand.copy(alpha = 0.40f)
@@ -644,7 +652,7 @@ private fun DbPartTile(
                 Text(
                     text = if (arabic) part.labelAr else part.labelEn,
                     style = ddSt(12.5f, FontWeight.ExtraBold, tokens.textPrimary),
-                    maxLines = 1,
+                    maxLines = tileNameLines,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.height(2.dp))
@@ -658,13 +666,13 @@ private fun DbPartTile(
                             // is a technical id he asked not to see (his twelve design notes,
                             // 20 Dec 2026). The date says the same thing in words a person reads.
                             builtDate(onPhone.built, arabic)?.let { d ->
-                                Text(d, style = ddSt(10.5f, FontWeight.Normal, tokens.textSecondary), maxLines = 1)
+                                Text(d, style = ddSt(10.5f, FontWeight.Normal, tokens.textSecondary), maxLines = tileMetaLines)
                             }
                         }
                         onDisk -> Text(
                             if (arabic) "موجودة · الإصدار غير معروف" else "Installed · version unknown",
                             style = ddSt(10.5f, FontWeight.Normal, tokens.textSecondary),
-                            maxLines = 1,
+                            maxLines = tileMetaLines,
                         )
                         // "Not published yet" and "Update available: v..." cannot both be true: a
                         // version is only offered for a pack that is published. So this line is for a
@@ -672,24 +680,24 @@ private fun DbPartTile(
                         part.optional && leafletUnavailable && next == null && !active && progress == null -> Text(
                             if (arabic) "اختياري · غير منشور حاليًا" else "Optional · not published yet",
                             style = ddSt(10.5f, FontWeight.Normal, tokens.textSecondary),
-                            maxLines = 1,
+                            maxLines = tileMetaLines,
                         )
                         part.optional -> Text(
                             if (arabic) "اختياري · غير محمّلة" else "Optional · not downloaded",
                             style = ddSt(10.5f, FontWeight.Normal, tokens.textSecondary),
-                            maxLines = 1,
+                            maxLines = tileMetaLines,
                         )
                         else -> Text(
                             if (arabic) "غير محمّلة" else "Not downloaded",
                             style = ddSt(10.5f, FontWeight.Normal, tokens.textSecondary),
-                            maxLines = 1,
+                            maxLines = tileMetaLines,
                         )
                     }
                     if (quotedBytes > 0L) {
                         Text(
                             "· " + mb(quotedBytes, arabic),
                             style = ddSt(10.5f, FontWeight.Normal, tokens.textSecondary),
-                            maxLines = 1,
+                            maxLines = tileMetaLines,
                         )
                     }
                 }

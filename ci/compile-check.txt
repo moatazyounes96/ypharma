@@ -13,3 +13,4 @@ compile check 2026-12-21T20:57:54Z: update persistence
 compile check 2026-12-21T21:08:02Z: sign-out placement
 2026-12-22T00:24:39Z chip fade compile check
 2026-12-22T00:58:11Z db block compact
+2026-12-22T01:06:40Z fade band fix + 200% wrap

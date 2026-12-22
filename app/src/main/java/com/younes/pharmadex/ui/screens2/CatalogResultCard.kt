@@ -23,6 +23,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -453,13 +454,23 @@ internal fun SearchFilterStrip(
                 .drawWithContent {
                     drawContent()
                     val fadeWidth = 26.dp.toPx()
+                    // The band is drawn, not the whole canvas: a drawRect with no size covers the
+                    // layer, and the clamped gradient then wipes the row instead of fading its edge
+                    // (the first render of this change showed an empty chip row, 22 Dec 2026).
                     fun fadeAt(atStart: Boolean) {
+                        val left = if (atStart) 0f else size.width - fadeWidth
                         drawRect(
                             brush = Brush.horizontalGradient(
-                                colors = listOf(Color.Black, Color.Transparent),
-                                startX = if (atStart) 0f else size.width,
-                                endX = if (atStart) fadeWidth else size.width - fadeWidth,
+                                colors = if (atStart) {
+                                    listOf(Color.Transparent, Color.Black)
+                                } else {
+                                    listOf(Color.Black, Color.Transparent)
+                                },
+                                startX = left,
+                                endX = left + fadeWidth,
                             ),
+                            topLeft = Offset(left, 0f),
+                            size = Size(fadeWidth, size.height),
                             blendMode = BlendMode.DstIn,
                         )
                     }
