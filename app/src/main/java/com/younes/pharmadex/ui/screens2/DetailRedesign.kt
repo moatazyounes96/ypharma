@@ -321,10 +321,14 @@ internal fun DdPriceLockup(
                 maxLines = 1,
                 softWrap = false,
             )
-            // His note of 22 Dec 2026: the currency sits exactly under the decimals, so the two are one
-            // tight block - no gap between them and no lifted baseline on the currency.
+            // His note of 22 Dec 2026: the currency sits exactly under the decimals as one aligned
+            // unit. Both lines take the same width (the wider of the two) and the same edge, so the
+            // currency's edge is flush under the 00 - Arabic ج.م and English EGP alike - and the block
+            // keeps its baseline against the integer.
             Column(
-                Modifier.padding(start = 1.5.dp, bottom = (intSize * 0.10f).dp),
+                Modifier
+                    .padding(start = 1.5.dp, bottom = (intSize * 0.10f).dp)
+                    .width(IntrinsicSize.Max),
                 verticalArrangement = Arrangement.spacedBy(0.dp),
                 horizontalAlignment = Alignment.Start,
             ) {
@@ -334,6 +338,8 @@ internal fun DdPriceLockup(
                         style = ddSt(11f, FontWeight.ExtraBold, priceColor.copy(alpha = 0.86f), lh = 11f),
                         maxLines = 1,
                         softWrap = false,
+                        textAlign = TextAlign.Start,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
                 Text(
@@ -341,6 +347,8 @@ internal fun DdPriceLockup(
                     style = ddSt(9f, FontWeight.SemiBold, currencyColor.copy(alpha = 0.72f), lh = 9f),
                     maxLines = 1,
                     softWrap = false,
+                    textAlign = TextAlign.Start,
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         }

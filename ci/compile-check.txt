@@ -43,3 +43,4 @@ retry 2026-12-22T14:29:54Z published-file step: CDN object now matches the manif
 retry 2026-12-22T14:38:52Z published-file guard, third run
 ci compile-check
 check 7557757
+check lockup

@@ -1287,11 +1287,14 @@ private fun CatalogPriceCell(
                 // went the wrong way and lifted the 00 over the big number). Poppins spends a smaller
                 // share of a small size above the cap, so the column drops by the difference: the two
                 // boxes top-align, and the 00 lands 0.2dp under the integer's cap line.
+                // His note of 22 Dec 2026: the 00 and the currency under it must read as one aligned
+                // unit, not two loosely stacked words. Both lines take the same width (the wider of the
+                // two) and the same edge, so the currency's edge is flush under the decimals in Arabic
+                // and in English alike, and the block keeps its baseline against the integer.
                 Column(
-                    // His note of 22 Dec 2026: the 00 sits lower and the ج.م right under it. The column
-                    // drops a touch more and its two lines are tightened, so the currency closes the gap
-                    // the earlier lockup left under the decimals.
-                    modifier = Modifier.offset(y = ((intSize.value - 10.5f) * 0.22f).dp),
+                    modifier = Modifier
+                        .width(IntrinsicSize.Max)
+                        .offset(y = ((intSize.value - 10.5f) * 0.22f).dp),
                     horizontalAlignment = Alignment.Start,
                 ) {
                     if (decPart.isNotEmpty()) {
@@ -1305,6 +1308,8 @@ private fun CatalogPriceCell(
                                 lineHeight = 10.sp,
                             ),
                             maxLines = 1,
+                            textAlign = TextAlign.Start,
+                            modifier = Modifier.fillMaxWidth(),
                         )
                     }
                     Text(
@@ -1317,6 +1322,8 @@ private fun CatalogPriceCell(
                             lineHeight = 9.sp,
                         ),
                         maxLines = 1,
+                        textAlign = TextAlign.Start,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }
