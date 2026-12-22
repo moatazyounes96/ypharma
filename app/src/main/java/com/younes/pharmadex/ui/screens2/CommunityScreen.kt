@@ -113,9 +113,15 @@ fun CommunityScreen(
     var loadingMore by remember { mutableStateOf(false) }
     var refreshing by remember { mutableStateOf(false) }
     LaunchedEffect(reload) {
+        // The chips the last read returned draw at once, so the row does not pop in a moment after
+        // the feed. The read below still replaces them when it answers.
+        if (tags.isEmpty() && TagCache.tags.isNotEmpty()) tags = TagCache.tags
         val hr = com.younes.pharmadex.data.CommunityApi.hashtags()
         val ja = hr.data?.optJSONObject("data")?.optJSONArray("tags")
-        if (hr.ok && ja != null) tags = (0 until ja.length()).mapNotNull { k -> ja.optJSONObject(k)?.optString("tag")?.takeIf { it.isNotBlank() } }
+        if (hr.ok && ja != null) {
+            val fetched = (0 until ja.length()).mapNotNull { k -> ja.optJSONObject(k)?.optString("tag")?.takeIf { it.isNotBlank() } }
+            if (fetched.isNotEmpty()) { TagCache.tags = fetched; tags = fetched }
+        }
     }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     // A notification can point at one post: bring it into view once the feed has loaded.
@@ -675,6 +681,14 @@ private object HiddenPosts {
 }
 
 internal val FeedCache = java.util.concurrent.ConcurrentHashMap<String, Pair<List<CommunityPost>, String?>>()
+
+/**
+ * The hashtag chips the Talk row draws, kept from the last successful read. A frame cannot wait on
+ * the network, so a shot sets this directly and the screen draws the row exactly as it does for him.
+ */
+internal object TagCache {
+    @Volatile var tags: List<String> = emptyList()
+}
 
 /**
  * Arabic display names for the topic keys carried in talk_posts.drug_id when catalog = 'topic'.
