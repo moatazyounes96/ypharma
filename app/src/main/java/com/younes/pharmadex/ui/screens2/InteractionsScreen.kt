@@ -849,15 +849,37 @@ private fun StepTwo(
                     onOpen = onOpen,
                 )
             }
+            // The pair check, above the list and below the summary. It answers the question the
+            // single-drug list cannot - what the file says about this medicine and a second one -
+            // and it used to sit under that list, which on a product with 1,046 recorded pairs is
+            // 1,046 rows below the fold: he reported that the tool only lists one medicine's records
+            // and that there is no way to ask about a pair (his verdicts on 1.0.61, 22 Dec 2026).
+            // Nothing it replaces: the list keeps its own pairs, this card sits above them.
+            val pair: @Composable () -> Unit = {
+                PairCheckCard(
+                    tokens = tokens,
+                    arabic = arabic,
+                    drug = drug ?: ChosenDrug(loaded.productId, loaded.productName),
+                    second = pairSecond,
+                    state = pairState,
+                    busy = pairBusy,
+                    onPick = onPickPair,
+                    onClear = onClearPair,
+                    onOpen = onOpenPair,
+                )
+            }
             if (wide) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        hero(); grid()
+                        hero(); pair(); grid()
                     }
                     Column(Modifier.weight(1f)) { list() }
                 }
             } else {
                 hero()
+                Spacer(Modifier.height(IX_CARD_GAP))
+                pair()
+                Spacer(Modifier.height(IX_CARD_GAP))
                 grid()
                 // The grid's own rows are IX_CARD_GAP apart, and the card under it was flush
                 // against the last row, so the space below "Not graded" was not the space above
@@ -865,22 +887,6 @@ private fun StepTwo(
                 Spacer(Modifier.height(IX_CARD_GAP))
                 list()
             }
-
-            // The pair check, below the single-drug list and replacing none of it: the list is this
-            // product's own recorded pairs, and this card answers the one question it cannot - what
-            // the file says about this medicine and a second one (his voice note, 21 Dec 2026).
-            Spacer(Modifier.height(IX_CARD_GAP))
-            PairCheckCard(
-                tokens = tokens,
-                arabic = arabic,
-                drug = drug ?: ChosenDrug(loaded.productId, loaded.productName),
-                second = pairSecond,
-                state = pairState,
-                busy = pairBusy,
-                onPick = onPickPair,
-                onClear = onClearPair,
-                onOpen = onOpenPair,
-            )
 
             // Coverage, in the product's own terms: what the file covers and what it does not.
             Spacer(Modifier.height(IX_CARD_GAP))

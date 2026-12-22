@@ -103,6 +103,25 @@ fun SearchScreen(
     var selectedCategory by rememberSaveable { mutableStateOf<String?>(initialCategory) }
 
     val restore = retention?.takeIf { it.key == Triple(text.trim(), selectedCategory, selectedFilter) }
+    // A search in progress when the app was killed comes back: the query, the section and the form
+    // chip are written to the phone as they change and read on the next launch (his verdicts on
+    // 1.0.61, 22 Dec 2026). Only when this screen was opened without a query of its own, so a tap
+    // that names a medicine never fights the restored one.
+    LaunchedEffect(Unit) {
+        if (initialQuery.isBlank() && text.isBlank()) {
+            val saved = com.younes.pharmadex.data.SearchResume.read(dbCtx)
+            if (saved != null) {
+                text = saved.query
+                selectedCategory = saved.category
+                selectedFilter = saved.filter
+            }
+        }
+    }
+    LaunchedEffect(text, selectedCategory, selectedFilter) {
+        if (text.isNotBlank()) {
+            com.younes.pharmadex.data.SearchResume.save(dbCtx, text, selectedCategory, selectedFilter)
+        }
+    }
     var searchState by remember {
         mutableStateOf<Resource<List<SearchIdxRow>>>(
             restore?.let { Resource.Success(it.rows) } ?: Resource.Success(emptyList())
