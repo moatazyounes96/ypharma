@@ -24,6 +24,16 @@ object SelfCheck {
 
     /** Runs the check once. Safe to call at every start; the trace is the output. */
     suspend fun run(ctx: Context) = withContext(Dispatchers.IO) {
+        try {
+            check(ctx)
+        } catch (e: Throwable) {
+            // A check that crashes the app is worse than no check: this runs at startup, so anything it
+            // throws would take the launch down with it.
+            PdTrace.note("selfcheck", "FAILED ${e::class.java.simpleName}: ${e.message}")
+        }
+    }
+
+    private suspend fun check(ctx: Context) {
         val t0 = System.currentTimeMillis()
         PdTrace.note("selfcheck", "begin")
 
@@ -35,7 +45,7 @@ object SelfCheck {
         }
         if (open == null) {
             PdTrace.done("selfcheck", t0, "STOPPED: the medicines pack did not open")
-            return@withContext
+            return
         }
 
         val rows = withTimeoutOrNull(STEP_TIMEOUT_MS) {
@@ -51,7 +61,7 @@ object SelfCheck {
         }
         if (rows == null) {
             PdTrace.done("selfcheck", t0, "STOPPED: reading search_row timed out")
-            return@withContext
+            return
         }
 
         // No index load here: the search path no longer waits for one. The queries below go through the
@@ -64,7 +74,7 @@ object SelfCheck {
         )) {
             val t = System.currentTimeMillis()
             val answer = withTimeoutOrNull(STEP_TIMEOUT_MS) {
-                OfflineBundle.searchFromDb(ctx, query, null)
+                runCatching { OfflineBundle.searchFromDb(ctx, query, null) }.getOrNull()
             }
             val first = answer?.firstOrNull()?.tradeNameEn
             if (answer == null) {

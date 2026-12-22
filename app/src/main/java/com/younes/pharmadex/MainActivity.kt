@@ -116,7 +116,13 @@ class MainActivity : ComponentActivity() {
             // The self-check runs first and does the load itself: it times the open, the search rows, the
             // index and three fixed queries, and writes the answer to the trace. If the data path is
             // broken on this phone, that is where it says so, without the screen being involved.
-            com.younes.pharmadex.data.SelfCheck.run(applicationContext)
+            runCatching { com.younes.pharmadex.data.SelfCheck.run(applicationContext) }
+                .onFailure { e ->
+                    com.younes.pharmadex.data.PdTrace.note(
+                        "selfcheck",
+                        "crashed ${e::class.java.simpleName}: ${e.message}",
+                    )
+                }
         }
         HomeSlideDebug.apply(intent)
         AppSettings.init(this)

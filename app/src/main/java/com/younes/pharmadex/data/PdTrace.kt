@@ -28,6 +28,19 @@ object PdTrace {
     fun init(ctx: Context) {
         if (dir != null) return
         dir = runCatching { File(ctx.applicationContext.cacheDir, "diagnostics").apply { mkdirs() } }.getOrNull()
+        // A launch that dies before any screen must still leave a record: without this, "it does not
+        // work" and "it crashed" look identical from here.
+        runCatching {
+            val previous = Thread.getDefaultUncaughtExceptionHandler()
+            Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+                note(
+                    "crash",
+                    (error::class.java.simpleName + ": " + error.message + "\n" +
+                        error.stackTraceToString().take(3000)),
+                )
+                previous?.uncaughtException(thread, error)
+            }
+        }
     }
 
     /** The file the settings screen shares, or null before [init]. */
