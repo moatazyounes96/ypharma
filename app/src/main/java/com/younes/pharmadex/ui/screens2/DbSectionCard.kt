@@ -417,7 +417,7 @@ internal fun DbSectionCard(
         // Unified Per-Database Sub-Cards
         Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             for (part in LIVE_PARTS) {
                 DbPartTile(
@@ -608,6 +608,16 @@ private fun DbPartTile(
     }
     val pct = (fraction * 100).toInt().coerceIn(0, 100)
 
+    // A pack that is not on the phone and is not doing anything has nothing to report. The tile
+    // used to give it three rows: the name, "not downloaded", then a status row that said "Not
+    // downloaded" again with a 0% beside it, then two pills reading "verify: pending" and
+    // "encrypt: after verification". Six of those made the block twice the height it needed to be,
+    // which is what he asked to fix (his note on the updates section, 21 Dec 2026). An idle absent
+    // pack now shows the row that matters - name, size, keep switch, Download - and the tile grows
+    // back to the full state the moment there is something to say: progress, an error, an installed
+    // copy, or an update on offer.
+    val idleAbsent = !onDisk && !doneNow && !active && !stopped && !failed && stage == null && next == null
+
     val tileShape = RoundedCornerShape(16.dp)
     val tileBorder = when {
         active -> tokens.brand.copy(alpha = 0.40f)
@@ -622,7 +632,7 @@ private fun DbPartTile(
             .clip(tileShape)
             .background(tokens.recessed)
             .border(1.dp, tileBorder, tileShape)
-            .padding(horizontal = 12.dp, vertical = 10.dp)
+            .padding(horizontal = 12.dp, vertical = 8.dp)
             .testTag("db-part-${part.name.lowercase()}"),
     ) {
         // Row 1: Title + Meta on Start, Icon Stop / Download Action on End
@@ -758,6 +768,7 @@ private fun DbPartTile(
         }
 
         // Row 2: Update Status + Progress Percentage + Progress Bar
+        if (!idleAbsent) {
         Spacer(Modifier.height(8.dp))
         val statusText = when {
             !chosen -> if (arabic) "مقفول باختيارك" else "Off by your choice"
@@ -837,7 +848,10 @@ private fun DbPartTile(
             }
         }
 
+        }
+
         // Row 3: Verification (التوثيق) & Encryption (التشفير) Status Chips
+        if (!idleAbsent) {
         Spacer(Modifier.height(8.dp))
         Row(
             Modifier.fillMaxWidth(),
@@ -948,6 +962,7 @@ private fun DbPartTile(
                     modifier = Modifier.weight(1f),
                 )
             }
+        }
         }
         // A copy that is stored without encryption says why, in one line, with the numbers when the
         // reason is space: "Unencrypted" alone left the owner with no way to act on it (main, 19 Dec).
