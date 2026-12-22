@@ -833,6 +833,22 @@ fun DetailScreen(
                         }
                     }
 
+                    // The sheet's own legal classification, directly under the hero card and above the
+                    // four quick tools. Nothing is drawn when the pack is absent or the sheet does not
+                    // classify this product - never a "not classified" line.
+                    val legalEntry = remember(localId, p.productId) {
+                        com.younes.pharmadex.data.LegalClassStore.of(localCtx, localId ?: p.productId)
+                    }
+                    LegalClass.of(legalEntry?.cls)?.let { cls ->
+                        LegalClassBox(
+                            cls = cls,
+                            pdMed = localId ?: p.productId,
+                            refRow = legalEntry?.refRow,
+                            arabic = ar,
+                            tokens = dd,
+                        )
+                    }
+
                     // ===== ACTION TILES (1044: Alternatives / Availability / Price; Dosage + Safety live under "More") =====
                     var claimsOpen by remember(stateKey) { mutableStateOf(false) }
                     var alts by remember(stateKey) { mutableStateOf<List<CloudCatalogRepository.AltRow>?>(null) }
