@@ -327,9 +327,11 @@ internal fun DdPriceLockup(
                     .height(blockHeight)
                     .background(priceColor.copy(alpha = 0.38f)),
             )
+            // No fixed height here: the block sizes to its own two lines. Giving it a fixed height
+            // pushed the currency line out of the box and it was clipped (100% and 200% frames,
+            // 22 Dec 2026), which is exactly the kind of thing a frame catches and a mockup does not.
             Column(
-                Modifier.height(blockHeight),
-                verticalArrangement = if (decPart == null) Arrangement.Center else Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.Start,
             ) {
                 if (decPart != null) {
