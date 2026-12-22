@@ -449,7 +449,10 @@ internal object OfflineBundle {
         // reached the path the search box uses (his QA, 21 Dec 2026). Both sides lose every alef and
         // the match is anchored to a word boundary, so «بندولين» - a different brand - is not swept
         // in. A scan, so it runs only when the indexed tiers came back nearly empty.
-        if (out.size < 3) {
+        // 1b: the alef-folded prefix. A scan, so it runs only when the indexed tiers came back nearly
+        // empty - and never when this phone has no search index, because on the 229 MB pack that scan
+        // is the hang itself (his trace, 22 Dec 2026: a keystroke logged a start and never an end).
+        if (out.size < 3 && SearchIndex.ready) {
             val fold = like.replace("ا", "")
             if (fold.isNotEmpty() && fold != like) {
                 run("(replace(p.name_key_ar,'ا','') = ? OR replace(p.name_key_ar,'ا','') LIKE ? ESCAPE '\\')",
@@ -470,7 +473,11 @@ internal object OfflineBundle {
                 run("(p.pd_med IN (${ids.joinToString(",") { "?" }}))", ids, limit * 4)
             }
         }
-        if (!ftsAnswered) {
+        if (!ftsAnswered && SearchIndex.ready) {
+            // The four LIKE scans, kept only as a last resort on a phone that also has the index, where
+            // they are rare and the index answers first. On a phone without the index they are the
+            // reason a search never comes back, so they are not run at all: an answer that is only
+            // exact and prefix matches is worth more than a query that never returns.
             // 2: a word in the name starts with it - one LIKE per delimiter the tier uses
             val delims = listOf(' ', '-', '/', '(')
             val wordClause = delims.joinToString(" OR ") {

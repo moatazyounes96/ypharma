@@ -203,7 +203,13 @@ fun HomeScreen(
                                 .also { com.younes.pharmadex.data.PdTrace.done("ui.search", tWork, "ok=${it != null}") }
                         }
                         withTimeoutOrNull(8_000) { work.await() }
-                            ?: Resource.Error("search is still working", isOffline = true)
+                            ?: run {
+                                // The trace has to say this happened: a search that starts and never
+                                // logs an end is the signature of a query still inside the database,
+                                // and the whole point of this line is that the two cases look different.
+                                com.younes.pharmadex.data.PdTrace.note("ui.search", "timeout at 8s, index=${com.younes.pharmadex.data.SearchIndex.ready}")
+                                Resource.Error("search is still working", isOffline = true)
+                            }
                     }
                     Perf.begin("results-to-row")
                     hits = rowsFound

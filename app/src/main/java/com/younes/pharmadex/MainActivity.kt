@@ -112,6 +112,9 @@ class MainActivity : ComponentActivity() {
         // The search index is read into memory once, off the frame thread, so the first keystroke does
         // not pay for it. Until it is ready the search falls back to the pack statement.
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+            // Fetch the index pack first if this phone never got it - it is optional, so nothing else
+            // would ever ask for it, and without it every keystroke falls back to the 229 MB pack.
+            com.younes.pharmadex.data.DeviceDb.ensureSearchPack(applicationContext)
             com.younes.pharmadex.data.SearchIndex.ensure(applicationContext)
             com.younes.pharmadex.data.PdTrace.note(
                 "searchIndex",

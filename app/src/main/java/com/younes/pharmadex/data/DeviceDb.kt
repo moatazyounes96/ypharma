@@ -1005,6 +1005,39 @@ object DeviceDb {
     /** The one file that has not arrived yet, if the phone is missing exactly one. */
     fun firstMissing(ctx: Context): Part? = Part.values().firstOrNull { !hasDatabase(ctx, it) }
 
+    /**
+     * Fetch the search index if this phone does not have it yet.
+     *
+     * The index is optional, which is right - a phone must never be blocked on a pack - but "optional"
+     * must not mean "never": on a phone that installed before the pack existed, nothing in the first
+     * run would ever ask for it, so it would sit absent forever and every keystroke would fall back to
+     * the 229 MB catalogue (his trace, 22 Dec 2026: searchIndex ready=false rows=0, and the search that
+     * hangs is the fallback). This runs at startup, costs one small version request when the pack is
+     * already there, and the download is 11 MB.
+     */
+    suspend fun ensureSearchPack(ctx: Context): Boolean {
+        if (hasDatabase(ctx, Part.Search)) return true
+        if (!PackPrefs.isChosen(ctx, Part.Search)) return false
+        val t0 = System.currentTimeMillis()
+        val check = check(ctx, Part.Search)
+        if (check !is Check.Newer) {
+            PdTrace.done("searchPack", t0, "no newer build: $check")
+            return hasDatabase(ctx, Part.Search)
+        }
+        PdTrace.note("searchPack", "downloading ${check.meta.version} bytes=${check.meta.bytes}")
+        val outcome = download(
+            ctx = ctx,
+            part = Part.Search,
+            meta = check.meta,
+            onProgress = { done, total -> PdTrace.note("searchPack", "$done/$total") },
+            manifest = check.meta.raw,
+            pinned = pinnedManifestKey(),
+            fileKey = catalogueFileKey(),
+        )
+        PdTrace.done("searchPack", t0, "outcome=$outcome present=${hasDatabase(ctx, Part.Search)}")
+        return hasDatabase(ctx, Part.Search)
+    }
+
     // ---------------------------------------------------------------- one file, unqualified
     //
     // Search and the updates card still speak in one file, and since 17 Dec 2026 that file is the
