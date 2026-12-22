@@ -1705,6 +1705,8 @@ object DeviceDb {
             // proving it by a table it never had failed every prices download at the last step, which
             // is what "فشل التحقق من سلامة الملف" on his phone was.
             Part.Prices -> listOf("product_pack_price")
+            // The classification pack proves itself by the one table it carries.
+            Part.Classification -> listOf("classification")
         }
         return tables.any { table ->
             try {
