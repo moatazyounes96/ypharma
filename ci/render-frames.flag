@@ -29,3 +29,5 @@ intro render for 1.0.13 — 2026-12-19T21:25:41Z
 2026-12-20T12:03:47Z auth fixes render, import fix
 2026-12-20T12:12:01Z landscape hero fix render
 2026-12-20T12:21:06Z landscape fit render
+
+2026-12-22T00:23:54Z db/update frames at 100/150/200% in both themes (1.0.60 work)
