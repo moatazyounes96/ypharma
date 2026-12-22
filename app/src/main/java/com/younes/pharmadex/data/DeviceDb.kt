@@ -1364,6 +1364,17 @@ object DeviceDb {
 
     /** A read-only handle for one file, or null when there is no usable file. Opens once per part and stays open. */
     fun open(ctx: Context, part: Part): DbHandle? = synchronized(dbLock) {
+        val t0 = System.currentTimeMillis()
+        val cached = openDbs[part]?.let { it.isOpen }
+        val handle = openInner(ctx, part)
+        // The open is the one call every screen waits on, so its cost goes in the trace: a cached
+        // handle answers in microseconds, a first open pays the SQLCipher KDF and, on a phone that
+        // holds a plaintext copy, possibly a whole migration.
+        if (cached != true) PdTrace.done("db.open", t0, "${part.key} ok=${handle != null}")
+        handle
+    }
+
+    private fun openInner(ctx: Context, part: Part): DbHandle? = synchronized(dbLock) {
         openDbs[part]?.let { if (it.isOpen) return it }
         val f = File(ctx.filesDir, part.dbName)
         if (!f.exists() || f.length() == 0L) {
@@ -1397,12 +1408,17 @@ object DeviceDb {
                         freeBytes = freeBytesOnDevice(ctx),
                     )
                     if (reason == null) {
-                        if (!migratePlaintextInPlace(ctx, f, part, pass)) {
+                        PdTrace.note("db.migrate", "${part.key} begin bytes=${f.length()} free=${freeBytesOnDevice(ctx)}")
+                        val tMig = System.currentTimeMillis()
+                        val migrated = migratePlaintextInPlace(ctx, f, part, pass)
+                        PdTrace.done("db.migrate", tMig, "${part.key} ok=$migrated")
+                        if (!migrated) {
                             migrationRefusals[part] = "migration_failed"
                             notePlainAtRest(ctx, part, "migration_failed")
                         }
                     } else {
                         migrationRefusals[part] = reason
+                        PdTrace.note("db.migrate", "${part.key} deferred $reason bytes=${f.length()}")
                         notePlainAtRest(ctx, part, reason)
                         android.util.Log.w(
                             "PdDbMigrate",
@@ -1464,6 +1480,7 @@ object DeviceDb {
      * already handle.
      */
     fun openSearch(ctx: Context): DbHandle? = synchronized(dbLock) {
+        val t0 = System.currentTimeMillis()
         // The medicines pack is the catalogue: it carries product, ingredient, name_index, department,
         // dosage_form and company. Prices attach beside it. There is no static base any more, by the
         // owner's decision on 17 Dec 2026: a phone without the medicines pack shows the download state
@@ -1476,6 +1493,7 @@ object DeviceDb {
         // every product re-reads and re-decrypts the same pages from the start (his 1.0.26 plan,
         // 20 Dec 2026). 16 MB of pages keeps the hot tables resident for the session.
         try { base.execSql("PRAGMA cache_size = -16384") } catch (_: Exception) {}
+        PdTrace.done("db.openSearch", t0, "merged=${mergedPrices}")
         base
     }
 

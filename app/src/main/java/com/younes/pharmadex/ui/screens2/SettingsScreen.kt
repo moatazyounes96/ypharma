@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.sp
 import com.younes.pharmadex.AppLanguage
 import com.younes.pharmadex.AppSettings
 import com.younes.pharmadex.data.AuthStore
+import com.younes.pharmadex.data.PdTrace
 import com.younes.pharmadex.data.TierRemote
 import com.younes.pharmadex.data.TierServer
 import com.younes.pharmadex.data.UserTierManager
@@ -281,6 +282,12 @@ fun SettingsScreen(
                                 onOpenUpdates = onOpenUpdates,
                                 collapsibleDbPacks = true,
                             )
+                        }
+
+                        // 5b. Search diagnostics: one tap hands over the trace file, so a search that
+                        // misbehaves on one phone can be read instead of guessed at.
+                        item {
+                            SearchDiagnosticsRow(arabic = arabic, tokens = tokens)
                         }
 
                         // 6. Support, Standards & Privacy
@@ -1173,6 +1180,65 @@ private fun SettingsSupportAndLegalCard(
 // ---------------------------------------------------------------------------------------------
 // Shared UI primitives
 // ---------------------------------------------------------------------------------------------
+
+/**
+ * One tap hands over the search trace. A search that hangs on one phone and answers on the host cannot
+ * be settled from a screenshot, so the app keeps a short record of what it did and this row shares it.
+ */
+@Composable
+private fun SearchDiagnosticsRow(arabic: Boolean, tokens: DdTokens) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var message by remember { mutableStateOf<String?>(null) }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(tokens.card)
+            .border(1.dp, tokens.cardBorder, RoundedCornerShape(16.dp))
+            .clickable {
+                val f = PdTrace.file()
+                if (f == null || !f.exists() || f.length() == 0L) {
+                    message = if (arabic) "لا يوجد سجل بعد: ابحث مرة واحدة ثم أعد المحاولة"
+                    else "No log yet: search once, then try again"
+                    return@clickable
+                }
+                val ok = runCatching {
+                    val uri = androidx.core.content.FileProvider.getUriForFile(ctx, "${ctx.packageName}.provider", f)
+                    val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(android.content.Intent.EXTRA_SUBJECT, "pharmadex search trace")
+                        putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                        addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    ctx.startActivity(
+                        android.content.Intent.createChooser(
+                            send,
+                            if (arabic) "مشاركة سجل البحث" else "Share search trace",
+                        )
+                    )
+                }.isSuccess
+                message = if (ok) null else if (arabic) "تعذر المشاركة" else "Could not share"
+            }
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+    ) {
+        Text(
+            text = if (arabic) "سجل البحث (تشخيص)" else "Search trace (diagnostics)",
+            style = ddSt(12.5f, FontWeight.ExtraBold, tokens.textPrimary),
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = if (arabic)
+                "لو البحث واقف على جهازك، شارك السجل: فيه وقت فتح قاعدة البيانات وكل خطوة بحث بالمللي ثانية."
+            else
+                "If search hangs on your phone, share this: it records how long the database took to open and every search step in milliseconds.",
+            style = ddSt(10.5f, FontWeight.Normal, tokens.textSecondary),
+        )
+        message?.let {
+            Spacer(Modifier.height(4.dp))
+            Text(it, style = ddSt(10.5f, FontWeight.Bold, tokens.textSecondary))
+        }
+    }
+}
 
 @Composable
 private fun SettingsSectionHeading(text: String, tokens: DdTokens) {

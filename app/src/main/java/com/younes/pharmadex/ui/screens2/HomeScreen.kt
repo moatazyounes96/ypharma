@@ -197,7 +197,10 @@ fun HomeScreen(
                         // itself cannot be interrupted. The call keeps running in the background and
                         // its answer is discarded - a search that is still busy is not an error.
                         val work = async(Dispatchers.IO) {
+                            com.younes.pharmadex.data.PdTrace.note("ui.search", "begin len=${term.length}")
+                            val tWork = System.currentTimeMillis()
                             runCatching { loadCatalogResults(term, category, localContext = dbCtx) }.getOrNull()
+                                .also { com.younes.pharmadex.data.PdTrace.done("ui.search", tWork, "ok=${it != null}") }
                         }
                         withTimeoutOrNull(8_000) { work.await() }
                             ?: Resource.Error("search is still working", isOffline = true)

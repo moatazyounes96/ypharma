@@ -101,6 +101,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // The diagnostic trace: a short record of pack opens, encryption migrations and query tiers,
+        // shared from the settings screen when a search misbehaves on a device it does not on the host.
+        com.younes.pharmadex.data.PdTrace.init(this)
+        com.younes.pharmadex.data.PdTrace.note(
+            "app",
+            "start ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) android=${android.os.Build.VERSION.SDK_INT} " +
+                "device=${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}",
+        )
         HomeSlideDebug.apply(intent)
         AppSettings.init(this)
         com.younes.pharmadex.ui.theme.AppThemeState.init(applicationContext)

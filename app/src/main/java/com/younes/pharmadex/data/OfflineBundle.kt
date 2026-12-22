@@ -385,7 +385,18 @@ internal object OfflineBundle {
      * Null when there is no catalogue file, so the caller can fall back to the in-memory copy.
      */
     fun searchFromDb(ctx: Context, query: String, dept: String?, limit: Int = 80): List<SearchIdxRow>? {
-        val db = DeviceDb.openSearch(ctx) ?: return null
+        val tSearch = System.currentTimeMillis()
+        val tOpen = System.currentTimeMillis()
+        val db = DeviceDb.openSearch(ctx) ?: run {
+            PdTrace.note("search", "no handle after ${System.currentTimeMillis() - tOpen}ms")
+            return null
+        }
+        PdTrace.done("search.open", tOpen, "len=${query.length}")
+        // A wall-clock budget for the whole statement set. The indexed tiers answer in milliseconds;
+        // the scan tiers (a LIKE over 97,638 rows, decrypted page by page on this phone) are what turn
+        // a miss into a search that never returns. They still run, but never past the budget, and the
+        // trace says which one was cut.
+        val deadline = tSearch + 6_000L
         val q = query.trim()
         if (q.isEmpty()) return null
         val ql = normalizeAr(q)
@@ -401,6 +412,11 @@ internal object OfflineBundle {
         fun run(where: String, args: List<String>, cap: Int) {
             val thisTier = tier++
             if (out.count { it.second.priceEgp != null } >= limit) return
+            if (System.currentTimeMillis() > deadline) {
+                PdTrace.note("search", "tier $thisTier skipped, budget spent at ${System.currentTimeMillis() - tSearch}ms rows=${out.size}")
+                return
+            }
+            val tTier = System.currentTimeMillis()
             val sql = catalogueSql(DeviceDb.pricePrefix(ctx)).replace("/*WHERE*/", "WHERE " + where + deptClause)
                 .replace("/*LIMIT*/", "LIMIT $cap")
             val full = if (target != null) args + target else args
@@ -420,6 +436,7 @@ internal object OfflineBundle {
                 if (firstFailure == null) firstFailure = e.message ?: e::class.java.simpleName
                 android.util.Log.w("PdPackRead", "catalogue search tier $thisTier failed: $firstFailure")
             }
+            PdTrace.note("search", "tier $thisTier ${System.currentTimeMillis() - tTier}ms rows=${out.size}")
         }
         // 0: the name is the query
         run("(p.name_key = ? OR p.name_key_ar = ?)", listOf(ql, ql), limit)
@@ -439,22 +456,42 @@ internal object OfflineBundle {
                     listOf(fold, "$fold %"), limit * 3)
             }
         }
-        // 2: a word in the name starts with it - one LIKE per delimiter the tier uses
-        val delims = listOf(' ', '-', '/', '(')
-        val wordClause = delims.joinToString(" OR ") {
-            "(p.name_key LIKE ? ESCAPE '\\' OR p.name_key_ar LIKE ? ESCAPE '\\')"
+        // 1c: the trigram index, when the pack carries it. Tiers 2-4 below are four LIKE scans over
+        // 97,638 rows, and on a phone every one of them decrypts that table from the start: since the
+        // merged pack grew to 229 MB a query that misses the indexed tiers never comes back (his
+        // report, 22 Dec 2026, "من بعد اخر ابديت والسيرش واقف خالص"). The trigram index answers the
+        // same "contains" question from an index instead. It runs only when the indexed tiers came
+        // back nearly empty, so an ordinary query keeps exactly the ordering it has today.
+        var ftsAnswered = false
+        if (out.size < 3) {
+            val ids = ftsIds(db, ql, limit * 4)
+            if (ids.isNotEmpty()) {
+                ftsAnswered = true
+                run("(p.pd_med IN (${ids.joinToString(",") { "?" }}))", ids, limit * 4)
+            }
         }
-        run("($wordClause)", delims.flatMap { listOf("%$it$like%", "%$it$like%") }, limit * 3)
-        // 3: an active ingredient contains it
-        run("(i.name_key LIKE ? ESCAPE '\\' OR i.inn_name_ar LIKE ? ESCAPE '\\')",
-            listOf("%$like%", "%$like%"), limit * 2)
-        // 4: the name contains it
-        run("(p.name_key LIKE ? ESCAPE '\\' OR p.name_key_ar LIKE ? ESCAPE '\\')",
-            listOf("%$like%", "%$like%"), limit * 4)
+        if (!ftsAnswered) {
+            // 2: a word in the name starts with it - one LIKE per delimiter the tier uses
+            val delims = listOf(' ', '-', '/', '(')
+            val wordClause = delims.joinToString(" OR ") {
+                "(p.name_key LIKE ? ESCAPE '\\' OR p.name_key_ar LIKE ? ESCAPE '\\')"
+            }
+            run("($wordClause)", delims.flatMap { listOf("%$it$like%", "%$it$like%") }, limit * 3)
+            // 3: an active ingredient contains it
+            run("(i.name_key LIKE ? ESCAPE '\\' OR i.inn_name_ar LIKE ? ESCAPE '\\')",
+                listOf("%$like%", "%$like%"), limit * 2)
+            // 4: the name contains it
+            run("(p.name_key LIKE ? ESCAPE '\\' OR p.name_key_ar LIKE ? ESCAPE '\\')",
+                listOf("%$like%", "%$like%"), limit * 4)
+        }
         // No rows and at least one broken tier is "the catalogue could not be read", not "nothing
         // matched". Null sends the caller down its fallback path, which ends in a message that says
         // the answer never arrived - the truth - instead of a confident "No matches".
-        if (searchIsUnreadable(out.size, failedTiers)) return null
+        if (searchIsUnreadable(out.size, failedTiers)) {
+            PdTrace.done("search", tSearch, "unreadable failedTiers=$failedTiers first=$firstFailure")
+            return null
+        }
+        PdTrace.done("search", tSearch, "rows=${out.size} failedTiers=$failedTiers len=${query.length}")
         return out
             .sortedWith(compareBy({ if (it.second.priceEgp == null) 1 else 0 }, { it.first }))
             .map { (_, r) -> r }
@@ -754,6 +791,32 @@ internal object OfflineBundle {
             return emptyList()
         }
         return out
+    }
+
+    /**
+     * Product ids the pack's trigram index matches for [ql], best first, or an empty list when the pack
+     * has no such table or the query is too short for it (trigrams need three characters).
+     *
+     * The index is FTS5 with the trigram tokenizer, so a quoted query is a substring search: "cillin"
+     * finds Amoxycillin from the index, which the scan tier only reached by walking every row.
+     */
+    private fun ftsIds(db: DeviceDb.DbHandle, ql: String, limit: Int): List<String> {
+        val q = ql.trim()
+        if (q.replace(" ", "").length < 3) return emptyList()
+        val out = ArrayList<String>(limit)
+        return try {
+            db.rawQuery(
+                "SELECT pd_med FROM product_fts WHERE product_fts MATCH ? LIMIT ?",
+                arrayOf("\"" + q.replace("\"", "") + "\"", limit.toString()),
+            ).use { c ->
+                while (c.moveToNext()) c.getString(0)?.let { out.add(it) }
+            }
+            out
+        } catch (e: Exception) {
+            // No index, or a MATCH the tokenizer refuses: the scan tiers still run, exactly as before.
+            android.util.Log.w("PdPackRead", "product_fts: ${e.message}")
+            emptyList()
+        }
     }
 
     private fun prefixCandidates(ql: String, target: String?, limit: Int): List<Pair<Int, Row>> {
