@@ -74,8 +74,10 @@ private val LIVE_PARTS = listOf(
     DeviceDb.Part.Leaflets,
     DeviceDb.Part.Interactions,
     DeviceDb.Part.Doses,
-    DeviceDb.Part.Classification,
 )
+// The legal classification is not a download of its own any more: it travels inside the merged
+// medicines pack, the way the price and logo tables do (his ask, 22 Dec 2026). The part stays in the
+// enum so a phone still holding the old file can read it and clear it.
 // Prices and logos are not separate downloads any more: they were merged into the medicines pack on
 // 22 Dec 2026, so the page must not offer a file that no longer exists.
 

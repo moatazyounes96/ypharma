@@ -891,8 +891,9 @@ object DeviceDb {
         close(part)
         if (part == Part.Static) OfflineBundle.reset()
         // A pack that just landed must be the one the screens read from now on: the classification
-        // store keeps its own map for the life of the process, so the install is what clears it.
-        if (part == Part.Classification) LegalClassStore.invalidate()
+        // store keeps its own map for the life of the process, so the install is what clears it. The
+        // medicines pack carries the classification tables now, so it clears the same map.
+        if (part == Part.Medicines || part == Part.Classification) LegalClassStore.invalidate()
         // One line per install, with the time each stage took and which way the copy was encrypted.
         // The stage times were only in logcat, which is not readable from here, so every question
         // about how long an install takes on a real phone was answered by guessing (main, 19 Dec).
@@ -1517,6 +1518,33 @@ object DeviceDb {
     /** "prices." while the separate file is what the phone has, "" once the tables are in the medicines file. */
     fun pricePrefix(ctx: Context): String = if (hasMergedPrices(ctx)) "" else "prices."
 
+    /**
+     * Where the legal-classification table lives, resolved from what is actually on disk.
+     *
+     * Since 22 Dec 2026 the classification travels inside the merged medicines pack, the same way the
+     * price and logo tables do; a phone that still holds the separate classification file keeps
+     * reading it until the merged pack lands. Nothing is renamed and nothing is assumed: the medicines
+     * file is asked whether it carries the table, and only then is the plain name used.
+     */
+    fun classificationPrefix(ctx: Context): String = if (hasMergedClassification(ctx)) "" else "classification."
+
+    @Volatile private var mergedClassification: Boolean? = null
+
+    private fun hasMergedClassification(ctx: Context): Boolean {
+        mergedClassification?.let { return it }
+        val db = open(ctx, Part.Medicines) ?: return false
+        val yes = try {
+            db.rawQuery(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='classification'",
+                null,
+            ).use { it.moveToFirst() }
+        } catch (_: Exception) {
+            false
+        }
+        mergedClassification = yes
+        return yes
+    }
+
     private fun attach(handle: DbHandle, ctx: Context, part: Part) {
         if (!attachedParts.add(part)) return
         // Nothing in here may cost the catalogue: a missing file, a keystore that will not open or a
@@ -1541,6 +1569,7 @@ object DeviceDb {
     }
 
     fun close(part: Part) = synchronized(dbLock) {
+        if (part == Part.Medicines) mergedClassification = null
         try {
             openDbs.remove(part)?.close()
         } catch (_: Exception) {

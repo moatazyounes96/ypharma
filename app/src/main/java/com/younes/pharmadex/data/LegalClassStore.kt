@@ -34,22 +34,37 @@ object LegalClassStore {
     fun of(ctx: Context, pdMed: String?): Entry? {
         if (pdMed.isNullOrBlank()) return null
         cache?.let { return it[pdMed] }
-        val db = DeviceDb.open(ctx, DeviceDb.Part.Classification) ?: return null
-        val loaded = HashMap<String, Entry>(1024)
-        try {
-            db.rawQuery("SELECT code, cls, ref_row FROM classification", null).use { c ->
-                while (c.moveToNext()) {
-                    val code = c.getString(0) ?: continue
-                    val cls = c.getString(1) ?: continue
-                    loaded[code] = Entry(cls, if (c.isNull(2)) null else c.getString(2))
-                }
-            }
-        } catch (_: Exception) {
-            return null
-        }
+        val loaded = readPack(ctx) ?: return null
         cache = loaded
         packRead = true
         return loaded[pdMed]
+    }
+
+    /**
+     * The whole sheet, read from wherever the table actually is: the merged medicines pack when it
+     * carries it (the shape since 22 Dec 2026), otherwise the separate classification file on a phone
+     * that still holds one. Null when neither can be read, which is the only case that means "this
+     * phone has no classification data at all".
+     */
+    private fun readPack(ctx: Context): Map<String, Entry>? {
+        val merged = DeviceDb.open(ctx, DeviceDb.Part.Medicines)
+        if (merged != null) readFrom(merged, DeviceDb.classificationPrefix(ctx))?.let { return it }
+        val own = DeviceDb.open(ctx, DeviceDb.Part.Classification) ?: return null
+        return readFrom(own, "classification.")
+    }
+
+    private fun readFrom(db: DeviceDb.DbHandle, prefix: String): Map<String, Entry>? = try {
+        val loaded = HashMap<String, Entry>(1024)
+        db.rawQuery("SELECT code, cls, ref_row FROM ${prefix}classification", null).use { c ->
+            while (c.moveToNext()) {
+                val code = c.getString(0) ?: continue
+                val cls = c.getString(1) ?: continue
+                loaded[code] = Entry(cls, if (c.isNull(2)) null else c.getString(2))
+            }
+        }
+        loaded.ifEmpty { null }
+    } catch (_: Exception) {
+        null
     }
 
     /**
