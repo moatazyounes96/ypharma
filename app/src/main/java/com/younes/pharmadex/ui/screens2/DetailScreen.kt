@@ -1119,24 +1119,46 @@ fun DetailScreen(
                             // whatever followed it, which is how the prices block below came to look
                             // like part of a leaflet that was off (main, 21 Dec 2026). The download is
                             // offered where the gap is: this opens the database page that carries it.
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    leafletMsg,
-                                    style = (if (ar) PdType.Body.ar() else PdType.Body).copy(color = PdColor.TextMuted),
-                                    modifier = Modifier.weight(1f),
-                                )
-                                if (!leafletsOnPhone) {
-                                    Spacer(Modifier.width(10.dp))
-                                    DdPrimaryButton(
-                                        label = if (ar) "تنزيل حزمة النشرات" else "Download the leaflet pack",
-                                        tokens = ddTokens(),
-                                        onClick = onOpenUpdates,
+                            //
+                            // Above 1.3x the row cannot hold both: the sentence was squeezed to one
+                            // word per line and the button rode over it (200% frame, 22 Dec 2026).
+                            // There they stack - sentence first, then the button - in the same order.
+                            val bigLeafletRow = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f
+                            val rowPadding = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)
+                            if (bigLeafletRow) {
+                                Column(rowPadding) {
+                                    Text(
+                                        leafletMsg,
+                                        style = (if (ar) PdType.Body.ar() else PdType.Body).copy(color = PdColor.TextMuted),
                                     )
+                                    if (!leafletsOnPhone) {
+                                        Spacer(Modifier.height(10.dp))
+                                        DdPrimaryButton(
+                                            label = if (ar) "تنزيل حزمة النشرات" else "Download the leaflet pack",
+                                            tokens = ddTokens(),
+                                            onClick = onOpenUpdates,
+                                            modifier = Modifier.fillMaxWidth(),
+                                        )
+                                    }
+                                }
+                            } else {
+                                Row(
+                                    modifier = rowPadding,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        leafletMsg,
+                                        style = (if (ar) PdType.Body.ar() else PdType.Body).copy(color = PdColor.TextMuted),
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    if (!leafletsOnPhone) {
+                                        Spacer(Modifier.width(10.dp))
+                                        DdPrimaryButton(
+                                            label = if (ar) "تنزيل حزمة النشرات" else "Download the leaflet pack",
+                                            tokens = ddTokens(),
+                                            onClick = onOpenUpdates,
+                                        )
+                                    }
                                 }
                             }
                         }
