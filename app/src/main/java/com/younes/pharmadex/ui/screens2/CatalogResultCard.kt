@@ -1230,24 +1230,17 @@ private fun CatalogPriceCell(
         val numeric = Regex("""\d+(?:[.,]\d+)?""").find(priceText)?.value?.replace(',', '.')?.toDoubleOrNull()
         val intPart: String
         val decPart: String
-        val isZeroDec: Boolean
         if (numeric != null) {
             val formatted = String.format(java.util.Locale.US, "%.2f", numeric)
             val parts = formatted.split('.')
             intPart = parts[0]
             decPart = parts.getOrElse(1) { "00" }
-            isZeroDec = decPart == "00"
         } else {
             intPart = priceText
             decPart = ""
-            isZeroDec = false
-        }
-        val intSize = when {
-            intPart.length >= 5 -> 18.sp
-            intPart.length == 4 -> 21.sp
-            else -> 24.sp
         }
         Column(modifier = modifier, horizontalAlignment = Alignment.End) {
+            // Above the block, not inside it: the label and the tap belong to the card.
             if (priceLabel != null) {
                 Text(
                     text = priceLabel,
@@ -1261,73 +1254,16 @@ private fun CatalogPriceCell(
                     maxLines = 1,
                 )
             }
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-            // His close-up of 21 Dec 2026: the integer large, the two decimals smaller beside it, and
-            // the currency mark small on its own line UNDER the decimals, in the same colour as them.
-            // Not inline after the number, which is how 1.0.53 and 1.0.54 read it.
-            Row(
-                modifier = Modifier.padding(horizontal = 2.dp),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                verticalAlignment = Alignment.Top,
-            ) {
-                Text(
-                    text = intPart,
-                    style = TextStyle(
-                        fontFamily = PdFont.Poppins,
-                        fontSize = intSize,
-                        fontWeight = FontWeight.ExtraBold,
-                        brush = palette.priceGradient,
-                        lineHeight = intSize,
-                        letterSpacing = (-0.5).sp,
-                    ),
-                    maxLines = 1,
-                )
-                // The two decimals sit as a superscript beside the integer: their cap line on the
-                // integer's cap line, never above it (his crop of 1.0.55, 21 Dec 2026, where the nudge
-                // went the wrong way and lifted the 00 over the big number). Poppins spends a smaller
-                // share of a small size above the cap, so the column drops by the difference: the two
-                // boxes top-align, and the 00 lands 0.2dp under the integer's cap line.
-                // His note of 22 Dec 2026: the 00 and the currency under it must read as one aligned
-                // unit, not two loosely stacked words. Both lines take the same width (the wider of the
-                // two) and the same edge, so the currency's edge is flush under the decimals in Arabic
-                // and in English alike, and the block keeps its baseline against the integer.
-                Column(
-                    modifier = Modifier
-                        .width(IntrinsicSize.Max)
-                        .offset(y = ((intSize.value - 10.5f) * 0.22f).dp),
-                    horizontalAlignment = Alignment.Start,
-                ) {
-                    if (decPart.isNotEmpty()) {
-                        Text(
-                            text = decPart,
-                            style = TextStyle(
-                                fontFamily = PdFont.Poppins,
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = palette.priceDecimalColor.copy(alpha = if (isZeroDec) 0.42f else 0.85f),
-                                lineHeight = 10.sp,
-                            ),
-                            maxLines = 1,
-                            textAlign = TextAlign.Start,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                    Text(
-                        text = if (isArabicView) "ج.م" else "EGP",
-                        style = TextStyle(
-                            fontFamily = PdFont.Cairo,
-                            fontSize = 8.5.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = palette.priceDecimalColor.copy(alpha = if (isZeroDec) 0.62f else 0.85f),
-                            lineHeight = 9.sp,
-                        ),
-                        maxLines = 1,
-                        textAlign = TextAlign.Start,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            }
-        }
+            PriceBox(
+                integer = intPart,
+                decimals = decPart,
+                currency = if (isArabicView) "ج.م" else "EGP",
+                color = palette.priceSolid,
+                currencyColor = palette.priceCurrencyColor,
+                numberFont = PdFont.Poppins,
+                currencyFont = PdFont.Cairo,
+                height = 26.dp,
+            )
         }
     } else {
         Box(

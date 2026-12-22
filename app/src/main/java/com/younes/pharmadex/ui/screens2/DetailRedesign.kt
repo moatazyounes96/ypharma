@@ -306,53 +306,23 @@ internal fun DdPriceLockup(
     modifier: Modifier = Modifier,
 ) {
     if (number.isNullOrBlank()) return
-    val parts = number.trim().split('.', '٫')
+    // His own block draws it: this wrapper only splits the number and hands it the colours, the fonts
+    // and a height. Nothing is drawn when there is no price, and the currency is whatever the screen's
+    // language asked for.
+    val parts = number.trim().split('.', '\u066B')
     val intPart = parts.firstOrNull().orEmpty()
-    val decPart = parts.getOrNull(1)?.take(2)?.takeIf { it.isNotBlank() }
-    // His revision of 22 Dec 2026, by eye: no divider, the decimals close to the integer, the currency
-    // a different element rather than the same weight, and the integer enlarged so the number is the
-    // visual mass and the lockup reads symmetric. One language per screen, and nothing at all when
-    // there is no price - both unchanged.
-    DdLtr {
-        Row(modifier, verticalAlignment = Alignment.Bottom) {
-            Text(
-                intPart,
-                style = ddSt(intSize, FontWeight.Black, priceColor, lh = intSize),
-                maxLines = 1,
-                softWrap = false,
-            )
-            // His note of 22 Dec 2026: the currency sits exactly under the decimals as one aligned
-            // unit. Both lines take the same width (the wider of the two) and the same edge, so the
-            // currency's edge is flush under the 00 - Arabic ج.م and English EGP alike - and the block
-            // keeps its baseline against the integer.
-            Column(
-                Modifier
-                    .padding(start = 1.5.dp, bottom = (intSize * 0.10f).dp)
-                    .width(IntrinsicSize.Max),
-                verticalArrangement = Arrangement.spacedBy(0.dp),
-                horizontalAlignment = Alignment.Start,
-            ) {
-                if (decPart != null) {
-                    Text(
-                        decPart,
-                        style = ddSt(11f, FontWeight.ExtraBold, priceColor.copy(alpha = 0.86f), lh = 11f),
-                        maxLines = 1,
-                        softWrap = false,
-                        textAlign = TextAlign.Start,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                Text(
-                    currency,
-                    style = ddSt(9f, FontWeight.SemiBold, currencyColor.copy(alpha = 0.72f), lh = 9f),
-                    maxLines = 1,
-                    softWrap = false,
-                    textAlign = TextAlign.Start,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        }
-    }
+    val decPart = parts.getOrNull(1)?.take(2)?.takeIf { it.isNotBlank() }.orEmpty()
+    PriceBox(
+        integer = intPart,
+        decimals = decPart,
+        currency = currency,
+        color = priceColor,
+        currencyColor = currencyColor,
+        numberFont = PdFont.Poppins,
+        currencyFont = PdFont.Cairo,
+        height = intSize.dp,
+        modifier = modifier,
+    )
 }
 
 internal data class DdHeroModel(

@@ -13,6 +13,8 @@ internal data class CardGradientPalette(
     val border: Color,
     val footerBg: Color,
     val priceGradient: Brush,
+    /** The gradient's own first stop, for the places that draw with one flat colour. */
+    val priceSolid: Color,
     val priceDecimalColor: Color,
     val priceCurrencyColor: Color,
 )
@@ -301,6 +303,7 @@ internal object DosageForm3dIcons {
             border = Color(0xFFD2F1E6),
             footerBg = Color(0x85FFFFFF),
             priceGradient = Brush.linearGradient(listOf(Color(0xFF065F46), Color(0xFF0D9488))),
+            priceSolid = Color(0xFF065F46),
             priceDecimalColor = Color(0xFF047857),
             priceCurrencyColor = Color(0xFF059669),
         )
@@ -309,6 +312,7 @@ internal object DosageForm3dIcons {
             border = Color(0xFFD2E3FA),
             footerBg = Color(0x85FFFFFF),
             priceGradient = Brush.linearGradient(listOf(Color(0xFF0C4A6E), Color(0xFF0284C7))),
+            priceSolid = Color(0xFF0C4A6E),
             priceDecimalColor = Color(0xFF0369A1),
             priceCurrencyColor = Color(0xFF0284C7),
         )
@@ -317,6 +321,7 @@ internal object DosageForm3dIcons {
             border = Color(0xFFDFD2FA),
             footerBg = Color(0x85FFFFFF),
             priceGradient = Brush.linearGradient(listOf(Color(0xFF4C1D95), Color(0xFF7C3AED))),
+            priceSolid = Color(0xFF4C1D95),
             priceDecimalColor = Color(0xFF6D28D9),
             priceCurrencyColor = Color(0xFF7C3AED),
         )
@@ -325,6 +330,7 @@ internal object DosageForm3dIcons {
             border = Color(0xFFF6DFB0),
             footerBg = Color(0x85FFFFFF),
             priceGradient = Brush.linearGradient(listOf(Color(0xFF78350F), Color(0xFFD97706))),
+            priceSolid = Color(0xFF78350F),
             priceDecimalColor = Color(0xFFB45309),
             priceCurrencyColor = Color(0xFFB45309),
         )
@@ -333,6 +339,7 @@ internal object DosageForm3dIcons {
             border = Color(0xFFC7ECF5),
             footerBg = Color(0x85FFFFFF),
             priceGradient = Brush.linearGradient(listOf(Color(0xFF155E75), Color(0xFF0891B2))),
+            priceSolid = Color(0xFF155E75),
             priceDecimalColor = Color(0xFF0E7490),
             priceCurrencyColor = Color(0xFF0891B2),
         )
@@ -344,6 +351,7 @@ internal object DosageForm3dIcons {
             border = Color(0xFF263B38),
             footerBg = Color(0x0DFFFFFF),
             priceGradient = Brush.linearGradient(listOf(Color(0xFF34D399), Color(0xFF2DD4BF))),
+            priceSolid = Color(0xFF34D399),
             priceDecimalColor = Color(0xFF34D399),
             priceCurrencyColor = Color(0xFF5EEAD4),
         )
@@ -352,6 +360,7 @@ internal object DosageForm3dIcons {
             border = Color(0xFF25354B),
             footerBg = Color(0x0DFFFFFF),
             priceGradient = Brush.linearGradient(listOf(Color(0xFF38BDF8), Color(0xFF60A5FA))),
+            priceSolid = Color(0xFF38BDF8),
             priceDecimalColor = Color(0xFF38BDF8),
             priceCurrencyColor = Color(0xFF7DD3FC),
         )
@@ -360,6 +369,7 @@ internal object DosageForm3dIcons {
             border = Color(0xFF352C49),
             footerBg = Color(0x0DFFFFFF),
             priceGradient = Brush.linearGradient(listOf(Color(0xFFC084FC), Color(0xFFA78BFA))),
+            priceSolid = Color(0xFFC084FC),
             priceDecimalColor = Color(0xFFC084FC),
             priceCurrencyColor = Color(0xFFD8B4FE),
         )
@@ -368,6 +378,7 @@ internal object DosageForm3dIcons {
             border = Color(0xFF3E3323),
             footerBg = Color(0x0DFFFFFF),
             priceGradient = Brush.linearGradient(listOf(Color(0xFFFBBF24), Color(0xFFF59E0B))),
+            priceSolid = Color(0xFFFBBF24),
             priceDecimalColor = Color(0xFFFBBF24),
             priceCurrencyColor = Color(0xFFFCD34D),
         )
@@ -376,6 +387,7 @@ internal object DosageForm3dIcons {
             border = Color(0xFF233A44),
             footerBg = Color(0x0DFFFFFF),
             priceGradient = Brush.linearGradient(listOf(Color(0xFF22D3EE), Color(0xFF38BDF8))),
+            priceSolid = Color(0xFF22D3EE),
             priceDecimalColor = Color(0xFF22D3EE),
             priceCurrencyColor = Color(0xFF67E8F9),
         )
