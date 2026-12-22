@@ -1181,6 +1181,25 @@ internal fun DdLegalClassificationCard(
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        // At a large system font the title and the code cannot share one line: the code is a single
+        // token and the title wrapped to two lines because of it (200% frames, 22 Dec 2026). There the
+        // code moves onto its own line above the title, and the title keeps one line. Below 1.3x the
+        // trailing layout stays as he drew it.
+        val bigHeader = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f
+        val codeText: @Composable (() -> Unit)? = model.code?.takeIf { it.isNotBlank() }?.let { code ->
+            {
+                DdLtr {
+                    Text(
+                        code,
+                        style = ddSt(10.5f, FontWeight.Bold, subInk.copy(alpha = 0.85f)),
+                        // The code is one token: it never wraps to "PD-MED-006" and "30".
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+            }
+        }
+        if (bigHeader) codeText?.invoke()
         Row(
             Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -1205,18 +1224,7 @@ internal fun DdLegalClassificationCard(
                     style = ddSt(13.5f, FontWeight.Black, ink),
                 )
             }
-            model.code?.takeIf { it.isNotBlank() }?.let { code ->
-                DdLtr {
-                    Text(
-                        code,
-                        style = ddSt(10.5f, FontWeight.Bold, subInk.copy(alpha = 0.85f)),
-                        // The code is one token: at 200% text it wrapped to "PD-MED-006" and "30", which
-                        // reads as two numbers. It keeps one line and the header gives it the width.
-                        maxLines = 1,
-                        softWrap = false,
-                    )
-                }
-            }
+            if (!bigHeader) codeText?.invoke()
         }
 
         // Schedule pill
