@@ -63,12 +63,14 @@ internal fun PriceBox(
     // take more of the width now and the side cell is slimmer, so the block is wider than it is tall
     // without changing where anything sits: integer on the left, 00 top-right, ج.م bottom-right.
     val squeeze = when {
-        integer.length >= 5 -> 0.62f
-        integer.length == 4 -> 0.70f
-        else -> 0.80f
+        integer.length >= 5 -> 0.78f
+        integer.length == 4 -> 0.88f
+        else -> 0.98f
     }
     val pad = h * 0.06f
-    val sideWidth = h * 0.60f
+    // His note of 22 Dec 2026, after seeing the frames: the width goes up again. The side cell takes a
+    // little more room as well, so the 00 and the currency are not squeezed into a hairline.
+    val sideWidth = h * 0.74f
 
     val density = LocalDensity.current
     val integerWidth: Dp = remember(integer, numberFace, h, squeeze, density) {
