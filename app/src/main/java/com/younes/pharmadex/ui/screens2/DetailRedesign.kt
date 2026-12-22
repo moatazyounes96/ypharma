@@ -1189,6 +1189,7 @@ internal fun DdLegalClassificationCard(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.weight(1f, fill = false),
             ) {
                 Box(
                     Modifier
@@ -1209,6 +1210,10 @@ internal fun DdLegalClassificationCard(
                     Text(
                         code,
                         style = ddSt(10.5f, FontWeight.Bold, subInk.copy(alpha = 0.85f)),
+                        // The code is one token: at 200% text it wrapped to "PD-MED-006" and "30", which
+                        // reads as two numbers. It keeps one line and the header gives it the width.
+                        maxLines = 1,
+                        softWrap = false,
                     )
                 }
             }
