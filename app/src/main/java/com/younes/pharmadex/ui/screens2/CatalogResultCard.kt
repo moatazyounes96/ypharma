@@ -460,7 +460,7 @@ internal fun SearchFilterStrip(
                 .testTag("search-form-chips"),
             state = chipState,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
-            contentPadding = PaddingValues(vertical = 2.dp, end = 18.dp),
+            contentPadding = PaddingValues(start = 0.dp, top = 2.dp, end = 18.dp, bottom = 2.dp),
         ) {
             items(formFilters, key = { it.id }) { filter ->
                 val active = selectedDosageForm == filter.id
