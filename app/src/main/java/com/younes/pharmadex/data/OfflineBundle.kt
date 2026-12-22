@@ -403,6 +403,7 @@ internal object OfflineBundle {
         val target = dept?.let { CategoryLabels.normalizeDepartment(it) }
         val deptClause = if (target != null) " AND d.code = ?" else ""
         val like = ql.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        val qs = ql.replace(" ", "")
         val hi = ql + "\uFFFF"
         val out = ArrayList<Pair<Int, Row>>(limit * 2)
         val seen = HashSet<String>(limit * 4)
