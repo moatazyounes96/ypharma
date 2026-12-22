@@ -86,7 +86,6 @@ class CollapsiblePacksShotTest {
             dbBytes = 229_707_776L,
             sha256 = "4f28b84c",
             built = "2026-12-22",
-            raw = "{}",
         ),
     )
 }
