@@ -1770,42 +1770,52 @@ internal fun DdDetailTabSwitcher(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(tokens.recessed)
-            .border(1.dp, tokens.recessedBorder, RoundedCornerShape(16.dp))
-            .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        listOf(firstLabel, secondLabel).forEachIndexed { idx, label ->
-            val active = selectedTab == idx
-            Box(
-                Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(12.dp))
-                    .then(
-                        if (active) Modifier
-                            .background(tokens.card)
-                            .border(1.dp, tokens.cardBorder, RoundedCornerShape(12.dp))
-                        else Modifier
-                    )
-                    .clickable { onSelect(idx) }
-                    .padding(vertical = 10.dp, horizontal = 8.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    label,
-                    style = ddSt(
-                        12f,
-                        if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
-                        if (active) tokens.textPrimary else tokens.textSecondary,
-                    ),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+    // Above 1.3x the two labels cannot share one row: each was clipped at its right edge in the 200%
+    // frame (22 Dec 2026). There they stack, each full width, and neither clips; below 1.3x his row is
+    // untouched.
+    val stacked = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f
+    val container = modifier
+        .fillMaxWidth()
+        .clip(RoundedCornerShape(16.dp))
+        .background(tokens.recessed)
+        .border(1.dp, tokens.recessedBorder, RoundedCornerShape(16.dp))
+        .padding(4.dp)
+    val tab: @Composable (Int, String, Modifier) -> Unit = { idx, label, tabModifier ->
+        val active = selectedTab == idx
+        Box(
+            tabModifier
+                .clip(RoundedCornerShape(12.dp))
+                .then(
+                    if (active) Modifier
+                        .background(tokens.card)
+                        .border(1.dp, tokens.cardBorder, RoundedCornerShape(12.dp))
+                    else Modifier
                 )
-            }
+                .clickable { onSelect(idx) }
+                .padding(vertical = 10.dp, horizontal = 8.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                label,
+                style = ddSt(
+                    12f,
+                    if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
+                    if (active) tokens.textPrimary else tokens.textSecondary,
+                ),
+                maxLines = if (stacked) 2 else 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+    if (stacked) {
+        Column(container, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            tab(0, firstLabel, Modifier.fillMaxWidth())
+            tab(1, secondLabel, Modifier.fillMaxWidth())
+        }
+    } else {
+        Row(container, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            tab(0, firstLabel, Modifier.weight(1f))
+            tab(1, secondLabel, Modifier.weight(1f))
         }
     }
 }

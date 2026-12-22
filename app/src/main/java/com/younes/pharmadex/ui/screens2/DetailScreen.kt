@@ -820,7 +820,12 @@ fun DetailScreen(
                                 )
                             )
                         val heroMaker = f.manufacturer?.takeIf { !ar || it.any { c -> c in '\u0600'..'\u06FF' && c.isLetter() } }
-                        val heroAvail = availabilityLabel(availabilityStatus, ar).takeIf { it.isNotBlank() }
+                        // His rule, 22 Dec 2026: when there is no price, leave the slot empty - no
+                        // "no data" chip, no placeholder, no stray currency. Only a real status shows.
+                        val heroAvail = availabilityStatus
+                            ?.takeIf { it.isNotBlank() }
+                            ?.let { availabilityLabel(it, ar) }
+                            ?.takeIf { it.isNotBlank() }
                         val heroAvailPositive = availabilityStatus?.lowercase()?.contains("avail") == true &&
                             availabilityStatus?.lowercase()?.contains("unavail") != true
 
