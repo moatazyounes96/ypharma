@@ -833,19 +833,27 @@ fun DetailScreen(
                         }
                     }
 
-                    // The sheet's own legal classification, directly under the hero card and above the
-                    // four quick tools. Nothing is drawn when the pack is absent or the sheet does not
-                    // classify this product - never a "not classified" line.
+                    // The sheet's own legal classification, in his own card, directly under the hero
+                    // card and above the four quick tools. Nothing is drawn when the pack is absent or
+                    // the sheet does not classify this product - never a "not classified" line.
                     val legalEntry = remember(localId, p.productId) {
                         com.younes.pharmadex.data.LegalClassStore.of(localCtx, localId ?: p.productId)
                     }
                     LegalClass.of(legalEntry?.cls)?.let { cls ->
-                        LegalClassBox(
-                            cls = cls,
-                            pdMed = localId ?: p.productId,
-                            refRow = legalEntry?.refRow,
-                            arabic = ar,
+                        DdLegalClassificationCard(
+                            model = DdLegalModel(
+                                code = localId ?: p.productId,
+                                scheduleBadge = LegalClassText.pill(cls, ar),
+                                subtitle = LegalClassText.body(cls, ar),
+                                legalReference = LegalClassText.referenceLabel(ar) + ": " +
+                                    LegalClassText.referenceWithRow(cls, legalEntry.refRow, ar),
+                                footnoteAr = LegalClassText.footnote(true),
+                                footnoteEn = LegalClassText.footnote(false),
+                                style = legalClassStyle(cls, dd.isDark),
+                            ),
+                            ar = ar,
                             tokens = dd,
+                            modifier = Modifier.padding(top = 12.dp),
                         )
                     }
 

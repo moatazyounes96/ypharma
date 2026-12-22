@@ -347,32 +347,40 @@ internal fun DdHeroCard(
                         )
                     }
                     model.priceNumber?.let { num ->
-                        Box(
-                            Modifier
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(tokens.recessed)
-                                .border(1.dp, tokens.recessedBorder, RoundedCornerShape(16.dp))
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                        ) {
-                            DdLtr {
-                                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    val numText = @Composable {
+                        val parts = num.trim().split('.')
+                        val intPart = parts.firstOrNull().orEmpty()
+                        val decPart = parts.getOrNull(1)?.take(2)
+                        DdLtr {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                modifier = Modifier
+                                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                            ) {
+                                Text(
+                                    intPart,
+                                    style = ddSt(26f, FontWeight.Black, tokens.priceText, lh = 26f),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                                Column(
+                                    verticalArrangement = Arrangement.Center,
+                                    horizontalAlignment = Alignment.Start,
+                                ) {
+                                    if (!decPart.isNullOrBlank()) {
                                         Text(
-                                            num,
-                                            style = ddSt(19f, FontWeight.ExtraBold, tokens.priceText, 22f),
+                                            decPart,
+                                            style = ddSt(11.5f, FontWeight.ExtraBold, tokens.priceText.copy(alpha = 0.88f), lh = 12f),
                                             maxLines = 1,
-                                            modifier = Modifier.testTag("detail-price-number"),
+                                            softWrap = false,
                                         )
                                     }
-                                    val curText = @Composable {
-                                        Text(
-                                            model.priceCurrency,
-                                            style = ddSt(12f, FontWeight.Bold, tokens.priceText),
-                                            maxLines = 1,
-                                            modifier = Modifier.testTag("detail-price-currency"),
-                                        )
-                                    }
-                                    if (model.currencyLeads) { curText(); numText() } else { numText(); curText() }
+                                    Text(
+                                        model.priceCurrency,
+                                        style = ddSt(10f, FontWeight.ExtraBold, tokens.textSecondary, lh = 12f),
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
                                 }
                             }
                         }
@@ -504,9 +512,9 @@ internal fun DdHeroCard(
                                         softWrap = true,
                                         maxLines = 2,
                                         modifier = Modifier
-                                            .background(if (tokens.isDark) tokens.recessed else Color.White, RoundedCornerShape(8.dp))
-                                            .border(1.dp, tokens.emeraldBorder, RoundedCornerShape(8.dp))
-                                            .padding(horizontal = 10.dp, vertical = 2.dp),
+                                            .background(tokens.emerald.copy(alpha = 0.08f), RoundedCornerShape(10.dp))
+                                            .border(1.dp, tokens.emerald.copy(alpha = 0.24f), RoundedCornerShape(10.dp))
+                                            .padding(horizontal = 10.dp, vertical = 3.dp),
                                     )
                                 }
                                 if (com.younes.pharmadex.hasArabicLetters(dose)) doseText() else DdLtr { doseText() }
@@ -519,14 +527,39 @@ internal fun DdHeroCard(
                 }
             }
 
-            // ---- route + dosage form: two equal cards, both icons are watermarks behind the text ----
-            if (model.route != null || model.form != null) {
-                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            // ---- route + dosage form + pack: equal cards with subtle tilted background watermark icons ----
+            if (model.route != null || model.form != null || !model.packLabel.isNullOrBlank()) {
+                val packText = model.packLabel?.substringAfter(":")?.trim().takeUnless { it.isNullOrBlank() } ?: model.packLabel
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     model.route?.let { route ->
-                        DdTile(tokens, model.routeLabel, route, com.younes.pharmadex.ui.components.DosageFormVisualizer.routeIcon(route), tilt = -35f)
+                        DdTile(
+                            tokens = tokens,
+                            label = model.routeLabel,
+                            value = route,
+                            icon = com.younes.pharmadex.ui.components.DosageFormVisualizer.routeIcon(route),
+                            tilt = -12f,
+                            wmTint = Color(0xFF38BDF8),
+                        )
                     }
                     model.form?.let { form ->
-                        DdTile(tokens, model.formLabel, form, formIcon, tilt = -42f)
+                        DdTile(
+                            tokens = tokens,
+                            label = model.formLabel,
+                            value = form,
+                            icon = formIcon,
+                            tilt = -12f,
+                            wmTint = tokens.emerald,
+                        )
+                    }
+                    packText?.let { pack ->
+                        DdTile(
+                            tokens = tokens,
+                            label = if (com.younes.pharmadex.hasArabicLetters(model.routeLabel)) "العبوة" else "Pack",
+                            value = pack,
+                            icon = PdIcons.Layers,
+                            tilt = -12f,
+                            wmTint = Color(0xFF6366F1),
+                        )
                     }
                 }
             }
@@ -541,26 +574,30 @@ private fun RowScope.DdTile(
     label: String,
     value: String,
     icon: ImageVector,
-    tilt: Float = 0f,
+    tilt: Float = -12f,
+    wmTint: Color = tokens.textSecondary,
 ) {
     Box(
         Modifier
             .weight(1f)
             .fillMaxHeight()
-            .heightIn(min = 76.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .heightIn(min = 66.dp)
+            .clip(RoundedCornerShape(14.dp))
             .background(tokens.recessed)
-            .border(1.dp, tokens.recessedBorder, RoundedCornerShape(16.dp))
+            .border(1.dp, tokens.recessedBorder, RoundedCornerShape(14.dp))
             .clipToBounds(),
     ) {
         PdIcon(
-            icon, null, tokens.textSecondary.copy(alpha = 0.18f), size = 56.dp,
+            icon, null, wmTint.copy(alpha = 0.18f), size = 46.dp,
             modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .padding(end = 8.dp)
+                .align(Alignment.BottomEnd)
+                .offset(x = 4.dp, y = 4.dp)
                 .graphicsLayer { rotationZ = tilt },
         )
-        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
             Text(label, style = ddSt(11f, FontWeight.SemiBold, tokens.textSecondary))
             Text(
                 value,
@@ -1091,5 +1128,162 @@ internal fun DdReviewsSignedIn(
                 }
             }
         }
+    }
+}
+
+
+// ---------------------------------------------------------------------------------------------
+// 7) Legal Classification Card (Hidden automatically when no schedule is registered)
+// ---------------------------------------------------------------------------------------------
+
+internal data class DdLegalModel(
+    val code: String? = null,
+    val scheduleBadge: String?,
+    val subtitle: String? = null,
+    val legalReference: String? = null,
+    val footnoteAr: String = "يُراعى مراجعة أحدث قرارات هيئة الدواء المصرية عند الصرف الفعلي بالصيدلية.",
+    val footnoteEn: String = "Please verify the latest Egyptian Drug Authority (EDA) decisions when dispensing at the pharmacy.",
+    /**
+     * The approved per-class colours (T1 red, T2 orange, T3 amber, T4 indigo), already resolved for
+     * the theme. Null keeps the card's own single amber, which is what it draws when nothing supplies
+     * a class. The class colours are what he approved on 22 Dec 2026; this card is his layout, so the
+     * colours travel in rather than the card guessing one.
+     */
+    val style: LegalClassStyle? = null,
+)
+
+/**
+ * Displays the controlled/scheduled drug legal classification card.
+ * Renders NOTHING if [model] is null or [DdLegalModel.scheduleBadge] is null/blank.
+ */
+@Composable
+internal fun DdLegalClassificationCard(
+    model: DdLegalModel?,
+    ar: Boolean,
+    tokens: DdTokens,
+    modifier: Modifier = Modifier,
+) {
+    val badge = model?.scheduleBadge?.takeIf { it.isNotBlank() } ?: return
+    val shape = RoundedCornerShape(20.dp)
+    val cls = model.style
+    val bg = cls?.tint ?: (if (tokens.isDark) Color(0xFFB46C0C).copy(alpha = 0.14f) else Color(0xFFFEF6E4))
+    val border = cls?.border ?: (if (tokens.isDark) Color(0xFFF59E0B).copy(alpha = 0.34f) else Color(0xFFF2D298))
+    val ink = cls?.accent ?: (if (tokens.isDark) Color(0xFFFCD34D) else Color(0xFF7C4300))
+    val pillBg = cls?.accent ?: Color(0xFF9A5B06)
+    val subInk = (cls?.accent ?: (if (tokens.isDark) Color(0xFFFDE68A) else Color(0xFF925207))).copy(alpha = 0.90f)
+
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(bg)
+            .border(1.dp, border, shape)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Box(
+                    Modifier
+                        .size(28.dp)
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(pillBg),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    PdIcon(PdIcons.AlertCircle, null, Color.White, size = 16.dp)
+                }
+                Text(
+                    if (ar) "التصنيف القانوني" else "Legal Classification",
+                    style = ddSt(13.5f, FontWeight.Black, ink),
+                )
+            }
+            model.code?.takeIf { it.isNotBlank() }?.let { code ->
+                DdLtr {
+                    Text(
+                        code,
+                        style = ddSt(10.5f, FontWeight.Bold, subInk.copy(alpha = 0.85f)),
+                    )
+                }
+            }
+        }
+
+        // Schedule pill
+        Row(
+            Modifier
+                .clip(CircleShape)
+                .background(pillBg)
+                .padding(horizontal = 12.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            PdIcon(PdIcons.AlertCircle, null, Color.White, size = 13.dp)
+            Text(badge, style = ddSt(11.5f, FontWeight.ExtraBold, Color.White))
+        }
+
+        model.subtitle?.takeIf { it.isNotBlank() }?.let { sub ->
+            Text(sub, style = ddSt(12.5f, FontWeight.ExtraBold, ink), softWrap = true)
+        }
+        model.legalReference?.takeIf { it.isNotBlank() }?.let { ref ->
+            Text(ref, style = ddSt(11.5f, FontWeight.Bold, subInk), softWrap = true)
+        }
+
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(pillBg.copy(alpha = 0.22f))
+        )
+
+        Text(
+            if (ar) model.footnoteAr else model.footnoteEn,
+            style = ddSt(10.5f, FontWeight.SemiBold, subInk.copy(alpha = 0.85f)),
+            softWrap = true,
+        )
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// 8) Frameless Leaflet Accordion Header (No box / no background behind section icons)
+// ---------------------------------------------------------------------------------------------
+
+@Composable
+internal fun DdLeafletSectionHeader(
+    title: String,
+    icon: ImageVector,
+    iconTint: Color,
+    expanded: Boolean,
+    tokens: DdTokens,
+    onToggle: () -> Unit,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onToggle)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        PdIcon(icon, null, iconTint, size = 19.dp)
+        Text(
+            title,
+            style = ddSt(13.5f, FontWeight.ExtraBold, tokens.textPrimary),
+            modifier = Modifier.weight(1f),
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        PdIcon(
+            PdIcons.ChevronDown,
+            null,
+            tokens.textSecondary,
+            size = 18.dp,
+            modifier = Modifier.graphicsLayer { rotationZ = if (expanded) 180f else 0f },
+        )
     }
 }

@@ -21,3 +21,4 @@ compile check 2026-12-21T21:08:02Z: sign-out placement
 2026-12-22T07:54:28Z label-derived frames: one render per test
 2026-12-22T11:24Z compile after legal class store, row strip and detail box + 2026b pin
 2026-12-22T11:29Z compile after the classification table fix
+2026-12-22T11:49Z compile: his DetailRedesign + classification card wiring
