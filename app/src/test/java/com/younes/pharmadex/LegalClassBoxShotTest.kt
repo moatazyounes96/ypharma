@@ -70,6 +70,28 @@ class LegalClassBoxShotTest {
         atcGroupAr = "البنزوديازيبينات",
     )
 
+    /** The same product with no price row and no pack size, which is most of the catalogue. */
+    private val unpriced = PackageDetail(
+        category = "drugs",
+        rowNo = 631L,
+        productId = "PD-MED-00630",
+        tradeNameEn = "Alprax",
+        tradeNameAr = "ألبراكس",
+        nameStrengthEn = "1 mg",
+        nameStrengthAr = "١ مجم",
+        activeIngredientEn = "Alprazolam",
+        activeIngredientAr = "ألبرازولام",
+        dosageFormShortEn = "Tablets",
+        dosageFormShortAr = "أقراص",
+        dosageFormStd = "Tablet",
+        dosageFormStdAr = "قرص",
+        routeStd = "Oral",
+        routeStdAr = "فموي",
+        manufacturerEn = "Hikma",
+        manufacturerAr = "حكمة",
+        registrationType = "Local",
+    )
+
     /** The one row the frame needs, written the way the published pack carries it. */
     private fun seedPack() {
         val part = DeviceDb.Part.Classification
@@ -104,9 +126,12 @@ class LegalClassBoxShotTest {
         DeviceDb.close()
     }
 
-    private fun frame(name: String, arabic: Boolean, dark: Boolean, scale: Float) {
+    private fun frame(name: String, arabic: Boolean, dark: Boolean, scale: Float) =
+        frameWith(name, alprazolam, arabic, dark, scale)
+
+    private fun frameWith(name: String, product: PackageDetail, arabic: Boolean, dark: Boolean, scale: Float) {
         AppThemeState.mode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT
-        DetailPreviewOverride = alprazolam
+        DetailPreviewOverride = product
         seedPack()
         rule.setContent {
             PharmadexTheme {
@@ -135,4 +160,8 @@ class LegalClassBoxShotTest {
     @Test fun boxAr200Dark() = frame("legal-box-ar-200-dark", true, true, 2.0f)
 
     @Test fun boxEn200Light() = frame("legal-box-en-200-light", false, false, 2.0f)
+
+    @Test fun unpricedAr100Light() = frameWith("hero-unpriced-ar-100-light", unpriced, true, false, 1.0f)
+
+    @Test fun unpricedAr200Dark() = frameWith("hero-unpriced-ar-200-dark", unpriced, true, true, 2.0f)
 }
