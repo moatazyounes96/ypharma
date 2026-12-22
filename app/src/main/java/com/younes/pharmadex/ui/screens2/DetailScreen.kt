@@ -846,7 +846,10 @@ fun DetailScreen(
                                 scheduleBadge = LegalClassText.pill(cls, ar),
                                 subtitle = LegalClassText.body(cls, ar),
                                 legalReference = LegalClassText.referenceLabel(ar) + ": " +
-                                    LegalClassText.referenceWithRow(cls, legalEntry?.refRow, ar),
+                                    // The sheet's own cell is Arabic, so it belongs on the Arabic card only: inline in an
+                                    // English sentence it broke the line, and the pill above already says the same
+                                    // thing in English ("Table 3 (some restrictions)").
+                                    LegalClassText.referenceWithRow(cls, if (ar) legalEntry?.refRow else null, ar),
                                 footnoteAr = LegalClassText.footnote(true),
                                 footnoteEn = LegalClassText.footnote(false),
                                 style = legalClassStyle(cls, dd.isDark),
