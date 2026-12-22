@@ -116,7 +116,7 @@ class HisChangesShotTest {
         DeviceDb.close()
     }
 
-    private fun detail(name: String, arabic: Boolean, openLeaflet: Boolean = false) {
+    private fun detail(name: String, arabic: Boolean, openLeaflet: Boolean = false, scale: Float = 1.0f) {
         AppThemeState.mode = ThemeMode.LIGHT
         DetailPreviewOverride = tramadol
         seedPack()
@@ -126,7 +126,7 @@ class HisChangesShotTest {
                 CompositionLocalProvider(
                     PdTestStatusBarInset provides 0.dp,
                     LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr,
-                    LocalDensity provides Density(base.density, 1.0f),
+                    LocalDensity provides Density(base.density, scale),
                 ) {
                     DetailScreen(category = "drugs", rowNo = 74116L, productId = "PD-MED-19473", arabic = arabic)
                 }
@@ -149,6 +149,11 @@ class HisChangesShotTest {
     @Test fun priceAr() = detail("his-price-ar-100-light", arabic = true)
 
     @Test fun priceEn() = detail("his-price-en-100-light", arabic = false)
+
+    /** The same lockup at 200%, where the proportions are what he is judging. */
+    @Test fun priceAr200() = detail("his-price-ar-200-light", arabic = true, scale = 2.0f)
+
+    @Test fun priceEn200() = detail("his-price-en-200-light", arabic = false, scale = 2.0f)
 
     @Test fun leafletClosed() = detail("his-leaflet-closed-ar-100-light", arabic = true, openLeaflet = true)
 

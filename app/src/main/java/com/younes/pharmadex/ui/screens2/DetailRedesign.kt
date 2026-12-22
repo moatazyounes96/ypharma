@@ -302,49 +302,41 @@ internal fun DdPriceLockup(
     currency: String,
     priceColor: Color,
     currencyColor: Color,
-    intSize: Float = 26f,
+    intSize: Float = 30f,
     modifier: Modifier = Modifier,
 ) {
     if (number.isNullOrBlank()) return
     val parts = number.trim().split('.', '٫')
     val intPart = parts.firstOrNull().orEmpty()
     val decPart = parts.getOrNull(1)?.take(2)?.takeIf { it.isNotBlank() }
-    // The block is exactly as tall as the integer's line, so the decimals sit on its cap line and the
-    // currency on its baseline, and the divider spans both.
-    val blockHeight = (intSize * 0.92f).dp
+    // His revision of 22 Dec 2026, by eye: no divider, the decimals close to the integer, the currency
+    // a different element rather than the same weight, and the integer enlarged so the number is the
+    // visual mass and the lockup reads symmetric. One language per screen, and nothing at all when
+    // there is no price - both unchanged.
     DdLtr {
-        Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Row(modifier, verticalAlignment = Alignment.Bottom) {
             Text(
                 intPart,
                 style = ddSt(intSize, FontWeight.Black, priceColor, lh = intSize),
                 maxLines = 1,
                 softWrap = false,
             )
-            Box(
-                Modifier
-                    .padding(horizontal = 6.dp)
-                    .width(1.dp)
-                    .height(blockHeight)
-                    .background(priceColor.copy(alpha = 0.38f)),
-            )
-            // No fixed height here: the block sizes to its own two lines. Giving it a fixed height
-            // pushed the currency line out of the box and it was clipped (100% and 200% frames,
-            // 22 Dec 2026), which is exactly the kind of thing a frame catches and a mockup does not.
             Column(
-                verticalArrangement = Arrangement.Center,
+                Modifier.padding(start = 1.5.dp, bottom = (intSize * 0.14f).dp),
+                verticalArrangement = Arrangement.spacedBy(1.dp),
                 horizontalAlignment = Alignment.Start,
             ) {
                 if (decPart != null) {
                     Text(
                         decPart,
-                        style = ddSt(11.5f, FontWeight.ExtraBold, priceColor.copy(alpha = 0.88f), lh = 12f),
+                        style = ddSt(11f, FontWeight.ExtraBold, priceColor.copy(alpha = 0.86f), lh = 11f),
                         maxLines = 1,
                         softWrap = false,
                     )
                 }
                 Text(
                     currency,
-                    style = ddSt(10f, FontWeight.ExtraBold, currencyColor, lh = 12f),
+                    style = ddSt(9f, FontWeight.SemiBold, currencyColor.copy(alpha = 0.72f), lh = 10f),
                     maxLines = 1,
                     softWrap = false,
                 )
