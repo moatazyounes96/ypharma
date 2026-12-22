@@ -59,14 +59,16 @@ internal fun PriceBox(
     // Grows a little with the system font, but never enough to push the product name out.
     val h = height * LocalDensity.current.fontScale.coerceIn(1f, 1.3f)
 
-    // Narrow, tall digits as in the sketch; longer prices are squeezed a bit more.
+    // His note of 22 Dec 2026: the block read too tall and the main number too narrow. The digits
+    // take more of the width now and the side cell is slimmer, so the block is wider than it is tall
+    // without changing where anything sits: integer on the left, 00 top-right, ج.م bottom-right.
     val squeeze = when {
-        integer.length >= 5 -> 0.58f
-        integer.length == 4 -> 0.64f
-        else -> 0.72f
+        integer.length >= 5 -> 0.62f
+        integer.length == 4 -> 0.70f
+        else -> 0.80f
     }
     val pad = h * 0.06f
-    val sideWidth = h * 0.92f
+    val sideWidth = h * 0.60f
 
     val density = LocalDensity.current
     val integerWidth: Dp = remember(integer, numberFace, h, squeeze, density) {

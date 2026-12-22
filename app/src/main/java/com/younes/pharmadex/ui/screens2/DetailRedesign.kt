@@ -321,7 +321,9 @@ internal fun DdPriceLockup(
         currencyColor = currencyColor,
         numberFont = PdFont.Poppins,
         currencyFont = PdFont.Cairo,
-        height = intSize.dp,
+        // His note of 22 Dec 2026: the hero's block was too tall as well. The height the caller asks
+        // for is scaled down a little; the integer, the 00 and the ج.م keep their places.
+        height = (intSize * 0.85f).dp,
         modifier = modifier,
     )
 }
