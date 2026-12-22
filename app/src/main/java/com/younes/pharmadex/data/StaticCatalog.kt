@@ -179,13 +179,18 @@ internal object StaticCatalog {
         if (productId.isBlank()) return emptyList()
         synchronized(companyPriceCache) { companyPriceCache[productId] }?.let { return it }
         val db = DeviceDb.openSearch(ctx) ?: return emptyList()
+        // The merged medicines pack carries the price tables itself and they are then in the main
+        // schema; a phone that still has the separate prices file attaches it as "prices". The prefix
+        // comes from the same helper the catalogue statement uses, so this join cannot point at a
+        // schema that is not there.
+        val px = DeviceDb.pricePrefix(ctx)
         val out = ArrayList<CompanyPrice>()
         try {
             db.rawQuery(
                 """SELECT c.name_en, c.name_ar, ps.price_from_egp, ps.price_to_egp
                    FROM product p
                    LEFT JOIN company c ON c.company_id = p.company_id
-                   LEFT JOIN prices.product_price_summary ps ON ps.pd_med = p.pd_med
+                   LEFT JOIN ${px}product_price_summary ps ON ps.pd_med = p.pd_med
                    WHERE p.name_key <> ''
                      AND p.name_key = (SELECT name_key FROM product WHERE pd_med = ?)
                      AND IFNULL(p.strength_display, '') = (SELECT IFNULL(strength_display, '') FROM product WHERE pd_med = ?)
