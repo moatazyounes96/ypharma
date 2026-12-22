@@ -355,6 +355,24 @@ jobs:
       # XML live inside the runner and are gone with it. Two builds in a row (#558, #559) failed there
       # with the published file proven healthy from outside, and there was no way to tell which
       # assertion broke. This keeps the evidence when it happens again.
+      - name: Published-file test log to the bucket (only when it fails)
+        if: failure()
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+        run: |
+          # The same evidence, somewhere readable without a login: the artifact needs GitHub auth to
+          # download, and three builds in a row failed here with no way to read the assertion. The log
+          # goes to the release bucket, which the CDN serves, so the next failure can be read from
+          # outside the runner (22 Dec 2026).
+          if [ -f real-file-test.log ]; then
+            aws s3 cp real-file-test.log \
+              "s3://${{ secrets.R2_BUCKET }}/releases/diag/real-file-test.log" \
+              --endpoint-url "https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com" \
+              --content-type text/plain || true
+          fi
+
       - name: Published-file test output (only when it fails)
         if: failure()
         uses: actions/upload-artifact@v4
