@@ -140,6 +140,10 @@ internal fun LegalClassStrip(
     val style = legalClassStyle(cls, tokens.isDark)
     val label = LegalClassText.stripLabel(cls, arabic)
     val meaning = LegalClassText.stripMeaning(cls, arabic)
+    // At a large system font the label and the meaning cannot share a line inside this width: the
+    // 200% frame clipped "مخدرات" off the end of the meaning. Above 1.3x they stack, and the meaning
+    // keeps all its words; at the sizes he reads the app in, the approved single line stays.
+    val stacked = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f
     Row(
         modifier
             .fillMaxWidth()
@@ -152,16 +156,27 @@ internal fun LegalClassStrip(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         PdGlyph(PdIcons.WarningTriangle, 13.dp, style.accent)
-        Text(
-            text = label,
-            style = ddSt(11f, FontWeight.ExtraBold, style.accent, lh = 16f),
-            maxLines = 2,
-        )
-        Text(
-            text = (if (arabic) " " else " · ") + meaning,
-            style = ddSt(10.5f, FontWeight.Bold, style.accent.copy(alpha = 0.9f), lh = 16f),
-            maxLines = 2,
-        )
+        if (stacked) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = label,
+                    style = ddSt(11f, FontWeight.ExtraBold, style.accent, lh = 16f),
+                )
+                Text(
+                    text = meaning,
+                    style = ddSt(10.5f, FontWeight.Bold, style.accent.copy(alpha = 0.9f), lh = 16f),
+                )
+            }
+        } else {
+            Text(
+                text = label,
+                style = ddSt(11f, FontWeight.ExtraBold, style.accent, lh = 16f),
+            )
+            Text(
+                text = (if (arabic) " " else " · ") + meaning,
+                style = ddSt(10.5f, FontWeight.Bold, style.accent.copy(alpha = 0.9f), lh = 16f),
+            )
+        }
     }
 }
 
