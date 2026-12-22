@@ -1,5 +1,5 @@
 version_code=1380
 version_name=1.0.72
-commit=6822eb1fbbf779e65b99834630f66895dc22b66b
+commit=eb1d33a215547e42d394904da5ca5d3401a4aff8
 publish=true
 abis=universal
