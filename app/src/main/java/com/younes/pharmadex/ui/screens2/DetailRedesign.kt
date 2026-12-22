@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.younes.pharmadex.ui.theme.PdFont
 import com.younes.pharmadex.ui.components.PdIcon
 import com.younes.pharmadex.ui.components.PdIcons
 
