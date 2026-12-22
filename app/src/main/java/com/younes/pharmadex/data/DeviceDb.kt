@@ -61,9 +61,18 @@ object DeviceDb {
     /**
      * The publisher's signing key, pinned in the build: only the matching private key can produce a
      * manifest this app accepts. Rotation means a build that pins both ids, then a new id here.
+     *
+     * 22 Dec 2026: the 2026a private key was lost (the encrypted copy sat in a Drive folder that was
+     * trashed and the passphrase was not held by anyone), so packs are signed with 2026b from this
+     * build on. 2026a stays pinned below so a pack already published under it still verifies.
      */
-    const val MANIFEST_KEY_ID = "pharmadex-db-2026a"
+    const val MANIFEST_KEY_ID = "pharmadex-db-2026b"
     const val MANIFEST_PUBLIC_KEY_B64 =
+        "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAECtssVmts1wnK8SLMC3J+Xs/eXsyq1X5T3a3IHNjSzqkqOdVWyzjMrRAKDlWqz4ODZB9QPSLtQEopIuwnoLqubA=="
+
+    /** The retired key: trusted for reading anything signed before the rotation, never for new packs. */
+    const val PREVIOUS_MANIFEST_KEY_ID = "pharmadex-db-2026a"
+    const val PREVIOUS_MANIFEST_PUBLIC_KEY_B64 =
         "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEUAPv9NDzWCGndrdCqWvnkBHtQ2Q+c9ba+/HBjt5LELkE1hiQOyTnwfcQMcfO+WHHFIrDOVqyLsYZKIAcDmJEIg=="
 
     /**
@@ -76,6 +85,18 @@ object DeviceDb {
     fun pinnedManifestKey(): CatalogueManifest.Pinned? =
         if (MANIFEST_PUBLIC_KEY_B64.isEmpty()) null
         else CatalogueManifest.pinnedKey(MANIFEST_KEY_ID, MANIFEST_PUBLIC_KEY_B64)
+
+    /** Every key this build trusts, newest first: the current one, then the retired one. */
+    fun pinnedManifestKeys(): List<CatalogueManifest.Pinned> = buildList {
+        pinnedManifestKey()?.let { add(it) }
+        if (PREVIOUS_MANIFEST_PUBLIC_KEY_B64.isNotEmpty() &&
+            PREVIOUS_MANIFEST_KEY_ID != MANIFEST_KEY_ID
+        ) {
+            runCatching {
+                add(CatalogueManifest.pinnedKey(PREVIOUS_MANIFEST_KEY_ID, PREVIOUS_MANIFEST_PUBLIC_KEY_B64))
+            }
+        }
+    }
 
     fun catalogueFileKey(): ByteArray? =
         if (FILE_KEY_B64.isEmpty()) null else java.util.Base64.getDecoder().decode(FILE_KEY_B64)
@@ -475,7 +496,15 @@ object DeviceDb {
         // worth a single byte of the user's data, and refusing here means a tampered version file
         // cannot even start a download.
         if (manifest != null && pinned != null) {
-            val verdict = CatalogueManifest.verify(manifest, pinned, storedVersion(ctx, part))
+            var verdict = CatalogueManifest.verify(manifest, pinned, storedVersion(ctx, part))
+            if (verdict == CatalogueManifest.Verdict.UnknownKey) {
+                // A pack signed with the retired key: this build still reads what was published before
+                // the rotation, and the current key is always tried first.
+                for (alt in pinnedManifestKeys().filter { it.keyId != pinned.keyId }) {
+                    verdict = CatalogueManifest.verify(manifest, alt, storedVersion(ctx, part))
+                    if (verdict == CatalogueManifest.Verdict.Trusted) break
+                }
+            }
             if (verdict != CatalogueManifest.Verdict.Trusted) return@withContext Download.Rejected(verdict)
         }
         val partFile = File(ctx.filesDir, part.partName)
