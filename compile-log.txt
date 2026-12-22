@@ -32,10 +32,11 @@ compile check 2026-12-21T21:08:02Z: sign-out placement
 2026-12-22T12:39Z compile: merged wiring, prefix threaded
 2026-12-22T13:57Z compile: v2 hero merged
 2026-12-22T13:58Z compile+render: v2 hero unpriced frame + merged price test
-commit: 19fb6ad
+2026-12-22T14:16Z compile: v2 tab switcher stacking + empty price slot
+commit: 8f4e682
 gradle exit: 0
 ---- errors ----
-BUILD SUCCESSFUL in 2m 6s
+BUILD SUCCESSFUL in 2m 11s
 ---- tail ----
 Starting a Gradle Daemon (subsequent builds will be faster)
 > Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
@@ -43,14 +44,14 @@ Starting a Gradle Daemon (subsequent builds will be faster)
 > Task :app:preDebugBuild UP-TO-DATE
 > Task :app:generateDebugBuildConfig
 > Task :app:generateDebugResValues
-> Task :app:checkDebugAarMetadata
 > Task :app:processDebugGoogleServices
+> Task :app:checkDebugAarMetadata
 > Task :app:mapDebugSourceSetPaths
 > Task :app:generateDebugResources
 > Task :app:packageDebugResources
+> Task :app:mergeDebugResources
 > Task :app:createDebugCompatibleScreenManifests
 > Task :app:extractDeepLinksDebug
-> Task :app:mergeDebugResources
 > Task :app:parseDebugLocalResources
 > Task :app:processDebugMainManifest
 > Task :app:processDebugManifest
@@ -63,7 +64,7 @@ w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmad
 w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/DbUpdateBar.kt:157:55 Java type mismatch: inferred type is 'com.younes.pharmadex.data.DeviceDb.Part?', but 'com.younes.pharmadex.data.DeviceDb.Part' was expected.
 w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/DoseScreen.kt:3044:25 Condition is always 'true'.
 w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/SettingsScreen.kt:169:55 'val LocalLifecycleOwner: ProvidableCompositionLocal<LifecycleOwner>' is deprecated. Moved to lifecycle-runtime-compose library in androidx.lifecycle.compose package.
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1797940682153.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1797941762697.json
 
-BUILD SUCCESSFUL in 2m 6s
+BUILD SUCCESSFUL in 2m 11s
 17 actionable tasks: 17 executed
