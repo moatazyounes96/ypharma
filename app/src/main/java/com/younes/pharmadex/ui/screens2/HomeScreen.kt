@@ -182,9 +182,29 @@ fun HomeScreen(
                     // The wait is the debounce plus whatever the state change costs; the search itself
                     // is timed inside OfflineBundle.search.
                     Perf.end("search-wait")
-                    val rowsFound = kotlinx.coroutines.withTimeoutOrNull(20_000) {
-                        loadCatalogResults(term, category, localContext = dbCtx)
-                    } ?: Resource.Error("search timed out", isOffline = true)
+                    // His report of 22 Dec 2026: after an update the results area sat on the two
+                    // shimmer rows for ever - no results, no error. The cause is a search that blocks
+                    // inside the database (a pack being installed holds the handle), and a timeout
+                    // built on cancellation cannot rescue a call that never reaches a suspension
+                    // point: the effect stays suspended and the shimmer never resolves. So the work
+                    // runs on its own dispatcher and the UI races it against a plain delay, which
+                    // always fires; whatever the database is doing, the screen leaves the loading
+                    // state and says what happened.
+                    val rowsFound = kotlinx.coroutines.coroutineScope {
+                        val work = kotlinx.coroutines.async(Dispatchers.IO) {
+                            runCatching { loadCatalogResults(term, category, localContext = dbCtx) }.getOrNull()
+                        }
+                        val timer = kotlinx.coroutines.async {
+                            delay(8_000)
+                            null
+                        }
+                        val first = kotlinx.coroutines.selects.select<Resource<List<SearchIdxRow>>?> {
+                            work.onAwait { it }
+                            timer.onAwait { null }
+                        }
+                        timer.cancel()
+                        first ?: Resource.Error("search timed out", isOffline = true)
+                    }
                     Perf.begin("results-to-row")
                     hits = rowsFound
                     // The suggestions share the same debounce and the same cancelled job, off the
