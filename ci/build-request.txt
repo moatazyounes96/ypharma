@@ -1,5 +1,5 @@
-version_code=1376
-version_name=1.0.68
-commit=87fffde9a71c46ea0af5a158143a26785ecdd2e9
+version_code=1377
+version_name=1.0.69
+commit=6f12da95f277fcc7b360461935a07cd4aed321bd
 publish=true
 abis=universal
