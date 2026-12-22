@@ -388,6 +388,19 @@ class InteractionsRedesignShotTest {
         InteractionsProfileOverride = ProfileLookup.Loaded(profile)
         InteractionsFrameOpenPartner = null
         shoot("int-label-derived-row", glass = false, dark = false) { InteractionsScreen(arabic = true) }
+    }
+
+    /** The same partner opened: the sentence itself, once, with its caveat. */
+    @Test fun labelDerivedSheetOnly() {
+        val combogesic = "Intervention: Concomitant use of COMBOGESIC and analgesic doses of aspirin is " +
+            "not generally recommended because of the increased risk of bleeding [ see Warnings and " +
+            "Precautions (5.3) ]."
+        val aspirin = partner(
+            "i-asa", "Acetylsalicylic Acid", "major", combogesic, combogesic, "PD-ING-0002",
+        ).copy(evidenceLevel = "label-derived")
+        val profile = sampleProfile().copy(partners = listOf(aspirin))
+        InteractionsFrameChosen = ChosenDrug(1L, "بانادول أدفانس", "500 mg", "أقراص")
+        InteractionsProfileOverride = ProfileLookup.Loaded(profile)
         InteractionsFrameOpenPartner = aspirin
         shoot("int-label-derived-sheet", glass = false, dark = false) { InteractionsScreen(arabic = true) }
     }
