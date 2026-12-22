@@ -37,7 +37,7 @@ private enum class UpdStage { Idle, Checking, UpToDate, Failed, Available, Downl
  * icon-only Stop controls, concurrent multi-DB updates, and per-DB verification & encryption badges.
  */
 @Composable
-internal fun UpdateSectionCard(arabic: Boolean, tokens: DdTokens?, onOpenUpdates: () -> Unit = {}) {
+internal fun UpdateSectionCard(arabic: Boolean, tokens: DdTokens?, onOpenUpdates: () -> Unit = {}, collapsibleDbPacks: Boolean = false) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var stage by remember { mutableStateOf(UpdStage.Idle) }
@@ -327,7 +327,7 @@ internal fun UpdateSectionCard(arabic: Boolean, tokens: DdTokens?, onOpenUpdates
             }
 
             // 2. Unified Database Update Card (identical to UpdatesScreen)
-            DbSectionCard(arabic = arabic, tokens = tokens)
+            DbSectionCard(arabic = arabic, tokens = tokens, collapsiblePacks = collapsibleDbPacks)
         }
     }
 

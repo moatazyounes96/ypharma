@@ -1,10 +1,10 @@
 package com.younes.pharmadex.ui.screens2
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.selectable
@@ -20,7 +20,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -29,16 +28,13 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -56,19 +52,16 @@ import com.younes.pharmadex.data.TierRemote
 import com.younes.pharmadex.data.TierServer
 import com.younes.pharmadex.data.UserTierManager
 import com.younes.pharmadex.ui.components.MyAvatarState
-import com.younes.pharmadex.ui.components.RoleAvatars
-import com.younes.pharmadex.ui.components.UserIdentity
-import com.younes.pharmadex.ui.components.VerifiedBadge
 import com.younes.pharmadex.ui.components.PdBottomNav
 import com.younes.pharmadex.ui.components.PdIcon
 import com.younes.pharmadex.ui.components.PdIcons
+import com.younes.pharmadex.ui.components.RoleAvatars
+import com.younes.pharmadex.ui.components.UserIdentity
+import com.younes.pharmadex.ui.components.VerifiedBadge
 import com.younes.pharmadex.ui.theme.AppThemeState
 import com.younes.pharmadex.ui.theme.LocalAppTheme
-import com.younes.pharmadex.ui.theme.ThemeStyle
-import com.younes.pharmadex.ui.theme.ar
-import com.younes.pharmadex.ui.theme.PdColor
 import com.younes.pharmadex.ui.theme.PdFont
-import com.younes.pharmadex.ui.theme.PdType
+import com.younes.pharmadex.ui.theme.ThemeStyle
 import com.younes.pharmadex.ui.theme.ThemeMode as AppThemeMode
 
 enum class AppStyle(val labelEn: String, val labelAr: String) {
@@ -96,14 +89,13 @@ enum class ButtonShape(val labelEn: String, val labelAr: String) {
 }
 
 /**
- * Settings & Appearance, rebuilt to Moa's mockup and spec of 10 Dec 2026.
- *
- * The screen draws from the same tokens as the drug details and home redesigns ([ddTokens], [DdCard],
- * [ddSt], [DdLtr]) so a card here and a card there cannot drift apart, and the four themes are the
- * app's own two axes (STANDARD/GLASS x LIGHT/DARK) rather than a fourth palette.
- *
- * Nothing in the ViewModel, the repository, DataStore, the scraping guard, the invite-code flow, talk
- * or sign-out changed: this file reads the same state it always read and calls the same callbacks.
+ * Redesigned Settings & Appearance screen:
+ * - Unified curved Obsidian header with centred pharmadex PNG wordmark.
+ * - Combined Profile + Daily Quota hero card with collapsible invite-code drawer (zero overlapping watermarks).
+ * - Compact 2-column Quick Controls bento row (Language + Light/Dark mode).
+ * - Collapsible Visual Customization studio (style, mode, pattern, accent swatches).
+ * - Clean grouped cards with tinted icon badges for Notifications & talk, Updates & collapsible offline DB,
+ *   and Support & Privacy.
  */
 @Composable
 fun SettingsScreen(
@@ -126,8 +118,6 @@ fun SettingsScreen(
         if (AuthStore.signedInId != null && AuthStore.refreshSession()) verTick++
     }
 
-    // Appearance state is read from AppThemeState and written back to it, and nowhere else. It used to be
-    // mirrored in local state, which meant a row could show one style while the screen drew another.
     val appStyle = if (AppThemeState.style == ThemeStyle.GLASS) AppStyle.GLASS else AppStyle.STANDARD
     val themeMode = when (AppThemeState.mode) {
         AppThemeMode.DARK -> ThemeMode.DARK
@@ -136,7 +126,6 @@ fun SettingsScreen(
     }
     val bgStyle = BgStyle.values()[AppThemeState.bgStyle.coerceIn(0, BgStyle.values().lastIndex)]
     val selectedAccentColor = AppThemeState.accentIndex
-    // The palette's own list: 0 mint, 1 cyan, 2 blue, 3 purple, 4 pink, 5 gold, in that order.
     val accentColors = AppThemeState.accentsForTheme
     val setStyle: (AppStyle) -> Unit = { style ->
         AppThemeState.style = if (style == AppStyle.GLASS) ThemeStyle.GLASS else ThemeStyle.STANDARD
@@ -149,7 +138,6 @@ fun SettingsScreen(
         }
     }
 
-    // Verification & notifications
     val notifCtx = androidx.compose.ui.platform.LocalContext.current
     var notificationsGranted by remember {
         mutableStateOf(androidx.core.app.NotificationManagerCompat.from(notifCtx).areNotificationsEnabled())
@@ -175,171 +163,207 @@ fun SettingsScreen(
         notifLifecycle.lifecycle.addObserver(obs)
         onDispose { notifLifecycle.lifecycle.removeObserver(obs) }
     }
-    // Persisted, and read by the presence heartbeat: this switch used to change nothing.
     val onlineStatus = AppSettings.onlineStatus
 
     val tokens = ddTokens()
-    // The accent the rest of the app is drawing right now (lightened in the dark themes so it reads on
-    // black). Reading it from the resolved palette is what makes the bottom-nav indicator and the
-    // controls on this screen change together when a swatch is picked.
     val accent = LocalAppTheme.current.accent
     val verified = verTick >= 0 && AuthStore.isVerified()
     val role = AuthStore.requestedRole()
     var showSignOut by remember { mutableStateOf(false) }
 
     CompositionLocalProvider(LocalDetailFont provides if (arabic) PdFont.Cairo else PdFont.Quicksand) {
-        // The sign-out confirmation draws inside this Box, not in a sheet window: on 1.0.21 the
-        // destructive button opened a modal that never appeared, so the button read as dead and two
-        // taps changed nothing (Moa, 20 Dec 2026). One tap, one state, no second window to fail.
         Box(Modifier.fillMaxSize()) {
-        Scaffold(
-            containerColor = Color.Transparent,
-            bottomBar = {
-                PdBottomNav(
-                    activeId = "more",
-                    onSelect = onSelectTab,
-                    arabic = arabic
-                )
-            }
-        ) { padding ->
-            Column(
-                Modifier
-                    .fillMaxSize()
-                    .background(tokens.canvas)
-                    .ddGlassLights(tokens)
-                    .settingsPattern(AppThemeState.bgStyle, accent, tokens.isDark)
-                    .padding(padding)
-            ) {
-                SettingsHeader(arabic = arabic, tokens = tokens, onBack = onBack)
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+            Scaffold(
+                containerColor = Color.Transparent,
+                bottomBar = {
+                    PdBottomNav(
+                        activeId = "more",
+                        onSelect = onSelectTab,
+                        arabic = arabic
+                    )
+                }
+            ) { padding ->
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .background(tokens.canvas)
+                        .ddGlassLights(tokens)
+                        .settingsPattern(AppThemeState.bgStyle, accent, tokens.isDark)
+                        .padding(padding)
                 ) {
-                    item {
-                        SettingsProfileCard(
-                            arabic = arabic,
-                            tokens = tokens,
-                            accent = accent,
-                            verified = verified,
-                            role = role,
-                            onOpenProfile = onOpenProfile,
-                            onOpenEditAccount = onOpenEditAccount
-                        )
-                    }
-                    item {
-                        SettingsAppearanceCard(
-                            arabic = arabic,
-                            tokens = tokens,
-                            accent = accent,
-                            appStyle = appStyle,
-                            onStyle = setStyle,
-                            themeMode = themeMode,
-                            onMode = setMode,
-                            bgStyle = bgStyle,
-                            onBg = { bg -> AppThemeState.setBg(bg.ordinal) },
-                            accentIndex = selectedAccentColor,
-                            accentColors = accentColors,
-                            onAccent = { index -> AppThemeState.setAccent(index) }
-                        )
-                    }
-                    item { SettingsTierCard(arabic = arabic, tokens = tokens, accent = accent) }
-                    item { SettingsLanguageCard(arabic = arabic, tokens = tokens, accent = accent) }
-                    item {
-                        SettingsNotificationsCard(
-                            arabic = arabic,
-                            tokens = tokens,
-                            granted = notificationsGranted,
-                            onOpen = {
-                                if (notificationsGranted) openNotifSettings()
-                                else if (android.os.Build.VERSION.SDK_INT >= 33)
-                                    notifPermLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-                                else openNotifSettings()
-                            }
-                        )
-                    }
-                    item {
-                        SettingsTalkCard(
-                            arabic = arabic,
-                            tokens = tokens,
-                            accent = accent,
-                            onlineStatus = onlineStatus,
-                            verified = verified,
-                            onOnlineChange = { AppSettings.updateOnlineStatus(it) },
-                            onOpenCommunity = onOpenCommunity,
-                            onOpenBlocked = onOpenBlocked,
-                            onOpenNotifications = onOpenNotifications,
-                            onOpenVerification = onOpenVerification
-                        )
-                    }
-                    // Account actions sit with the account, not under the database block: sign-out used
-                    // to be the last thing on the page, below the packs and their sizes, two folds down
-                    // (user crawl, 21 Dec 2026).
-                    if (AuthStore.signedInId != null) {
+                    SettingsHeader(arabic = arabic, tokens = tokens, onBack = onBack)
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 96.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        // 1. Unified Profile + Daily Quota Hero Card
                         item {
-                            val danger = if (tokens.isDark) Color(0xFFFB7185) else Color(0xFF0284C7)
-                            Box(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .height(44.dp)
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .background(Color(0xFF0284C7).copy(alpha = 0.08f))
-                                    .border(1.dp, Color(0xFF0284C7).copy(alpha = 0.40f), RoundedCornerShape(16.dp))
-                                    .clickable { showSignOut = true },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    PdIcon(PdIcons.Logout, null, danger, size = 16.dp)
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(
-                                        text = if (arabic) "تسجيل الخروج" else "Sign out",
-                                        style = ddSt(12f, FontWeight.ExtraBold, danger)
-                                    )
+                            SettingsProfileAndQuotaCard(
+                                arabic = arabic,
+                                tokens = tokens,
+                                accent = accent,
+                                verified = verified,
+                                role = role,
+                                onOpenProfile = onOpenProfile,
+                                onOpenEditAccount = onOpenEditAccount,
+                                onOpenVerification = onOpenVerification,
+                            )
+                        }
+
+                        // 2. Quick Controls Bento Row (Language + Light/Dark Mode)
+                        item {
+                            SettingsQuickBentoRow(
+                                arabic = arabic,
+                                tokens = tokens,
+                                accent = accent,
+                                themeMode = themeMode,
+                                onMode = setMode,
+                            )
+                        }
+
+                        // 3. Collapsible Visual Customization Studio
+                        item {
+                            SettingsAppearanceCard(
+                                arabic = arabic,
+                                tokens = tokens,
+                                accent = accent,
+                                appStyle = appStyle,
+                                onStyle = setStyle,
+                                themeMode = themeMode,
+                                onMode = setMode,
+                                bgStyle = bgStyle,
+                                onBg = { bg -> AppThemeState.setBg(bg.ordinal) },
+                                accentIndex = selectedAccentColor,
+                                accentColors = accentColors,
+                                onAccent = { index -> AppThemeState.setAccent(index) }
+                            )
+                        }
+
+                        // 4. Grouped Notifications & talk Community
+                        item {
+                            SettingsSectionHeading(
+                                text = if (arabic) "الإشعارات ومجتمع talk" else "Notifications & talk Community",
+                                tokens = tokens,
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            SettingsCommCard(
+                                arabic = arabic,
+                                tokens = tokens,
+                                accent = accent,
+                                notificationsGranted = notificationsGranted,
+                                onlineStatus = onlineStatus,
+                                verified = verified,
+                                onOpenDeviceNotif = {
+                                    if (notificationsGranted) openNotifSettings()
+                                    else if (android.os.Build.VERSION.SDK_INT >= 33)
+                                        notifPermLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                                    else openNotifSettings()
+                                },
+                                onOnlineChange = { AppSettings.updateOnlineStatus(it) },
+                                onOpenCommunity = onOpenCommunity,
+                                onOpenBlocked = onOpenBlocked,
+                                onOpenNotifications = onOpenNotifications,
+                                onOpenVerification = onOpenVerification,
+                            )
+                        }
+
+                        // 5. App Updates & Collapsible Offline Database Hub
+                        item {
+                            SettingsSectionHeading(
+                                text = if (arabic) "التحديثات وقاعدة البيانات" else "Updates & Offline Database",
+                                tokens = tokens,
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            UpdateSectionCard(
+                                arabic = arabic,
+                                tokens = tokens,
+                                onOpenUpdates = onOpenUpdates,
+                                collapsibleDbPacks = true,
+                            )
+                        }
+
+                        // 6. Support, Standards & Privacy
+                        item {
+                            SettingsSectionHeading(
+                                text = if (arabic) "الدعم والمعايير والخصوصية" else "Support, Standards & Privacy",
+                                tokens = tokens,
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            SettingsSupportAndLegalCard(
+                                arabic = arabic,
+                                tokens = tokens,
+                                accent = accent,
+                                onOpenSupport = onOpenSupport,
+                                onOpenPolicy = onOpenPolicy,
+                            )
+                        }
+
+                        // 7. Sign Out
+                        if (AuthStore.signedInId != null) {
+                            item {
+                                val danger = if (tokens.isDark) Color(0xFFFB7185) else Color(0xFFDC2626)
+                                Box(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .height(44.dp)
+                                        .clip(RoundedCornerShape(15.dp))
+                                        .background(danger.copy(alpha = if (tokens.isDark) 0.14f else 0.08f))
+                                        .border(1.dp, danger.copy(alpha = 0.28f), RoundedCornerShape(15.dp))
+                                        .clickable { showSignOut = true },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        PdIcon(PdIcons.Logout, null, danger, size = 16.dp)
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(
+                                            text = if (arabic) "تسجيل الخروج" else "Sign out",
+                                            style = ddSt(12.5f, FontWeight.ExtraBold, danger)
+                                        )
+                                    }
                                 }
                             }
                         }
-                    }
-                    item { SettingsSupportCard(arabic = arabic, tokens = tokens, accent = accent, onOpen = onOpenSupport) }
-                    item { SettingsStandardsCard(arabic = arabic, tokens = tokens, onOpenPolicy = onOpenPolicy) }
-                    item { UpdateSectionCard(arabic = arabic, tokens = tokens, onOpenUpdates = onOpenUpdates) }
-                    item {
-                        Text(
-                            text = if (arabic) "الخصوصية: تُرسل تقارير أخطاء تقنية تلقائيًا لتحسين التطبيق: طراز الجهاز، إصدار أندرويد والتطبيق، الشاشة والوقت فقط. لا تُرسل بيانات الحساب أو البحث. تعليق البلاغ اختياري ويصل للإدارة عند اتصال الإنترنت."
-                            else "Privacy: automatic technical error reports include device model, Android/app version, screen and time only. Account details and search text are not sent. Report comments are optional and reach the admin team when online.",
-                            style = ddSt(11f, FontWeight.Normal, tokens.textSecondary),
-                            modifier = Modifier.padding(horizontal = 8.dp)
-                        )
+
+                        // 8. Subtle Privacy Footnote
+                        item {
+                            Text(
+                                text = if (arabic) "الخصوصية: تُرسل تقارير أخطاء تقنية تلقائيًا لتحسين التطبيق: طراز الجهاز، إصدار أندرويد والتطبيق، الشاشة والوقت فقط. لا تُرسل بيانات الحساب أو البحث. تعليق البلاغ اختياري ويصل للإدارة عند اتصال الإنترنت."
+                                else "Privacy: automatic technical error reports include device model, Android/app version, screen and time only. Account details and search text are not sent. Report comments are optional and reach the admin team when online.",
+                                style = ddSt(10.5f, FontWeight.Normal, tokens.textSecondary, lh = 16f),
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp)
+                            )
+                        }
                     }
                 }
             }
-        }
 
-        if (showSignOut) {
-            SignOutConfirm(
-                arabic = arabic,
-                tokens = tokens,
-                accountName = UserIdentity.name(
-                    AuthStore.displayName(arabic) ?: (AuthStore.signedInId ?: ""),
-                    arabic,
-                    withTitle = AuthStore.signedInId != null && role in listOf("pharmacist", "doctor", "dentist")
-                ),
-                onDismiss = { showSignOut = false },
-                onConfirm = {
-                    showSignOut = false
-                    AuthStore.signOut()
-                    onSignOut()
-                }
-            )
-        }
+            if (showSignOut) {
+                SignOutConfirm(
+                    arabic = arabic,
+                    tokens = tokens,
+                    accountName = UserIdentity.name(
+                        AuthStore.displayName(arabic) ?: (AuthStore.signedInId ?: ""),
+                        arabic,
+                        withTitle = AuthStore.signedInId != null && role in listOf("pharmacist", "doctor", "dentist")
+                    ),
+                    onDismiss = { showSignOut = false },
+                    onConfirm = {
+                        showSignOut = false
+                        AuthStore.signOut()
+                        onSignOut()
+                    }
+                )
+            }
         }
     }
 }
 
 // ---------------------------------------------------------------------------------------------
-// Page chrome: the curved header and the background pattern
+// Page chrome: unified curved header & background pattern
 // ---------------------------------------------------------------------------------------------
 
-/** The header: 28dp bottom curve, the 36dp back control, the title centred on the screen. */
 @Composable
 private fun SettingsHeader(arabic: Boolean, tokens: DdTokens, onBack: () -> Unit) {
     DdCurvedHeader(
@@ -350,19 +374,6 @@ private fun SettingsHeader(arabic: Boolean, tokens: DdTokens, onBack: () -> Unit
     )
 }
 
-/**
- * The background-pattern layer the spec draws behind the list (spec §2).
- *
- * This screen paints its own page canvas, which covers the app-wide pattern pass in PharmadexTheme, so
- * the four choices would have looked like they did nothing on the one screen where they are chosen.
- * The four settings are the app's existing ones, in the spec's order:
- *   0 ألوان ناعمة (soft) · 1 خطوط انسيابية (lines) · 3 نقاط (dots) · 2 بسيط (minimal, nothing drawn)
- *
- * The spec gives the line colour at 16% and a further 0.28 opacity; multiplied, that is 4.5% emerald
- * on the light canvas and draws nothing, so the 16% is the drawn alpha. The dark themes damp it to
- * 0.28 of that: a loud pattern under a translucent dark sheet is noise, which is the same reason the
- * app-wide pass damps its pattern in dark.
- */
 private fun Modifier.settingsPattern(style: Int, accent: Color, dark: Boolean): Modifier = this.drawBehind {
     if (style == 2) return@drawBehind
     when (style) {
@@ -412,18 +423,19 @@ private fun Modifier.settingsPattern(style: Int, accent: Color, dark: Boolean): 
 }
 
 // ---------------------------------------------------------------------------------------------
-// Cards
+// 1. Unified Profile + Daily Quota Hero Card
 // ---------------------------------------------------------------------------------------------
 
 @Composable
-private fun SettingsProfileCard(
+private fun SettingsProfileAndQuotaCard(
     arabic: Boolean,
     tokens: DdTokens,
     accent: Color,
     verified: Boolean,
     role: String,
     onOpenProfile: () -> Unit,
-    onOpenEditAccount: () -> Unit
+    onOpenEditAccount: () -> Unit,
+    onOpenVerification: () -> Unit,
 ) {
     val nm = AuthStore.displayName(arabic)
     val shown = if (nm.isNullOrBlank())
@@ -433,103 +445,273 @@ private fun SettingsProfileCard(
         shown, arabic,
         withTitle = AuthStore.signedInId != null && role in listOf("pharmacist", "doctor", "dentist")
     )
-    // The badge's ring has to be the card's own colour or it reads as a floating dot on the sheet.
     val ring = if (tokens.isDark) Color(0xFF18181B) else Color.White
-    DdCard(tokens, radius = 24.dp, padding = 0.dp, watermark = {
-        SettingsWatermark(PdIcons.BadgeCheck, 80.dp, tokens.emerald.copy(alpha = 0.09f), Alignment.TopEnd)
-    }) {
+
+    // Quota & invite-code state
+    val used = UserTierManager.searchesUsedToday
+    val remaining = UserTierManager.remainingSearchesToday
+    val limit = UserTierManager.currentTier.dailyLimit
+    val curTier = UserTierManager.currentTier
+    val blocked = UserTierManager.isQuotaBlocked
+    val quotaStatus = when {
+        limit == -1 -> if (arabic) "غير محدود" else "Unlimited"
+        blocked -> if (arabic) "وصلت إلى الحد ($used/$limit)" else "Limit reached ($used/$limit)"
+        used <= 0 -> if (arabic) "باقتك المجانية: $limit بحثًا يوميًا" else "Free plan: $limit searches a day"
+        else -> if (arabic) "متبقي $remaining بحثًا اليوم" else "$remaining searches left today"
+    }
+    val pct = if (limit > 0) ((remaining.toFloat() / limit) * 100f).toInt().coerceIn(0, 100) else 100
+    var inviteOpen by rememberSaveable { mutableStateOf(false) }
+    var inviteCode by remember { mutableStateOf("") }
+    var redeemMsg by remember { mutableStateOf<String?>(null) }
+    var redeemOk by remember { mutableStateOf(false) }
+    var redeemBusy by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { TierServer.refresh() }
+    @Suppress("UNUSED_VARIABLE") val tierVer = TierRemote.version
+    val planUntil = TierServer.fmtPlanDate(UserTierManager.planExpiresIso, arabic)
+
+    DdCard(tokens, radius = 20.dp, padding = 0.dp) {
+        // Top Profile Row (clean, zero overlapping watermarks)
         Row(
-            Modifier.fillMaxWidth().clickable(onClick = onOpenProfile).padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
+            Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onOpenProfile)
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             Box {
-                SettingsAvatar(56.dp, 16.dp)
+                SettingsAvatar(52.dp, 16.dp)
                 if (verified) {
                     Box(
                         Modifier
                             .align(Alignment.BottomEnd)
-                            .offset(x = 4.dp, y = 4.dp)
-                            .size(20.dp)
+                            .offset(x = 3.dp, y = 3.dp)
+                            .size(18.dp)
                             .clip(CircleShape)
                             .background(tokens.emerald)
                             .border(2.dp, ring, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
-                        PdIcon(PdIcons.Check, null, Color.White, size = 11.dp)
+                        PdIcon(PdIcons.Check, null, Color.White, size = 10.dp)
                     }
                 }
             }
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     text = name,
-                    style = ddSt(16f, FontWeight.ExtraBold, tokens.textPrimary),
+                    style = ddSt(15.5f, FontWeight.ExtraBold, tokens.textPrimary),
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(Modifier.height(2.dp))
-                // The address keeps its Latin order and its left edge inside an Arabic page.
-                DdLtr {
-                    Text(
-                        text = AuthStore.signedInId ?: (if (arabic) "غير مسجّل" else "Not signed in"),
-                        style = ddSt(11f, FontWeight.Medium, tokens.textSecondary),
-                        textAlign = TextAlign.Start,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-                Spacer(Modifier.height(6.dp))
-                SettingsVerifiedPill(arabic = arabic, tokens = tokens, verified = verified, role = role)
-                if (!verified) {
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        if (arabic) "تأكيد البريد لا يفعّل شارة النقابة؛ ارفع كارنيه النقابة من صفحة التوثيق."
-                        else "Confirming your email does not verify the licence; upload your syndicate ID from the verification page.",
-                        style = ddSt(10f, FontWeight.Medium, tokens.textSecondary),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            }
-        }
-        SettingsDivider(tokens)
-        Row(
-            Modifier.fillMaxWidth().clickable(onClick = onOpenEditAccount).padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                Modifier
-                    .size(32.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(tokens.recessed)
-                    .border(1.dp, tokens.recessedBorder, RoundedCornerShape(10.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                PdIcon(PdIcons.User, null, accent, size = 16.dp)
-            }
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = if (arabic) "الملف العام" else "Public Profile",
-                    style = ddSt(12f, FontWeight.ExtraBold, tokens.textPrimary)
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.height(1.dp))
                 Text(
-                    text = if (arabic) "اسم المستخدم، المكان، النبذة، والتخصصات"
-                    else "Username, location, bio, and specialties",
-                    style = ddSt(11f, FontWeight.Normal, tokens.textSecondary),
+                    text = AuthStore.signedInId ?: (if (arabic) "غير مسجّل" else "Not signed in"),
+                    style = ddSt(11f, FontWeight.Medium, tokens.textSecondary).copy(
+                        textDirection = TextDirection.Ltr
+                    ),
+                    textAlign = if (arabic) TextAlign.Right else TextAlign.Left,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(6.dp))
+                SettingsVerifiedPill(
+                    arabic = arabic,
+                    tokens = tokens,
+                    verified = verified,
+                    role = role,
+                    onClick = if (!verified) onOpenVerification else null,
                 )
             }
             Spacer(Modifier.width(8.dp))
-            SettingsChevron(arabic = arabic, tokens = tokens)
+            Box(
+                Modifier
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(11.dp))
+                    .background(tokens.recessed)
+                    .border(1.dp, tokens.recessedBorder, RoundedCornerShape(11.dp))
+                    .clickable(onClick = onOpenEditAccount)
+                    .semantics {
+                        contentDescription = if (arabic) "الملف العام" else "Public Profile"
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                PdIcon(PdIcons.User, null, accent, size = 17.dp)
+            }
+        }
+
+        // Integrated Quota & Invite Strip
+        SettingsDivider(tokens)
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .background(tokens.recessed.copy(alpha = if (tokens.isDark) 0.45f else 0.55f))
+                .padding(horizontal = 14.dp, vertical = 11.dp)
+        ) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(
+                        text = if (arabic) curTier.nameAr else curTier.nameEn,
+                        style = ddSt(12f, FontWeight.ExtraBold, tokens.textPrimary),
+                        maxLines = 1,
+                    )
+                    Text(
+                        text = quotaStatus,
+                        style = ddSt(10f, FontWeight.ExtraBold, if (blocked) tokens.brand else tokens.emerald),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(if (blocked) tokens.brand.copy(alpha = 0.14f) else tokens.emeraldSurface)
+                            .border(1.dp, if (blocked) tokens.brand.copy(alpha = 0.35f) else tokens.emeraldBorder, CircleShape)
+                            .padding(horizontal = 7.dp, vertical = 2.dp),
+                    )
+                }
+                Spacer(Modifier.width(6.dp))
+                DdLtr { Text("$pct%", style = ddSt(11f, FontWeight.ExtraBold, accent)) }
+            }
+
+            Spacer(Modifier.height(7.dp))
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .clip(CircleShape)
+                    .background(tokens.textSecondary.copy(alpha = 0.18f))
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxWidth(pct / 100f)
+                        .fillMaxHeight()
+                        .clip(CircleShape)
+                        .background(accent)
+                )
+            }
+
+            Spacer(Modifier.height(7.dp))
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = if (planUntil.isNotEmpty()) {
+                        if (arabic) "تنتهي الباقة في $planUntil" else "Expires on $planUntil"
+                    } else {
+                        if (arabic) "حماية قاعدة البيانات بحد استعلام يومي"
+                        else "Daily query protection"
+                    },
+                    style = ddSt(10.5f, FontWeight.Medium, tokens.textSecondary),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(8.dp))
+                Row(
+                    Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { inviteOpen = !inviteOpen }
+                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = if (arabic) "عندك كود دعوة؟" else "Invite code?",
+                        style = ddSt(11f, FontWeight.ExtraBold, accent),
+                    )
+                    Spacer(Modifier.width(3.dp))
+                    PdIcon(
+                        PdIcons.ChevronDown,
+                        null,
+                        accent,
+                        size = 13.dp,
+                        modifier = Modifier.graphicsLayer(rotationZ = if (inviteOpen) 180f else 0f),
+                    )
+                }
+            }
+
+            AnimatedVisibility(visible = inviteOpen) {
+                Column(Modifier.fillMaxWidth().padding(top = 9.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        SettingsCodeField(
+                            value = inviteCode,
+                            onValueChange = { inviteCode = it.uppercase(); redeemMsg = null },
+                            enabled = !redeemBusy,
+                            tokens = tokens,
+                            accent = accent,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        val canRedeem = !redeemBusy && inviteCode.trim().length >= 4
+                        Box(
+                            Modifier
+                                .height(38.dp)
+                                .clip(RoundedCornerShape(11.dp))
+                                .background(if (canRedeem) accent else accent.copy(alpha = 0.45f))
+                                .clickable(enabled = canRedeem) {
+                                    redeemBusy = true; redeemMsg = null
+                                    TierServer.redeem(inviteCode.trim()) { res ->
+                                        redeemBusy = false
+                                        if (res.ok) {
+                                            redeemOk = true
+                                            inviteCode = ""
+                                            val t = res.tier
+                                            val tierName = if (t == null) "" else (if (arabic) t.nameAr else t.nameEn)
+                                            val lim = t?.dailyLimit ?: 0
+                                            val until = TierServer.fmtPlanDate(res.expiresAtIso, arabic)
+                                            redeemMsg = if (arabic)
+                                                "تم تفعيل الباقة: " + tierName + (if (lim > 0) " · " + lim + " بحث يوميا" else "") + (if (until.isNotEmpty()) " حتى " + until else "")
+                                            else
+                                                "Plan activated: " + tierName + (if (lim > 0) " · " + lim + " searches daily" else "") + (if (until.isNotEmpty()) " until " + until else "")
+                                        } else {
+                                            redeemOk = false
+                                            redeemMsg = when (res.error) {
+                                                "EXPIRED" -> if (arabic) "الكود منتهي أو وصل لآخر عدد استخدامات." else "This code expired or reached its use limit."
+                                                "LOWER_PLAN" -> if (arabic) "باقتك الحالية أعلى من باقة هذا الكود." else "Your current plan is higher than this code's plan."
+                                                "RATE_LIMIT" -> if (arabic) "محاولات كثيرة. حاول مرة أخرى بعد قليل." else "Too many attempts. Try again later."
+                                                "NETWORK" -> if (arabic) "لا يوجد اتصال بالإنترنت. حاول مرة أخرى." else "No connection. Try again."
+                                                else -> if (arabic) "الكود غير صحيح. تحقق من الكتابة وحاول مرة أخرى." else "Wrong code. Check it and try again."
+                                            }
+                                        }
+                                    }
+                                }
+                                .padding(horizontal = 14.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = if (redeemBusy) "..." else (if (arabic) "تفعيل" else "Activate"),
+                                style = ddSt(11.5f, FontWeight.ExtraBold, Color.White)
+                            )
+                        }
+                    }
+                    redeemMsg?.let { msg ->
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = msg,
+                            style = ddSt(11f, FontWeight.SemiBold, if (redeemOk) tokens.emerald else Color(0xFFB3261E))
+                        )
+                    }
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun SettingsVerifiedPill(arabic: Boolean, tokens: DdTokens, verified: Boolean, role: String) {
+private fun SettingsVerifiedPill(
+    arabic: Boolean,
+    tokens: DdTokens,
+    verified: Boolean,
+    role: String,
+    onClick: (() -> Unit)? = null,
+) {
     val label = if (verified) {
         if (arabic) {
             when (role) {
@@ -547,17 +729,19 @@ private fun SettingsVerifiedPill(arabic: Boolean, tokens: DdTokens, verified: Bo
             }
         }
     } else {
-        // The pill is about the syndicate licence, not the email address. He confirmed his email
-        // and still read «غير موثق» as a verification he had already done (his round of 20 Dec
-        // 2026), so it names the thing it is waiting for.
-        if (arabic) "القيد غير موثّق" else "Licence not verified"
+        if (arabic) "القيد غير موثّق · ارفع كارنيه النقابة" else "Unverified · Upload syndicate ID"
     }
+    val amberInk = if (tokens.isDark) Color(0xFFFCD34D) else Color(0xFFB45309)
+    val amberBg = Color(0xFFF59E0B).copy(alpha = if (tokens.isDark) 0.18f else 0.12f)
+    val amberBorder = Color(0xFFF59E0B).copy(alpha = if (tokens.isDark) 0.30f else 0.24f)
+
     Row(
         Modifier
             .clip(CircleShape)
-            .background(if (verified) tokens.emeraldSurface else tokens.recessed)
-            .border(1.dp, if (verified) tokens.emeraldBorder else tokens.recessedBorder, CircleShape)
-            .padding(horizontal = 8.dp, vertical = 2.dp),
+            .background(if (verified) tokens.emeraldSurface else amberBg)
+            .border(1.dp, if (verified) tokens.emeraldBorder else amberBorder, CircleShape)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(horizontal = 8.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (verified) {
@@ -566,10 +750,82 @@ private fun SettingsVerifiedPill(arabic: Boolean, tokens: DdTokens, verified: Bo
         }
         Text(
             text = label,
-            style = ddSt(10f, FontWeight.ExtraBold, if (verified) tokens.emerald else tokens.textSecondary)
+            style = ddSt(10f, FontWeight.ExtraBold, if (verified) tokens.emerald else amberInk),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// 2. Quick Controls Bento Row (Language + Light/Dark Mode)
+// ---------------------------------------------------------------------------------------------
+
+@Composable
+private fun SettingsQuickBentoRow(
+    arabic: Boolean,
+    tokens: DdTokens,
+    accent: Color,
+    themeMode: ThemeMode,
+    onMode: (ThemeMode) -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        // Language tile
+        DdCard(tokens, modifier = Modifier.weight(1f), radius = 18.dp, padding = 12.dp) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = if (arabic) "اللغة" else "Language",
+                    style = ddSt(12f, FontWeight.ExtraBold, tokens.textPrimary),
+                )
+                PdIcon(PdIcons.Globe, null, accent, size = 15.dp)
+            }
+            Spacer(Modifier.height(8.dp))
+            RecessedSegments(
+                labels = listOf("عربي", "EN"),
+                selected = if (AppSettings.language == AppLanguage.ARABIC) 0 else 1,
+                tokens = tokens,
+                accent = accent,
+                compact = true,
+                onPick = { AppSettings.updateLanguage(if (it == 0) AppLanguage.ARABIC else AppLanguage.ENGLISH) },
+            )
+        }
+
+        // Light / Dark quick mode tile
+        DdCard(tokens, modifier = Modifier.weight(1f), radius = 18.dp, padding = 12.dp) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = if (arabic) "الوضع" else "Theme",
+                    style = ddSt(12f, FontWeight.ExtraBold, tokens.textPrimary),
+                )
+                PdIcon(PdIcons.Palette, null, accent, size = 15.dp)
+            }
+            Spacer(Modifier.height(8.dp))
+            RecessedSegments(
+                labels = if (arabic) listOf("فاتح", "داكن") else listOf("Light", "Dark"),
+                selected = if (themeMode == ThemeMode.DARK || (themeMode == ThemeMode.AUTO && tokens.isDark)) 1 else 0,
+                tokens = tokens,
+                accent = accent,
+                compact = true,
+                onPick = { onMode(if (it == 0) ThemeMode.LIGHT else ThemeMode.DARK) },
+            )
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// 3. Collapsible Visual Customization Studio
+// ---------------------------------------------------------------------------------------------
 
 @Composable
 private fun SettingsAppearanceCard(
@@ -586,9 +842,6 @@ private fun SettingsAppearanceCard(
     accentColors: List<Color>,
     onAccent: (Int) -> Unit
 ) {
-    // Collapsed until he opens it (his design note on the length of Settings, 20 Dec 2026): the four
-    // pickers are the tallest card on the page and they are set once. Closed, one line says what is
-    // chosen now, so nothing has to be opened to read the current look.
     var open by rememberSaveable { mutableStateOf(false) }
     val styleName = if (arabic) {
         if (appStyle == AppStyle.GLASS) "الزجاجي" else "الأساسي"
@@ -602,17 +855,29 @@ private fun SettingsAppearanceCard(
     }
     val accentName = if (arabic) glassAccentNamesAr.getOrElse(accentIndex) { "" }
     else glassAccentNamesEn.getOrElse(accentIndex) { "" }
-    DdCard(tokens, radius = 24.dp, padding = 16.dp) {
+
+    DdCard(tokens, radius = 20.dp, padding = 0.dp) {
         Row(
-            Modifier.fillMaxWidth().clickable { open = !open },
-            verticalAlignment = Alignment.CenterVertically
+            Modifier
+                .fillMaxWidth()
+                .clickable { open = !open }
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(Modifier.weight(1f)) {
-                SettingsCardHeader(
+            SettingsIconBadge(PdIcons.Palette, accent, accent.copy(alpha = 0.12f))
+            Spacer(Modifier.width(11.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
                     text = if (arabic) "المظهر والتخصيص البصري" else "Appearance & Customization",
-                    tokens = tokens,
-                    icon = PdIcons.Palette,
-                    tint = accent
+                    style = ddSt(13f, FontWeight.ExtraBold, tokens.textPrimary),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = listOf(styleName, modeName, accentName).filter { it.isNotBlank() }.joinToString(" · "),
+                    style = ddSt(11f, FontWeight.Medium, tokens.textSecondary),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             PdIcon(
@@ -623,523 +888,310 @@ private fun SettingsAppearanceCard(
                 modifier = Modifier.graphicsLayer(rotationZ = if (open) 180f else 0f)
             )
         }
-        if (!open) {
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = listOf(styleName, modeName, accentName).filter { it.isNotBlank() }.joinToString(" · "),
-                style = ddSt(11.5f, FontWeight.SemiBold, tokens.textSecondary)
-            )
-        }
-        if (open) {
-        Spacer(Modifier.height(14.dp))
 
-        SettingsLabel(if (arabic) "النمط البصري" else "Visual Style", tokens)
-        Spacer(Modifier.height(6.dp))
-        RecessedSegments(
-            labels = if (arabic) listOf("الأساسي", "الزجاجي") else listOf("Classic", "Glass"),
-            selected = AppStyle.values().indexOf(appStyle),
-            tokens = tokens,
-            accent = accent,
-            onPick = { onStyle(AppStyle.values()[it]) }
-        )
-        Spacer(Modifier.height(14.dp))
-
-        SettingsLabel(if (arabic) "الوضع" else "Mode", tokens)
-        Spacer(Modifier.height(6.dp))
-        RecessedSegments(
-            labels = if (arabic) listOf("تلقائي", "فاتح", "داكن") else listOf("Auto", "Light", "Dark"),
-            selected = ThemeMode.values().indexOf(themeMode),
-            tokens = tokens,
-            accent = accent,
-            onPick = { onMode(ThemeMode.values()[it]) }
-        )
-        Spacer(Modifier.height(14.dp))
-
-        SettingsLabel(if (arabic) "نمط الخلفية" else "Background Pattern", tokens)
-        Spacer(Modifier.height(6.dp))
-        // The panel's own order, which is the spec's: soft, lines, dots, then simple.
-        ChipSegments(
-            labels = if (arabic) listOf("ألوان ناعمة", "خطوط انسيابية", "نقاط", "بسيط")
-            else listOf("Soft Colors", "Flow Lines", "Dots", "Minimal"),
-            selected = glassBgOrder.indexOf(bgStyle),
-            tokens = tokens,
-            accent = accent,
-            onPick = { onBg(glassBgOrder[it]) }
-        )
-        Spacer(Modifier.height(14.dp))
-
-        SettingsLabel(if (arabic) "اللون المميز" else "Accent Color", tokens)
-        Spacer(Modifier.height(8.dp))
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            accentColors.forEachIndexed { index, color ->
-                val selected = index == accentIndex
-                val name = if (arabic) glassAccentNamesAr.getOrElse(index) { "" }
-                else glassAccentNamesEn.getOrElse(index) { "" }
-                Box(
-                    Modifier
-                        .size(44.dp)
-                        .semantics { contentDescription = name }
-                        .selectable(
-                            selected = selected,
-                            role = Role.RadioButton,
-                            onClick = { onAccent(index) }
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    // The ring is drawn on a fixed 40dp frame, so picking a colour neither shrinks the
-                    // dot nor moves its neighbours.
-                    Box(
-                        Modifier
-                            .size(40.dp)
-                            .then(
-                                if (selected) Modifier.border(2.dp, color.copy(alpha = 0.45f), CircleShape)
-                                else Modifier
-                            )
-                    )
-                    Box(
-                        Modifier.size(36.dp).clip(CircleShape).background(color),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (selected) PdIcon(PdIcons.Check, null, Color.White, size = 16.dp)
-                    }
-                }
-            }
-        }
-        }
-    }
-}
-
-@Composable
-private fun SettingsTierCard(arabic: Boolean, tokens: DdTokens, accent: Color) {
-    val used = UserTierManager.searchesUsedToday
-    val remaining = UserTierManager.remainingSearchesToday
-    val limit = UserTierManager.currentTier.dailyLimit
-    val curTier = UserTierManager.currentTier
-    val blocked = UserTierManager.isQuotaBlocked
-    // The owner's rule (main, 21 Dec 2026): never show a hard cap as a fraction to someone who has
-    // just arrived. A fresh account reads its allowance plainly, and the countdown only appears once
-    // something has actually been used - and then as a plain remaining count, not "49 / 50".
-    val quotaStatus = when {
-        limit == -1 -> if (arabic) "غير محدود" else "Unlimited"
-        blocked -> if (arabic) "وصلت إلى الحد ($used/$limit)" else "Limit reached ($used/$limit)"
-        used <= 0 -> if (arabic) "باقتك المجانية: $limit بحثًا يوميًا" else "Free plan: $limit searches a day"
-        else -> if (arabic) "متبقي $remaining بحثًا اليوم" else "$remaining searches left today"
-    }
-    val pct = if (limit > 0) ((remaining.toFloat() / limit) * 100f).toInt().coerceIn(0, 100) else 100
-    var inviteCode by remember { mutableStateOf("") }
-    var redeemMsg by remember { mutableStateOf<String?>(null) }
-    var redeemOk by remember { mutableStateOf(false) }
-    var redeemBusy by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { TierServer.refresh() }
-    @Suppress("UNUSED_VARIABLE") val tierVer = TierRemote.version
-    val planUntil = TierServer.fmtPlanDate(UserTierManager.planExpiresIso, arabic)
-
-    DdCard(tokens, radius = 24.dp, padding = 16.dp, watermark = {
-        SettingsWatermark(PdIcons.Shield, 80.dp, tokens.emerald.copy(alpha = 0.09f), Alignment.BottomEnd)
-    }) {
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = if (arabic) "مستوى المستخدم وحد الاستخدام" else "User Tier & Usage Limit",
-                style = ddSt(12f, FontWeight.ExtraBold, tokens.textPrimary),
-                modifier = Modifier.weight(1f)
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = quotaStatus,
-                style = ddSt(10f, FontWeight.ExtraBold, if (blocked) tokens.brand else tokens.emerald),
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(if (blocked) tokens.brand.copy(alpha = 0.14f) else tokens.emeraldSurface)
-                    .border(1.dp, if (blocked) tokens.brand.copy(alpha = 0.35f) else tokens.emeraldBorder, CircleShape)
-                    .padding(horizontal = 8.dp, vertical = 3.dp)
-            )
-        }
-        Spacer(Modifier.height(6.dp))
-        // Arabic carries the Arabic term alone: an English gloss beside an Arabic label is the pattern
-        // Moa struck out of this screen today, and "Scraping Guard" never appears in the English copy.
-        Text(
-            text = if (arabic) "حماية قاعدة البيانات ضد السحب الشامل مع حد استعلام يومي."
-            else "Database protection against bulk scraping (Scraping Guard) with a daily query limit.",
-            style = ddSt(11f, FontWeight.Normal, tokens.textSecondary)
-        )
-        Spacer(Modifier.height(12.dp))
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(tokens.recessed)
-                .border(1.dp, tokens.recessedBorder, RoundedCornerShape(16.dp))
-                .padding(12.dp)
-        ) {
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = (if (arabic) curTier.nameAr else curTier.nameEn) +
-                        (if (curTier.dailyLimit >= 0) " (${curTier.dailyLimit})" else ""),
-                    style = ddSt(12f, FontWeight.ExtraBold, tokens.textPrimary)
-                )
-                DdLtr { Text("$pct%", style = ddSt(11f, FontWeight.ExtraBold, accent)) }
-            }
-            Spacer(Modifier.height(8.dp))
-            Box(
+        AnimatedVisibility(visible = open) {
+            Column(
                 Modifier
                     .fillMaxWidth()
-                    .height(8.dp)
-                    .clip(CircleShape)
-                    .background(tokens.textSecondary.copy(alpha = 0.18f))
+                    .background(tokens.recessed.copy(alpha = if (tokens.isDark) 0.40f else 0.45f))
             ) {
-                Box(
-                    Modifier
-                        .fillMaxWidth(pct / 100f)
-                        .fillMaxHeight()
-                        .clip(CircleShape)
-                        .background(accent)
-                )
-            }
-        }
-        if (planUntil.isNotEmpty()) {
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = if (arabic) "تنتهي باقتك في $planUntil" else "Your plan expires on $planUntil",
-                style = ddSt(11f, FontWeight.Normal, tokens.textSecondary)
-            )
-        }
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = if (arabic) "تقدر تغيّر الباقة من لوحة الإدارة أو بكود دعوة."
-            else "You can change your plan via the Admin Panel or with an invite code.",
-            style = ddSt(11f, FontWeight.Normal, tokens.textSecondary)
-        )
-        Spacer(Modifier.height(12.dp))
-        Text(
-            text = if (arabic) "عندك كود دعوة؟" else "Have an invite code?",
-            style = ddSt(11f, FontWeight.ExtraBold, tokens.textPrimary)
-        )
-        Spacer(Modifier.height(6.dp))
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            SettingsCodeField(
-                value = inviteCode,
-                onValueChange = { inviteCode = it.uppercase(); redeemMsg = null },
-                enabled = !redeemBusy,
-                tokens = tokens,
-                accent = accent,
-                modifier = Modifier.weight(1f)
-            )
-            Spacer(Modifier.width(8.dp))
-            val canRedeem = !redeemBusy && inviteCode.trim().length >= 4
-            Box(
-                Modifier
-                    .height(40.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(if (canRedeem) accent else accent.copy(alpha = 0.45f))
-                    .clickable(enabled = canRedeem) {
-                        redeemBusy = true; redeemMsg = null
-                        TierServer.redeem(inviteCode.trim()) { res ->
-                            redeemBusy = false
-                            if (res.ok) {
-                                redeemOk = true
-                                inviteCode = ""
-                                val t = res.tier
-                                val name = if (t == null) "" else (if (arabic) t.nameAr else t.nameEn)
-                                val lim = t?.dailyLimit ?: 0
-                                val until = TierServer.fmtPlanDate(res.expiresAtIso, arabic)
-                                redeemMsg = if (arabic)
-                                    "تم تفعيل الباقة: " + name + (if (lim > 0) " · " + lim + " بحث يوميا" else "") + (if (until.isNotEmpty()) " حتى " + until else "")
-                                else
-                                    "Plan activated: " + name + (if (lim > 0) " · " + lim + " searches daily" else "") + (if (until.isNotEmpty()) " until " + until else "")
-                            } else {
-                                redeemOk = false
-                                redeemMsg = when (res.error) {
-                                    "EXPIRED" -> if (arabic) "الكود منتهي أو وصل لآخر عدد استخدامات." else "This code expired or reached its use limit."
-                                    "LOWER_PLAN" -> if (arabic) "باقتك الحالية أعلى من باقة هذا الكود." else "Your current plan is higher than this code's plan."
-                                    "RATE_LIMIT" -> if (arabic) "محاولات كثيرة. حاول مرة أخرى بعد قليل." else "Too many attempts. Try again later."
-                                    "NETWORK" -> if (arabic) "لا يوجد اتصال بالإنترنت. حاول مرة أخرى." else "No connection. Try again."
-                                    else -> if (arabic) "الكود غير صحيح. تحقق من الكتابة وحاول مرة أخرى." else "Wrong code. Check it and try again."
+                SettingsDivider(tokens)
+                Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                    SettingsLabel(if (arabic) "النمط البصري" else "Visual Style", tokens)
+                    Spacer(Modifier.height(6.dp))
+                    RecessedSegments(
+                        labels = if (arabic) listOf("الأساسي", "الزجاجي") else listOf("Classic", "Glass"),
+                        selected = AppStyle.values().indexOf(appStyle),
+                        tokens = tokens,
+                        accent = accent,
+                        onPick = { onStyle(AppStyle.values()[it]) }
+                    )
+                    Spacer(Modifier.height(12.dp))
+
+                    SettingsLabel(if (arabic) "الوضع" else "Mode", tokens)
+                    Spacer(Modifier.height(6.dp))
+                    RecessedSegments(
+                        labels = if (arabic) listOf("تلقائي", "فاتح", "داكن") else listOf("Auto", "Light", "Dark"),
+                        selected = ThemeMode.values().indexOf(themeMode),
+                        tokens = tokens,
+                        accent = accent,
+                        onPick = { onMode(ThemeMode.values()[it]) }
+                    )
+                    Spacer(Modifier.height(12.dp))
+
+                    SettingsLabel(if (arabic) "نمط الخلفية" else "Background Pattern", tokens)
+                    Spacer(Modifier.height(6.dp))
+                    ChipSegments(
+                        labels = if (arabic) listOf("ألوان ناعمة", "خطوط انسيابية", "نقاط", "بسيط")
+                        else listOf("Soft Colors", "Flow Lines", "Dots", "Minimal"),
+                        selected = glassBgOrder.indexOf(bgStyle),
+                        tokens = tokens,
+                        accent = accent,
+                        onPick = { onBg(glassBgOrder[it]) }
+                    )
+                    Spacer(Modifier.height(12.dp))
+
+                    SettingsLabel(if (arabic) "اللون المميز" else "Accent Color", tokens)
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        accentColors.forEachIndexed { index, color ->
+                            val selected = index == accentIndex
+                            val name = if (arabic) glassAccentNamesAr.getOrElse(index) { "" }
+                            else glassAccentNamesEn.getOrElse(index) { "" }
+                            Box(
+                                Modifier
+                                    .size(44.dp)
+                                    .semantics { contentDescription = name }
+                                    .selectable(
+                                        selected = selected,
+                                        role = Role.RadioButton,
+                                        onClick = { onAccent(index) }
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Box(
+                                    Modifier
+                                        .size(40.dp)
+                                        .then(
+                                            if (selected) Modifier.border(2.dp, color.copy(alpha = 0.45f), CircleShape)
+                                            else Modifier
+                                        )
+                                )
+                                Box(
+                                    Modifier.size(34.dp).clip(CircleShape).background(color),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (selected) PdIcon(PdIcons.Check, null, Color.White, size = 15.dp)
                                 }
                             }
                         }
                     }
-                    .padding(horizontal = 16.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = if (redeemBusy) "..." else (if (arabic) "تفعيل" else "Activate"),
-                    style = ddSt(12f, FontWeight.ExtraBold, Color.White)
-                )
+                }
             }
         }
-        redeemMsg?.let { msg ->
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = msg,
-                style = ddSt(11f, FontWeight.SemiBold, if (redeemOk) tokens.emerald else Color(0xFFB3261E))
-            )
-        }
     }
 }
 
-@Composable
-private fun SettingsLanguageCard(arabic: Boolean, tokens: DdTokens, accent: Color) {
-    DdCard(tokens, radius = 24.dp, padding = 16.dp) {
-        SettingsCardHeader(
-            text = if (arabic) "اللغة" else "Language",
-            tokens = tokens,
-            icon = PdIcons.Globe,
-            tint = accent
-        )
-        Spacer(Modifier.height(10.dp))
-        RecessedSegments(
-            labels = listOf("عربي", "English"),
-            selected = if (AppSettings.language == AppLanguage.ARABIC) 0 else 1,
-            tokens = tokens,
-            accent = accent,
-            onPick = { AppSettings.updateLanguage(if (it == 0) AppLanguage.ARABIC else AppLanguage.ENGLISH) }
-        )
-    }
-}
+// ---------------------------------------------------------------------------------------------
+// 4. Grouped Notifications & talk Community Card
+// ---------------------------------------------------------------------------------------------
 
 @Composable
-private fun SettingsNotificationsCard(
+private fun SettingsCommCard(
     arabic: Boolean,
     tokens: DdTokens,
-    granted: Boolean,
-    onOpen: () -> Unit
+    accent: Color,
+    notificationsGranted: Boolean,
+    onlineStatus: Boolean,
+    verified: Boolean,
+    onOpenDeviceNotif: () -> Unit,
+    onOnlineChange: (Boolean) -> Unit,
+    onOpenCommunity: () -> Unit,
+    onOpenBlocked: () -> Unit,
+    onOpenNotifications: () -> Unit,
+    onOpenVerification: () -> Unit,
 ) {
-    DdCard(tokens, radius = 24.dp, padding = 16.dp, watermark = {
-        SettingsWatermark(PdIcons.Bell, 64.dp, Color(0xFFF59E0B).copy(alpha = 0.12f), Alignment.BottomEnd)
-    }) {
+    DdCard(tokens, radius = 20.dp, padding = 0.dp) {
+        // Device Notifications Row
         Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onOpenDeviceNotif)
+                .padding(horizontal = 14.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = if (arabic) "إشعارات الجهاز" else "Device Notifications",
-                style = ddSt(12f, FontWeight.ExtraBold, tokens.textPrimary),
-                modifier = Modifier.weight(1f)
-            )
+            SettingsIconBadge(PdIcons.Bell, tokens.emerald, tokens.emeraldSurface)
+            Spacer(Modifier.width(11.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = if (arabic) "إشعارات الجهاز" else "Device Notifications",
+                    style = ddSt(12.5f, FontWeight.ExtraBold, tokens.textPrimary),
+                )
+                Text(
+                    text = if (arabic) "مواعيد الجرعات والتحديثات وردود talk"
+                    else "Dose reminders, updates & talk replies",
+                    style = ddSt(10.5f, FontWeight.Normal, tokens.textSecondary),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             Spacer(Modifier.width(8.dp))
-            val pillInk = if (granted) tokens.emerald else tokens.accentDanger
-            val pillBg = if (granted) tokens.emeraldSurface else tokens.accentDanger.copy(alpha = 0.12f)
-            val pillBorder = if (granted) tokens.emeraldBorder else tokens.accentDanger.copy(alpha = 0.24f)
+            val pillInk = if (notificationsGranted) tokens.emerald else tokens.accentDanger
+            val pillBg = if (notificationsGranted) tokens.emeraldSurface else tokens.accentDanger.copy(alpha = 0.12f)
+            val pillBorder = if (notificationsGranted) tokens.emeraldBorder else tokens.accentDanger.copy(alpha = 0.24f)
             Text(
-                text = if (granted) (if (arabic) "مفعلة" else "Enabled")
-                else (if (arabic) "غير مفعلة" else "Not granted"),
+                text = if (notificationsGranted) (if (arabic) "مفعّلة" else "Enabled")
+                else (if (arabic) "غير مفعّلة" else "Off"),
                 style = ddSt(10f, FontWeight.ExtraBold, pillInk),
                 modifier = Modifier
                     .clip(CircleShape)
                     .background(pillBg)
                     .border(1.dp, pillBorder, CircleShape)
-                    .padding(horizontal = 8.dp, vertical = 3.dp)
-            )
-        }
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = if (arabic) "تنبيهات مواعيد الجرعات والتحديثات والردود في talk."
-            else "Dose reminders, app updates, and replies in talk.",
-            style = ddSt(11f, FontWeight.Normal, tokens.textSecondary)
-        )
-        Spacer(Modifier.height(12.dp))
-        SettingsWideButton(
-            label = if (granted) (if (arabic) "إعدادات الإشعارات" else "Notification Settings")
-            else (if (arabic) "السماح بالإشعارات" else "Allow notifications"),
-            icon = PdIcons.Gear,
-            tokens = tokens,
-            onClick = onOpen
-        )
-    }
-}
-
-@Composable
-private fun SettingsTalkCard(
-    arabic: Boolean,
-    tokens: DdTokens,
-    accent: Color,
-    onlineStatus: Boolean,
-    verified: Boolean,
-    onOnlineChange: (Boolean) -> Unit,
-    onOpenCommunity: () -> Unit,
-    onOpenBlocked: () -> Unit,
-    onOpenNotifications: () -> Unit,
-    onOpenVerification: () -> Unit
-) {
-    DdCard(tokens, radius = 24.dp, padding = 0.dp) {
-        Row(
-            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = if (arabic) "إعدادات talk" else "talk Settings",
-                style = ddSt(12f, FontWeight.ExtraBold, tokens.textPrimary)
-            )
-            PdIcon(PdIcons.Chat, null, accent, size = 16.dp)
-        }
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = if (arabic) "حالة التواجد" else "Online status",
-                style = ddSt(12f, FontWeight.Bold, tokens.textPrimary)
-            )
-            Switch(
-                checked = onlineStatus,
-                onCheckedChange = onOnlineChange,
-                colors = pdSwitchColors()
+                    .padding(horizontal = 8.dp, vertical = 3.dp),
             )
         }
         SettingsDivider(tokens)
-        SettingsRow(
+
+        // talk Online Presence Switch Row
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SettingsIconBadge(PdIcons.Chat, accent, accent.copy(alpha = 0.12f))
+            Spacer(Modifier.width(11.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = if (arabic) "حالة التواجد في talk" else "talk Online Status",
+                    style = ddSt(12.5f, FontWeight.ExtraBold, tokens.textPrimary),
+                )
+                Text(
+                    text = if (arabic) "إظهار أنك متصل الآن للزملاء" else "Show colleagues when you are active",
+                    style = ddSt(10.5f, FontWeight.Normal, tokens.textSecondary),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Switch(
+                checked = onlineStatus,
+                onCheckedChange = onOnlineChange,
+                colors = pdSwitchColors(),
+            )
+        }
+        SettingsDivider(tokens)
+
+        SettingsBadgeRow(
             label = if (arabic) "افتح talk" else "Open talk",
             icon = PdIcons.ArrowOut,
             iconTint = accent,
+            badgeBg = accent.copy(alpha = 0.12f),
             tokens = tokens,
             arabic = arabic,
-            onClick = onOpenCommunity
+            onClick = onOpenCommunity,
         )
-        SettingsRow(
+        if (!verified) {
+            val amberInk = if (tokens.isDark) Color(0xFFFCD34D) else Color(0xFFD97706)
+            val amberBg = Color(0xFFF59E0B).copy(alpha = if (tokens.isDark) 0.18f else 0.12f)
+            SettingsBadgeRow(
+                label = if (arabic) "توثيق الحساب" else "Verify your account",
+                icon = PdIcons.BadgeCheck,
+                iconTint = amberInk,
+                badgeBg = amberBg,
+                tokens = tokens,
+                arabic = arabic,
+                trailingPill = if (arabic) "غير موثّق" else "Pending",
+                trailingPillInk = amberInk,
+                trailingPillBg = amberBg,
+                onClick = onOpenVerification,
+            )
+        }
+        SettingsBadgeRow(
             label = if (arabic) "المستخدمون المحظورون" else "Blocked users",
             icon = PdIcons.User,
             iconTint = tokens.textSecondary,
+            badgeBg = tokens.recessed,
             tokens = tokens,
             arabic = arabic,
-            onClick = onOpenBlocked
+            onClick = onOpenBlocked,
         )
-        // Verification is not in the mockup because the mockup is a verified account. It stays here for
-        // an unverified one: this row is the only way into the verification screen from Settings.
-        if (!verified) {
-            SettingsRow(
-                label = if (arabic) "توثيق الحساب" else "Verify your account",
-                icon = PdIcons.BadgeCheck,
-                iconTint = accent,
-                tokens = tokens,
-                arabic = arabic,
-                onClick = onOpenVerification
-            )
-        }
-        SettingsRow(
+        SettingsBadgeRow(
             label = if (arabic) "الإشعارات" else "Notifications",
             icon = PdIcons.Bell,
             iconTint = tokens.textSecondary,
+            badgeBg = tokens.recessed,
             tokens = tokens,
             arabic = arabic,
             showDivider = false,
-            onClick = onOpenNotifications
+            onClick = onOpenNotifications,
         )
     }
 }
 
-@Composable
-private fun SettingsSupportCard(arabic: Boolean, tokens: DdTokens, accent: Color, onOpen: () -> Unit) {
-    DdCard(tokens, radius = 24.dp, padding = 16.dp, watermark = {
-        // A deep red at 13% disappears on a dark card, so dark gets a lighter red at a higher alpha.
-        val heartInk = if (tokens.isDark) Color(0xFFFF5C7A).copy(alpha = 0.34f)
-        else Color(0xFF0284C7).copy(alpha = 0.13f)
-        SettingsWatermark(PdIcons.Heart, 64.dp, heartInk, Alignment.BottomEnd)
-    }) {
-        // Wrapped in a clickable column: the whole card is the target, as it is in the mockup.
-        Column(Modifier.fillMaxWidth().clickable(onClick = onOpen)) {
-            Text(
-                text = if (arabic) "دعم التطبيق" else "Support the App",
-                style = ddSt(12f, FontWeight.ExtraBold, tokens.textPrimary)
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = if (arabic) "تعرّف على التطبيق وكيف يساهم دعمك في بناء البنية التحتية."
-                else "Learn about Pharmadex and how your support helps build our infrastructure.",
-                style = ddSt(11f, FontWeight.Normal, tokens.textSecondary),
-                modifier = Modifier.padding(end = 40.dp)
-            )
-            Spacer(Modifier.height(6.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = if (arabic) "فتح صفحة الدعم" else "Open support page",
-                    style = ddSt(12f, FontWeight.ExtraBold, accent)
-                )
-                Spacer(Modifier.width(6.dp))
-                PdIcon(
-                    if (arabic) PdIcons.ArrowLeft else PdIcons.ArrowRight,
-                    null,
-                    accent,
-                    size = 14.dp
-                )
-            }
-        }
-    }
-}
+// ---------------------------------------------------------------------------------------------
+// 5. Unified Support, Standards & Privacy Card
+// ---------------------------------------------------------------------------------------------
 
 @Composable
-private fun SettingsStandardsCard(arabic: Boolean, tokens: DdTokens, onOpenPolicy: (String) -> Unit) {
-    DdCard(tokens, radius = 24.dp, padding = 0.dp) {
-        Text(
-            text = if (arabic) "المعايير والخصوصية" else "Standards & Privacy",
-            style = ddSt(12f, FontWeight.ExtraBold, tokens.textPrimary),
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)
+private fun SettingsSupportAndLegalCard(
+    arabic: Boolean,
+    tokens: DdTokens,
+    accent: Color,
+    onOpenSupport: () -> Unit,
+    onOpenPolicy: (String) -> Unit,
+) {
+    val heartTint = if (tokens.isDark) Color(0xFFFB7185) else Color(0xFFE11D48)
+    val heartBg = heartTint.copy(alpha = 0.12f)
+
+    DdCard(tokens, radius = 20.dp, padding = 0.dp) {
+        SettingsBadgeRow(
+            label = if (arabic) "دعم التطبيق" else "Support the App",
+            subtitle = if (arabic) "ساهم في بناء واستمرارية البنية التحتية"
+            else "Help sustain our infrastructure",
+            icon = PdIcons.Heart,
+            iconTint = heartTint,
+            badgeBg = heartBg,
+            tokens = tokens,
+            arabic = arabic,
+            onClick = onOpenSupport,
         )
-        SettingsRow(
+        SettingsBadgeRow(
             label = if (arabic) "معايير المجتمع" else "Community guidelines",
             icon = PdIcons.Community,
             iconTint = tokens.textSecondary,
+            badgeBg = tokens.recessed,
             tokens = tokens,
             arabic = arabic,
-            onClick = { onOpenPolicy("community") }
+            onClick = { onOpenPolicy("community") },
         )
-        SettingsRow(
+        SettingsBadgeRow(
             label = if (arabic) "سياسة الخصوصية" else "Privacy policy",
             icon = PdIcons.Padlock,
             iconTint = tokens.textSecondary,
+            badgeBg = tokens.recessed,
             tokens = tokens,
             arabic = arabic,
-            onClick = { onOpenPolicy("privacy") }
+            onClick = { onOpenPolicy("privacy") },
         )
-        SettingsRow(
+        SettingsBadgeRow(
             label = if (arabic) "إخلاء المسؤولية" else "Disclaimer",
             icon = PdIcons.WarningTriangle,
             iconTint = tokens.textSecondary,
+            badgeBg = tokens.recessed,
             tokens = tokens,
             arabic = arabic,
             showDivider = false,
-            onClick = { onOpenPolicy("disclaimer") }
+            onClick = { onOpenPolicy("disclaimer") },
         )
     }
 }
 
 // ---------------------------------------------------------------------------------------------
-// Small pieces the cards share
+// Shared UI primitives
 // ---------------------------------------------------------------------------------------------
 
-/** A card's watermark: a large glyph rotated -12° and tinted to 8-13% so it never competes with text. */
 @Composable
-private fun BoxScope.SettingsWatermark(icon: ImageVector, size: Dp, tint: Color, align: Alignment) {
-    PdIcon(icon, null, tint, Modifier.align(align).size(size).graphicsLayer(rotationZ = -12f))
+private fun SettingsSectionHeading(text: String, tokens: DdTokens) {
+    Text(
+        text = text,
+        style = ddSt(11.5f, FontWeight.ExtraBold, tokens.textSecondary),
+        modifier = Modifier.padding(horizontal = 6.dp),
+    )
 }
 
 @Composable
-private fun SettingsCardHeader(text: String, tokens: DdTokens, icon: ImageVector, tint: Color) {
-    Row(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+private fun SettingsIconBadge(icon: ImageVector, tint: Color, background: Color) {
+    Box(
+        Modifier
+            .size(34.dp)
+            .clip(RoundedCornerShape(11.dp))
+            .background(background),
+        contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = text,
-            style = ddSt(12f, FontWeight.ExtraBold, tokens.textPrimary),
-            modifier = Modifier.weight(1f)
-        )
-        Spacer(Modifier.width(8.dp))
         PdIcon(icon, null, tint, size = 16.dp)
     }
 }
@@ -1154,7 +1206,6 @@ private fun SettingsDivider(tokens: DdTokens) {
     Box(Modifier.fillMaxWidth().height(1.dp).background(tokens.divider))
 }
 
-/** The trailing chevron of a row, pointing the way the page reads. */
 @Composable
 private fun SettingsChevron(arabic: Boolean, tokens: DdTokens) {
     PdIcon(
@@ -1166,71 +1217,100 @@ private fun SettingsChevron(arabic: Boolean, tokens: DdTokens) {
 }
 
 @Composable
-private fun SettingsRow(
+private fun SettingsBadgeRow(
     label: String,
     icon: ImageVector,
     iconTint: Color,
+    badgeBg: Color,
     tokens: DdTokens,
     arabic: Boolean,
+    subtitle: String? = null,
+    trailingPill: String? = null,
+    trailingPillInk: Color = tokens.textSecondary,
+    trailingPillBg: Color = tokens.recessed,
     showDivider: Boolean = true,
-    onClick: () -> Unit
+    onClick: () -> Unit,
 ) {
     Column(Modifier.fillMaxWidth()) {
         Row(
-            Modifier.fillMaxWidth().clickable(onClick = onClick)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
+            Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(horizontal = 14.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            PdIcon(icon, null, iconTint, size = 16.dp)
-            Spacer(Modifier.width(10.dp))
-            Text(
-                text = label,
-                style = ddSt(12f, FontWeight.Bold, tokens.textPrimary),
-                modifier = Modifier.weight(1f)
-            )
+            SettingsIconBadge(icon, iconTint, badgeBg)
+            Spacer(Modifier.width(11.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = label,
+                    style = ddSt(12.5f, FontWeight.ExtraBold, tokens.textPrimary),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (!subtitle.isNullOrBlank()) {
+                    Text(
+                        text = subtitle,
+                        style = ddSt(10.5f, FontWeight.Normal, tokens.textSecondary),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
             Spacer(Modifier.width(8.dp))
-            SettingsChevron(arabic = arabic, tokens = tokens)
+            if (!trailingPill.isNullOrBlank()) {
+                Text(
+                    text = trailingPill,
+                    style = ddSt(10f, FontWeight.ExtraBold, trailingPillInk),
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(trailingPillBg)
+                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                )
+            } else {
+                SettingsChevron(arabic = arabic, tokens = tokens)
+            }
         }
         if (showDivider) SettingsDivider(tokens)
     }
 }
 
-/** Two or three equal choices inside one recessed trough; the picked one is the accent, as the spec says. */
 @Composable
 private fun RecessedSegments(
     labels: List<String>,
     selected: Int,
     tokens: DdTokens,
     accent: Color,
+    compact: Boolean = false,
     onPick: (Int) -> Unit
 ) {
-    val inner = RoundedCornerShape(12.dp)
+    val inner = RoundedCornerShape(if (compact) 9.dp else 12.dp)
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(if (compact) 12.dp else 16.dp))
             .background(tokens.recessed)
-            .border(1.dp, tokens.recessedBorder, RoundedCornerShape(16.dp))
-            .padding(4.dp)
+            .border(1.dp, tokens.recessedBorder, RoundedCornerShape(if (compact) 12.dp else 16.dp))
+            .padding(if (compact) 3.dp else 4.dp)
             .selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 4.dp)
     ) {
         labels.forEachIndexed { index, label ->
             val active = index == selected
             Box(
                 Modifier
                     .weight(1f)
-                    .heightIn(min = 34.dp)
+                    .heightIn(min = if (compact) 30.dp else 34.dp)
                     .clip(inner)
                     .background(if (active) accent else Color.Transparent)
                     .selectable(selected = active, role = Role.RadioButton, onClick = { onPick(index) })
-                    .padding(horizontal = 6.dp, vertical = 8.dp),
+                    .padding(horizontal = 4.dp, vertical = if (compact) 5.dp else 8.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = label,
                     style = ddSt(
-                        12f,
+                        if (compact) 11.5f else 12f,
                         if (active) FontWeight.ExtraBold else FontWeight.Medium,
                         if (active) Color.White else tokens.textPrimary
                     ),
@@ -1243,11 +1323,6 @@ private fun RecessedSegments(
     }
 }
 
-/**
- * Four equal chips with their own outline, for the background patterns: the labels are longer than a
- * trough segment and two of them wrap on a 320dp phone, so the row takes its height from the tallest
- * chip instead of clipping.
- */
 @Composable
 private fun ChipSegments(
     labels: List<String>,
@@ -1295,33 +1370,6 @@ private fun ChipSegments(
     }
 }
 
-/** The 40dp full-width action the spec gives the notifications and update cards. */
-@Composable
-private fun SettingsWideButton(label: String, icon: ImageVector, tokens: DdTokens, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(12.dp)
-    // The wide button is the light theme's near-black pill with white type. In dark it used to be
-    // white at 10%, which lands as a grey pill carrying white text: the label washed out against the
-    // card. It keeps the same near-black fill in both themes, with a hairline edge so the pill still
-    // reads as a control on a dark card.
-    val fill = Color(0xFF141926)
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .height(40.dp)
-            .clip(shape)
-            .background(fill)
-            .border(1.dp, if (tokens.isDark) Color.White.copy(alpha = 0.22f) else Color.Transparent, shape)
-            .clickable(onClick = onClick),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        PdIcon(icon, null, Color.White, size = 14.dp)
-        Spacer(Modifier.width(8.dp))
-        Text(label, style = ddSt(12f, FontWeight.ExtraBold, Color.White))
-    }
-}
-
-/** The invite-code field: 40dp, recessed, and always left-to-right with a start-aligned placeholder. */
 @Composable
 private fun SettingsCodeField(
     value: String,
@@ -1331,13 +1379,13 @@ private fun SettingsCodeField(
     accent: Color,
     modifier: Modifier = Modifier
 ) {
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(11.dp)
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Box(
             modifier
-                .height(40.dp)
+                .height(38.dp)
                 .clip(shape)
-                .background(tokens.recessed)
+                .background(if (tokens.isDark) Color(0xFF151922) else Color.White)
                 .border(1.dp, tokens.recessedBorder, shape)
                 .padding(horizontal = 12.dp),
             contentAlignment = Alignment.CenterStart
@@ -1345,7 +1393,7 @@ private fun SettingsCodeField(
             if (value.isEmpty()) {
                 Text(
                     text = "PRO-XXXX-XXXX",
-                    style = ddSt(12f, FontWeight.Bold, tokens.textSecondary.copy(alpha = 0.75f))
+                    style = ddSt(12f, FontWeight.Bold, tokens.textSecondary.copy(alpha = 0.70f))
                 )
             }
             BasicTextField(
@@ -1367,11 +1415,6 @@ private fun SettingsCodeField(
     }
 }
 
-/**
- * The signed-in user's avatar at the spec's 56dp rounded square. It reads the same source as
- * [MyAvatar] (the uploaded photo, else the drawn role avatar) but keeps the square frame the mockup
- * asks for; MyAvatar clips to a circle, which is what the profile screen draws.
- */
 @Composable
 private fun SettingsAvatar(size: Dp, radius: Dp) {
     androidx.compose.runtime.LaunchedEffect(Unit) { MyAvatarState.ensureLoaded() }
@@ -1401,12 +1444,6 @@ private fun SettingsAvatar(size: Dp, radius: Dp) {
     }
 }
 
-/**
- * The sign-out confirmation, drawn inside the settings page. It used to be a ModalBottomSheet, and a
- * sheet that does not come up turns the one control that ends a session into a button that answers
- * nothing (Moa on 1.0.21, 20 Dec 2026). A card in the page cannot fail to appear: it is the same
- * composition as the button that opened it.
- */
 @Composable
 private fun SignOutConfirm(
     arabic: Boolean,
@@ -1416,10 +1453,6 @@ private fun SignOutConfirm(
     onConfirm: () -> Unit
 ) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        // The scrim is a sibling behind the card, not the card's parent. A parent tap detector
-        // swallows the taps its children need: the empty detectTapGestures that was here to stop a
-        // card tap from dismissing the dialog also ate every tap on «نعم، خروج», so the destructive
-        // button read as dead on 1.0.23 (his round 4, 20 Dec 2026).
         Box(
             Modifier
                 .fillMaxSize()
@@ -1452,7 +1485,7 @@ private fun SignOutConfirm(
                         .weight(1f)
                         .height(44.dp)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(Color(0xFF0284C7))
+                        .background(Color(0xFFDC2626))
                         .clickable(onClick = onConfirm)
                         .testTag("signout-confirm"),
                     contentAlignment = Alignment.Center
@@ -1483,16 +1516,6 @@ private fun SignOutConfirm(
     }
 }
 
-// ---------------------------------------------------------------------------------------------
-// The glass Appearance panel
-// ---------------------------------------------------------------------------------------------
-
-/** Which row is open. An enum, not three magic strings, so a typo is a compile error. */
-private enum class GlassOpenRow { Style, Mode, Background }
-
-/** The background styles in the order the panel lists them. */
 private val glassBgOrder = listOf(BgStyle.MESH, BgStyle.SILK, BgStyle.DOTS, BgStyle.PLAIN)
-
-/** The accent names, in AppThemeState.accents order, used as the spoken label of each dot. */
 private val glassAccentNamesAr = listOf("قرمزي", "زمردي", "سماوي", "أزرق", "بنفسجي", "ذهبي")
 private val glassAccentNamesEn = listOf("Crimson", "Emerald", "Sky", "Blue", "Purple", "Amber")

@@ -32,6 +32,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -92,6 +93,8 @@ internal fun DbSectionCard(
     /** The part a tapped notification named, and the build it announced. */
     focusPartKey: String? = null,
     focusVersion: Long? = null,
+    /** When true (Settings screen), folds the live pack tiles behind a compact 1-tap toggle bar. */
+    collapsiblePacks: Boolean = false,
 ) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -428,34 +431,68 @@ internal fun DbSectionCard(
             )
         }
 
-        // Unified Per-Database Sub-Cards
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            for (part in LIVE_PARTS) {
-                DbPartTile(
-                    part = part,
-                    onPhone = metas[part],
-                    onDisk = onDiskMap[part] == true,
-                    plainAtRest = plainMap[part] != null,
-                    plainReason = plainMap[part],
-                    next = newer[part],
-                    progress = effectiveParts[part],
-                    leafletUnavailable = leafletUnavailable,
-                    arabic = arabic,
-                    tokens = tokens,
-                    chosen = chosenMap[part] != false,
-                    onToggleChosen = if (PackPrefs.required(part)) null else {
-                        {
-                            val next = chosenMap[part] != true
-                            PackPrefs.setChosen(ctx, part, next)
-                            chosenMap = chosenMap + (part to next)
-                        }
-                    },
-                    onDownload = { download(listOf(part)) },
-                    onStop = { DbRun.stop(part) },
+        var packsExpanded by remember(collapsiblePacks) { mutableStateOf(!collapsiblePacks) }
+        val hasActiveWork = effectiveParts.values.any { it.running } || newer.isNotEmpty()
+        val showPacks = !collapsiblePacks || packsExpanded || hasActiveWork
+
+        if (collapsiblePacks) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(tokens.recessed)
+                    .border(1.dp, tokens.recessedBorder, RoundedCornerShape(14.dp))
+                    .clickable { packsExpanded = !packsExpanded }
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = if (arabic) "إدارة الحزم المنزّلة (${onPhoneParts.size})"
+                    else "Manage downloaded packs (${onPhoneParts.size})",
+                    style = ddSt(12f, FontWeight.ExtraBold, tokens.textPrimary),
                 )
+                PdIcon(
+                    PdIcons.ChevronDown,
+                    null,
+                    tokens.textSecondary,
+                    size = 16.dp,
+                    modifier = Modifier.graphicsLayer(rotationZ = if (showPacks) 180f else 0f),
+                )
+            }
+            if (showPacks) Spacer(Modifier.height(8.dp))
+        }
+
+        // Unified Per-Database Sub-Cards
+        if (showPacks) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                for (part in LIVE_PARTS) {
+                    DbPartTile(
+                        part = part,
+                        onPhone = metas[part],
+                        onDisk = onDiskMap[part] == true,
+                        plainAtRest = plainMap[part] != null,
+                        plainReason = plainMap[part],
+                        next = newer[part],
+                        progress = effectiveParts[part],
+                        leafletUnavailable = leafletUnavailable,
+                        arabic = arabic,
+                        tokens = tokens,
+                        chosen = chosenMap[part] != false,
+                        onToggleChosen = if (PackPrefs.required(part)) null else {
+                            {
+                                val next = chosenMap[part] != true
+                                PackPrefs.setChosen(ctx, part, next)
+                                chosenMap = chosenMap + (part to next)
+                            }
+                        },
+                        onDownload = { download(listOf(part)) },
+                        onStop = { DbRun.stop(part) },
+                    )
+                }
             }
         }
 
