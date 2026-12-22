@@ -653,35 +653,43 @@ fun DetailScreen(
             }
             val facts = pkg?.let { extractFacts(it, ar) }
 
-            // ===== HEADER: top app bar + the curved arch (Moa's redesign, 10 Dec 2026) =====
-            com.younes.pharmadex.ui.theme.HeaderStatusBarColor(dd.header, dd.headerTop)
-            Column(Modifier.fillMaxWidth().background(dd.header).statusBarsPadding()) {
-                DdTopBar(
-                    ar = ar,
-                    title = if (ar) com.younes.pharmadex.CategoryLabels.categoryLabelAr(category).ifBlank { "الأدوية البشرية" }
-                            else com.younes.pharmadex.CategoryLabels.categoryLabelEn(category).ifBlank { "Human Medicines" },
-                    saved = saved || run {
-                        val sid = pkg?.productId ?: productId
-                        if (sid != null) com.younes.pharmadex.Recents.saved.any { it.productId == sid }
-                        else com.younes.pharmadex.Recents.saved.any { it.entityId == rowNo && it.entityType == com.younes.pharmadex.EntityType.MARKET_ITEM }
-                    },
-                    tokens = dd,
-                    onBack = onBack,
-                    onLanguage = {
-                        com.younes.pharmadex.AppSettings.updateLanguage(
-                            if (ar) com.younes.pharmadex.AppLanguage.ENGLISH else com.younes.pharmadex.AppLanguage.ARABIC)
-                    },
-                    onSaved = {
-                        val sid = pkg?.productId ?: productId
-                        val nm = pkg?.tradeNameEn
-                        if (!nm.isNullOrBlank() && (rowNo > 0 || sid != null)) {
-                            val h = com.younes.pharmadex.SearchHit(com.younes.pharmadex.EntityType.MARKET_ITEM, rowNo, nm, category, "", pkg?.tradeNameAr, sid)
-                            com.younes.pharmadex.Recents.toggleSaved(h); onToggleSaved()
-                        }
-                    }
+            val isDrugSuccess = (detailState as? Resource.Success)?.data?.let { !isCosCategory(it.category) } == true
+            val isSavedNow = saved || run {
+                val sid = pkg?.productId ?: productId
+                if (sid != null) com.younes.pharmadex.Recents.saved.any { it.productId == sid }
+                else com.younes.pharmadex.Recents.saved.any { it.entityId == rowNo && it.entityType == com.younes.pharmadex.EntityType.MARKET_ITEM }
+            }
+            val headerTitle = if (ar) com.younes.pharmadex.CategoryLabels.categoryLabelAr(category).ifBlank { "الأدوية البشرية" }
+                              else com.younes.pharmadex.CategoryLabels.categoryLabelEn(category).ifBlank { "Human Medicines" }
+            val toggleLangAction = {
+                com.younes.pharmadex.AppSettings.updateLanguage(
+                    if (ar) com.younes.pharmadex.AppLanguage.ENGLISH else com.younes.pharmadex.AppLanguage.ARABIC
                 )
             }
-            DdArch(dd)
+            val toggleSaveAction = {
+                val sid = pkg?.productId ?: productId
+                val nm = pkg?.tradeNameEn
+                if (!nm.isNullOrBlank() && (rowNo > 0 || sid != null)) {
+                    val h = com.younes.pharmadex.SearchHit(com.younes.pharmadex.EntityType.MARKET_ITEM, rowNo, nm, category, "", pkg?.tradeNameAr, sid)
+                    com.younes.pharmadex.Recents.toggleSaved(h); onToggleSaved()
+                }
+            }
+
+            if (!isDrugSuccess) {
+                com.younes.pharmadex.ui.theme.HeaderStatusBarColor(dd.header, dd.headerTop)
+                Column(Modifier.fillMaxWidth().background(dd.header).statusBarsPadding()) {
+                    DdTopBar(
+                        ar = ar,
+                        title = headerTitle,
+                        saved = isSavedNow,
+                        tokens = dd,
+                        onBack = onBack,
+                        onLanguage = toggleLangAction,
+                        onSaved = toggleSaveAction,
+                    )
+                }
+                DdArch(dd)
+            }
 
             when (val state = detailState) {
                 is Resource.Loading -> Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -776,61 +784,78 @@ fun DetailScreen(
                     var sheet by remember(stateKey) { mutableStateOf(0) }
                     var ddConcSel by remember(stateKey) { mutableStateOf(0) }
                     var pharm by remember(stateKey) { mutableStateOf<List<CloudCatalogRepository.PharmacyPrice>?>(null) }
-                    Column(Modifier.pullUp(56.dp).padding(horizontal = PdSpace.ScreenPadding)) {
-                        val nameAr = p.tradeNameAr?.trim()?.takeIf { it.isNotEmpty() }
-                            ?: if (isCos) null else arabicTradeName(p.nameStrengthAr)
-                        val nameEn = p.tradeNameEn.trim().takeIf { it.isNotBlank() }
-                        val ddName = cleanTradeName((if (ar) nameAr ?: nameEn else nameEn ?: nameAr) ?: "—")
-                        if (isCos) {
-                            CosmeticSummaryCard(p, ddName, ar, dd)
-                        } else {
-                            val okClass = { v: String? -> v?.trim()?.takeIf { it.isNotBlank() && !com.younes.pharmadex.data.LeafletText.isStubClass(it) } }
-                            val classText = if (ar) (okClass(p.atcGroupAr) ?: okClass(p.atcGroupEn)) else (okClass(p.atcGroupEn) ?: okClass(p.atcGroupAr))
-                            val classTags = classText?.split('،', ';', ',', '؛')?.map { it.trim() }?.filter { it.isNotEmpty() } ?: emptyList()
-                            // Moa, 2026-12-11: one number system on the Arabic screen. The strength rows now
-                            // take the same Arabic-Indic digits the rest of the card uses.
-                            val ddRows = ingredientRows(p, ar)
-                            // Same rule as the ingredient rows: the unit is worded for the screen.
-                            val ddConc = strengthParts(p).mapIndexed { i, t ->
-                                if (ar) localizeDose(arabicStrengthToken(t, ddRows.getOrNull(i)?.first)) else t
+                    // Market status is recorded offline, independently of pharmacy counts (hoisted for header).
+                    val availabilityId = localId ?: p.productId?.takeIf { it.isNotBlank() }
+                    var availabilityStatus by remember(availabilityId) { mutableStateOf<String?>(null) }
+                    LaunchedEffect(availabilityId) {
+                        availabilityStatus = availabilityId?.let { id ->
+                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                com.younes.pharmadex.data.StaticCatalog.availabilityFor(localCtx, id)
                             }
-                            DdHeroCard(
-                                model = DdHeroModel(
-                                    name = ddName,
-                                    priceNumber = ArNum.digitsOrNull((p.priceEgp ?: p.finalPrice)?.let { priceDisplay(it.toString()) ?: it.toString() } ?: f.priceNum?.let { priceDisplay(it) ?: it }, ar),
-                                    priceCurrency = if (ar) "ج.م" else "EGP",
-                                    currencyLeads = ar,
-                                    concentrations = ddConc,
-                                    selectedConcentration = ddConcSel.coerceIn(0, maxOf(0, ddConc.size - 1)),
-                                    classes = classTags,
-                                    ingredientLabel = if (ddRows.size > 1) (if (ar) "المواد الفعالة" else "Active ingredients") else (if (ar) "المادة الفعالة" else "Active ingredient"),
-                                    ingredients = ddRows,
-                                    unpairedStrength = unpairedStrengthLine(p, ar),
-                                    routeLabel = if (ar) "طريقة التناول" else "Route",
-                                    route = f.route,
-                                    formLabel = if (ar) "الشكل الدوائي" else "Dosage form",
-                                    form = f.form,
-                                    // The pack the price belongs to, the same chip the cosmetic hero
-                                    // already shows. The product row's own pack size wins; the prices
-                                    // pack's description is only a fallback, and it is printed only when
-                                    // PackSize can read a size out of it. Otherwise nothing is drawn.
-                                    packLabel = (
-                                        (if (ar) p.packSizeAr?.takeIf { it.isNotBlank() }
-                                            ?: com.younes.pharmadex.data.PackSize.arabic(p.packSizeEn)
-                                            ?: p.packSizeEn
-                                         else p.packSizeEn)
-                                            ?.trim()?.takeIf { it.isNotEmpty() && it.any(Char::isDigit) }
-                                            ?: com.younes.pharmadex.data.PackSize.of(
-                                                if (ar) p.displayPackDescriptionAr else p.displayPackDescriptionEn,
-                                                if (ar) p.dosageFormShortAr ?: p.dosageFormShortEn else p.dosageFormShortEn,
-                                            )
-                                        )?.let { (if (ar) "العبوة: " else "Pack: ") + it },
-                                ),
-                                formIcon = formStyleFor(p, f.form).icon,
-                                tokens = dd,
-                                onSelectConcentration = { ddConcSel = it },
-                            )
                         }
+                    }
+
+                    val nameAr = p.tradeNameAr?.trim()?.takeIf { it.isNotEmpty() }
+                        ?: if (isCos) null else arabicTradeName(p.nameStrengthAr)
+                    val nameEn = p.tradeNameEn.trim().takeIf { it.isNotBlank() }
+                    val ddName = cleanTradeName((if (ar) nameAr ?: nameEn else nameEn ?: nameAr) ?: "—")
+                    if (isCos) {
+                        Column(Modifier.pullUp(56.dp).padding(horizontal = PdSpace.ScreenPadding)) {
+                            CosmeticSummaryCard(p, ddName, ar, dd)
+                        }
+                    } else {
+                        val ddRows = ingredientRows(p, ar)
+                        val ddConc = strengthParts(p).mapIndexed { i, t ->
+                            if (ar) localizeDose(arabicStrengthToken(t, ddRows.getOrNull(i)?.first)) else t
+                        }
+                        val heroPack = (
+                            (if (ar) p.packSizeAr?.takeIf { it.isNotBlank() }
+                                ?: com.younes.pharmadex.data.PackSize.arabic(p.packSizeEn)
+                                ?: p.packSizeEn
+                             else p.packSizeEn)
+                                ?.trim()?.takeIf { it.isNotEmpty() && it.any(Char::isDigit) }
+                                ?: com.younes.pharmadex.data.PackSize.of(
+                                    if (ar) p.displayPackDescriptionAr else p.displayPackDescriptionEn,
+                                    if (ar) p.dosageFormShortAr ?: p.dosageFormShortEn else p.dosageFormShortEn,
+                                )
+                            )
+                        val heroMaker = f.manufacturer?.takeIf { !ar || it.any { c -> c in '\u0600'..'\u06FF' && c.isLetter() } }
+                        val heroAvail = availabilityLabel(availabilityStatus, ar).takeIf { it.isNotBlank() }
+                        val heroAvailPositive = availabilityStatus?.lowercase()?.contains("avail") == true &&
+                            availabilityStatus?.lowercase()?.contains("unavail") != true
+
+                        DdObsidianDrugHero(
+                            ar = ar,
+                            categoryTitle = headerTitle,
+                            availabilityText = heroAvail,
+                            availabilityPositive = heroAvailPositive,
+                            saved = isSavedNow,
+                            name = ddName,
+                            priceNumber = ArNum.digitsOrNull((p.priceEgp ?: p.finalPrice)?.let { priceDisplay(it.toString()) ?: it.toString() } ?: f.priceNum?.let { priceDisplay(it) ?: it }, ar),
+                            priceCurrency = if (ar) "ج.م" else "EGP",
+                            concentrations = ddConc,
+                            selectedConcentration = ddConcSel.coerceIn(0, maxOf(0, ddConc.size - 1)),
+                            manufacturerShort = heroMaker,
+                            routeLabel = if (ar) "طريقة التناول" else "Route",
+                            route = f.route,
+                            formLabel = if (ar) "الشكل الدوائي" else "Dosage form",
+                            form = f.form,
+                            packLabel = heroPack,
+                            formIcon = formStyleFor(p, f.form).icon,
+                            tokens = dd,
+                            onBack = onBack,
+                            onLanguage = toggleLangAction,
+                            onSaved = toggleSaveAction,
+                            onSelectConcentration = { ddConcSel = it },
+                        )
+
+                        DdActiveIngredientCard(
+                            label = if (ddRows.size > 1) (if (ar) "المواد الفعالة" else "Active ingredients") else (if (ar) "المادة الفعالة" else "Active ingredient"),
+                            ingredients = ddRows,
+                            unpairedStrength = unpairedStrengthLine(p, ar),
+                            tokens = dd,
+                            modifier = Modifier.padding(start = PdSpace.ScreenPadding, end = PdSpace.ScreenPadding, top = 14.dp),
+                        )
                     }
 
                     // The sheet's own legal classification, in his own card, directly under the hero
@@ -856,7 +881,7 @@ fun DetailScreen(
                             ),
                             ar = ar,
                             tokens = dd,
-                            modifier = Modifier.padding(top = 12.dp),
+                            modifier = Modifier.padding(start = PdSpace.ScreenPadding, end = PdSpace.ScreenPadding, top = 12.dp),
                         )
                     }
 
@@ -881,16 +906,7 @@ fun DetailScreen(
                         altsSame = emptyList()
                         pharm = prices
                     }
-                    // Market status is recorded offline, independently of pharmacy counts.
-                    val availabilityId = localId ?: p.productId?.takeIf { it.isNotBlank() }
-                    var availabilityStatus by remember(availabilityId) { mutableStateOf<String?>(null) }
-                    LaunchedEffect(availabilityId) {
-                        availabilityStatus = availabilityId?.let { id ->
-                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                com.younes.pharmadex.data.StaticCatalog.availabilityFor(localCtx, id)
-                            }
-                        }
-                    }
+
                     val availLabel = availabilityLabel(availabilityStatus, ar)
                     val priceShown = ArNum.digitsOrNull((p.priceEgp ?: p.finalPrice)?.let { priceDisplay(it.toString()) ?: it.toString() } ?: f.priceNum?.let { priceDisplay(it) ?: it }, ar)
                     // A price without its sale unit is the number that read as two different answers
@@ -984,120 +1000,110 @@ fun DetailScreen(
                         pricesOnPhone = com.younes.pharmadex.data.DeviceDb.hasDatabase(localCtx, com.younes.pharmadex.data.DeviceDb.Part.Prices),
                         pricesChosen = com.younes.pharmadex.data.PackPrefs.isChosen(localCtx, com.younes.pharmadex.data.DeviceDb.Part.Prices))
 
-                    // ===== MANUFACTURER + REGISTRATION: one card (Moa's redesign, 10 Dec 2026) =====
-                    val visibleMaker = f.manufacturer?.takeIf { !ar || it.any { c -> c in '\u0600'..'\u06FF' && c.isLetter() } }
-                    val originLabel = f.origin?.takeIf { it.isNotBlank() }
-                        ?.let { com.younes.pharmadex.data.CatalogLocalize.registrationType(it, ar) ?: it }
-                    if (visibleMaker != null || !f.regNo.isNullOrBlank() || originLabel != null ||
-                        (ar && !(p.manufacturerEn ?: p.companyEn).isNullOrBlank())) {
-                        val logoCtx = androidx.compose.ui.platform.LocalContext.current
-                        // Logo lookup may use either recorded name of the same manufacturer; display stays localized.
-                        val logoNames = listOfNotNull(f.manufacturer,
-                            if (f.manuIsCompany) p.companyEn else p.manufacturerEn ?: p.companyEn?.takeIf { p.companyLogoOk })
-                            .distinct()
-                        val makerLogo by produceState<android.graphics.Bitmap?>(null, logoNames, f.manuLogoAllowed) {
-                            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                resolveMakerLogo(
-                                    names = logoNames,
-                                    byName = { n -> com.younes.pharmadex.data.CompanyLogoStore.forManufacturer(logoCtx, n) },
-                                )
-                            }
-                        }
-                        Box(Modifier.padding(horizontal = PdSpace.ScreenPadding, vertical = 16.dp)) {
-                            DdMakerCard(
-                                makerLabel = when {
-                                    f.manuIsCompany && ar -> "الشركة"
-                                    f.manuIsCompany -> "Company"
-                                    ar -> "المصنع"
-                                    else -> "Manufacturer"
-                                },
-                                makerName = visibleMaker,
-                                originLabel = originLabel,
-                                logo = makerLogo?.asImageBitmap(),
-                                registrationLabel = if (ar) "رقم التسجيل بهيئة الدواء" else "EDA registration no.",
-                                registrationNumber = f.regNo?.takeIf { it.isNotBlank() },
-                                statusLabel = f.license?.takeIf { it.isNotBlank() }
-                                    ?.let { com.younes.pharmadex.data.CatalogLocalize.licenseStatus(it, ar) ?: it },
-                                registrationExtra = listOfNotNull(
-                                    p.marketingType?.takeIf { it.isNotBlank() }?.let { (if (ar) "التسويق: " else "Marketing: ") + it },
-                                    p.pricingStatus?.takeIf { it.isNotBlank() }?.let { (if (ar) "التسعير: " else "Pricing: ") + it },
-                                ).joinToString(" · ").ifBlank { null },
-                                tokens = dd,
-                                onCopyRegistration = {},
-                            )
-                        }
-                    }
-
-                    // ===== MANUFACTURER'S CLAIMS (products.claims_ar / claims_en, exposed since 1.0.154) =====
-                    // Rendered only when the catalog holds claims for this product; English claims on the
-                    // Arabic page are marked "EN" instead of appearing as unannounced English.
-                    val claims = remember(p, ar) { p.claimsList(ar) }
-                    if (claims != null && claims.second.isNotEmpty()) {
-                        val allClaims = claims.second
-                        SectionTitle(if (ar) "الفوائد المعلنة" else "CLAIMS", 24.dp)
-                        // CardBox puts its content in a Box, so header, list and the "more" link have to sit in
-                        // one Column; as siblings they were drawn on top of each other.
-                        CardBox(modifier = Modifier.padding(horizontal = PdSpace.ScreenPadding), padding = PaddingValues(horizontal = 18.dp, vertical = 16.dp)) {
-                          Column {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text(if (ar) "ما يقوله المصنع عن المنتج" else "What the manufacturer says", style = st(11.5f, FontWeight.Normal, DC.Muted))
-                                if (claims.first) EnTag()
-                            }
-                            Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                                (if (claimsOpen) allClaims else allClaims.take(3)).forEach { line ->
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Box(Modifier.padding(top = 6.dp).size(5.dp).clip(CircleShape).background(DC.Mint))
-                                        Text(line, style = st(13f, FontWeight.Normal, DC.Ink), modifier = Modifier.weight(1f))
-                                    }
-                                }
-                            }
-                            if (allClaims.size > 3) {
-                                Text(
-                                    if (claimsOpen) (if (ar) "أقل" else "Less") else (if (ar) "المزيد (${allClaims.size - 3})" else "More (${allClaims.size - 3})"),
-                                    style = st(12.5f, FontWeight.Bold, DC.MintDark),
-                                    modifier = Modifier.padding(top = 9.dp).clickable { claimsOpen = !claimsOpen })
-                            }
-                          }
-                        }
-                    }
-
-                    // ===== LEAFLET ACCORDIONS (all collapsed until tapped) =====
-                    // Sections that only repeat the card facts (form, route, manufacturer, ingredients, strength, price) are hidden (Moa, msg 43861003).
+                    // ===== 2-TAB SEGMENTED SWITCHER: Leaflet (N) | Manufacturer & Info (no quick-jump chips) =====
                     val sections = remember(p, ar) {
                         p.buildClinicalSections().filter {
                             it.key != "product_id" && it.key != "eda_registration" && it.hasContent &&
-                                // The cosmetic hero already shows the recorded ingredients. The clinical
-                                // composition builder could otherwise label a pack size as strength.
                                 (!isCos || (it.key != "composition" && it.key != "active_ingredients")) &&
                                 sectionBeyondHeader(it, ar, f, p)
                         }
                     }
-                    if (sections.isNotEmpty()) {
-                        Column(Modifier.padding(horizontal = PdSpace.ScreenPadding, vertical = 16.dp)) {
-                            DdSectionTitle(if (ar) "النشرة الدوائية" else "Drug Leaflet", dd)
-                            DdCard(dd, padding = 0.dp) {
+                    var detailTab by remember(stateKey) { mutableStateOf(0) }
+                    Box(Modifier.padding(start = PdSpace.ScreenPadding, end = PdSpace.ScreenPadding, top = 14.dp)) {
+                        DdDetailTabSwitcher(
+                            tokens = dd,
+                            selectedTab = detailTab,
+                            firstLabel = if (ar) "النشرة الدوائية (${sections.size})" else "Leaflet (${sections.size})",
+                            secondLabel = if (ar) "المصنع والبيانات" else "Manufacturer & Info",
+                            onSelect = { detailTab = it },
+                        )
+                    }
+
+                    if (detailTab == 0) {
+                        if (sections.isNotEmpty()) {
+                            Column(
+                                Modifier.padding(horizontal = PdSpace.ScreenPadding, vertical = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(9.dp),
+                            ) {
                                 sections.forEachIndexed { idx, sec ->
-                                    if (idx > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(dd.divider))
-                                    LeafletAccordion(sec, ar, p, dd)
+                                    DdCard(dd, radius = 18.dp, padding = 0.dp) {
+                                        LeafletAccordion(sec, ar, p, dd, defaultOpen = idx == 0)
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        val visibleMaker = f.manufacturer?.takeIf { !ar || it.any { c -> c in '\u0600'..'\u06FF' && c.isLetter() } }
+                        val originLabel = f.origin?.takeIf { it.isNotBlank() }
+                            ?.let { com.younes.pharmadex.data.CatalogLocalize.registrationType(it, ar) ?: it }
+                        if (visibleMaker != null || !f.regNo.isNullOrBlank() || originLabel != null ||
+                            (ar && !(p.manufacturerEn ?: p.companyEn).isNullOrBlank())) {
+                            val logoCtx = androidx.compose.ui.platform.LocalContext.current
+                            val logoNames = listOfNotNull(f.manufacturer,
+                                if (f.manuIsCompany) p.companyEn else p.manufacturerEn ?: p.companyEn?.takeIf { p.companyLogoOk })
+                                .distinct()
+                            val makerLogo by produceState<android.graphics.Bitmap?>(null, logoNames, f.manuLogoAllowed) {
+                                value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                    resolveMakerLogo(
+                                        names = logoNames,
+                                        byName = { n -> com.younes.pharmadex.data.CompanyLogoStore.forManufacturer(logoCtx, n) },
+                                    )
+                                }
+                            }
+                            Box(Modifier.padding(horizontal = PdSpace.ScreenPadding, vertical = 12.dp)) {
+                                DdMakerCard(
+                                    makerLabel = when {
+                                        f.manuIsCompany && ar -> "الشركة"
+                                        f.manuIsCompany -> "Company"
+                                        ar -> "المصنع"
+                                        else -> "Manufacturer"
+                                    },
+                                    makerName = visibleMaker,
+                                    originLabel = originLabel,
+                                    logo = makerLogo?.asImageBitmap(),
+                                    registrationLabel = if (ar) "رقم التسجيل بهيئة الدواء" else "EDA registration no.",
+                                    registrationNumber = f.regNo?.takeIf { it.isNotBlank() },
+                                    statusLabel = f.license?.takeIf { it.isNotBlank() }
+                                        ?.let { com.younes.pharmadex.data.CatalogLocalize.licenseStatus(it, ar) ?: it },
+                                    registrationExtra = listOfNotNull(
+                                        p.marketingType?.takeIf { it.isNotBlank() }?.let { (if (ar) "التسويق: " else "Marketing: ") + it },
+                                        p.pricingStatus?.takeIf { it.isNotBlank() }?.let { (if (ar) "التسعير: " else "Pricing: ") + it },
+                                    ).joinToString(" · ").ifBlank { null },
+                                    tokens = dd,
+                                    onCopyRegistration = {},
+                                )
+                            }
+                        }
+
+                        val claims = remember(p, ar) { p.claimsList(ar) }
+                        if (claims != null && claims.second.isNotEmpty()) {
+                            val allClaims = claims.second
+                            SectionTitle(if (ar) "الفوائد المعلنة" else "CLAIMS", 16.dp)
+                            CardBox(modifier = Modifier.padding(horizontal = PdSpace.ScreenPadding), padding = PaddingValues(horizontal = 18.dp, vertical = 16.dp)) {
+                                Column {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Text(if (ar) "ما يقوله المصنع عن المنتج" else "What the manufacturer says", style = st(11.5f, FontWeight.Normal, DC.Muted))
+                                        if (claims.first) EnTag()
+                                    }
+                                    Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                        (if (claimsOpen) allClaims else allClaims.take(3)).forEach { line ->
+                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                Box(Modifier.padding(top = 6.dp).size(5.dp).clip(CircleShape).background(DC.Mint))
+                                                Text(line, style = st(13f, FontWeight.Normal, DC.Ink), modifier = Modifier.weight(1f))
+                                            }
+                                        }
+                                    }
+                                    if (allClaims.size > 3) {
+                                        Text(
+                                            if (claimsOpen) (if (ar) "أقل" else "Less") else (if (ar) "المزيد (${allClaims.size - 3})" else "More (${allClaims.size - 3})"),
+                                            style = st(12.5f, FontWeight.Bold, DC.MintDark),
+                                            modifier = Modifier.padding(top = 9.dp).clickable { claimsOpen = !claimsOpen }
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
-                    // Three empty states, three sentences (main, 2026-12-09 18:17). "not_usable" is a
-                    // leaflet we hold that is the wrong leaflet for this medicine, so it reads differently
-                    // from a medicine that has no leaflet at all, and it never falls back to the bundle
-                    // file. The reason the catalogue records is for us, not for this screen. A state we
-                    // could not read shows nothing extra rather than a claim.
-                    //
-                    // This sentence used to sit in the else branch, so it appeared only when the page had
-                    // NO sections at all. Betaxolol carries composition and ATC from the product record,
-                    // not from the leaflet, so the section list was never empty and the sentence could
-                    // never render (run 48367393214, frame 14). The state decides, not the section count.
-                    // A leaflet pack that is not on the phone is not "no leaflet for this product":
-                    // the pack holds 95,052 leaflets and this product has one of them. The screen used
-                    // to fall through to nothing at all, so a fresh install read the heading followed
-                    // by an empty page (QA on 1.0.30, 20 Dec 2026). Say which of the two it is, and
-                    // say it is off by choice when that is what the person chose.
                     val leafletsOnPhone = com.younes.pharmadex.data.DeviceDb.leafletsDb(localCtx) != null
                     val leafletsChosen = com.younes.pharmadex.data.PackPrefs.isChosen(
                         localCtx, com.younes.pharmadex.data.DeviceDb.Part.Leaflets

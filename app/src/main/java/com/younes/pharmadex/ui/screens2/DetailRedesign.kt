@@ -1300,3 +1300,512 @@ internal fun DdLeafletSectionHeader(
         )
     }
 }
+
+
+// ---------------------------------------------------------------------------------------------
+// 9) Unified Obsidian Drug Hero Cockpit (1-to-1 match with approved redesign mockup)
+// ---------------------------------------------------------------------------------------------
+
+@Composable
+internal fun DdObsidianDrugHero(
+    ar: Boolean,
+    categoryTitle: String,
+    availabilityText: String?,
+    availabilityPositive: Boolean,
+    saved: Boolean,
+    name: String,
+    priceNumber: String?,
+    priceCurrency: String,
+    concentrations: List<String>,
+    selectedConcentration: Int,
+    manufacturerShort: String?,
+    routeLabel: String,
+    route: String?,
+    formLabel: String,
+    form: String?,
+    packLabel: String?,
+    formIcon: ImageVector,
+    tokens: DdTokens,
+    onBack: () -> Unit,
+    onLanguage: () -> Unit,
+    onSaved: () -> Unit,
+    onSelectConcentration: (Int) -> Unit,
+    leadingVisual: (@Composable () -> Unit)? = null,
+) {
+    com.younes.pharmadex.ui.theme.HeaderStatusBarColor(tokens.header, tokens.headerTop)
+    val shape = RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(tokens.header)
+            .statusBarsPadding(),
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+        ) {
+            // Row 1: Back | Centered original PNG pharmadex wordmark | EN + Bookmark
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 36.dp),
+            ) {
+                Box(
+                    Modifier
+                        .align(Alignment.CenterStart)
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color.White.copy(alpha = 0.10f))
+                        .border(1.dp, Color.White.copy(alpha = 0.11f), RoundedCornerShape(12.dp))
+                        .clickable(onClick = onBack),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    PdIcon(
+                        if (ar) PdIcons.ArrowRight else PdIcons.ArrowLeft,
+                        if (ar) "رجوع" else "Back",
+                        tokens.headerInk,
+                        size = 20.dp,
+                    )
+                }
+
+                com.younes.pharmadex.ui.components.PdWordmark(
+                    sizeSp = 24f,
+                    onDark = true,
+                    modifier = Modifier.align(Alignment.Center),
+                )
+
+                Row(
+                    Modifier.align(Alignment.CenterEnd),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        Modifier
+                            .height(36.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color.White.copy(alpha = 0.10f))
+                            .border(1.dp, Color.White.copy(alpha = 0.11f), RoundedCornerShape(12.dp))
+                            .clickable(onClick = onLanguage)
+                            .padding(horizontal = 10.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(if (ar) "EN" else "عربي", style = ddSt(11.5f, FontWeight.ExtraBold, tokens.headerInk))
+                    }
+                    Box(
+                        Modifier
+                            .size(36.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (saved) Color(0xFFFBBF24).copy(alpha = 0.22f) else Color.White.copy(alpha = 0.10f))
+                            .border(
+                                1.dp,
+                                if (saved) Color(0xFFFBBF24).copy(alpha = 0.45f) else Color.White.copy(alpha = 0.11f),
+                                RoundedCornerShape(12.dp),
+                            )
+                            .clickable(onClick = onSaved),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        PdIcon(
+                            PdIcons.Bookmark,
+                            if (ar) "حفظ المنتج" else "Save product",
+                            if (saved) Color(0xFFFBBF24) else tokens.headerInk,
+                            size = 18.dp,
+                        )
+                    }
+                }
+            }
+
+            // Row 2: Category pill + live availability pill
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(top = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Box(
+                    Modifier
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.08f))
+                        .border(1.dp, Color.White.copy(alpha = 0.10f), CircleShape)
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                ) {
+                    Text(
+                        categoryTitle,
+                        style = ddSt(11f, FontWeight.Bold, Color.White.copy(alpha = 0.86f)),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (!availabilityText.isNullOrBlank()) {
+                    val dotColor = if (availabilityPositive) Color(0xFF34D399) else Color(0xFFFBBF24)
+                    Row(
+                        Modifier
+                            .clip(CircleShape)
+                            .background(dotColor.copy(alpha = 0.14f))
+                            .border(1.dp, dotColor.copy(alpha = 0.34f), CircleShape)
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Box(Modifier.size(7.dp).clip(CircleShape).background(dotColor))
+                        Text(availabilityText, style = ddSt(11f, FontWeight.ExtraBold, dotColor), maxLines = 1)
+                    }
+                }
+            }
+
+            // Row 3: 3D Dosage Form icon + Drug Name + Glassy Strength Badge | Symmetrical Dotless Split Price
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(top = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Row(
+                    Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    if (leadingVisual != null) {
+                        leadingVisual()
+                    } else {
+                        Box(
+                            Modifier
+                                .size(52.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(Color.White.copy(alpha = 0.08f))
+                                .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(16.dp)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            PdIcon(formIcon, null, Color(0xFF38BDF8), size = 28.dp)
+                        }
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            name,
+                            style = ddSt(20f, FontWeight.Black, Color.White, lh = 24f),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.testTag("detail-primary-name"),
+                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            val activeStrength = concentrations.getOrNull(selectedConcentration)
+                            if (!activeStrength.isNullOrBlank()) {
+                                Box(
+                                    Modifier
+                                        .clip(CircleShape)
+                                        .background(Color(0xFF34D399).copy(alpha = 0.14f))
+                                        .border(1.dp, Color(0xFF34D399).copy(alpha = 0.34f), CircleShape)
+                                        .clickable(enabled = concentrations.size > 1) {
+                                            onSelectConcentration((selectedConcentration + 1) % concentrations.size)
+                                        }
+                                        .padding(horizontal = 9.dp, vertical = 2.dp),
+                                ) {
+                                    val stText: @Composable () -> Unit = {
+                                        Text(
+                                            activeStrength,
+                                            style = ddSt(10.5f, FontWeight.ExtraBold, Color(0xFF6EE7B7)),
+                                            maxLines = 1,
+                                        )
+                                    }
+                                    if (com.younes.pharmadex.hasArabicLetters(activeStrength)) stText() else DdLtr { stText() }
+                                }
+                            }
+                            if (!manufacturerShort.isNullOrBlank()) {
+                                Text(
+                                    manufacturerShort,
+                                    style = ddSt(10.5f, FontWeight.SemiBold, Color.White.copy(alpha = 0.65f)),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Symmetrical Dotless Split Price Lockup (no dot!)
+                priceNumber?.let { num ->
+                    val parts = num.trim().split('.', '٫')
+                    val intPart = parts.firstOrNull().orEmpty()
+                    val decPart = parts.getOrNull(1)?.take(2)
+                    DdLtr {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                intPart,
+                                style = ddSt(26f, FontWeight.Black, Color(0xFF38BDF8), lh = 26f),
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                            Column(
+                                verticalArrangement = Arrangement.Center,
+                                horizontalAlignment = Alignment.Start,
+                            ) {
+                                if (!decPart.isNullOrBlank()) {
+                                    Text(
+                                        decPart,
+                                        style = ddSt(11.5f, FontWeight.ExtraBold, Color(0xFF38BDF8).copy(alpha = 0.88f), lh = 12f),
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
+                                }
+                                Text(
+                                    priceCurrency,
+                                    style = ddSt(10f, FontWeight.ExtraBold, Color.White.copy(alpha = 0.80f), lh = 12f),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Row 4: Integrated 3-Column Clinical Specs Strip with tilted background watermarks
+            val packValue = packLabel?.substringAfter(":")?.trim().takeUnless { it.isNullOrBlank() } ?: packLabel
+            if (route != null || form != null || !packValue.isNullOrBlank()) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(top = 14.dp)
+                        .height(IntrinsicSize.Max)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(Color.White.copy(alpha = 0.06f))
+                        .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(18.dp))
+                        .padding(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    route?.let { r ->
+                        DdHeroSpecCell(
+                            label = routeLabel,
+                            value = r,
+                            icon = com.younes.pharmadex.ui.components.DosageFormVisualizer.routeIcon(r),
+                            tint = Color(0xFF38BDF8),
+                        )
+                    }
+                    form?.let { fm ->
+                        DdHeroSpecCell(
+                            label = formLabel,
+                            value = fm,
+                            icon = formIcon,
+                            tint = Color(0xFF34D399),
+                        )
+                    }
+                    packValue?.let { pk ->
+                        DdHeroSpecCell(
+                            label = if (ar) "العبوة" else "Pack",
+                            value = pk,
+                            icon = PdIcons.Layers,
+                            tint = Color(0xFFA5B4FC),
+                        )
+                    }
+                }
+            }
+        }
+        tokens.headerHairline?.let { hair ->
+            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(1.dp).background(hair))
+        }
+    }
+}
+
+@Composable
+private fun RowScope.DdHeroSpecCell(
+    label: String,
+    value: String,
+    icon: ImageVector,
+    tint: Color,
+) {
+    Box(
+        Modifier
+            .weight(1f)
+            .fillMaxHeight()
+            .heightIn(min = 54.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color.White.copy(alpha = 0.03f))
+            .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(12.dp))
+            .clipToBounds(),
+        contentAlignment = Alignment.Center,
+    ) {
+        PdIcon(
+            icon, null, tint.copy(alpha = 0.18f), size = 44.dp,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .offset(x = 4.dp, y = 6.dp)
+                .graphicsLayer { rotationZ = -12f },
+        )
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(label, style = ddSt(10f, FontWeight.SemiBold, Color.White.copy(alpha = 0.65f)), maxLines = 1)
+            Text(
+                value,
+                style = ddSt(11.5f, FontWeight.ExtraBold, Color.White),
+                maxLines = 2,
+                textAlign = TextAlign.Center,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+internal fun DdActiveIngredientCard(
+    label: String,
+    ingredients: List<Pair<String, String?>>,
+    unpairedStrength: String?,
+    tokens: DdTokens,
+    modifier: Modifier = Modifier,
+) {
+    if (ingredients.isEmpty() && unpairedStrength.isNullOrBlank()) return
+    val shape = RoundedCornerShape(20.dp)
+    Box(
+        modifier
+            .fillMaxWidth()
+            .then(if (tokens.cardShadow > 0.dp) Modifier.shadow(tokens.cardShadow, shape, clip = false) else Modifier)
+            .clip(shape)
+            .background(tokens.card)
+            .border(1.dp, tokens.emeraldBorder, shape)
+            .clipToBounds(),
+    ) {
+        // 4dp emerald start-edge accent bar
+        Box(
+            Modifier
+                .align(Alignment.CenterStart)
+                .width(4.dp)
+                .matchParentSize()
+        ) {
+            Box(Modifier.fillMaxHeight().width(4.dp).background(tokens.emerald))
+        }
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 14.dp, top = 13.dp, bottom = 13.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Box(
+                        Modifier
+                            .size(24.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(tokens.emerald.copy(alpha = 0.12f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        PdIcon(PdIcons.FlaskConical, null, tokens.emerald, size = 14.dp)
+                    }
+                    Text(label, style = ddSt(11.5f, FontWeight.ExtraBold, tokens.emerald))
+                }
+                if (ingredients.size == 1) {
+                    ingredients.first().second?.takeIf { it.isNotBlank() }?.let { dose ->
+                        Box(
+                            Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(tokens.emerald.copy(alpha = 0.08f))
+                                .border(1.dp, tokens.emerald.copy(alpha = 0.24f), RoundedCornerShape(10.dp))
+                                .padding(horizontal = 10.dp, vertical = 3.dp),
+                        ) {
+                            val dText: @Composable () -> Unit = {
+                                Text(dose, style = ddSt(10.5f, FontWeight.ExtraBold, tokens.emerald), maxLines = 1)
+                            }
+                            if (com.younes.pharmadex.hasArabicLetters(dose)) dText() else DdLtr { dText() }
+                        }
+                    }
+                }
+            }
+            ingredients.forEach { (ingName, dose) ->
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        ingName,
+                        style = ddSt(13.5f, FontWeight.ExtraBold, tokens.textPrimary),
+                        modifier = Modifier.weight(1f),
+                        softWrap = true,
+                    )
+                    if (ingredients.size > 1 && !dose.isNullOrBlank()) {
+                        Spacer(Modifier.width(8.dp))
+                        Box(
+                            Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(tokens.emerald.copy(alpha = 0.08f))
+                                .border(1.dp, tokens.emerald.copy(alpha = 0.24f), RoundedCornerShape(10.dp))
+                                .padding(horizontal = 9.dp, vertical = 2.dp),
+                        ) {
+                            Text(dose, style = ddSt(10.5f, FontWeight.ExtraBold, tokens.emerald), maxLines = 1)
+                        }
+                    }
+                }
+            }
+            unpairedStrength?.takeIf { it.isNotBlank() }?.let {
+                Text(it, style = ddSt(11.5f, FontWeight.Medium, tokens.textSecondary), softWrap = true)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun DdDetailTabSwitcher(
+    tokens: DdTokens,
+    selectedTab: Int,
+    firstLabel: String,
+    secondLabel: String,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(tokens.recessed)
+            .border(1.dp, tokens.recessedBorder, RoundedCornerShape(16.dp))
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        listOf(firstLabel, secondLabel).forEachIndexed { idx, label ->
+            val active = selectedTab == idx
+            Box(
+                Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(12.dp))
+                    .then(
+                        if (active) Modifier
+                            .background(tokens.card)
+                            .border(1.dp, tokens.cardBorder, RoundedCornerShape(12.dp))
+                        else Modifier
+                    )
+                    .clickable { onSelect(idx) }
+                    .padding(vertical = 10.dp, horizontal = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    label,
+                    style = ddSt(
+                        12f,
+                        if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
+                        if (active) tokens.textPrimary else tokens.textSecondary,
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
