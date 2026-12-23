@@ -63,19 +63,15 @@ import java.util.Locale
  *   verification (SHA-256 / signature) and encryption (SQLCipher at-rest) status badges.
  */
 /**
- * The parts this screen draws and checks: the packs that are served. Static, Changing and the old
- * single Leaflet file are optional and unread since 17 Dec 2026 and their objects are gone from the
- * bucket, so a tile for them offered a download that could only 404 - and Static and Medicines share
- * the label "Medicine data", which is why the page showed that name twice. Logos is served (8.3 MB,
- * 623 logos, its manifest answers) and is the only source of the company logos, so it belongs here
- * (main, 20 Dec 2026).
+ * The parts this card draws and checks: exactly the packs the build reads, in the build's own order.
+ *
+ * The card used to carry a list of its own - four packs, without the search index or the product
+ * photos - so the settings screen showed fewer packs than the phone holds and the updates page drew
+ * rows this card had no tile for (his word through main, 23 Dec 2026: the cards must walk the same
+ * list the app does). There is one list now: [DeviceDb.LIVE_PARTS], six packs, and it cannot drift
+ * from the build again.
  */
-private val LIVE_PARTS = listOf(
-    DeviceDb.Part.Medicines,
-    DeviceDb.Part.Leaflets,
-    DeviceDb.Part.Interactions,
-    DeviceDb.Part.Doses,
-)
+private val LIVE_PARTS: List<DeviceDb.Part> = DeviceDb.LIVE_PARTS
 // The legal classification is not a download of its own any more: it travels inside the merged
 // medicines pack, the way the price and logo tables do (his ask, 22 Dec 2026). The part stays in the
 // enum so a phone still holding the old file can read it and clear it.
@@ -112,6 +108,17 @@ internal fun DbSectionCard(
         mutableStateOf<Map<DeviceDb.Part, DeviceDb.Meta>>(
             if (previewNewer != null) mapOf(DeviceDb.Part.Medicines to previewNewer) else emptyMap()
         )
+    }
+
+    // One offer for the whole screen. The banner above reads CatalogueAutoUpdate.offer and the tiles
+    // read this map, so the two used to be able to disagree - a banner offering a pack over a tile
+    // that called the same pack current (his report, 23 Dec 2026). The offer is Compose state, so a
+    // check that finishes after the card is drawn reaches the tiles too, without anyone pressing
+    // anything. A version the phone already holds is dropped by the tile itself, which compares
+    // against the copy on disk.
+    LaunchedEffect(CatalogueAutoUpdate.offer) {
+        val pending = CatalogueAutoUpdate.offer?.pending.orEmpty()
+        if (pending.isNotEmpty()) newer = newer + pending.associate { it.part to it.meta }
     }
     // Which packs the person kept on. The same store the first run writes, so a pack switched off
     // here is not offered again and does not read as a missing file anywhere in the app.
@@ -933,9 +940,9 @@ private fun DbPartTile(
                 else -> if (arabic) "فشل التحديث" else "Update failed"
             }
             stage == PartStage.Waiting -> if (arabic) "في الانتظار" else "Waiting"
-            next != null -> if (arabic) "تحديث متاح: v${next.version}" else "Update available: v${next.version}"
-            onDisk -> if (arabic) "جاهزة للعمل بدون إنترنت" else "Ready offline"
-            else -> if (arabic) "بانتظار التحميل" else "Not downloaded"
+            next != null -> if (arabic) "فيه تحديث: v${next.version}" else "Update available: v${next.version}"
+            onDisk -> if (arabic) "محدَّث · يعمل بدون إنترنت" else "Up to date · works offline"
+            else -> if (arabic) "مش متنزّل" else "Not downloaded"
         }
         val statusColor = when {
             !chosen -> tokens.textSecondary
@@ -968,6 +975,32 @@ private fun DbPartTile(
                     maxLines = 1,
                 )
             }
+        }
+
+        // The two numbers he asked to see beside every pack (through main, 23 Dec 2026): what the
+        // phone holds and what is published. The row above says the state in words - up to date, an
+        // update is available, not downloaded - and this line says which versions that state is
+        // about, so "up to date" can be read against a number instead of taken on trust.
+        val localVersion = onPhone?.version ?: 0L
+        if (localVersion > 0L || next != null) {
+            Spacer(Modifier.height(3.dp))
+            val versionLine = buildString {
+                append(if (arabic) "المثبّت: " else "On phone: ")
+                append(
+                    if (localVersion > 0L) "v$localVersion"
+                    else if (arabic) "غير منزَّل" else "not installed"
+                )
+                if (next != null) {
+                    append(if (arabic) " · المنشور: " else " · published: ")
+                    append("v${next.version}")
+                }
+            }
+            Text(
+                text = if (arabic) isolateNumbers(versionLine) else versionLine,
+                style = ddSt(10f, FontWeight.Medium, tokens.textSecondary),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
 
         val showProgressBar = active || (stopped && doneBytes > 0L) || (onDisk && doneNow)

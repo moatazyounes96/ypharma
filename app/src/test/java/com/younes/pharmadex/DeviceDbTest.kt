@@ -53,13 +53,15 @@ class DeviceDbTest {
     // ---------------------------------------------------------------- helpers
 
     /** A database that is ours: build_info says pd-db, and there is one product. */
-    private fun ourDatabase(products: Int = 1): ByteArray {
+    private fun ourDatabase(products: Int = 1, withVersionRow: Boolean = true): ByteArray {
         val f = File(ctx.filesDir, "fixture.db")
         f.delete()
         SQLiteDatabase.openOrCreateDatabase(f, null).use { db ->
             db.execSQL("CREATE TABLE build_info (key TEXT PRIMARY KEY, value TEXT)")
             db.execSQL("INSERT INTO build_info VALUES ('format','pd-db')")
-            db.execSQL("INSERT INTO build_info VALUES ('version','2026121401')")
+            // withVersionRow=false is the copy nothing can date: the sidecars are gone and the file
+            // itself carries no version, which is the one state the check must not call current.
+            if (withVersionRow) db.execSQL("INSERT INTO build_info VALUES ('version','2026121401')")
             db.execSQL("CREATE TABLE product (product_id TEXT PRIMARY KEY, name_key TEXT)")
             for (i in 0 until products) {
                 db.execSQL("INSERT INTO product VALUES ('p$i','name $i')")
@@ -213,13 +215,30 @@ class DeviceDbTest {
 
     // ---------------------------------------------------------------- the download
     @Test
-    fun `a file on the phone with no version file is not offered again`() = runBlocking {
-        // What a cleared cache, a killed install or a restore leaves behind: the database is there and
-        // search reads it, only the little version file beside it is gone. It used to read as version
-        // zero, so opening search offered 20 MB the phone already had - his report on 15 Dec.
+    fun `a pack whose version cannot be read needs a download, not up to date`() = runBlocking {
+        // His word through main, 23 Dec 2026, replacing the 15 Dec rule this test used to encode:
+        // a copy the app cannot put a version on is not current, it is a pack that needs a download
+        // or an update. A cleared cache, a killed install or a restore leaves exactly this: the
+        // database on the phone with its sidecars gone and no build_info to read the version from.
+        seedExistingDatabase(ourDatabase(withVersionRow = false), version = 1)
+        File(ctx.filesDir, DeviceDb.Part.Medicines.versionName).delete()
+        File(ctx.filesDir, DeviceDb.Part.Medicines.metaName).delete()
+        assertEquals(
+            "storedVersion with no sidecar and no build_info version",
+            0L, DeviceDb.storedVersion(ctx),
+        )
+        val answer = DeviceDb.check(ctx, Fake(versionText(2026121401, gzip(ourDatabase()))))
+        assertTrue("expected Newer, got $answer", answer is DeviceDb.Check.Newer)
+    }
+
+    @Test
+    fun `a copy whose version is recoverable from build_info is not fetched again`() = runBlocking {
+        // The other half of the same rule: the sidecars are gone but the file itself still says which
+        // build it is, so the phone holds a copy it can describe and the check leaves it alone.
         seedExistingDatabase(ourDatabase(), version = 1)
         File(ctx.filesDir, DeviceDb.Part.Medicines.versionName).delete()
         File(ctx.filesDir, DeviceDb.Part.Medicines.metaName).delete()
+        assertEquals(2026121401L, DeviceDb.storedVersion(ctx))
         assertEquals(
             DeviceDb.Check.UpToDate,
             DeviceDb.check(ctx, Fake(versionText(2026121401, gzip(ourDatabase())))),

@@ -117,19 +117,15 @@ private val RELEASES = listOf(
     )
 )
 
-/** The live offline packs served by the catalogue backend. */
-private val UPDATES_LIVE_PARTS = listOf(
-    DeviceDb.Part.Medicines,
-    // The search index is a live pack with its own version file and its own download, and it is
-    // installed on the first run - so it belongs on this page beside the others. It was missing here
-    // while the banner offered it, which is why a "13.0 MB" update had no row to land on (his report,
-    // 23 Dec 2026).
-    DeviceDb.Part.Search,
-    DeviceDb.Part.Images,
-    DeviceDb.Part.Leaflets,
-    DeviceDb.Part.Interactions,
-    DeviceDb.Part.Doses,
-)
+/**
+ * The live offline packs served by the catalogue backend: the build's own list, not a copy of it.
+ *
+ * The page used to carry a list of its own, and the settings card carried a different one, so the two
+ * screens could show different packs for the same phone (his word through main, 23 Dec 2026: both
+ * walk the same list). [DeviceDb.LIVE_PARTS] is that list: Medicines, Search, Images, Interactions,
+ * Doses, Leaflets.
+ */
+private val UPDATES_LIVE_PARTS: List<DeviceDb.Part> = DeviceDb.LIVE_PARTS
 // Prices, logos, and legal classification are merged into the medicines pack (22 Dec 2026), so the
 // updates screen shows the live packs only.
 

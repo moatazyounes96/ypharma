@@ -393,7 +393,10 @@ object DeviceDb {
     }
 
     sealed class Check {
-        /** A newer build exists; nothing has been downloaded. */
+        /**
+         * The published build is newer than what the phone holds, or the phone holds nothing the
+         * app can put a version on. Nothing has been downloaded either way.
+         */
         data class Newer(val meta: Meta) : Check()
         /** The phone already holds this version or a newer one. */
         object UpToDate : Check()
@@ -542,14 +545,15 @@ object DeviceDb {
                 null
             }
             val meta = parseMeta(text) ?: return@withContext Check.Failed
-            // A cleared cache, a killed install or a restore can leave the database on the phone
-            // with the little version file beside it gone. Reading that as version zero offered
-            // 20 MB the phone already had (his report, 15 Dec), so a database that is there with
-            // no version file reads as up to date: the phone already holds a copy it can search.
-            if (!hasDatabase(ctx, part)) Check.Newer(meta)
-            else if (storedVersion(ctx, part) == 0L) Check.UpToDate
-            else if (meta.version > storedVersion(ctx, part)) Check.Newer(meta)
-            else Check.UpToDate
+            // A version of zero means the app cannot say what it holds: no version file, no meta,
+            // and no build_info inside the copy either. That is not "up to date" - it needs a
+            // download (or an update), and the row has to say so (his word through main,
+            // 23 Dec 2026). This replaces the 15 Dec rule that read a zero as current, which left
+            // the settings card calling a pack current that it could not describe at all.
+            // storedVersion already answers from build_info when the sidecars are gone, so a copy
+            // whose version is recoverable still reads as installed and is not fetched again.
+            val have = storedVersion(ctx, part)
+            if (have <= 0L || meta.version > have) Check.Newer(meta) else Check.UpToDate
         }
 
     // ---------------------------------------------------------------- the download
