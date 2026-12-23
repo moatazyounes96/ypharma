@@ -343,26 +343,45 @@ internal object OfflineBundle {
     )
 
     /** The card's row, read from the search index's own table. */
-    private fun rowFromIndex(c: android.database.Cursor): Row = Row(
-        productId = if (c.isNull(0)) null else c.getString(0),
-        rowNo = if (c.isNull(1)) 0L else c.getLong(1),
-        dept = if (c.isNull(2)) null else c.getString(2),
-        nameEn = c.getString(3) ?: "",
-        nameAr = if (c.isNull(4)) null else c.getString(4),
-        strength = if (c.isNull(5)) null else c.getString(5),
-        formEn = if (c.isNull(6)) null else c.getString(6),
-        formAr = if (c.isNull(7)) null else c.getString(7),
-        companyId = null,
-        atc = null,
-        ingEn = if (c.isNull(8)) null else c.getString(8),
-        ingAr = if (c.isNull(9)) null else c.getString(9),
-        companyEn = if (c.isNull(10)) null else c.getString(10),
-        companyAr = if (c.isNull(11)) null else c.getString(11),
-        priceEgp = if (c.isNull(12)) null else c.getDouble(12),
-        packEn = if (c.isNull(13)) null else c.getString(13),
-        packAr = if (c.isNull(13)) null else c.getString(13),
-        formCode = null,
-    )
+    internal fun rowFromIndex(c: android.database.Cursor): Row {
+        // By column name, never by position. The projection above selects co_en/co_ar before
+        // ing_en/ing_ar, and a positional read had them the other way round: every card showed the
+        // company where the ingredient belongs, and the logo lookup was handed
+        // "Amoxicillin, Clavulanic Acid" for an Augmentin card and found no mark (his card,
+        // 23 Dec 2026). A name cannot be reordered by a later edit to the SELECT.
+        fun text(name: String): String? {
+            val i = c.getColumnIndex(name)
+            return if (i < 0 || c.isNull(i)) null else c.getString(i)
+        }
+        fun number(name: String): Double? {
+            val i = c.getColumnIndex(name)
+            return if (i < 0 || c.isNull(i)) null else c.getDouble(i)
+        }
+        fun long(name: String): Long {
+            val i = c.getColumnIndex(name)
+            return if (i < 0 || c.isNull(i)) 0L else c.getLong(i)
+        }
+        return Row(
+            productId = text("pd_med"),
+            rowNo = long("row_no"),
+            dept = text("dept"),
+            nameEn = text("name_en") ?: "",
+            nameAr = text("name_ar"),
+            strength = text("strength"),
+            formEn = text("form_en"),
+            formAr = text("form_ar"),
+            companyId = null,
+            atc = null,
+            companyEn = text("co_en"),
+            companyAr = text("co_ar"),
+            ingEn = text("ing_en"),
+            ingAr = text("ing_ar"),
+            priceEgp = number("price"),
+            packEn = text("pack_size"),
+            packAr = text("pack_size"),
+            formCode = null,
+        )
+    }
 
     /** The card's row for one catalogue row. */
     private fun toSearchIdxRow(r: Row): SearchIdxRow = SearchIdxRow(
