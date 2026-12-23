@@ -212,9 +212,8 @@ internal fun UpdateSectionCard(arabic: Boolean, tokens: DdTokens?, onOpenUpdates
                 // 23 Dec 2026). Both go away when each line is read against the phone.
                 val packGeneration = DbRun.anyGeneration
                 val pendingLive = remember(dataOffer, packGeneration) {
-                    dataOffer?.pending.orEmpty().filter { p ->
-                        val installed = runCatching { DeviceDb.storedVersion(ctx, p.part) }.getOrDefault(0L)
-                        installed < p.meta.version
+                    packsStillMissing(dataOffer?.pending.orEmpty()) { part ->
+                        runCatching { DeviceDb.storedVersion(ctx, part) }.getOrDefault(0L)
                     }
                 }
                 LaunchedEffect(dataOffer, pendingLive) {

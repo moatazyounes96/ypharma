@@ -358,6 +358,20 @@ jobs:
           fi
           exit 1
 
+      - name: Updates page and settings banner rules
+        timeout-minutes: 6
+        run: |
+          set -o pipefail
+          # The two rules his screenshots of 23 Dec 2026 caught: the page said "All up to date" above a
+          # card offering an update, and the settings banner kept offering a pack the card below it
+          # already held. Pure JVM, no device, no network.
+          ./gradlew :app:testDebugUnitTest --tests "com.younes.pharmadex.UpdatesRulesTest" --stacktrace 2>&1 | tee updates-rules-test.log
+          xml=app/build/test-results/testDebugUnitTest/TEST-com.younes.pharmadex.UpdatesRulesTest.xml
+          if [ -f "$xml" ]; then head -40 "$xml" >> updates-rules-test.log; fi
+          grep -q 'failures="0"' "$xml" || {
+            sed -n 's/.*message="\([^"]*\)".*/\1/p' "$xml" 2>/dev/null | head -10 | while read -r line; do echo "::error::$line"; done
+            echo "::error::the updates rules test did not pass"; exit 1; }
+
       # The step above fails as one red line with nothing to read: the test's own log and its result
       # XML live inside the runner and are gone with it. Two builds in a row (#558, #559) failed there
       # with the published file proven healthy from outside, and there was no way to tell which
