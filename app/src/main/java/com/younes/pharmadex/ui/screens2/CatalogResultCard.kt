@@ -903,7 +903,10 @@ internal fun CatalogResultCard(
     // His word on 22 Dec 2026: no multi-company card at all. Every company's product is its own
     // result row with its own company, form, pack and price, so the card never groups or labels.
     // One pack size only: the final one ("80 ml", "10 tablets"), never both numbers together.
-    val packLine = singlePackSize(localizedPack, item.name)
+    // The name the card actually prints, so the pack line can prefer a size the name states.
+    // `item.name` does not exist on SearchIdxRow - the row carries tradeNameEn/tradeNameAr and the
+    // card resolves them into displayName (builds 1415 and 1416 died on that reference, 23 Dec 2026).
+    val packLine = singlePackSize(localizedPack, displayName)
     val metaLine = resultMetaLine(form, route, packLine, companyNotIngredient)
     // The mark belongs to the company the card actually shows, so the lookup takes the same name the
     // footer prints and only falls back to the payload's column. Handing it the ingredient is how the
