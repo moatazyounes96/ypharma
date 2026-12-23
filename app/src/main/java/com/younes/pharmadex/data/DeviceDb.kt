@@ -881,6 +881,17 @@ object DeviceDb {
         }
         // The pack has done its job: the copy on the phone is settled, so its bytes go now.
         partFile.delete()
+        // Version and meta are written before the copy starts, not after it ends (work order item 7,
+        // 23 Dec 2026). The new file is already in place at this point, so recording its version is
+        // true, and a phone that dies during the encryption now keeps the version it installed
+        // instead of re-downloading the same 57 MB - while a file that never made it into place
+        // never reaches this line at all, so nothing is claimed that is not there.
+        try {
+            File(ctx.filesDir, part.versionName).writeText(meta.version.toString())
+            File(ctx.filesDir, part.metaName).writeText(meta.raw)
+        } catch (_: Exception) {
+            // A read-only filesDir still leaves a working database; the next check re-offers it.
+        }
         if (cipherPass != null && note == null) {
             val encBytes = target.length()
             onPhase("secure", 0L, encBytes)
@@ -897,14 +908,6 @@ object DeviceDb {
             }
         } else if (note != null) {
             notePlainAtRest(ctx, part, note)
-        }
-        // Version and meta last: a phone that dies between the rename and this line re-downloads
-        // the same build, which is harmless, while the reverse order would claim a copy it lacks.
-        try {
-            File(ctx.filesDir, part.versionName).writeText(meta.version.toString())
-            File(ctx.filesDir, part.metaName).writeText(meta.raw)
-        } catch (_: Exception) {
-            // A read-only filesDir still leaves a working database; the next check re-offers it.
         }
         close(part)
         PdTrace.note("db.verify", "${part.key} installed v${meta.version} ${target.length()}B")
@@ -1078,8 +1081,33 @@ object DeviceDb {
     ) : java.io.Closeable {
         val isOpen: Boolean get() = cipherDb?.isOpen ?: plainDb?.isOpen ?: false
 
-        fun rawQuery(sql: String, selectionArgs: Array<String>? = null): Cursor =
-            cipherDb?.rawQuery(sql, selectionArgs) ?: plainDb!!.rawQuery(sql, selectionArgs)
+        /**
+         * How many statements are inside this handle right now.
+         *
+         * Closing a handle that a query is still using is the other half of the swap problem (work
+         * order item 4, 23 Dec 2026): the file is renamed under a connection that is reading it.
+         * A close waits for this to reach zero first, and says in the trace when it had to.
+         */
+        private val inFlight = java.util.concurrent.atomic.AtomicInteger(0)
+
+        /** Waits for running statements to finish, up to [maxMs]; returns how long it waited. */
+        fun awaitIdle(maxMs: Long): Long {
+            val t0 = System.currentTimeMillis()
+            while (inFlight.get() > 0) {
+                if (System.currentTimeMillis() - t0 > maxMs) break
+                try { Thread.sleep(10) } catch (_: InterruptedException) { break }
+            }
+            return System.currentTimeMillis() - t0
+        }
+
+        fun rawQuery(sql: String, selectionArgs: Array<String>? = null): Cursor {
+            inFlight.incrementAndGet()
+            try {
+                return cipherDb?.rawQuery(sql, selectionArgs) ?: plainDb!!.rawQuery(sql, selectionArgs)
+            } finally {
+                inFlight.decrementAndGet()
+            }
+        }
 
         /**
          * The same statement, with a way to interrupt it.
@@ -1090,12 +1118,23 @@ object DeviceDb {
          * line at all, then an 8 s timeout). SQLCipher's rawQuery takes a CancellationSignal, so a
          * statement can be given a wall clock of its own.
          */
-        fun rawQuery(sql: String, selectionArgs: Array<String>?, signal: android.os.CancellationSignal?): Cursor =
-            cipherDb?.rawQuery(sql, selectionArgs, signal) ?: plainDb!!.rawQuery(sql, selectionArgs, signal)
+        fun rawQuery(sql: String, selectionArgs: Array<String>?, signal: android.os.CancellationSignal?): Cursor {
+            inFlight.incrementAndGet()
+            try {
+                return cipherDb?.rawQuery(sql, selectionArgs, signal) ?: plainDb!!.rawQuery(sql, selectionArgs, signal)
+            } finally {
+                inFlight.decrementAndGet()
+            }
+        }
 
         /** A statement with no result set, such as a PRAGMA that tunes the connection. */
         fun execSql(sql: String) {
-            cipherDb?.execSQL(sql) ?: plainDb!!.execSQL(sql)
+            inFlight.incrementAndGet()
+            try {
+                cipherDb?.execSQL(sql) ?: plainDb!!.execSQL(sql)
+            } finally {
+                inFlight.decrementAndGet()
+            }
         }
 
         override fun close() {
@@ -1712,6 +1751,11 @@ object DeviceDb {
             if (failure != null) android.util.Log.w("PdDbCipher", "${part.key}: migrate export failed: $failure")
             return false
         }
+        // Nothing may be holding the file we are about to rename. The copy took seconds, and a
+        // search that arrived in that window opened the plaintext pack again; renaming it under an
+        // open connection is a read of the wrong file (work order item 4, 23 Dec 2026).
+        synchronized(dbLock) { close(part) }
+        PdTrace.note("db.secure", "${part.key} handle closed before the swap")
         if (!f.renameTo(backup)) {
             lastSecureFailure = "swap failed: the plaintext could not be moved aside"
             PdTrace.note("db.secure", "${part.key} swap failed: the plaintext could not be moved aside")
@@ -1978,7 +2022,16 @@ object DeviceDb {
     fun close(part: Part) = synchronized(dbLock) {
         if (part == Part.Medicines) mergedClassification = null
         try {
-            openDbs.remove(part)?.close()
+            val handle = openDbs.remove(part)
+            if (handle != null) {
+                // A query can be inside this handle - a search, a count, a detail read - and closing
+                // it underneath the statement is how a swap ends up renaming a file that is still
+                // being read. Wait for it to finish, and say so when the wait was long enough to
+                // matter (work order item 4, 23 Dec 2026).
+                val waited = handle.awaitIdle(3_000L)
+                if (waited > 250L) PdTrace.note("db.close", "${part.key} waited ${waited}ms for a running query")
+                handle.close()
+            }
         } catch (_: Exception) {
             // closing a handle that is already gone is not an error worth reporting
         } finally {
