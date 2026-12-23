@@ -979,7 +979,7 @@ fun DetailScreen(
                         val (rows, prices) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                             val pid = localId ?: p.productId?.takeIf { it.isNotBlank() }
                             val r = pid?.let { com.younes.pharmadex.data.LocalDetail.altRows(localCtx, it, p.category) }
-                            val ph = pid?.let { com.younes.pharmadex.data.LocalDetail.pharmacyPrices(localCtx, it) } ?: emptyList()
+                            val ph = pid?.let { com.younes.pharmadex.data.LocalDetail.pharmacyPrices(localCtx, it, ar) } ?: emptyList()
                             r to ph
                         }
                         // altRows answers null when the medicines pack is not open: that is a read

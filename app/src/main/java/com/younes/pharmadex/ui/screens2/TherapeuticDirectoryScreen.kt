@@ -21,18 +21,27 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.younes.pharmadex.isolateNumbers
 import com.younes.pharmadex.ui.components.PdBottomNav
 import com.younes.pharmadex.ui.components.PdWordmark
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.younes.pharmadex.ui.components.PdIcon
 import com.younes.pharmadex.ui.components.PdIcons
 
+/**
+ * One therapeutic class: what it is called and the seed its card searches for. There is no count
+ * here on purpose - the number on the card is measured against the catalogue at run time
+ * ([com.younes.pharmadex.data.TherapeuticCounts]), because the typed figures this used to carry
+ * ("1,240", "890") were invented (his word through main, 23 Dec 2026).
+ */
 internal data class TherapeuticClassItem(
     val ar: String,
     val en: String,
-    val count: String,
     val searchQuery: String,
 )
 
@@ -53,12 +62,12 @@ internal val PHARMADEX_CLINICAL_GROUPS: List<TherapeuticSystemGroup> = listOf(
         icon = PdIcons.Pill,
         accent = Color(0xFF0EA5E9),
         items = listOf(
-            TherapeuticClassItem("مضادات بكتيرية", "Antibacterials", "1,240", "amoxicillin"),
-            TherapeuticClassItem("مضادات الفطريات", "Antifungals", "310", "fluconazole"),
-            TherapeuticClassItem("مضادات الفيروسات", "Antivirals", "185", "acyclovir"),
-            TherapeuticClassItem("الطفيليات والديدان", "Antiparasitics", "140", "albendazole"),
-            TherapeuticClassItem("الأمصال والتطعيمات", "Vaccines & Sera", "95", "vaccine"),
-            TherapeuticClassItem("دعم المناعة", "Immune Support", "260", "zinc"),
+            TherapeuticClassItem("مضادات بكتيرية", "Antibacterials", "amoxicillin"),
+            TherapeuticClassItem("مضادات الفطريات", "Antifungals", "fluconazole"),
+            TherapeuticClassItem("مضادات الفيروسات", "Antivirals", "aciclovir"),
+            TherapeuticClassItem("الطفيليات والديدان", "Antiparasitics", "albendazole"),
+            TherapeuticClassItem("الأمصال والتطعيمات", "Vaccines & Sera", "vaccine"),
+            TherapeuticClassItem("دعم المناعة", "Immune Support", "zinc"),
         ),
     ),
     TherapeuticSystemGroup(
@@ -68,12 +77,12 @@ internal val PHARMADEX_CLINICAL_GROUPS: List<TherapeuticSystemGroup> = listOf(
         icon = PdIcons.Thermometer,
         accent = Color(0xFFF59E0B),
         items = listOf(
-            TherapeuticClassItem("مسكنات وخافضات حرارة", "Analgesics & Antipyretics", "890", "paracetamol"),
-            TherapeuticClassItem("مضادات الالتهاب والتورم", "Anti-Inflammatories", "520", "diclofenac"),
-            TherapeuticClassItem("علاج الصداع النصفي", "Migraine Therapy", "145", "sumatriptan"),
-            TherapeuticClassItem("أعصاب وتركيز وانتباه", "Neurology & Focus", "320", "piracetam"),
-            TherapeuticClassItem("الصحة النفسية والمهدئات", "Psychiatry & Calming", "275", "escitalopram"),
-            TherapeuticClassItem("مخدر موضعي", "Local Anesthetics", "110", "lidocaine"),
+            TherapeuticClassItem("مسكنات وخافضات حرارة", "Analgesics & Antipyretics", "paracetamol"),
+            TherapeuticClassItem("مضادات الالتهاب والتورم", "Anti-Inflammatories", "diclofenac"),
+            TherapeuticClassItem("علاج الصداع النصفي", "Migraine Therapy", "sumatriptan"),
+            TherapeuticClassItem("أعصاب وتركيز وانتباه", "Neurology & Focus", "piracetam"),
+            TherapeuticClassItem("الصحة النفسية والمهدئات", "Psychiatry & Calming", "escitalopram"),
+            TherapeuticClassItem("مخدر موضعي", "Local Anesthetics", "lidocaine"),
         ),
     ),
     TherapeuticSystemGroup(
@@ -83,12 +92,12 @@ internal val PHARMADEX_CLINICAL_GROUPS: List<TherapeuticSystemGroup> = listOf(
         icon = PdIcons.HeartPulse,
         accent = Color(0xFFE11D48),
         items = listOf(
-            TherapeuticClassItem("ضغط الدم المرتفع", "Antihypertensives", "640", "bisoprolol"),
-            TherapeuticClassItem("ضبط انخفاض الضغط", "Hypotension Support", "75", "midodrine"),
-            TherapeuticClassItem("سيولة الدم والتجلط", "Anticoagulants", "210", "aspirin"),
-            TherapeuticClassItem("الكوليسترول والدهون", "Lipid Lowering", "290", "atorvastatin"),
-            TherapeuticClassItem("مدرات البول", "Diuretics", "165", "furosemide"),
-            TherapeuticClassItem("الحديد وعلاج الأنيميا", "Iron & Anemia", "340", "ferrous"),
+            TherapeuticClassItem("ضغط الدم المرتفع", "Antihypertensives", "bisoprolol"),
+            TherapeuticClassItem("ضبط انخفاض الضغط", "Hypotension Support", "midodrine"),
+            TherapeuticClassItem("سيولة الدم والتجلط", "Anticoagulants", "clopidogrel"),
+            TherapeuticClassItem("الكوليسترول والدهون", "Lipid Lowering", "atorvastatin"),
+            TherapeuticClassItem("مدرات البول", "Diuretics", "furosemide"),
+            TherapeuticClassItem("الحديد وعلاج الأنيميا", "Iron & Anemia", "ferrous"),
         ),
     ),
     TherapeuticSystemGroup(
@@ -98,11 +107,11 @@ internal val PHARMADEX_CLINICAL_GROUPS: List<TherapeuticSystemGroup> = listOf(
         icon = PdIcons.Inhaler,
         accent = Color(0xFF06B6D4),
         items = listOf(
-            TherapeuticClassItem("البرد والإنفلونزا", "Cold & Flu", "480", "congestal"),
-            TherapeuticClassItem("مهدئات الكحة", "Antitussives", "360", "dextromethorphan"),
-            TherapeuticClassItem("مذيبات وطاردات البلغم", "Mucolytics", "295", "ambroxol"),
-            TherapeuticClassItem("موسعات الشعب والربو", "Bronchodilators", "240", "salbutamol"),
-            TherapeuticClassItem("مضادات الحساسية", "Antihistamines", "415", "cetirizine"),
+            TherapeuticClassItem("البرد والإنفلونزا", "Cold & Flu", "chlorpheniramine"),
+            TherapeuticClassItem("مهدئات الكحة", "Antitussives", "dextromethorphan"),
+            TherapeuticClassItem("مذيبات وطاردات البلغم", "Mucolytics", "ambroxol"),
+            TherapeuticClassItem("موسعات الشعب والربو", "Bronchodilators", "salbutamol"),
+            TherapeuticClassItem("مضادات الحساسية", "Antihistamines", "cetirizine"),
         ),
     ),
     TherapeuticSystemGroup(
@@ -112,12 +121,12 @@ internal val PHARMADEX_CLINICAL_GROUPS: List<TherapeuticSystemGroup> = listOf(
         icon = PdIcons.Stethoscope,
         accent = Color(0xFF10B981),
         items = listOf(
-            TherapeuticClassItem("الحموضة وقرحة المعدة", "Antacids & Ulcer", "430", "omeprazole"),
-            TherapeuticClassItem("القولون والمغص والتقلصات", "IBS & Antispasmodics", "385", "mebeverine"),
-            TherapeuticClassItem("الانتفاخ وعسر الهضم", "Bloating & Digestion", "310", "simethicone"),
-            TherapeuticClassItem("الغثيان والقيء", "Antiemetics", "195", "domperidone"),
-            TherapeuticClassItem("الإسهال ومطهرات الأمعاء", "Antidiarrheals", "220", "nifuroxazide"),
-            TherapeuticClassItem("الملينات وعلاج الإمساك", "Laxatives", "180", "lactulose"),
+            TherapeuticClassItem("الحموضة وقرحة المعدة", "Antacids & Ulcer", "omeprazole"),
+            TherapeuticClassItem("القولون والمغص والتقلصات", "IBS & Antispasmodics", "mebeverine"),
+            TherapeuticClassItem("الانتفاخ وعسر الهضم", "Bloating & Digestion", "simethicone"),
+            TherapeuticClassItem("الغثيان والقيء", "Antiemetics", "domperidone"),
+            TherapeuticClassItem("الإسهال ومطهرات الأمعاء", "Antidiarrheals", "nifuroxazide"),
+            TherapeuticClassItem("الملينات وعلاج الإمساك", "Laxatives", "lactulose"),
         ),
     ),
     TherapeuticSystemGroup(
@@ -127,10 +136,10 @@ internal val PHARMADEX_CLINICAL_GROUPS: List<TherapeuticSystemGroup> = listOf(
         icon = PdIcons.ShieldCheck,
         accent = Color(0xFF6366F1),
         items = listOf(
-            TherapeuticClassItem("باسطات العضلات", "Muscle Relaxants", "230", "orphenadrine"),
-            TherapeuticClassItem("الروماتيزم والتهاب المفاصل", "Rheumatology", "315", "meloxicam"),
-            TherapeuticClassItem("علاج النقرس", "Gout Therapy", "115", "allopurinol"),
-            TherapeuticClassItem("دهانات المساج والعضلات", "Topical Muscle Relief", "265", "diclofenac gel"),
+            TherapeuticClassItem("باسطات العضلات", "Muscle Relaxants", "ketoprofen"),
+            TherapeuticClassItem("الروماتيزم والتهاب المفاصل", "Rheumatology", "meloxicam"),
+            TherapeuticClassItem("علاج النقرس", "Gout Therapy", "allopurinol"),
+            TherapeuticClassItem("دهانات المساج والعضلات", "Topical Muscle Relief", "methyl salicylate"),
         ),
     ),
     TherapeuticSystemGroup(
@@ -140,10 +149,10 @@ internal val PHARMADEX_CLINICAL_GROUPS: List<TherapeuticSystemGroup> = listOf(
         icon = PdIcons.Drops,
         accent = Color(0xFF8B5CF6),
         items = listOf(
-            TherapeuticClassItem("تنظيم سكر الدم", "Antidiabetics", "410", "metformin"),
-            TherapeuticClassItem("الغدة الدرقية والهرمونات", "Thyroid & Hormones", "190", "levothyroxine"),
-            TherapeuticClassItem("المسالك البولية والكلى", "Urology & Renal", "170", "tamsulosin"),
-            TherapeuticClassItem("الأورام والعلاجات المتخصصة", "Oncology & Specialty", "125", "tamoxifen"),
+            TherapeuticClassItem("تنظيم سكر الدم", "Antidiabetics", "metformin"),
+            TherapeuticClassItem("الغدة الدرقية والهرمونات", "Thyroid & Hormones", "levothyroxine"),
+            TherapeuticClassItem("المسالك البولية والكلى", "Urology & Renal", "tamsulosin"),
+            TherapeuticClassItem("الأورام والعلاجات المتخصصة", "Oncology & Specialty", "tamoxifen"),
         ),
     ),
     TherapeuticSystemGroup(
@@ -153,12 +162,12 @@ internal val PHARMADEX_CLINICAL_GROUPS: List<TherapeuticSystemGroup> = listOf(
         icon = PdIcons.Baby,
         accent = Color(0xFFD97706),
         items = listOf(
-            TherapeuticClassItem("فيتامينات متعددة ومقويات", "Multivitamins", "560", "multivitamin"),
-            TherapeuticClassItem("فيتامين B وحمض الفوليك", "Vitamin B & Folate", "380", "folic acid"),
-            TherapeuticClassItem("فيتامين D والكالسيوم", "Vitamin D & Calcium", "445", "vitamin d"),
-            TherapeuticClassItem("فيتامين C والزنك", "Vitamin C & Zinc", "330", "vitamin c"),
-            TherapeuticClassItem("مضادات الأكسدة", "Antioxidants", "210", "selenium"),
-            TherapeuticClassItem("فواتح الشهية وبدائل السكر", "Appetite & Sweeteners", "185", "cyproheptadine"),
+            TherapeuticClassItem("فيتامينات متعددة ومقويات", "Multivitamins", "multivitamin"),
+            TherapeuticClassItem("فيتامين B وحمض الفوليك", "Vitamin B & Folate", "folic acid"),
+            TherapeuticClassItem("فيتامين D والكالسيوم", "Vitamin D & Calcium", "vitamin d"),
+            TherapeuticClassItem("فيتامين C والزنك", "Vitamin C & Zinc", "vitamin c"),
+            TherapeuticClassItem("مضادات الأكسدة", "Antioxidants", "selenium"),
+            TherapeuticClassItem("فواتح الشهية وبدائل السكر", "Appetite & Sweeteners", "cyproheptadine"),
         ),
     ),
     TherapeuticSystemGroup(
@@ -168,11 +177,11 @@ internal val PHARMADEX_CLINICAL_GROUPS: List<TherapeuticSystemGroup> = listOf(
         icon = PdIcons.Cosmetics,
         accent = Color(0xFFEC4899),
         items = listOf(
-            TherapeuticClassItem("علاج حب الشباب", "Acne Care", "245", "adapalene"),
-            TherapeuticClassItem("الصدفية وتهدئة الجلد", "Psoriasis & Soothing", "175", "betamethasone"),
-            TherapeuticClassItem("ترطيب وتفتيح البشرة", "Moisturizers & Brightening", "390", "panthenol"),
-            TherapeuticClassItem("الشعر ومضادات القشرة", "Hair & Anti-Dandruff", "280", "ketoconazole"),
-            TherapeuticClassItem("المطهرات والتئام الجروح", "Antiseptics & Wound Care", "230", "povidone"),
+            TherapeuticClassItem("علاج حب الشباب", "Acne Care", "adapalene"),
+            TherapeuticClassItem("الصدفية وتهدئة الجلد", "Psoriasis & Soothing", "betamethasone"),
+            TherapeuticClassItem("ترطيب وتفتيح البشرة", "Moisturizers & Brightening", "panthenol"),
+            TherapeuticClassItem("الشعر ومضادات القشرة", "Hair & Anti-Dandruff", "ketoconazole"),
+            TherapeuticClassItem("المطهرات والتئام الجروح", "Antiseptics & Wound Care", "povidone"),
         ),
     ),
 )
@@ -190,6 +199,18 @@ internal fun TherapeuticDirectoryScreen(
 
     var selectedGroup by remember(initialGroupId) { mutableStateOf(initialGroupId ?: "all") }
     var searchText by remember { mutableStateOf("") }
+
+    // Every number on this screen is measured, not typed: the counts come from the catalogue the app
+    // searches, once, off the main thread, and a class whose count cannot be read says so instead of
+    // showing a zero (his word through main, 23 Dec 2026).
+    val ctx = LocalContext.current
+    var classCounts by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
+    LaunchedEffect(Unit) {
+        val seeds = PHARMADEX_CLINICAL_GROUPS.flatMap { g -> g.items.map { it.searchQuery } }
+        classCounts = withContext(Dispatchers.IO) {
+            com.younes.pharmadex.data.TherapeuticCounts.counts(ctx, seeds)
+        }
+    }
 
     val totalCount = remember { PHARMADEX_CLINICAL_GROUPS.sumOf { it.items.size } }
     val query = searchText.trim().lowercase()
@@ -418,6 +439,7 @@ internal fun TherapeuticDirectoryScreen(
                                             item = item,
                                             icon = group.icon,
                                             accent = group.accent,
+                                            count = classCounts[item.searchQuery],
                                             arabic = arabic,
                                             tokens = tokens,
                                             modifier = Modifier
@@ -497,6 +519,8 @@ private fun DirectoryClassCard(
     item: TherapeuticClassItem,
     icon: ImageVector,
     accent: Color,
+    /** Products behind this class, measured from the pack. Null while it is being read. */
+    count: Int?,
     arabic: Boolean,
     tokens: DdTokens,
     modifier: Modifier = Modifier,
@@ -533,7 +557,12 @@ private fun DirectoryClassCard(
             )
             Spacer(Modifier.height(2.dp))
             Text(
-                text = if (arabic) "${item.count} صنف" else "${item.count} items",
+                text = when {
+                    count == null -> if (arabic) "…" else "…"
+                    count < 0 -> if (arabic) "لا بيانات" else "No data"
+                    count == 0 -> if (arabic) "لا نتائج" else "No products"
+                    else -> if (arabic) isolateNumbers("$count صنف") else "$count items"
+                },
                 style = ddSt(10.5f, FontWeight.Bold, tokens.textSecondary),
                 maxLines = 1,
             )

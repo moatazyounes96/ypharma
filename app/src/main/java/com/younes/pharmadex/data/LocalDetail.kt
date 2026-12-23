@@ -189,6 +189,38 @@ internal object LocalDetail {
         packs(ctx, productId).firstOrNull { it.priceEgp != null }
 
     /**
+     * The current price of one product, from the price table the medicines pack carries: the owner's
+     * price sheet value with its source and date. This is what the card, the product page and the
+     * comparison sheet show first; the old price sits beside it in the same table and appears only in
+     * the comparison sheet (owner's rule, 23 Dec 2026).
+     *
+     * The table name is resolved from what is on disk: a phone whose prices are merged into the
+     * medicines pack reads it in the main schema, an older phone through the attached `prices` file.
+     */
+    class CurrentPrice(val price: Double, val source: String?, val date: String?)
+
+    fun currentPrice(ctx: Context, productId: String): CurrentPrice? {
+        if (productId.isBlank()) return null
+        val db = DeviceDb.openSearch(ctx) ?: return null
+        return try {
+            val table = DeviceDb.pricePrefix(ctx) + "product_price"
+            db.rawQuery(
+                "SELECT price_egp, price_source, price_date FROM $table WHERE pd_med = ? LIMIT 1",
+                arrayOf(productId),
+            ).use { c ->
+                if (c.moveToNext() && !c.isNull(0)) {
+                    CurrentPrice(c.getDouble(0), c.getString(1), c.getString(2))
+                } else {
+                    null
+                }
+            }
+        } catch (e: Exception) {
+            android.util.Log.w("PdPackRead", "current price for $productId: ${e.message}")
+            null
+        }
+    }
+
+    /**
      * Products sharing this one's ATC code, same strength first, the product itself excluded.
      * Empty when the product carries no code: that is "no basis to compare", not "no peers".
      */
@@ -549,9 +581,12 @@ internal object LocalDetail {
             formCode = formCode,
             manufacturerEn = companyEn,
             manufacturerAr = companyAr,
-            // The product's own figure first, the cheapest pack only as a fallback, so the row he
-            // tapped and the page he landed on quote the same price for the same product.
-            priceEgp = summaryPrice(ctx, productId) ?: displayPack?.priceEgp,
+            // The owner's current price wins over everything: the summary column still carries the
+            // figure the merged pack was built with, and the pack rows are the dated comparison data
+            // (owner's rule, 23 Dec 2026).
+            priceEgp = currentPrice(ctx, productId)?.price
+                ?: summaryPrice(ctx, productId)
+                ?: displayPack?.priceEgp,
             displayPackDescriptionEn = displayPack?.descriptionEn,
             displayPackDescriptionAr = displayPack?.descriptionAr,
             packSizeEn = packSizeEn,
@@ -630,7 +665,9 @@ internal object LocalDetail {
         val reference = StaticCatalog.rowFor(ctx, productId) ?: return emptyList()
         return alternativeIds(ctx, productId, limit).mapNotNull { id ->
             val row = StaticCatalog.rowFor(ctx, id) ?: return@mapNotNull null
-            val price = lowestPrice(ctx, id)?.priceEgp
+            // The comparison rows carry each product's own current price, so a list of alternatives
+            // never quotes an old sheet value as today's (owner's rule, 23 Dec 2026).
+            val price = currentPrice(ctx, id)?.price ?: lowestPrice(ctx, id)?.priceEgp
             CloudCatalogRepository.AltRow(
                 rowNo = legacyRowFor(ctx, id) ?: 0L,
                 nameEn = row.nameEn,
@@ -726,7 +763,7 @@ internal object LocalDetail {
                 nameAr = row.nameAr,
                 formEn = row.formEn,
                 formAr = row.formAr,
-                price = lowestPrice(ctx, id)?.priceEgp,
+                price = currentPrice(ctx, id)?.price ?: lowestPrice(ctx, id)?.priceEgp,
                 availability = null,
                 sameForm = row.formEn != null && row.formEn.equals(reference?.formEn, true),
                 strengthEn = row.strength,
@@ -746,15 +783,19 @@ internal object LocalDetail {
         val c = app ?: return null
         if (productId.isNullOrBlank()) return null
         return try {
-            lowestPrice(c, productId)?.priceEgp
+            currentPrice(c, productId)?.price ?: lowestPrice(c, productId)?.priceEgp
         } catch (_: Exception) {
             null
         }
     }
 
-    /** The price sheet: one row per priced pack, the date that price was read beside it. */
-    fun pharmacyPrices(ctx: Context, productId: String): List<CloudCatalogRepository.PharmacyPrice> =
-        packs(ctx, productId).filter { it.priceEgp != null }.map { pack ->
+    /**
+     * The comparison sheet: the current price first, then one row per priced pack with the date that
+     * price was read. The pack rows are the old prices - they stay here, with their own dates, and
+     * are never shown as the product's price (owner's rule, 23 Dec 2026).
+     */
+    fun pharmacyPrices(ctx: Context, productId: String, ar: Boolean = true): List<CloudCatalogRepository.PharmacyPrice> {
+        val oldRows = packs(ctx, productId).filter { it.priceEgp != null }.map { pack ->
             CloudCatalogRepository.PharmacyPrice(
                 source = pack.descriptionEn?.takeIf { it.isNotBlank() } ?: pack.descriptionAr.orEmpty(),
                 url = null,
@@ -764,6 +805,17 @@ internal object LocalDetail {
                 imageUrl = null,
             )
         }
+        val current = currentPrice(ctx, productId) ?: return oldRows
+        val currentRow = CloudCatalogRepository.PharmacyPrice(
+            source = if (ar) "السعر الحالي" else "Current price",
+            url = null,
+            price = current.price,
+            inStock = null,
+            checkedAt = current.date,
+            imageUrl = null,
+        )
+        return listOf(currentRow) + oldRows
+    }
 
     /**
      * How many interaction pairs the changing file records for this product's own ingredients.
