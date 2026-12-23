@@ -1521,9 +1521,17 @@ internal fun DdObsidianDrugHero(
                         }
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        // Symmetry first (his word, 23 Dec 2026): the name block and the price are the
+                        // two children of one full-width row, centred on the same axis, with the same
+                        // 16dp inset on both sides. The photo lives inside the weighted side, so it
+                        // can never move the price: with a photo and without one the price sits in the
+                        // same place, and only the start of the name differs. At 200% text the name
+                        // gives up a little size to keep its words inside its two lines.
+                        val bigText = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f
                         Text(
                             name,
-                            style = ddSt(20f, FontWeight.Black, Color.White, lh = 24f),
+                            style = if (bigText) ddSt(18f, FontWeight.Black, Color.White, lh = 23f)
+                            else ddSt(20f, FontWeight.Black, Color.White, lh = 24f),
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.testTag("detail-primary-name"),
