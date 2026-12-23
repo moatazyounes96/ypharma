@@ -1067,6 +1067,11 @@ internal fun CatalogResultCard(
                 // width (user crawl, 21 Dec 2026, 2.0x). Above 1.3x the name gets two lines and the
                 // strength badge moves under it, so the name is the thing that survives the squeeze.
                 val bigRow = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f
+                // His screenshot, 23 Dec 2026: a long strength ("156.25 mg / 5 ml", "457 mg / 5 ml",
+                // "1100 microgram + 99 mg + 25 mg + ...") took the width it wanted and the name was
+                // squeezed to nothing under it. A strength that cannot sit beside the name now takes
+                // its own line under it, so the name always gets the full width.
+                val badgeOnOwnLine = bigRow || strengthNeedsOwnLine(strength)
                 val strengthBadge: @Composable () -> Unit = {
                     if (strength != null) {
                         val badgeBg = if (tokens.isDark) Color.White.copy(alpha = 0.09f) else Color(0xFF111318).copy(alpha = 0.07f)
@@ -1086,7 +1091,7 @@ internal fun CatalogResultCard(
                     }
                 }
                 Column(Modifier.weight(1f)) {
-                    if (bigRow) {
+                    if (badgeOnOwnLine) {
                         Text(
                             text = displayName,
                             style = ddSt(14f, FontWeight.ExtraBold, tokens.textPrimary, lh = 18f),
@@ -1096,7 +1101,9 @@ internal fun CatalogResultCard(
                         )
                         if (strength != null) {
                             Spacer(Modifier.height(3.dp))
-                            strengthBadge()
+                            // One line, cut at the end with "…": a combination strength longer than
+                            // the card shows its beginning and never wraps to two lines.
+                            Box(Modifier.fillMaxWidth()) { strengthBadge() }
                         }
                     } else {
                         Row(
@@ -1322,6 +1329,18 @@ private fun formIcon(form: String?): ImageVector =
  * standing in for something nobody knows. All three missing means no line at all, which the caller
  * gets back as an empty string and does not draw.
  */
+/**
+ * Whether the strength badge must take its own line instead of sitting beside the name.
+ *
+ * His screenshot on 23 Dec 2026: "156.25 mg / 5 ml" and "457 mg / 5 ml" pushed the name aside and
+ * drew over it, and a combination strength covered the whole card. The rule is the badge's own
+ * length: a badge short enough to sit beside a name ("375 mg", "1 g / 125 mg") stays inline,
+ * anything longer takes its own line under the name and truncates with "…" when it is wider than
+ * the card.
+ */
+internal fun strengthNeedsOwnLine(strength: String?): Boolean =
+    strength?.trim().orEmpty().length > 12
+
 internal fun resultMetaLine(form: String?, route: String?, pack: String?, company: String?): String {
     fun clean(v: String?): String? = v?.trim()?.takeIf { it.isNotEmpty() && it != "—" && it != "-" && it != "null" }
     // His final word on 23 Dec 2026: exactly four slots, in this order - pack size, dosage form,
