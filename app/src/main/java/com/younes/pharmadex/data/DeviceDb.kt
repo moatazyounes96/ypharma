@@ -1202,10 +1202,17 @@ object DeviceDb {
      * Read once when the app opens and again whenever a pack finishes installing. An empty list is the
      * normal case: it means every pack on the phone is already encrypted.
      */
-    fun partsAwaitingEncryption(ctx: Context): List<Part> = LIVE_PARTS.filter { part ->
-        if (!hasDatabase(ctx, part)) return@filter false
+    fun partsAwaitingEncryption(ctx: Context): List<Part> {
+        // Medicines only. His verdict, 23 Dec 2026: the medicines pack is the only one that ever
+        // caused trouble. Interactions, doses and leaflets are read straight from the file they
+        // arrive in and have always worked, so nothing here may touch them: not the copy, not the
+        // swap, not a version bump. This also takes the first-launch work from about 1.1 GB to the
+        // one pack that matters.
+        val part = Part.Medicines
+        if (!hasDatabase(ctx, part)) return emptyList()
         val f = File(ctx.filesDir, part.dbName)
-        f.isFile && f.length() > 0L && isPlainSqliteHeader(f)
+        if (!f.isFile || f.length() == 0L || !isPlainSqliteHeader(f)) return emptyList()
+        return listOf(part)
     }
 
     /**
