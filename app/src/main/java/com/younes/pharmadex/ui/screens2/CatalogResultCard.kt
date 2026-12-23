@@ -136,7 +136,7 @@ internal suspend fun loadCatalogResults(
     // (his 1.0.87 trace, 23 Dec 2026 - "bundle.load start" at 10:58:11 and nothing after it). The
     // pack answers or it does not; when it does not, the screen says the catalogue could not be read
     // instead of quietly starting a read that blocks the next search.
-    if (local.rows.isNotEmpty()) {
+    if (local.ready) {
         val found = withContext(Dispatchers.Default) { local.search(query, dept) }
         found?.let { return Resource.Success(it) }
     }
