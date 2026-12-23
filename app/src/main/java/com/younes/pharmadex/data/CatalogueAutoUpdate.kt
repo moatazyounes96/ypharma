@@ -139,17 +139,35 @@ object CatalogueAutoUpdate {
         kind = "data_update",
     )
 
+    /**
+     * The same check, without the hourly throttle.
+     *
+     * The settings card draws the banner from this offer, and on a phone whose last automatic check
+     * was minutes ago the offer was never rebuilt - so the card under the banner said the packs were
+     * current while the published ones were newer (his report, 23 Dec 2026). Opening the section
+     * asks now; the hourly rule still governs the background check.
+     */
+    suspend fun checkNow(ctx: Context, now: Long = System.currentTimeMillis()) =
+        runCheck(ctx, skipWhile = { false }, now = now, force = true)
+
     suspend fun checkAtStart(
         ctx: Context,
         skipWhile: () -> Boolean = { false },
         now: Long = System.currentTimeMillis(),
+    ) = runCheck(ctx, skipWhile, now, force = false)
+
+    private suspend fun runCheck(
+        ctx: Context,
+        skipWhile: () -> Boolean,
+        now: Long,
+        force: Boolean,
     ) = withContext(Dispatchers.IO) {
         val app = ctx.applicationContext
         // A phone with no catalogue is in the first-run flow, which owns its own download.
         if (!DeviceDb.isCoreDatabaseReady(app)) return@withContext
         val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (skipWhile()) return@withContext
-        if (now - prefs.getLong(K_LAST_CHECK, 0L) < MIN_CHECK_INTERVAL_MS) return@withContext
+        if (!force && now - prefs.getLong(K_LAST_CHECK, 0L) < MIN_CHECK_INTERVAL_MS) return@withContext
         prefs.edit().putLong(K_LAST_CHECK, now).apply()
 
         val pending = ArrayList<Pending>()

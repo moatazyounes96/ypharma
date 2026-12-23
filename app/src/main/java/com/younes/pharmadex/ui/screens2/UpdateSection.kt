@@ -127,7 +127,9 @@ internal fun UpdateSectionCard(arabic: Boolean, tokens: DdTokens?, onOpenUpdates
     // to one real round of requests per interval and it fills the offer this section draws, so the
     // page can say "data update available" without anyone pressing anything.
     LaunchedEffect(Unit) {
-        withContext(Dispatchers.IO) { CatalogueAutoUpdate.checkAtStart(ctx) }
+        // Asked now, not "if the hourly check allows it": the banner and the card under it must agree
+        // with what is published the moment the person opens this section.
+        withContext(Dispatchers.IO) { CatalogueAutoUpdate.checkNow(ctx) }
     }
 
     val status = when (stage) {
@@ -379,7 +381,14 @@ internal fun UpdateSectionCard(arabic: Boolean, tokens: DdTokens?, onOpenUpdates
             }
 
             // 2. Unified Database Update Card (identical to UpdatesScreen)
-            DbSectionCard(arabic = arabic, tokens = tokens, collapsiblePacks = collapsibleDbPacks)
+            DbSectionCard(
+                arabic = arabic,
+                tokens = tokens,
+                collapsiblePacks = collapsibleDbPacks,
+                // The card said "up to date" on a phone whose packs were behind, because nothing had
+                // asked the version files since the section opened (his screenshot, 23 Dec 2026).
+                autoCheck = true,
+            )
         }
     }
 
