@@ -653,7 +653,6 @@ fun DetailScreen(
             }
             val facts = pkg?.let { extractFacts(it, ar) }
 
-            val isDrugSuccess = (detailState as? Resource.Success)?.data?.let { !isCosCategory(it.category) } == true
             val isSavedNow = saved || run {
                 val sid = pkg?.productId ?: productId
                 if (sid != null) com.younes.pharmadex.Recents.saved.any { it.productId == sid }
@@ -675,7 +674,9 @@ fun DetailScreen(
                 }
             }
 
-            if (!isDrugSuccess) {
+            // One header, not two: the hero prints the category title itself, so the bar above it is
+            // only drawn while there is no hero to draw (loading, error, a failed detail).
+            if ((detailState as? Resource.Success) == null) {
                 com.younes.pharmadex.ui.theme.HeaderStatusBarColor(dd.header, dd.headerTop)
                 Column(Modifier.fillMaxWidth().background(dd.header).statusBarsPadding()) {
                     DdTopBar(
@@ -864,26 +865,6 @@ fun DetailScreen(
                                 unpairedStrength = null,
                                 tokens = dd,
                             )
-                            if (cosFields.ingredients.isEmpty()) {
-                                Spacer(Modifier.height(10.dp))
-                                Text(
-                                    if (ar) "الملف لا يذكر مكونات لهذا المستحضر."
-                                    else "The file lists no ingredients for this product.",
-                                    style = ddSt(12.5f, FontWeight.Medium, dd.textSecondary),
-                                )
-                            }
-                            Spacer(Modifier.height(14.dp))
-                            Column(
-                                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(DC.PanelMint).padding(14.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                Text(if (ar) "نبذة" else "About", style = st(13f, FontWeight.Bold, DC.Green))
-                                Text(
-                                    if (ar) "لا يوجد وصف لهذا المستحضر في الكتالوج بعد. نعرض ما تجده الصيدليات ومنتجات نفس الماركة."
-                                    else "The catalog has no description for this cosmetic yet. We show what the pharmacies carry and other products from the same brand.",
-                                    style = st(13f, FontWeight.Normal, DC.Ink), maxLines = 10, overflow = TextOverflow.Ellipsis,
-                                )
-                            }
                         }
                     } else {
                         val ddRows = ingredientRows(p, ar)
@@ -1212,10 +1193,9 @@ fun DetailScreen(
                         !leafletsOnPhone ->
                             if (ar) "حزمة النشرات غير محمّلة. نزّلها من صفحة قواعد البيانات لعرض النشرة."
                             else "The leaflet pack is not downloaded. Download it from the database page to read the leaflet."
-                        p.leafletState == "not_usable" ->
-                            if (ar) "النشرة غير متاحة لهذا المنتج" else "The leaflet is not available for this product"
-                        p.leafletState == "none" ->
-                            if (ar) "لا توجد نشرة لهذا المنتج" else "No leaflet for this product"
+                        // A product with no leaflet draws nothing at all. A panel that only says
+                        // "there is nothing here" is not content (his rule, 23 Dec 2026); the two
+                        // states above stay because each carries the button that fixes it.
                         else -> null
                     }
                     if (leafletMsg != null) {
@@ -2014,56 +1994,6 @@ internal fun keepLastGoodCos(prev: CloudCatalogRepository.CosPrices?, next: Clou
     val same = if (size == null) emptyList() else rows.filter { it.status == "ok" && it.price != null && normPackSize(it.pack) == normPackSize(size) }
     val avg = if (same.isEmpty()) null else same.mapNotNull { it.price }.average()
     return next.copy(sources = rows, avgCount = same.size, avgPrice = avg, avgSize = if (same.isEmpty()) null else size)
-}
-
-/** Cosmetic data shares the medicine hero layout without treating a pack as a strength. */
-@Composable
-private fun CosmeticSummaryCard(p: PackageDetail, name: String, ar: Boolean, dd: DdTokens) {
-    val fields = cosmeticHeroFields(p, ar)
-    val form = DosageForms.display(p.dosageFormShortEn, p.dosageFormShortAr, ar)
-    DdHeroCard(
-        model = DdHeroModel(
-            name = name,
-            priceNumber = ArNum.digitsOrNull(fields.priceNumber, ar),
-            priceCurrency = if (ar) "ج.م" else "EGP",
-            currencyLeads = ar,
-            concentrations = emptyList(),
-            selectedConcentration = 0,
-            classes = emptyList(),
-            ingredientLabel = if (ar) "المكونات" else "Ingredients",
-            ingredients = fields.ingredients.map { it to null },
-            unpairedStrength = null,
-            routeLabel = "",
-            route = null,
-            formLabel = if (ar) "الشكل الدوائي" else "Dosage form",
-            form = form,
-            packLabel = fields.packDescription?.let { (if (ar) "العبوة: " else "Pack: ") + it },
-            missingIngredients = if (fields.ingredients.isEmpty()) {
-                if (ar) "الملف لا يذكر مكونات لهذا المستحضر." else "The file lists no ingredients for this product."
-            } else null,
-        ),
-        formIcon = formStyleFor(p, form).icon,
-        tokens = dd,
-        onSelectConcentration = {},
-        leadingVisual = {
-            // No local product photo source. Keep the department glyph in the real no-photo state.
-            ProductImageTile(bitmap = null, size = 40.dp, corner = 16.dp, tileColor = dd.brandInk.copy(alpha = 0.13f)) {
-                PdIcon(PdIcons.Cosmetics, null, dd.brandInk, size = 22.dp)
-            }
-        },
-    )
-    Spacer(Modifier.height(14.dp))
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(DC.PanelMint).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Text(if (ar) "نبذة" else "About", style = st(13f, FontWeight.Bold, DC.Green))
-        Text(
-            if (ar) "لا يوجد وصف لهذا المستحضر في الكتالوج بعد. نعرض ما تجده الصيدليات ومنتجات نفس الماركة."
-            else "The catalog has no description for this cosmetic yet. We show what the pharmacies carry and other products from the same brand.",
-            style = st(13f, FontWeight.Normal, DC.Ink), maxLines = 10, overflow = TextOverflow.Ellipsis,
-        )
-    }
 }
 
 private fun normPackSize(s: String?): String = s.orEmpty().lowercase().replace(" ", "")
