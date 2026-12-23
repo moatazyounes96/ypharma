@@ -1226,6 +1226,14 @@ object DeviceDb {
      */
     fun retireUnusedPacks(ctx: Context) {
         val live = LIVE_PARTS.toSet()
+        // Nothing is deleted until the medicines pack is installed and actually answers a read of
+        // the tables it absorbed. A phone with no working medicines pack and no prices or logos
+        // either is worse than one carrying leftovers, so the check is the merged rows themselves,
+        // not a schema open (main, 23 Dec 2026).
+        if (!medicinesCarriesMergedTables(ctx)) {
+            PdTrace.note("db.retire", "left alone: the medicines pack cannot answer for prices and logos yet")
+            return
+        }
         for (part in Part.values()) {
             if (part in live) continue
             try { synchronized(dbLock) { close(part) } } catch (_: Throwable) { }
@@ -1305,7 +1313,18 @@ object DeviceDb {
             // 16 MB, 100%, and there it stayed).
             val exec = java.util.concurrent.Executors.newSingleThreadExecutor()
             val ok: Boolean? = try {
-                val future = exec.submit(java.util.concurrent.Callable { migratePlaintextInPlace(ctx, f, part, pass) })
+                val future = exec.submit(java.util.concurrent.Callable {
+                    if (!copyInFlight.compareAndSet(false, true)) {
+                        PdTrace.note("db.secure", "${part.key} copy refused: the previous one is still winding down")
+                        false
+                    } else {
+                        try {
+                            migratePlaintextInPlace(ctx, f, part, pass)
+                        } finally {
+                            copyInFlight.set(false)
+                        }
+                    }
+                })
                 try {
                     future.get(SECURE_STEP_TIMEOUT_SECONDS, java.util.concurrent.TimeUnit.SECONDS)
                 } catch (_: java.util.concurrent.TimeoutException) {
@@ -1340,6 +1359,27 @@ object DeviceDb {
 
     /** How long one pack may take to copy before the screen says so and moves on. */
     private const val SECURE_STEP_TIMEOUT_SECONDS = 300L
+
+    /** True only when the medicines pack opens and answers a read of the price and logo rows. */
+    private fun medicinesCarriesMergedTables(ctx: Context): Boolean {
+        if (!hasDatabase(ctx, Part.Medicines)) return false
+        val handle = open(ctx, Part.Medicines) ?: return false
+        return hasAnyRow(handle, "product_pack_price") && hasAnyRow(handle, "logo")
+    }
+
+    /** One row, no scan: enough to say the table is there and readable. */
+    private fun hasAnyRow(handle: DbHandle, table: String): Boolean = try {
+        handle.rawQuery("SELECT 1 FROM $table LIMIT 1", null).use { it.moveToFirst() }
+    } catch (_: Exception) {
+        false
+    }
+
+    /**
+     * True while a copy thread is still running, including after its caller stopped waiting for it.
+     * A timed-out copy keeps writing; starting a second one on the same file is the one thing that
+     * can block for ever on a file lock, so Try again says "still finishing" until this clears.
+     */
+    private val copyInFlight = java.util.concurrent.atomic.AtomicBoolean(false)
 
     private fun isPlainSqliteHeader(file: File): Boolean {
         if (!file.isFile || file.length() < 16L) return false

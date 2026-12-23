@@ -328,6 +328,11 @@ jobs:
           for attempt in 1 2 3; do
             rm -f "$xml"
             ./gradlew :app:testDebugUnitTest -PnetworkTests --tests "com.younes.pharmadex.RealPublishedFileTest" --stacktrace 2>&1 | tee -a real-file-test.log
+          # The retired-pack cleanup deletes files from the phone, so it is proved before the APK is
+          # assembled rather than after he installs it (main, 23 Dec 2026).
+          ./gradlew :app:testDebugUnitTest --tests "com.younes.pharmadex.RetireUnusedPacksTest" --stacktrace 2>&1 | tee -a retire-packs-test.log
+          grep -q 'failures="0"' app/build/test-results/testDebugUnitTest/TEST-com.younes.pharmadex.RetireUnusedPacksTest.xml || {
+            echo "::error::the retired-pack cleanup test did not pass"; exit 1; }
             if [ ! -f "$xml" ]; then
               echo "::warning::attempt $attempt produced no result - the test did not run"
             elif grep -q 'failures="0"' "$xml"; then
