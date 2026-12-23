@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -1074,7 +1075,10 @@ internal fun CatalogResultCard(
                 // "1100 microgram + 99 mg + 25 mg + ...") took the width it wanted and the name was
                 // squeezed to nothing under it. A strength that cannot sit beside the name now takes
                 // its own line under it, so the name always gets the full width.
-                val badgeOnOwnLine = bigRow || strengthNeedsOwnLine(strength)
+                // His rule, 23 Dec 2026: the name never carries the strength. The card prints the name
+                // without it and the badge beside it, so the same numbers are not read twice. Whether
+                // the badge sits beside the name is decided by measuring them, not by their length.
+                val titleName = displayNameWithoutStrength(displayName)
                 val strengthBadge: @Composable () -> Unit = {
                     if (strength != null) {
                         val badgeBg = if (tokens.isDark) Color.White.copy(alpha = 0.09f) else Color(0xFF111318).copy(alpha = 0.07f)
@@ -1094,38 +1098,12 @@ internal fun CatalogResultCard(
                     }
                 }
                 Column(Modifier.weight(1f)) {
-                    if (badgeOnOwnLine) {
-                        Text(
-                            text = displayName,
-                            style = ddSt(14f, FontWeight.ExtraBold, tokens.textPrimary, lh = 18f),
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        if (strength != null) {
-                            Spacer(Modifier.height(3.dp))
-                            // One line, cut at the end with "…": a combination strength longer than
-                            // the card shows its beginning and never wraps to two lines.
-                            Box(Modifier.fillMaxWidth()) { strengthBadge() }
-                        }
-                    } else {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text(
-                                text = displayName,
-                                style = ddSt(14f, FontWeight.ExtraBold, tokens.textPrimary, lh = 18f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false),
-                            )
-                            if (strength != null) {
-                                Spacer(Modifier.width(6.dp))
-                                strengthBadge()
-                            }
-                        }
-                    }
+                    NameAndBadge(
+                        name = titleName,
+                        badge = if (strength != null) strengthBadge else null,
+                        forceOwnLine = bigRow,
+                        tokens = tokens,
+                    )
                     // The class strip sits on its own full-width line between the name and the meta
                     // line, so it never squeezes the name and never truncates the manufacturer. A
                     // product the sheet does not classify draws nothing here at all.
@@ -1333,16 +1311,94 @@ private fun formIcon(form: String?): ImageVector =
  * gets back as an empty string and does not draw.
  */
 /**
- * Whether the strength badge must take its own line instead of sitting beside the name.
+ * The name and the strength badge, placed by measuring them instead of by a rule of thumb.
  *
- * His screenshot on 23 Dec 2026: "156.25 mg / 5 ml" and "457 mg / 5 ml" pushed the name aside and
- * drew over it, and a combination strength covered the whole card. The rule is the badge's own
- * length: a badge short enough to sit beside a name ("375 mg", "1 g / 125 mg") stays inline,
- * anything longer takes its own line under the name and truncates with "…" when it is wider than
- * the card.
+ * The badge stays beside the name whenever the two really fit on one line - the name is measured at
+ * its natural width and the badge at its own - and drops under the name only when they do not. A
+ * system font above 1.3x forces its own line, because there the name needs the whole width to keep
+ * its words (his call, 21 Dec 2026).
  */
-internal fun strengthNeedsOwnLine(strength: String?): Boolean =
-    strength?.trim().orEmpty().length > 12
+@Composable
+private fun NameAndBadge(
+    name: String,
+    badge: (@Composable () -> Unit)?,
+    forceOwnLine: Boolean,
+    tokens: DdTokens,
+) {
+    val nameStyle = ddSt(14f, FontWeight.ExtraBold, tokens.textPrimary, lh = 18f)
+    SubcomposeLayout(Modifier.fillMaxWidth()) { constraints ->
+        val maxW = constraints.maxWidth
+        val gap = 6.dp.roundToPx()
+        val badgePlaceable = badge?.let { b ->
+            subcompose("badge", b).first().measure(Constraints(maxWidth = maxW))
+        }
+        val fitsBeside = !forceOwnLine && badgePlaceable != null && run {
+            val natural = subcompose("probe") {
+                Text(name, style = nameStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }.first().measure(Constraints(maxWidth = maxW))
+            natural.width + gap + badgePlaceable.width <= maxW
+        }
+        if (fitsBeside && badgePlaceable != null) {
+            val namePlaceable = subcompose("name") {
+                Text(name, style = nameStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }.first().measure(Constraints(maxWidth = (maxW - gap - badgePlaceable.width).coerceAtLeast(0)))
+            val h = maxOf(namePlaceable.height, badgePlaceable.height)
+            layout(maxW, h) {
+                namePlaceable.place(0, (h - namePlaceable.height) / 2)
+                badgePlaceable.place(namePlaceable.width + gap, (h - badgePlaceable.height) / 2)
+            }
+        } else {
+            val namePlaceable = subcompose("name") {
+                Text(name, style = nameStyle, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }.first().measure(Constraints(maxWidth = maxW))
+            val gapY = if (badgePlaceable != null) 3.dp.roundToPx() else 0
+            val h = namePlaceable.height + (badgePlaceable?.let { gapY + it.height } ?: 0)
+            layout(maxW, h) {
+                namePlaceable.place(0, 0)
+                badgePlaceable?.place(0, namePlaceable.height + gapY)
+            }
+        }
+    }
+}
+
+/**
+ * The product name as the card prints it: with the strength taken out.
+ *
+ * His rule, 23 Dec 2026: "I do not want the name to carry the strength at all". Every number that
+ * carries a unit is dropped together with its unit - "600 mg", "75/400 mg/5 ml", "(15 ml)",
+ * "0.05 %" - so "اوجماسيلين 75/400 مجم/5 مل معلق" prints as "اوجماسيلين معلق" and
+ * "Zithromax 600 mg (15 ml) suspension 200 mg/5 ml" as "Zithromax suspension". A number with no
+ * unit is left alone: it belongs to the brand, not to a dose ("B12", "D3", "Co Q10", "56/514").
+ * The stored name never changes - this is a display rule only.
+ */
+internal fun displayNameWithoutStrength(name: String?): String {
+    val raw = name?.trim().orEmpty()
+    if (raw.isEmpty()) return raw
+    val units = "(?:miu|i\\.?\\s?u\\.?|mg|mcg|µg|ug|g|ml|%|مجم|مل|جم|ميكروجرام|ميكروغرام|وحدة|وحدات)"
+    val number = "\\d+(?:[.,]\\d+)?"
+    val dose = Regex(
+        "\\(?\\s*" + number + "(?:\\s*[/+\\-]\\s*" + number + ")*\\s*" + units +
+            "(?:\\s*/\\s*(?:" + number + "\\s*)?" + units + ")?\\s*\\)?",
+        RegexOption.IGNORE_CASE,
+    )
+    var out = dose.replace(raw, " ")
+    out = out.replace(Regex("\\s+"), " ")
+    // A bracket the removed dose left without a partner ("(15 ml)") must not survive as a stray.
+    while (out.count { it == ')' } > out.count { it == '(' }) {
+        val i = out.lastIndexOf(')')
+        out = out.removeRange(i, i + 1)
+    }
+    while (out.count { it == '(' } > out.count { it == ')' }) {
+        val i = out.lastIndexOf('(')
+        out = out.removeRange(i, i + 1)
+    }
+    out = out.replace(Regex("\\(\\s*\\)"), " ")
+    out = out.replace(Regex("\\s*([,،])(\\s*[,،])+"), "$1")
+    out = out.replace(Regex("\\s+([,،])"), "$1")
+    out = out.trim().trim(',', '،').trim()
+    return out.ifEmpty { raw }
+}
+
 
 internal fun resultMetaLine(form: String?, route: String?, pack: String?, company: String?): String {
     fun clean(v: String?): String? = v?.trim()?.takeIf { it.isNotEmpty() && it != "—" && it != "-" && it != "null" }
