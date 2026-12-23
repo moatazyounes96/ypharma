@@ -68,6 +68,7 @@ import com.younes.pharmadex.data.DeviceDb
 import com.younes.pharmadex.data.LegalClassStore
 import com.younes.pharmadex.data.OfflineBundle
 import com.younes.pharmadex.data.PdTrace
+import com.younes.pharmadex.data.ProductImageStore
 
 import com.younes.pharmadex.data.Resource
 import com.younes.pharmadex.data.SearchIdxRow
@@ -930,6 +931,13 @@ internal fun CatalogResultCard(
     val cs = CategoryStyles.of(item.category)
     val formKind = DosageForms.kindFor(item.shortFormEn ?: item.shortFormAr, item.category)
     val form3dRes = DosageForm3dIcons.drawableFor(null, item.shortFormEn, item.shortFormAr, route, item.category)
+    // The pack shot, when the images pack has one for this product. Null keeps the drawn icon, which
+    // is what every card had before the photos existed (his ask, 23 Dec 2026).
+    val productImage by produceState<android.graphics.Bitmap?>(initialValue = null, item.productId) {
+        value = if (item.productId.isNullOrBlank()) null else withContext(Dispatchers.IO) {
+            runCatching { ProductImageStore.forProduct(ctx.applicationContext, item.productId) }.getOrNull()
+        }
+    }
     val cardPalette = DosageForm3dIcons.cardPalette(formKind, item.category, tokens.isDark)
     val cardShape = RoundedCornerShape(17.dp)
     // The card's own surface. The theme's card brush is white on the light themes - the plain surface
@@ -1035,12 +1043,22 @@ internal fun CatalogResultCard(
                     Modifier.size(48.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Image(
-                        painter = painterResource(form3dRes),
-                        contentDescription = form,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize(),
-                    )
+                    val shot = productImage
+                    if (shot != null) {
+                        Image(
+                            bitmap = shot.asImageBitmap(),
+                            contentDescription = form,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    } else {
+                        Image(
+                            painter = painterResource(form3dRes),
+                            contentDescription = form,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
                 }
 
                 Spacer(Modifier.width(9.dp))

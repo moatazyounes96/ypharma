@@ -324,6 +324,24 @@ object DeviceDb {
          * of a database. It is built from the medicines pack by the same release step that builds the
          * medicines pack, and it carries its own version and signature like every other pack.
          */
+        /**
+         * The product photos, one webp row per pd_med, from the folder of pack shots (his ask,
+         * 23 Dec 2026: the card should show the box, not the dosage-form drawing). Optional: a phone
+         * without it, or a product without a row, keeps the drawn icon, which is what the card had
+         * before this pack existed.
+         */
+        Images(
+            key = "images",
+            labelAr = "صور المنتجات",
+            labelEn = "Product photos",
+            codec = "xz",
+            dbName = "images.v1.db",
+            partName = "images.v1.db.part",
+            versionName = "images.version.txt",
+            metaName = "images.meta",
+            optional = true,
+        ),
+
         Search(
             key = "search",
             labelAr = "فهرس البحث",
@@ -1357,7 +1375,7 @@ object DeviceDb {
      * company logos, sitting at 16 MB of 16 MB, because a pack that no longer exists was the first
      * thing it found on disk).
      */
-    val LIVE_PARTS: List<Part> = listOf(Part.Medicines, Part.Search, Part.Interactions, Part.Doses, Part.Leaflets)
+    val LIVE_PARTS: List<Part> = listOf(Part.Medicines, Part.Search, Part.Images, Part.Interactions, Part.Doses, Part.Leaflets)
 
     /**
      * Deletes every pack file this build no longer has: the database, the download it came in, the
