@@ -53,11 +53,19 @@ object AppUpdater {
 
     /** Blocking. Call off the main thread. */
     fun check(ctx: Context): Check {
-        val url = BuildConfig.AUTH_URL.trimEnd('/') +
-            "/rest/v1/app_versions?select=*&is_active=eq.true&order=version_code.desc&limit=1"
+        // Busted, like every version read: a cached answer here is an update card that never offers
+        // the build that was just published, which is the shape of the report that came in on
+        // 23 Dec 2026 (the version files answered three publishes old without a query).
+        val url = com.younes.pharmadex.data.bustUrl(
+            BuildConfig.AUTH_URL.trimEnd('/') +
+                "/rest/v1/app_versions?select=*&is_active=eq.true&order=version_code.desc&limit=1",
+            System.currentTimeMillis().toString(),
+        )
         return try {
             val conn = (URL(url).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 8000; readTimeout = 8000
+                useCaches = false
+                setRequestProperty("Cache-Control", "no-cache")
                 setRequestProperty("apikey", BuildConfig.AUTH_PUBLISHABLE_KEY)
                 setRequestProperty("Authorization", "Bearer " + BuildConfig.AUTH_PUBLISHABLE_KEY)
             }
@@ -87,11 +95,16 @@ object AppUpdater {
 
     /** Blocking. Call off the main thread. Empty list when offline or the server refuses. */
     fun changelog(ctx: Context, limit: Int = 12): List<ReleaseInfo> {
-        val url = BuildConfig.AUTH_URL.trimEnd('/') +
-            "/rest/v1/app_versions?select=version_name,notes_en,notes_ar&is_active=eq.true&order=version_code.desc&limit=" + limit
+        val url = com.younes.pharmadex.data.bustUrl(
+            BuildConfig.AUTH_URL.trimEnd('/') +
+                "/rest/v1/app_versions?select=version_name,notes_en,notes_ar&is_active=eq.true&order=version_code.desc&limit=" + limit,
+            System.currentTimeMillis().toString(),
+        )
         return try {
             val conn = (URL(url).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 8000; readTimeout = 8000
+                useCaches = false
+                setRequestProperty("Cache-Control", "no-cache")
                 setRequestProperty("apikey", BuildConfig.AUTH_PUBLISHABLE_KEY)
                 setRequestProperty("Authorization", "Bearer " + BuildConfig.AUTH_PUBLISHABLE_KEY)
             }

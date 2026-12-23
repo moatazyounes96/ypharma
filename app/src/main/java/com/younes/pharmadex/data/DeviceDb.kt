@@ -366,10 +366,10 @@ object DeviceDb {
          * The same URL with a buster appended. Nothing between the phone and the worker is ours to
          * trust: a carrier proxy, a corporate cache or Cloudflare itself can answer a manifest that
          * has already been replaced, and a manifest that names the previous file is exactly how a
-         * download ends in a hash mismatch that looks like a corrupted file (19 Dec).
+         * download ends in a hash mismatch that looks like a corrupted file (19 Dec). The body of
+         * the rule lives in [bustUrl] so the names index and the app version read use the same one.
          */
-        fun busted(url: String, tag: String): String =
-            url + (if (url.contains('?')) "&" else "?") + "v=" + tag
+        fun busted(url: String, tag: String): String = bustUrl(url, tag)
     }
 
     /** What a version file says. Only `version` and `sha256` are required to act. */
@@ -2457,6 +2457,12 @@ object DeviceDb {
                 connectTimeout = 8000
                 readTimeout = 10_000
                 requestMethod = "GET"
+                // The buster in the URL is the first guard; this is the second, for a cache that
+                // keys on the path alone. A version file answered from a cache is the one answer
+                // that must never be reused (pricing agent, 23 Dec 2026).
+                useCaches = false
+                setRequestProperty("Cache-Control", "no-cache")
+                setRequestProperty("Pragma", "no-cache")
             }
             return try {
                 if (c.responseCode !in 200..299) null else c.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
@@ -2470,6 +2476,7 @@ object DeviceDb {
                 connectTimeout = 10_000
                 readTimeout = 30_000
                 requestMethod = "GET"
+                useCaches = false
             }
             if (c.responseCode !in 200..299) {
                 c.disconnect()
@@ -2489,6 +2496,7 @@ object DeviceDb {
                 connectTimeout = 10_000
                 readTimeout = 30_000
                 requestMethod = "GET"
+                useCaches = false
                 setRequestProperty("Range", "bytes=$from-")
             }
             if (c.responseCode != 206) {

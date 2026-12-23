@@ -359,6 +359,8 @@ object NameIndex {
         try {
             c.connectTimeout = 10_000
             c.readTimeout = readTimeoutMs
+            c.useCaches = false
+            c.setRequestProperty("Cache-Control", "no-cache")
             c.setRequestProperty("Accept-Encoding", "identity")
             if (c.responseCode !in 200..299) null else c.inputStream.use { it.readBytes() }
         } finally {
@@ -370,7 +372,11 @@ object NameIndex {
 
     private fun remoteVersion(): Long? {
         return try {
-            val body = httpGet(VERSION_URL, 10_000)?.toString(Charsets.UTF_8) ?: return null
+            // Busted like every other version read: the bare path answered a version three publishes
+            // old on the medicines file (pricing agent, 23 Dec 2026), and this file has the same host
+            // and the same caching in front of it.
+            val body = httpGet(bustUrl(VERSION_URL, System.currentTimeMillis().toString()), 10_000)
+                ?.toString(Charsets.UTF_8) ?: return null
             org.json.JSONObject(body).optLong("version", 0L).takeIf { it > 0L }
         } catch (_: Exception) {
             null
@@ -392,7 +398,8 @@ object NameIndex {
             cache.setLastModified(System.currentTimeMillis())
             return StaticResult.UpToDate
         }
-        val gz = httpGet(INDEX_URL, 90_000) ?: return StaticResult.Failed
+        // Keyed by the version the check just read, so the bytes and the version cannot disagree.
+        val gz = httpGet(bustUrl(INDEX_URL, remote.toString()), 90_000) ?: return StaticResult.Failed
         val parsed = try {
             parse(gz)
         } catch (_: Exception) {
