@@ -955,9 +955,12 @@ internal fun CatalogResultCard(
         }
     }
 
-    var priceCellWidth by remember { mutableStateOf(0) }
+    // Both are pixels read off the layout, and both are used as Floats beside Size and dp: keeping
+    // them as Int here is what made watermarkBox(size.width, size.height, footerHeight, aspect) a
+    // compile error on 23 Dec 2026 - "actual type is kotlin.Int, but kotlin.Float was expected".
+    var priceCellWidth by remember { mutableStateOf(0f) }
     // The ingredient row's height, so the watermark can stop just above it.
-    var footerHeight by remember { mutableStateOf(0) }
+    var footerHeight by remember { mutableStateOf(0f) }
 
     val cs = CategoryStyles.of(item.category)
     val formKind = DosageForms.kindFor(item.shortFormEn ?: item.shortFormAr, item.category)
@@ -1034,9 +1037,9 @@ internal fun CatalogResultCard(
                         // price keeps a column of its own and the mark fills the body beside it.
                         val rtl = layoutDirection == LayoutDirection.Rtl
                         val x = if (rtl) {
-                            (priceCellWidth.toFloat() + gap).coerceAtMost((size.width - w).coerceAtLeast(0f))
+                            (priceCellWidth + gap).coerceAtMost((size.width - w).coerceAtLeast(0f))
                         } else {
-                            (size.width - priceCellWidth.toFloat() - gap - w).coerceAtLeast(0f)
+                            (size.width - priceCellWidth - gap - w).coerceAtLeast(0f)
                         }
                         val y = ((bandBottom - h) / 2f).coerceAtLeast(0f)
                         clipRect(top = 0f, bottom = bandBottom) {
@@ -1154,7 +1157,7 @@ internal fun CatalogResultCard(
                     isArabicView = isArabicView,
                     tokens = tokens,
                     palette = cardPalette,
-                    modifier = Modifier.onSizeChanged { priceCellWidth = it.width },
+                    modifier = Modifier.onSizeChanged { priceCellWidth = it.width.toFloat() },
                 )
             }
 
@@ -1191,7 +1194,7 @@ internal fun CatalogResultCard(
                                 }
                             )
                         )
-                        .onSizeChanged { footerHeight = it.height }
+                        .onSizeChanged { footerHeight = it.height.toFloat() }
                         .padding(horizontal = 10.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
