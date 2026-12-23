@@ -934,10 +934,15 @@ internal fun CatalogResultCard(
                 // that type's filter-chip dot - human medicines the green, then each type's own dot
                 // colour. A tint over the card's palette, never a flood. An advertised product takes the
                 // gold instead; nothing is advertised today, so no card draws gold.
+                // His call, 23 Dec 2026: the card itself is a plain surface in the light theme, and
+                // the category colour lives on the ingredient strip at the bottom. A tinted card made
+                // every row look like a category banner; the colour now marks the one line that is
+                // about the drug's kind. The dark theme keeps the card it already had.
                 .background(
                     when {
                         advertised -> Color(0xFFF5C542).copy(alpha = if (tokens.isDark) 0.22f else 0.16f)
-                        else -> sectionDotColor(item.category).copy(alpha = if (tokens.isDark) 0.10f else 0.05f)
+                        tokens.isDark -> cardPalette.background
+                        else -> androidx.compose.ui.graphics.SolidColor(tokens.card)
                     }
                 )
                 .border(1.dp, cardPalette.border, cardShape)
@@ -1105,7 +1110,18 @@ internal fun CatalogResultCard(
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .background(cardPalette.footerBg)
+                        // The one coloured part of the card: the ingredient strip, in the colour of the
+                        // drug's category - the same colour its dot carries in the departments list.
+                        // A gradient that starts at the strip's leading edge and fades out, so the text
+                        // keeps its contrast at both ends of the line.
+                        .background(
+                            androidx.compose.ui.graphics.Brush.horizontalGradient(
+                                listOf(
+                                    sectionDotColor(item.category).copy(alpha = if (tokens.isDark) 0.30f else 0.17f),
+                                    sectionDotColor(item.category).copy(alpha = if (tokens.isDark) 0.06f else 0.03f),
+                                )
+                            )
+                        )
                         .onSizeChanged { footerHeight = it.height }
                         .padding(horizontal = 10.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically,

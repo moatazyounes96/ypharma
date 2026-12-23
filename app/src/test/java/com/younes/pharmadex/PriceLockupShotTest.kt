@@ -72,11 +72,34 @@ class PriceLockupShotTest {
         registrationType = "Local",
     )
 
-    private fun card(ar: Boolean, scale: Float) {
-        AppThemeState.mode = ThemeMode.LIGHT
+    /**
+     * A stand-in company mark, so the card's background watermark is actually drawn in these frames.
+     *
+     * The real logo comes from the pack's logo table, and a test run has no pack on disk. The store
+     * has a seam for exactly this; without it the frames show a card with no watermark and the one
+     * thing he asked to see would be missing from the picture.
+     */
+    private fun testLogo(): android.graphics.Bitmap {
+        val bmp = android.graphics.Bitmap.createBitmap(160, 160, android.graphics.Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(bmp)
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.WHITE
+            style = android.graphics.Paint.Style.FILL
+        }
+        c.drawCircle(80f, 80f, 70f, paint)
+        c.drawRect(20f, 60f, 140f, 100f, paint)
+        return bmp
+    }
+
+    private fun card(ar: Boolean, scale: Float, dark: Boolean = false) {
+        AppThemeState.mode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT
+        com.younes.pharmadex.data.CompanyLogoStore.testPackLogo = testLogo()
+        // The key set the store matches the company name against: without it the lookup answers null
+        // before it ever reaches the stand-in bitmap.
+        com.younes.pharmadex.data.CompanyLogoStore.testPackKeys = setOf("al amriya")
         val rows = listOf(
-            SearchIdxRow(category = "drugs", rowNo = 1, productId = "PD-MED-00001", tradeNameEn = "Tramadol", tradeNameAr = "ترامادول", price = "22", shortFormEn = "Capsules", ingredientEn = "Tramadol"),
-            SearchIdxRow(category = "drugs", rowNo = 2, productId = "PD-MED-00002", tradeNameEn = "Tramadol SR", tradeNameAr = "ترامادول ممتد", price = "1250.50", shortFormEn = "Tablets", ingredientEn = "Tramadol"),
+            SearchIdxRow(category = "drugs", rowNo = 1, productId = "PD-MED-00001", tradeNameEn = "Tramadol", tradeNameAr = "ترامادول", price = "22", shortFormEn = "Capsules", ingredientEn = "Tramadol", companyEn = "Al Amriya", companyAr = "العامرية"),
+            SearchIdxRow(category = "drugs", rowNo = 2, productId = "PD-MED-00002", tradeNameEn = "Tramadol SR", tradeNameAr = "ترامادول ممتد", price = "1250.50", shortFormEn = "Tablets", ingredientEn = "Tramadol", companyEn = "Al Amriya", companyAr = "العامرية"),
         )
         rule.setContent {
             PharmadexTheme {
@@ -100,7 +123,11 @@ class PriceLockupShotTest {
             }
         }
         rule.settleForShot()
-        rule.onRoot().captureRoboImage("pricebox-card-${if (ar) "ar" else "en"}-${(scale * 100).toInt()}.png")
+        rule.onRoot().captureRoboImage(
+            "pricebox-card-${if (ar) "ar" else "en"}-${(scale * 100).toInt()}${if (dark) "-dark" else ""}.png",
+        )
+        com.younes.pharmadex.data.CompanyLogoStore.testPackLogo = null
+        com.younes.pharmadex.data.CompanyLogoStore.testPackKeys = null
     }
 
     private fun hero(ar: Boolean, scale: Float) {
@@ -122,6 +149,12 @@ class PriceLockupShotTest {
         rule.onRoot().captureRoboImage("pricebox-hero-${if (ar) "ar" else "en"}-${(scale * 100).toInt()}.png")
     }
 
+    // The card in the dark theme too: the background and the ingredient strip changed, and a frame
+    // from only one theme answers half the question (his request, 23 Dec 2026).
+    @Test fun cardDarkAr100() = card(ar = true, scale = 1.0f, dark = true)
+    @Test fun cardDarkEn100() = card(ar = false, scale = 1.0f, dark = true)
+    @Test fun cardDarkAr200() = card(ar = true, scale = 2.0f, dark = true)
+    @Test fun cardDarkEn200() = card(ar = false, scale = 2.0f, dark = true)
     @Test fun cardAr100() = card(ar = true, scale = 1.0f)
     @Test fun cardAr200() = card(ar = true, scale = 2.0f)
     @Test fun cardEn100() = card(ar = false, scale = 1.0f)
