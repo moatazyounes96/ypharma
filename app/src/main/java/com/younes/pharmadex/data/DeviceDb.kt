@@ -1592,6 +1592,18 @@ object DeviceDb {
 
 
 
+    /**
+     * The key as a SQL string literal for ATTACH ... KEY.
+     *
+     * The key this app uses is `x'<64 hex>'` - a raw key. Putting that straight inside a single-quoted
+     * literal produces `KEY 'x'45dc...''`, where SQLite ends the literal at the second quote and the
+     * rest is a syntax error. The fallback export path did exactly that, so on any phone where the
+     * primary path failed, the copy failed too and the only thing anyone saw was "the encrypted copy
+     * did not prove itself" (work order item 1, 23 Dec 2026). Doubling the inner quotes is the SQL
+     * escape and leaves the key itself unchanged.
+     */
+    internal fun attachKeyLiteral(key: String): String = "KEY '" + key.replace("'", "''") + "'"
+
     /** SQLCipher's documented recipe: keyed destination, plaintext source attached with an empty key. */
     private fun exportByKeyedDestination(plainFile: File, encFile: File, hexPassphrase: String): String? {
         var db: net.zetetic.database.sqlcipher.SQLiteDatabase? = null
@@ -1633,7 +1645,7 @@ object DeviceDb {
                 null,
             )
             val safePath = encFile.path.replace("'", "''")
-            db.execSQL("ATTACH DATABASE '$safePath' AS encrypted KEY '$hexPassphrase'")
+            db.execSQL("ATTACH DATABASE '$safePath' AS encrypted KEY " + attachKeyLiteral(hexPassphrase))
             db.rawQuery("SELECT sqlcipher_export('encrypted')", null).use { it.moveToFirst() }
             db.execSQL("DETACH DATABASE encrypted")
             null
