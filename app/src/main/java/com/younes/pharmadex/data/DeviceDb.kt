@@ -749,6 +749,7 @@ object DeviceDb {
             return@withContext Download.HashMismatch
         }
         android.util.Log.i("PdDbPhase", "${part.key}: sha256 ${System.currentTimeMillis() - tVerify0}ms")
+        PdTrace.note("db.verify", "${part.key} hash ok in ${System.currentTimeMillis() - tVerify0}ms bytes=${partFile.length()}")
         // The ciphertext is proven; now open it. A wrong key, a broken xz stream or a short
         // plaintext all end here with nothing swapped in.
         val plain = File(ctx.filesDir, part.partName + ".plain")
@@ -762,6 +763,7 @@ object DeviceDb {
                 raw
             }
             val tUnpack0 = System.currentTimeMillis()
+            PdTrace.note("db.verify", "${part.key} unseal start sealed=$sealed key=${fileKey != null} bytes=${partFile.length()}")
             val plainTotal = meta.dbBytes.takeIf { it > 0L } ?: 0L
             var plainDone = 0L
             var lastPhaseTick = 0L
@@ -792,6 +794,7 @@ object DeviceDb {
                 }
             }
             onPhase("unpack", plainDone, plainTotal)
+            PdTrace.note("db.verify", "${part.key} unpack done ${plainDone}B in ${System.currentTimeMillis() - tUnpack0}ms")
             tUnpackMs = System.currentTimeMillis() - tUnpack0
             android.util.Log.i("PdDbPhase", "${part.key}: unpack ${plainDone}B in ${tUnpackMs}ms")
         } catch (_: Exception) {
@@ -809,11 +812,14 @@ object DeviceDb {
             partFile.delete()
             return@withContext Download.HashMismatch
         }
+        PdTrace.note("db.verify", "${part.key} db sha ok ${gotDbSha.take(12)}")
         if (!provePlainIsOurDatabase(plain, part)) {
             plain.delete()
             partFile.delete()
+            PdTrace.note("db.verify", "${part.key} not our database")
             return@withContext Download.NotOurFile
         }
+        PdTrace.note("db.verify", "${part.key} proved, installing")
         // Encrypt at rest with SQLCipher (device-unique Keystore-wrapped key) on Android devices.
         // The export is a storage-format change, not part of the download: a phone that cannot make
         // the encrypted copy keeps the plain database and still gets the new version. Failing the
@@ -885,6 +891,7 @@ object DeviceDb {
             // A read-only filesDir still leaves a working database; the next check re-offers it.
         }
         close(part)
+        PdTrace.note("db.verify", "${part.key} installed v${meta.version} ${target.length()}B")
         if (part == Part.Static) OfflineBundle.reset()
         // A pack that just landed must be the one the screens read from now on: the classification
         // store keeps its own map for the life of the process, so the install is what clears it. The
@@ -1015,9 +1022,17 @@ object DeviceDb {
      * - the bytes are the truth, and the hash is checked against them either way.
      */
     private fun unpackStream(input: InputStream): InputStream {
-        val pb = java.io.PushbackInputStream(input, 6)
+        val pb = java.io.PushbackInputStream(input, 8)
         val head = ByteArray(6)
-        val n = pb.read(head, 0, 6)
+        // A sealed or decrypted stream can hand back fewer than six bytes on its first read, and
+        // deciding on a short read is how a real pack gets classified as neither codec and copied
+        // through untouched. Fill the window first; only EOF ends it early.
+        var n = 0
+        while (n < 6) {
+            val got = pb.read(head, n, 6 - n)
+            if (got < 0) break
+            n += got
+        }
         if (n > 0) pb.unread(head, 0, n)
         val xz = n >= 6 &&
             head[0] == 0xFD.toByte() && head[1] == 0x37.toByte() && head[2] == 0x7A.toByte() &&

@@ -28,6 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.younes.pharmadex.data.CatalogueAutoUpdate
 import com.younes.pharmadex.data.DeviceDb
+import kotlinx.coroutines.delay
 import com.younes.pharmadex.isolateNumbers
 import com.younes.pharmadex.rtlRun
 import com.younes.pharmadex.ui.theme.LocalAppTheme
@@ -96,6 +97,9 @@ internal object DbRun {
     )
     private val stateLock = Any()
 
+    /** How long a part may go with no progress at all before it is settled as failed. */
+    private const val STALL_MS = 240_000L
+
     var stage by mutableStateOf(DbStage.Idle)
     var done by mutableStateOf(0L)
     var total by mutableStateOf(0L)
@@ -135,7 +139,11 @@ internal object DbRun {
 
     fun progressOf(p: DeviceDb.Part): PartProgress? = parts[p]
 
+    /** When each part last reported anything, so a silent job can be settled instead of spinning. */
+    private val lastTick = java.util.concurrent.ConcurrentHashMap<DeviceDb.Part, Long>()
+
     private fun updatePart(p: DeviceDb.Part, transform: (PartProgress?) -> PartProgress) {
+        lastTick[p] = System.currentTimeMillis()
         synchronized(stateLock) {
             val nextMap = parts.toMutableMap()
             nextMap[p] = transform(nextMap[p])
@@ -201,6 +209,36 @@ internal object DbRun {
             stage = DbStage.Downloading
         }
 
+        // The card must never rest at "Verify: checking". A job that makes no progress at all for
+        // four minutes - no byte, no phase, no callback - is settled as failed with a trace line, so
+        // the screen says something true instead of a full bar and a spinner (his screenshot,
+        // 23 Dec 2026: every pack at "Verifying & unpacking 100%", Verify: checking).
+        scope.launch {
+            while (activeParts.isNotEmpty()) {
+                delay(10_000)
+                val now = System.currentTimeMillis()
+                for (p in activeParts.toList()) {
+                    val seen = lastTick[p] ?: now
+                    if (now - seen > STALL_MS) {
+                        com.younes.pharmadex.data.PdTrace.note(
+                            "db.verify",
+                            "${p.key} no progress for ${STALL_MS / 1000}s: settled as failed",
+                        )
+                        stopRequested.add(p)
+                        activeParts.remove(p)
+                        updatePart(p) { prev ->
+                            PartProgress(
+                                stage = PartStage.Failed,
+                                done = prev?.done ?: 0L,
+                                total = prev?.total ?: 0L,
+                                phase = null,
+                                error = PartError.Failed,
+                            )
+                        }
+                    }
+                }
+            }
+        }
         todo.forEach { p ->
             scope.launch {
                 // A part whose job throws must still settle. This call used to sit bare inside the
