@@ -831,6 +831,12 @@ object DeviceDb {
                     val buf = ByteArray(64 * 1024)
                     while (true) {
                         val n = body.read(buf)
+                        if (plainDone == 0L) {
+                            // One line for the first read of every pack: it names the size the
+                            // opener handed back, which is what tells a broken sealed stream from a
+                            // database that unpacked but was not ours (23 Dec 2026).
+                            PdTrace.note("db.verify", "${part.key} first read n=$n buf=${buf.size}")
+                        }
                         if (n < 0) break
                         out.write(buf, 0, n)
                         dbDigest.update(buf, 0, n)
@@ -856,10 +862,13 @@ object DeviceDb {
             PdTrace.note("db.verify", "${part.key} unpack done ${plainDone}B in ${System.currentTimeMillis() - tUnpack0}ms")
             tUnpackMs = System.currentTimeMillis() - tUnpack0
             android.util.Log.i("PdDbPhase", "${part.key}: unpack ${plainDone}B in ${tUnpackMs}ms")
-        } catch (_: Exception) {
+        } catch (e: Exception) {
             // The ciphertext is already proved against the manifest, so a failure while opening it
             // keeps the .part: the next attempt resumes at the unpack instead of pulling the whole
             // file over the user's data again. Only the half-written plaintext goes.
+            // The reason is traced: "download failed" alone sent us looking at the sealer for an
+            // hour while the real fault was inside this block (23 Dec 2026).
+            PdTrace.note("db.verify", "${part.key} open failed ${e.javaClass.simpleName}: ${e.message}")
             plain.delete()
             return@withContext Download.Failed
         }
