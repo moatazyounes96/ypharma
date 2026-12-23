@@ -144,6 +144,8 @@ fun HomeScreen(
     var refresh by remember { mutableIntStateOf(0) }
     val focus = LocalFocusManager.current
     var searchFocusSignal by remember { mutableIntStateOf(0) }
+    var showTherapeuticDirectory by rememberSaveable { mutableStateOf(false) }
+    var directoryGroupId by rememberSaveable { mutableStateOf<String?>(null) }
     fun activateInlineSearch() {
         panelOpen = true
         searchFocusSignal++
@@ -160,6 +162,23 @@ fun HomeScreen(
         query = next
         panelOpen = false
         focus.clearFocus()
+    }
+    if (showTherapeuticDirectory) {
+        TherapeuticDirectoryScreen(
+            arabic = ar,
+            tokens = tokens,
+            initialGroupId = directoryGroupId,
+            onBack = { showTherapeuticDirectory = false },
+            onSelectClass = { classQuery ->
+                showTherapeuticDirectory = false
+                pickQuery(classQuery)
+            },
+            onSelectTab = { tab ->
+                showTherapeuticDirectory = false
+                onSelectTab(tab)
+            },
+        )
+        return
     }
 
     CompositionLocalProvider(
@@ -595,14 +614,47 @@ fun HomeScreen(
                         Column(Modifier.padding(horizontal = 16.dp)) {
                             Spacer(Modifier.height(18.dp))
                             HomeSectionLabel(if (ar) "الأدوات السريعة" else "QUICK TOOLS", tokens)
-                            DdToolsGrid(homeQuickTools(tokens, ar, onTool) { onSelectTab("notifications") }, tokens)
+                            HomeQuickToolsGrid(homeQuickTools(tokens, ar, onTool) { onSelectTab("notifications") }, tokens)
 
-                            if (!recents.isNullOrEmpty() || queries.isNotEmpty()) {
-                                Spacer(Modifier.height(18.dp))
+                            Spacer(Modifier.height(20.dp))
+                            HomeTherapeuticSection(
+                                arabic = ar,
+                                tokens = tokens,
+                                onOpenDirectory = { groupId ->
+                                    directoryGroupId = groupId
+                                    showTherapeuticDirectory = true
+                                },
+                            )
+
+                            Spacer(Modifier.height(20.dp))
+                            HomeCompaniesSection(
+                                arabic = ar,
+                                tokens = tokens,
+                                onSelectCompany = { coQuery -> pickQuery(coQuery) },
+                            )
+
+                            Spacer(Modifier.height(20.dp))
+                            HomeMarketPulseSection(
+                                arabic = ar,
+                                tokens = tokens,
+                                onSelectDrug = { drugQuery -> pickQuery(drugQuery) },
+                            )
+
+                            Spacer(Modifier.height(20.dp))
+                            HomeRecentlyViewedRail(
+                                arabic = ar,
+                                tokens = tokens,
+                                recents = recents,
+                                onOpenHit = onOpenHit,
+                                onPickQuery = { pickQuery(it) },
+                            )
+
+                            if (queries.isNotEmpty()) {
+                                Spacer(Modifier.height(16.dp))
                                 HomeRecents(
                                     tokens = tokens,
                                     ar = ar,
-                                    recents = recents,
+                                    recents = emptyList(),
                                     queries = queries,
                                     onOpenQuery = { pickQuery(it) },
                                     onClearRecents = onClearRecents,

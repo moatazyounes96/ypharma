@@ -504,86 +504,14 @@ internal fun HomeBottomNav(
     modifier: Modifier = Modifier,
     notifBadge: Int? = NotifBadge.count,
 ) {
-    // Null means the unread read never answered; it draws nothing, the same as a real zero.
-    val unread = notifBadge ?: 0
-    Column(modifier.fillMaxWidth().background(tokens.navBar)) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(tokens.navBarBorder))
-        Row(Modifier.fillMaxWidth().height(68.dp), verticalAlignment = Alignment.Top) {
-            PdNavItems.filter { it.id != "offers" }.forEach { item ->
-                val active = item.id == activeId
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .clickable { onSelect(item.id) }
-                        .testTag("nav-${item.id}")
-                        // The label below sits outside the 68dp bar's clip, so the tree reports it with
-                        // zero bounds and the tappable node carried no name at all: TalkBack read five
-                        // unlabelled "View"s, and the device walk could not find Settings by any of its
-                        // words (frame 10-missing-settings, run 49210006941). The name goes on the
-                        // node that is actually tapped.
-                        .semantics { contentDescription = if (ar) item.labelAr else item.labelEn },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Box(
-                        Modifier
-                            .width(32.dp)
-                            .height(4.dp)
-                            .clip(RoundedCornerShape(50))
-                            .background(if (active) tokens.brand else Color.Transparent)
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Box {
-                        PdIcon(
-                            item.icon,
-                            contentDescription = null,
-                            tint = if (active) tokens.navActive else tokens.textSecondary,
-                            size = 22.dp,
-                        )
-                        if (item.id == "notifications" && unread > 0) {
-                            Box(
-                                Modifier
-                                    .align(Alignment.TopEnd)
-                                    .offset(x = 8.dp, y = (-4).dp)
-                                    .defaultMinSize(minWidth = 16.dp)
-                                    .height(16.dp)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(tokens.brand)
-                                    .padding(horizontal = 4.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    if (unread > 99) "\u206699+\u2069" else unread.toString(),
-                                    style = ddSt(9f, FontWeight.Bold, Color.White),
-                                )
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(3.dp))
-                    // The label keeps its design size whatever the user's font scale, exactly as
-                    // PdBottomNav does on every other screen: at 2.0 five labels across a phone collide
-                    // even when wrapped, because the limit is width, not height. Home scaled its own
-                    // bar and the result was "Medicine" and "Notificati" running into each other
-                    // (frame 23-state-font200-home, 14 Dec), while the same bar on Settings read
-                    // correctly. One bar, one behaviour.
-                    androidx.compose.runtime.CompositionLocalProvider(
-                        androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(
-                            androidx.compose.ui.platform.LocalDensity.current.density,
-                            fontScale = 1f,
-                        ),
-                    ) {
-                        Text(
-                            text = if (ar) item.labelAr else item.labelEn,
-                            style = ddSt(10f, if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                if (active) tokens.navActive else tokens.textSecondary),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-            }
-        }
-    }
+    com.younes.pharmadex.ui.components.PdBottomNav(
+        activeId = activeId,
+        arabic = ar,
+        onSelect = onSelect,
+        modifier = modifier,
+        notifBadge = notifBadge,
+        tagPrefix = "nav-",
+    )
 }
 
 /** The section label the spec puts over the tools: 11sp, uppercase, 0.8sp tracking, muted. */

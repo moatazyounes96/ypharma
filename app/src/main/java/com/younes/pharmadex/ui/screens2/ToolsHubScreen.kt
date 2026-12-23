@@ -396,80 +396,12 @@ private fun FourBottomNav(
     onSelect: (String) -> Unit,
     unread: Int?,
 ) {
-    // Null means the unread read never answered; it draws nothing, the same as a real zero.
-    val badgeCount = unread ?: 0
-    val active = Color(0xFF0284C7)
-    val liftedActive = if (tokens.isDark) Color(0xFF38BDF8) else active
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .background(tokens.navBar)
-            .navigationBarsPadding()
-    ) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(tokens.navBorder))
-        Row(Modifier.fillMaxWidth().height(68.dp), verticalAlignment = Alignment.Top) {
-            PdNavItems.filter { it.id != "offers" }.forEach { item ->
-                val on = item.id == activeId
-                val label = if (arabic) item.labelAr else item.labelEn
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .clickable(role = Role.Tab) { onSelect(item.id) }
-                        .semantics(mergeDescendants = true) {
-                            selected = on
-                            contentDescription = label
-                        },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Box(
-                        Modifier
-                            .width(28.dp)
-                            .height(3.dp)
-                            .clip(RoundedCornerShape(bottomStart = 1.5.dp, bottomEnd = 1.5.dp))
-                            .background(if (on) liftedActive else Color.Transparent)
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Box {
-                        if (item.id == "community") {
-                            PdIcon(
-                                PdIcons.TalkBubbles, contentDescription = null,
-                                tint = if (on) liftedActive else tokens.textSecondary, size = 22.dp
-                            )
-                        } else {
-                            PdIcon(
-                                item.icon, contentDescription = null,
-                                tint = if (on) liftedActive else tokens.textSecondary, size = 22.dp
-                            )
-                        }
-                        if (item.id == "notifications" && badgeCount > 0) {
-                            Box(
-                                Modifier
-                                    .align(Alignment.TopEnd)
-                                    .offset(x = 8.dp, y = (-4).dp)
-                                    .defaultMinSize(minWidth = 16.dp)
-                                    .height(16.dp)
-                                    .clip(CircleShape)
-                                    .background(active)
-                                    .padding(horizontal = 4.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    if (badgeCount > 99) "99+" else badgeCount.toString(),
-                                    style = fourStyle(arabic, 9f, FontWeight.Bold, Color.White, lineHeight = 11f),
-                                )
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        if (arabic) item.labelAr else item.labelEn,
-                        style = fourStyle(arabic, 11f, FontWeight.Medium, if (on) liftedActive else tokens.textSecondary, lineHeight = 14f),
-                    )
-                }
-            }
-        }
-    }
+    com.younes.pharmadex.ui.components.PdBottomNav(
+        activeId = activeId,
+        arabic = arabic,
+        onSelect = onSelect,
+        notifBadge = unread,
+    )
 }
 
 /** Today's scheduled doses from the same reminders database the reminders screen reads; null when it cannot be read. */

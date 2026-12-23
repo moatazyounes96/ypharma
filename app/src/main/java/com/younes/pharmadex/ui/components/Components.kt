@@ -22,6 +22,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Shape
@@ -328,71 +329,145 @@ fun VerifiedBadge(size: Dp = 14.dp) {
 }
 
 @Composable
-fun PdBottomNav(activeId: String, arabic: Boolean, onSelect: (String) -> Unit, modifier: Modifier = Modifier, notifBadge: Int? = NotifBadge.count) {
+fun PdBottomNav(
+    activeId: String,
+    arabic: Boolean,
+    onSelect: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    notifBadge: Int? = NotifBadge.count,
+    tagPrefix: String = "pd-tab-",
+) {
     // Null means the unread read never answered; it draws nothing, the same as a real zero.
     val unread = notifBadge ?: 0
     val theme = com.younes.pharmadex.ui.theme.LocalAppTheme.current
-    Column(modifier.fillMaxWidth().background(theme.bgSurface)) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(theme.borderCard))
-        // The bar is 68dp, as approved. Growing it was tried on 2026-12-13 and the frame showed the
-        // real constraint is horizontal, not vertical: five items across a phone are ~60dp each, and
-        // no height can fit "الإشعارات" at 2.0 in that width. So the nav label is the one place the
-        // user's font scale is not honoured - the word he approved, in the right order, at a legible
-        // size, rather than a clipped or colliding one.
-        Row(Modifier.fillMaxWidth().height(68.dp), verticalAlignment = Alignment.Top) {
+    val dockShape = RoundedCornerShape(24.dp)
+    val dockBg = if (theme.isDark) Color(0xF5161A24) else Color(0xF2111318)
+    val dockBorder = Color.White.copy(alpha = 0.11f)
+    val activeSky = Color(0xFF38BDF8)
+    val activePillBg = Color(0xFF0EA5E9).copy(alpha = 0.18f)
+    val activePillBorder = Color(0xFF38BDF8).copy(alpha = 0.34f)
+    val inactiveInk = Color.White.copy(alpha = 0.64f)
+
+    Box(
+        modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(66.dp)
+                .shadow(14.dp, dockShape, clip = false)
+                .clip(dockShape)
+                .background(dockBg)
+                .border(1.dp, dockBorder, dockShape)
+                .padding(horizontal = 6.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
             PdNavItems.filter { it.id != "offers" }.forEach { item ->
                 val active = item.id == activeId
+                val isTalk = item.id == "community"
+                val pillShape = RoundedCornerShape(17.dp)
+                val itemModifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .clip(pillShape)
+                    .then(
+                        when {
+                            isTalk && active -> Modifier
+                                .background(Brush.linearGradient(listOf(Color(0xFF0EA5E9), Color(0xFF10B981))))
+                                .border(1.dp, Color.White.copy(alpha = 0.28f), pillShape)
+                            isTalk -> Modifier
+                                .background(Brush.linearGradient(listOf(Color(0x360EA5E9), Color(0x3610B981))))
+                                .border(1.dp, Color(0x5234D399), pillShape)
+                            active -> Modifier
+                                .background(activePillBg)
+                                .border(1.dp, activePillBorder, pillShape)
+                            else -> Modifier
+                        }
+                    )
+                    .testTag(tagPrefix + item.id)
+                    .clickable { onSelect(item.id) }
+                    .semantics { contentDescription = if (arabic) item.labelAr else item.labelEn }
+
+                val labelColor = when {
+                    isTalk && active -> Color.White
+                    isTalk -> Color(0xFFE2F8F3)
+                    active -> activeSky
+                    else -> inactiveInk
+                }
+                val iconTint = when {
+                    isTalk && active -> Color.White
+                    isTalk -> Color.Unspecified
+                    active -> activeSky
+                    else -> inactiveInk
+                }
+
                 Column(
-                    Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .testTag("pd-tab-" + item.id)
-                        .clickable { onSelect(item.id) }
-                        // Same reason as HomeBottomNav: the tapped node must carry the tab's name.
-                        .semantics { contentDescription = if (arabic) item.labelAr else item.labelEn },
-                    horizontalAlignment = Alignment.CenterHorizontally
+                    itemModifier,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
                 ) {
-                    Box(Modifier.width(28.dp).height(3.dp)
-                        .clip(RoundedCornerShape(bottomStart = 1.5.dp, bottomEnd = 1.5.dp))
-                        .background(if (active) theme.accent else Color.Transparent))
-                    Spacer(Modifier.height(PdSpace.S6))
                     Box {
-                        if (item.id == "community") {
-                            // the real Talk bubbles artwork: full brand colour when selected,
-                            // the shared muted tint when another tab is selected.
-                            PdIcon(PdIcons.TalkBubbles, contentDescription = null,
-                                tint = if (active) Color.Unspecified else theme.textMuted, size = 22.dp)
+                        if (isTalk) {
+                            PdIcon(
+                                PdIcons.TalkBubbles,
+                                contentDescription = null,
+                                tint = iconTint,
+                                size = 21.dp,
+                            )
                         } else {
-                            PdIcon(item.icon, contentDescription = null,
-                                tint = if (active) theme.accent else theme.textMuted, size = 22.dp)
+                            PdIcon(
+                                item.icon,
+                                contentDescription = null,
+                                tint = iconTint,
+                                size = 20.dp,
+                            )
                         }
                         if (item.id == "notifications" && unread > 0) {
-                            Box(Modifier.align(Alignment.TopEnd).offset(x = 8.dp, y = (-4).dp)
-                                .defaultMinSize(minWidth = 16.dp).height(16.dp)
-                                .clip(RoundedCornerShape(8.dp)).background(Color(0xFFD81B60))
-                                .padding(horizontal = 4.dp),
-                                contentAlignment = Alignment.Center) {
-                                Text(if (unread > 99) "99+" else unread.toString(),
-                                    style = PdType.NavLabel.copy(color = Color.White))
+                            Box(
+                                Modifier
+                                    .align(Alignment.TopEnd)
+                                    .offset(x = 9.dp, y = (-5).dp)
+                                    .defaultMinSize(minWidth = 17.dp)
+                                    .height(17.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFFE11D48))
+                                    .border(1.5.dp, Color(0xFF12151D), CircleShape)
+                                    .padding(horizontal = 4.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = if (unread > 99) "99+" else unread.toString(),
+                                    style = PdType.NavLabel.copy(
+                                        color = Color.White,
+                                        fontWeight = FontWeight.ExtraBold,
+                                    ),
+                                )
                             }
                         }
                     }
-                    Spacer(Modifier.height(PdSpace.S2))
-                    // The nav label keeps its design size whatever the user's font scale: at 2.0 the
-                    // five labels collide even when wrapped, because the width is the limit and not the
-                    // height (frame nav-ar-200, 2026-12-13). Everything else in the app still scales.
+                    Spacer(Modifier.height(3.dp))
+                    // Keep nav label at fixed 1.0 fontScale so five tabs never collide at 200% scale.
                     androidx.compose.runtime.CompositionLocalProvider(
                         androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(
                             androidx.compose.ui.platform.LocalDensity.current.density,
                             fontScale = 1f,
                         ),
                     ) {
-                        Text(if (arabic) item.labelAr else item.labelEn,
+                        Text(
+                            text = if (isTalk) "Talk" else if (arabic) item.labelAr else item.labelEn,
                             style = PdType.NavLabel.copy(
-                                fontFamily = if (arabic) PdFont.Arabic else PdFont.Quicksand,
-                                color = if (active) theme.accent else theme.textMuted),
+                                fontFamily = if (arabic && !isTalk) PdFont.Arabic else PdFont.Quicksand,
+                                fontWeight = if (active || isTalk) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                color = labelColor,
+                            ),
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis)
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
             }
