@@ -944,7 +944,9 @@ internal fun CatalogResultCard(
                 .clickable(onClick = onClick)
                 .drawWithContent {
                     val bmp = companyLogo
-                    if (bmp != null && priceCellWidth > 0) {
+                    // Not gated on the price cell any more: a card with no price drew no mark at all,
+                    // because the width it positions against was still zero.
+                    if (bmp != null) {
                         // His five points on the mark, 21 Dec 2026, approved from the mockup: upright,
                         // at most a third of the card's width, 5% on the light themes and 6% on the dark
                         // ones, filling the card from its top edge down and clipped just above the
@@ -964,18 +966,25 @@ internal fun CatalogResultCard(
                             h = w / aspect.coerceAtLeast(0.01f)
                         }
                         // Just inside the price column, which sits on the trailing edge in both
-                        // directions: to its right in Arabic, to its left in English.
+                        // directions: to its right in Arabic, to its left in English. With no price
+                        // cell there is nothing to clear, so the mark starts at the card's edge.
+                        val reserve = if (priceCellWidth > 0) priceCellWidth + gap else pad
                         val x = if (layoutDirection == LayoutDirection.Rtl) {
-                            pad + priceCellWidth + gap
+                            pad + reserve
                         } else {
-                            size.width - pad - priceCellWidth - gap - w
+                            size.width - pad - reserve - w
                         }
                         clipRect(top = 0f, bottom = bandBottom) {
                             drawImage(
                                 image = bmp.asImageBitmap(),
                                 dstOffset = IntOffset(x.toInt(), 0),
                                 dstSize = IntSize(w.toInt(), h.toInt()),
-                                alpha = if (tokens.isDark) 0.06f else 0.05f,
+                                // 5% was invisible on his phone: the mark he approved in the mockup
+                                // could not be seen on a real card, which is why he reported the
+                                // background logo as missing (23 Dec 2026). Still a watermark - the
+                                // name, the meta line and the price stay on top of it - but a mark
+                                // that is actually there.
+                                alpha = if (tokens.isDark) 0.16f else 0.13f,
                                 colorFilter = ColorFilter.tint(logoInk, BlendMode.SrcIn),
                             )
                         }

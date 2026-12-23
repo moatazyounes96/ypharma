@@ -780,18 +780,16 @@ internal fun DdMakerCard(
                 val fitsByWidth = aspect > boxW.value / boxH.value
                 val fitW = if (fitsByWidth) boxW else (boxH.value * aspect).dp
                 val fitH = if (fitsByWidth) (boxW.value / aspect).dp else boxH
-                // The mark is drawn in the theme's text colour in both themes, and it is drawn to be
-                // seen. It used to be tinted only in the dark theme and left at 7% in the light one,
-                // so a white monochrome logo on a white card read as an empty light rectangle in the
-                // corner of the Manufacturer card - exactly what he photographed (23 Dec 2026). The
-                // pack's own logos are monochrome, so one tint is all they need.
-                val markAlpha = if (tokens.isDark) 0.55f else 0.90f
+                // Dark theme only: the mark itself is drawn in the theme's light text colour so it
+                // reads on the dark card. No halo and no tile behind it, and the light theme keeps the
+                // shipped 7% watermark unchanged.
+                val markAlpha = if (tokens.isDark) 0.35f else 0.07f
                 Box(Modifier.size(width = boxW, height = boxH).testTag("detail-maker-logo"), contentAlignment = Alignment.Center) {
                     Image(
                         bitmap = logo,
                         contentDescription = null,
                         contentScale = ContentScale.Fit,
-                        colorFilter = ColorFilter.tint(tokens.textPrimary, BlendMode.SrcIn),
+                        colorFilter = if (tokens.isDark) ColorFilter.tint(tokens.textPrimary, BlendMode.SrcIn) else null,
                         modifier = Modifier.size(width = fitW, height = fitH)
                             .graphicsLayer { rotationZ = -12f; alpha = markAlpha },
                     )
