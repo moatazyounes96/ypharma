@@ -528,6 +528,13 @@ fun UpdatesScreen(
         }
     }
 
+    // The badge is a claim about the phone, so it may not be drawn from an empty check: opening the
+    // page used to show "All up to date" until something else ran a check, directly above rows that
+    // said otherwise (his screenshot, 23 Dec 2026).
+    LaunchedEffect(Unit) {
+        if (!dbSetupMode && !checkingDb && !anyDbDownloading) checkAll()
+    }
+
     LaunchedEffect(com.younes.pharmadex.UpdateIntent.pending.value) {
         if (com.younes.pharmadex.UpdateIntent.pending.value) {
             com.younes.pharmadex.UpdateIntent.pending.value = false

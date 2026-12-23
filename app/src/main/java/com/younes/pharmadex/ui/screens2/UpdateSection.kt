@@ -25,6 +25,7 @@ import com.younes.pharmadex.ui.components.PdIcons
 import com.younes.pharmadex.ui.theme.PdColor
 import com.younes.pharmadex.ui.theme.PdShape
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -47,12 +48,22 @@ internal fun UpdateSectionCard(arabic: Boolean, tokens: DdTokens?, onOpenUpdates
     var showDialog by remember { mutableStateOf(false) }
     // The installer refused to open, so the button is not dead and the reason is on screen.
     var installRefused by remember { mutableStateOf(false) }
+    // When the last check answered, so pressing the button visibly changes something even when the
+    // answer is "you are on the latest version".
+    var lastCheckedAt by remember { mutableStateOf<Long?>(null) }
     val current = remember { AppUpdater.installedVersionName(ctx) }
 
     fun doCheck() {
         stage = UpdStage.Checking
         scope.launch {
+            val started = System.currentTimeMillis()
             val r = withContext(Dispatchers.IO) { AppUpdater.check(ctx) }
+            // A check that answers in 200 ms left the card looking untouched, so the button read as
+            // dead (his report, 23 Dec 2026). The spinner stays up long enough to be seen, and the
+            // card says when it last looked.
+            val elapsed = System.currentTimeMillis() - started
+            if (elapsed < 900L) delay(900L - elapsed)
+            lastCheckedAt = System.currentTimeMillis()
             when (r) {
                 is AppUpdater.Check.Available -> {
                     update = r.update
@@ -297,6 +308,15 @@ internal fun UpdateSectionCard(arabic: Boolean, tokens: DdTokens?, onOpenUpdates
                 if (status != null) {
                     Spacer(Modifier.height(8.dp))
                     Text(status, style = ddSt(11.5f, FontWeight.Medium, tokens.textSecondary))
+                }
+                val checkedAt = lastCheckedAt
+                if (checkedAt != null && stage != UpdStage.Checking) {
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        (if (arabic) "آخر فحص " else "Last checked ") +
+                            java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(java.util.Date(checkedAt)),
+                        style = ddSt(10.5f, FontWeight.Medium, tokens.textSecondary),
+                    )
                 }
                 if (stage == UpdStage.Downloading) {
                     Spacer(Modifier.height(8.dp))

@@ -991,7 +991,10 @@ internal fun CatalogResultCard(
                                 // background logo as missing (23 Dec 2026). Still a watermark - the
                                 // name, the meta line and the price stay on top of it - but a mark
                                 // that is actually there.
-                                alpha = if (tokens.isDark) 0.16f else 0.13f,
+                                // 0.13 was measured against the test stand-in, a solid grey disc; a real
+                                // mono logo is thin strokes and vanished at that alpha on the phone
+                                // (23 Dec 2026). Still a watermark, now actually visible.
+                                alpha = if (tokens.isDark) 0.22f else 0.24f,
                                 colorFilter = ColorFilter.tint(logoInk, BlendMode.SrcIn),
                             )
                         }
