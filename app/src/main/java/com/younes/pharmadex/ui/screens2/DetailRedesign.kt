@@ -1499,6 +1499,24 @@ internal fun DdObsidianDrugHero(
                     // the product name takes its place at the edge of the card. Only a caller that
                     // passes its own leading visual still gets one there.
                     leadingVisual?.invoke()
+                    // His word, 23 Dec 2026: the pack shot floats beside the drug name here, not in
+                    // the dosage-form tile. No frame, no background, and nothing at all when the
+                    // product has no photo - the name then keeps its place with no gap reserved.
+                    if (productImage != null) {
+                        var previewOpen by remember { mutableStateOf(false) }
+                        Image(
+                            bitmap = productImage.asImageBitmap(),
+                            contentDescription = null,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clickable { previewOpen = true }
+                                .testTag("detail-hero-photo"),
+                        )
+                        if (previewOpen) {
+                            ProductPhotoPreview(productImage) { previewOpen = false }
+                        }
+                    }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
                             name,
@@ -1582,7 +1600,6 @@ internal fun DdObsidianDrugHero(
                             icon = formIcon,
                             tint = Color(0xFF34D399),
                             imageRes = formDrawable,
-                            bitmap = productImage,
                         )
                     }
                     packValue?.let { pk ->
@@ -1609,11 +1626,7 @@ private fun RowScope.DdHeroSpecCell(
     icon: ImageVector,
     tint: Color,
     imageRes: Int? = null,
-    bitmap: android.graphics.Bitmap? = null,
 ) {
-    // The pack shot opens full screen on a tap (his ask, 23 Dec 2026). The dialog lives with the
-    // cell so both heroes that draw this strip get the same behaviour from one place.
-    var previewOpen by remember { mutableStateOf(false) }
     Box(
         Modifier
             .weight(1f)
@@ -1622,22 +1635,10 @@ private fun RowScope.DdHeroSpecCell(
             .clip(RoundedCornerShape(12.dp))
             .background(Color.White.copy(alpha = 0.03f))
             .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(12.dp))
-            .clipToBounds()
-            .then(if (bitmap != null) Modifier.clickable { previewOpen = true } else Modifier),
+            .clipToBounds(),
         contentAlignment = Alignment.Center,
     ) {
-        if (bitmap != null) {
-            // The real photo, at the same place and size the drawn form held.
-            Image(
-                bitmap = bitmap.asImageBitmap(),
-                contentDescription = null,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .offset(x = 2.dp, y = 4.dp)
-                    .size(40.dp),
-            )
-        } else if (imageRes != null) {
+        if (imageRes != null) {
             // The same 3D image the search card draws, upright in the corner and at full strength: a
             // photograph of a capsule has no outline to tint, so it is not washed down like the
             // line-art watermark it replaces.
@@ -1673,14 +1674,15 @@ private fun RowScope.DdHeroSpecCell(
             )
         }
     }
-    if (bitmap != null && previewOpen) {
-        ProductPhotoPreview(bitmap) { previewOpen = false }
-    }
 }
 
 /**
  * The product's pack shot, full screen: pinch to zoom, drag to move, and a close that is always
- * there. Built for the drug page's dosage-form tile (his ask, 23 Dec 2026).
+ * there. Built for the drug page (his ask, 23 Dec 2026).
+ *
+ * The backdrop is not the whole screen: the colours taken from the photo fill a rounded panel that is
+ * exactly the photo's own shape, and that panel is what zooms and drags. The rest of the screen stays
+ * a calm dark so the panel reads as a card (his word, 22:09).
  */
 @Composable
 private fun ProductPhotoPreview(bitmap: android.graphics.Bitmap, onClose: () -> Unit) {
@@ -1694,10 +1696,9 @@ private fun ProductPhotoPreview(bitmap: android.graphics.Bitmap, onClose: () -> 
             scale = (scale * zoomChange).coerceIn(1f, 6f)
             offset = if (scale <= 1.01f) Offset.Zero else offset + panChange
         }
-        // The backdrop is taken from the photo itself instead of a flat black sheet (his ask, 23 Dec
-        // 2026, the effect he sent): a vibrant swatch for the glow and a dark one for the base, both
-        // animated in so the screen settles rather than snaps. Vibrant comes first because a medicine
-        // box is mostly white and the dominant swatch would be white too.
+        // A vibrant swatch for the glow and a dark one for the base, both animated in so the panel
+        // settles rather than snaps. Vibrant comes first because a medicine box is mostly white and
+        // the dominant swatch would be white too.
         var glow by remember(bitmap) { mutableStateOf(Color(0xFF444444)) }
         var base by remember(bitmap) { mutableStateOf(Color(0xFF1A1A1A)) }
         LaunchedEffect(bitmap) {
@@ -1717,46 +1718,62 @@ private fun ProductPhotoPreview(bitmap: android.graphics.Bitmap, onClose: () -> 
         }
         val animatedGlow by animateColorAsState(glow, tween(600), label = "glow")
         val animatedBase by animateColorAsState(base, tween(600), label = "base")
+        val ratio = if (bitmap.height > 0) bitmap.width.toFloat() / bitmap.height.toFloat() else 1f
+        val panelShape = RoundedCornerShape(24.dp)
         Box(
             Modifier
                 .fillMaxSize()
-                .background(animatedBase)
-                .drawBehind {
-                    drawRect(
-                        brush = Brush.verticalGradient(
-                            colors = listOf(animatedBase.copy(alpha = 0.6f), Color(0xFF121010)),
-                        ),
-                    )
-                    drawRect(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                animatedGlow.copy(alpha = 0.85f),
-                                animatedGlow.copy(alpha = 0.35f),
-                                Color.Transparent,
-                            ),
-                            center = Offset(x = size.width * 0.25f, y = size.height * 0.18f),
-                            radius = size.width * 0.9f,
-                        ),
-                    )
-                }
+                .background(Color(0xFF0E0D0D).copy(alpha = 0.97f))
                 .testTag("detail-photo-preview"),
             contentAlignment = Alignment.Center,
         ) {
-            Image(
-                bitmap = bitmap.asImageBitmap(),
-                contentDescription = null,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(16.dp)
-                    .graphicsLayer {
-                        scaleX = scale
-                        scaleY = scale
-                        translationX = offset.x
-                        translationY = offset.y
-                    }
-                    .transformable(zoomState),
-            )
+            BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 48.dp)) {
+                // The panel is the photo's own shape, as large as it can be without cropping it.
+                val maxW = maxWidth
+                val maxH = maxHeight
+                val width = if (maxW / ratio <= maxH) maxW else maxH * ratio
+                Box(
+                    Modifier
+                        .align(Alignment.Center)
+                        .size(width = width, height = width / ratio)
+                        .graphicsLayer {
+                            scaleX = scale
+                            scaleY = scale
+                            translationX = offset.x
+                            translationY = offset.y
+                        }
+                        .transformable(zoomState)
+                        .shadow(elevation = 28.dp, shape = panelShape, ambientColor = animatedGlow, spotColor = animatedGlow)
+                        .clip(panelShape)
+                        .background(animatedBase)
+                        .drawBehind {
+                            drawRect(
+                                brush = Brush.verticalGradient(
+                                    colors = listOf(animatedBase.copy(alpha = 0.6f), Color(0xFF121010)),
+                                ),
+                            )
+                            drawRect(
+                                brush = Brush.radialGradient(
+                                    colors = listOf(
+                                        animatedGlow.copy(alpha = 0.85f),
+                                        animatedGlow.copy(alpha = 0.35f),
+                                        Color.Transparent,
+                                    ),
+                                    center = Offset(x = size.width * 0.25f, y = size.height * 0.18f),
+                                    radius = size.width * 0.9f,
+                                ),
+                            )
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Image(
+                        bitmap = bitmap.asImageBitmap(),
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize().padding(10.dp),
+                    )
+                }
+            }
             Box(
                 Modifier
                     .align(Alignment.TopEnd)

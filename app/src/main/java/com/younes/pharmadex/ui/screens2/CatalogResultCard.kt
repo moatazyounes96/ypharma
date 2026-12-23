@@ -936,13 +936,6 @@ internal fun CatalogResultCard(
     val cs = CategoryStyles.of(item.category)
     val formKind = DosageForms.kindFor(item.shortFormEn ?: item.shortFormAr, item.category)
     val form3dRes = DosageForm3dIcons.drawableFor(null, item.shortFormEn, item.shortFormAr, route, item.category)
-    // The pack shot, when the images pack has one for this product. Null keeps the drawn icon, which
-    // is what every card had before the photos existed (his ask, 23 Dec 2026).
-    val productImage by produceState<android.graphics.Bitmap?>(initialValue = null, item.productId) {
-        value = if (item.productId.isNullOrBlank()) null else withContext(Dispatchers.IO) {
-            runCatching { ProductImageStore.forProduct(ctx.applicationContext, item.productId) }.getOrNull()
-        }
-    }
     val cardPalette = DosageForm3dIcons.cardPalette(formKind, item.category, tokens.isDark)
     val cardShape = RoundedCornerShape(17.dp)
     // The card's own surface. The theme's card brush is white on the light themes - the plain surface
@@ -1091,32 +1084,14 @@ internal fun CatalogResultCard(
                     }
                 }
                 Column(Modifier.weight(1f)) {
-                    // The pack shot floats at the start of the name line - the right in Arabic - with
-                    // no frame, no background and no card of its own, and only for a product that has
-                    // one. A product with no photo draws nothing here, so the name takes the whole
-                    // line instead of leaving a gap (his word, 23 Dec 2026).
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        productImage?.let { shot ->
-                            Image(
-                                bitmap = shot.asImageBitmap(),
-                                contentDescription = null,
-                                contentScale = ContentScale.Fit,
-                                modifier = Modifier.size(30.dp),
-                            )
-                            Spacer(Modifier.width(6.dp))
-                        }
-                        Box(Modifier.weight(1f)) {
-                            NameAndBadge(
-                                name = titleName,
-                                badge = if (strength != null) strengthBadge else null,
-                                forceOwnLine = bigRow,
-                                tokens = tokens,
-                            )
-                        }
-                    }
+                    // His correction, 23 Dec 2026: the search card carries no product photo at all -
+                    // the drawn dosage form only, exactly as it was before the photos existed.
+                    NameAndBadge(
+                        name = titleName,
+                        badge = if (strength != null) strengthBadge else null,
+                        forceOwnLine = bigRow,
+                        tokens = tokens,
+                    )
                     // The class strip sits on its own full-width line between the name and the meta
                     // line, so it never squeezes the name and never truncates the manufacturer. A
                     // product the sheet does not classify draws nothing here at all.
