@@ -51,6 +51,10 @@ internal fun PriceBox(
     modifier: Modifier = Modifier,
     currencyColor: Color = color,
     showLines: Boolean = false,
+    // How much of the side cell the currency gets. The number's decimals sit above the currency, and
+    // at the old even split "EGP" was drawn inside a strip barely ten dp tall, which read as a smudge
+    // next to the price (his note, 23 Dec 2026). The currency now takes the larger share.
+    currencyWeight: Float = 0.40f,
 ) {
     val resolver = LocalFontFamilyResolver.current
     val numberFace by resolver.resolve(numberFont, FontWeight.ExtraBold)
@@ -89,7 +93,7 @@ internal fun PriceBox(
     ) {
         val p = pad.toPx()
         val split = integerWidth.toPx()
-        val half = size.height / 2f
+        val half = size.height * currencyWeight
 
         fitText(integer, pricePaint(numberFace as? Typeface, color), p, p, split - p, size.height - p)
         if (decimals.isNotEmpty()) {

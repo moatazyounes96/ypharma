@@ -808,6 +808,17 @@ internal fun CatalogResultCard(
         }
     }
 
+    // A company that is really the active ingredient is not drawn in the company slot.
+    //
+    // He read the result card as mixing the two up (23 Dec 2026). In the index the company column is
+    // a company for all but one row, so this is a guard rather than a fix: when the pack puts the
+    // ingredient where the company belongs, the slot stays empty instead of printing the ingredient a
+    // second time under the name it is already shown with.
+    val companyNotIngredient = company?.takeIf { c ->
+        val ing = (item.ingredientEn ?: "").trim()
+        ing.isEmpty() || !c.equals(ing, ignoreCase = true)
+    }
+
     val priceText = (item.price?.takeIf { it.isNotBlank() } ?: item.finalPrice?.takeIf { it.isNotBlank() })?.trim()
 
     val ctx = LocalContext.current
@@ -879,7 +890,7 @@ internal fun CatalogResultCard(
     // Compact pipe-separated metadata line: ١٥ جم | كريم | الشركة المصنعة
     // His word on 22 Dec 2026: no multi-company card at all. Every company's product is its own
     // result row with its own company, form, pack and price, so the card never groups or labels.
-    val metaLine = resultMetaLine(form, route, localizedPack, company)
+    val metaLine = resultMetaLine(form, route, localizedPack, companyNotIngredient)
     val logoName = companyNames.first?.takeIf { it.isNotBlank() }
         ?: companyNames.second?.takeIf { it.isNotBlank() }
     // The monochrome set in both themes, tinted by the theme: dark ink on the light themes, white on
@@ -1055,7 +1066,7 @@ internal fun CatalogResultCard(
                     if (metaLine.isNotBlank()) {
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            text = resultMetaLineStyled(form, route, localizedPack, company),
+                            text = resultMetaLineStyled(form, route, localizedPack, companyNotIngredient),
                             style = ddSt(11.2f, FontWeight.SemiBold, tokens.textSecondary, lh = 15f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -1182,7 +1193,10 @@ private fun CatalogPriceCell(
                 currencyColor = palette.priceCurrencyColor,
                 numberFont = PdFont.Poppins,
                 currencyFont = PdFont.Cairo,
-                height = 21.dp,
+                // A little taller, and the currency cell takes the larger share of it: "EGP" was too
+                // small to read at 100% (his note, 23 Dec 2026).
+                height = 23.dp,
+                currencyWeight = 0.40f,
             )
         }
     } else {
