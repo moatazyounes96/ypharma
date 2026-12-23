@@ -1218,10 +1218,10 @@ private fun CatalogPriceCell(
                 currencyColor = palette.priceCurrencyColor,
                 numberFont = PdFont.Poppins,
                 currencyFont = PdFont.Cairo,
-                // A little taller, and the currency cell takes the larger share of it: "EGP" was too
-                // small to read at 100% (his note, 23 Dec 2026).
-                height = 23.dp,
-                currencyWeight = 0.40f,
+                // His correction of 23 Dec 2026: the block goes back to its 1.0.91 height, and the
+                // currency sits a little shorter than it did there, on the number's own baseline.
+                height = 21.dp,
+                currencyScale = 0.35f,
             )
         }
     } else {

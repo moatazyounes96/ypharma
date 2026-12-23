@@ -35,7 +35,8 @@ import androidx.compose.ui.unit.dp
  *   |           | ج.م  |
  *   +-----------+------+
  *
- * The integer fills the full height; decimals take the top half and the currency the bottom half.
+ * The integer fills the full height, the decimals take the top half, and the currency hangs on the
+ * integer's baseline a little shorter than it, so it reads as a unit rather than a second number.
  * Glyphs are placed by their real ink bounds (not the text line box), so the edges line up on any font.
  * Always drawn left-to-right, on Arabic and English screens alike.
  */
@@ -51,10 +52,10 @@ internal fun PriceBox(
     modifier: Modifier = Modifier,
     currencyColor: Color = color,
     showLines: Boolean = false,
-    // How much of the side cell the currency gets. The number's decimals sit above the currency, and
-    // at the old even split "EGP" was drawn inside a strip barely ten dp tall, which read as a smudge
-    // next to the price (his note, 23 Dec 2026). The currency now takes the larger share.
-    currencyWeight: Float = 0.40f,
+    // His correction of 23 Dec 2026, after seeing the frames: the currency is not bigger than the
+    // number - it sits a little shorter than it did in 1.0.91, shares the number's baseline, and keeps
+    // the quieter colour it already had. This is the currency's ink height as a share of the block.
+    currencyScale: Float = 0.35f,
 ) {
     val resolver = LocalFontFamilyResolver.current
     val numberFace by resolver.resolve(numberFont, FontWeight.ExtraBold)
@@ -93,13 +94,23 @@ internal fun PriceBox(
     ) {
         val p = pad.toPx()
         val split = integerWidth.toPx()
-        val half = size.height * currencyWeight
+        val half = size.height * 0.5f
 
-        fitText(integer, pricePaint(numberFace as? Typeface, color), p, p, split - p, size.height - p)
+        val numberPaint = pricePaint(numberFace as? Typeface, color)
+        val integerInk = inkRectOf(integer, numberPaint, p, p, split - p, size.height - p)
+        drawInk(integer, numberPaint, integerInk)
         if (decimals.isNotEmpty()) {
-            fitText(decimals, pricePaint(numberFace as? Typeface, color), split + p, p, size.width - p, half - p * 0.6f)
+            drawInk(decimals, numberPaint, inkRectOf(decimals, numberPaint, split + p, p, size.width - p, half - p * 0.6f))
         }
-        fitText(currency, pricePaint(currencyFace as? Typeface, currencyColor), split + p, half + p * 0.6f, size.width - p, size.height - p)
+        // The currency keeps the number's baseline and takes a smaller ink height than the digits, so
+        // it reads as a unit beside the price instead of a second number.
+        val currencyPaint = pricePaint(currencyFace as? Typeface, currencyColor)
+        val base = integerInk?.bottom ?: (size.height - p)
+        val currencyInk = inkRectOf(
+            currency, currencyPaint, split + p, p, size.width - p, size.height - p,
+            forceInkHeight = size.height * currencyScale, inkBottom = base,
+        )
+        drawInk(currency, currencyPaint, currencyInk)
 
         if (showLines) {
             val line = color.copy(alpha = 0.55f)
@@ -118,20 +129,57 @@ private fun pricePaint(face: Typeface?, color: Color): Paint =
         this.color = color.toArgb()
     }
 
-/** Scales the ink of [text] into the given cell, centred, without distorting it too far. */
-private fun DrawScope.fitText(text: String, paint: Paint, left: Float, top: Float, right: Float, bottom: Float) {
+/** A drawn text's ink box, in canvas pixels. */
+private data class InkBox(val left: Float, val top: Float, val right: Float, val bottom: Float) {
+    val width: Float get() = right - left
+    val height: Float get() = bottom - top
+}
+
+/** Where the ink of [text] lands when it is scaled into the given cell, centred. */
+private fun DrawScope.inkRectOf(
+    text: String,
+    paint: Paint,
+    left: Float,
+    top: Float,
+    right: Float,
+    bottom: Float,
+    forceInkHeight: Float? = null,
+    inkBottom: Float? = null,
+): InkBox? {
     val b = Rect().also { paint.getTextBounds(text, 0, text.length, it) }
-    if (b.width() <= 0 || b.height() <= 0) return
+    if (b.width() <= 0 || b.height() <= 0) return null
+    if (forceInkHeight != null) {
+        // A fixed ink height, still capped by the width it has to live in, hung on [inkBottom].
+        val s = minOf(forceInkHeight / b.height(), (right - left) / b.width())
+        val h = b.height() * s
+        val w = b.width() * s
+        val base = inkBottom ?: bottom
+        return InkBox(right - w, base - h, right, base)
+    }
     var sx = (right - left) / b.width()
     var sy = (bottom - top) / b.height()
     sx = minOf(sx, sy * 1.25f)
     sy = minOf(sy, sx * 1.8f)
+    val w = b.width() * sx
+    val h = b.height() * sy
+    val cx = (left + right) / 2f
+    val cy = (top + bottom) / 2f
+    return InkBox(cx - w / 2f, cy - h / 2f, cx + w / 2f, cy + h / 2f)
+}
+
+/** Draws [text] with its ink filling [ink]. */
+private fun DrawScope.drawInk(text: String, paint: Paint, ink: InkBox?) {
+    if (ink == null || ink.width <= 0f || ink.height <= 0f) return
+    val b = Rect().also { paint.getTextBounds(text, 0, text.length, it) }
+    if (b.width() <= 0 || b.height() <= 0) return
+    val sx = ink.width / b.width()
+    val sy = ink.height / b.height()
     drawIntoCanvas {
         val c = it.nativeCanvas
         c.save()
-        c.translate((left + right) / 2f, (top + bottom) / 2f)
+        c.translate(ink.left, ink.top)
         c.scale(sx, sy)
-        c.drawText(text, -b.exactCenterX(), -b.exactCenterY(), paint)
+        c.drawText(text, -b.left.toFloat(), -b.top.toFloat(), paint)
         c.restore()
     }
 }
