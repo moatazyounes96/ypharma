@@ -30,6 +30,9 @@ object CompanyLogoStore {
      * on disk. Production never sets either field, and neither can add a source of its own - they
      * replace the pack read, nothing else.
      */
+    /** Companies already reported, so one card cannot flood the trace on recomposition. */
+    private val reported = java.util.Collections.synchronizedSet(HashSet<String>())
+
     @Volatile internal var testPackKeys: Set<String>? = null
     @Volatile internal var testPackLogo: Bitmap? = null
 
@@ -46,13 +49,25 @@ object CompanyLogoStore {
         val v = DeviceDb.storedVersion(ctx, DeviceDb.Part.Logos)
         if (v == keysVersion && keys.isNotEmpty()) return keys
         val fresh = runCatching {
-            val db = DeviceDb.open(ctx, DeviceDb.Part.Logos)
-                ?: DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: return@runCatching null
-            db.rawQuery("SELECT name_key FROM logo", null).use { c ->
-                val out = HashSet<String>(c.count.coerceAtLeast(16))
-                while (c.moveToNext()) c.getString(0)?.trim()?.takeIf { it.isNotEmpty() }?.let { out.add(it) }
-                out
+            // Every pack that can carry the table, not just the first one that opens: the logos pack
+            // is retired, and an open that succeeds on a pack without the table must not end the
+            // search. The card drew no mark at all on his phone because this stopped early
+            // (23 Dec 2026).
+            var found: Set<String>? = null
+            for (db in logoDbs(ctx)) {
+                val read = runCatching {
+                    db.rawQuery("SELECT name_key FROM logo", null).use { c ->
+                        val out = HashSet<String>(c.count.coerceAtLeast(16))
+                        while (c.moveToNext()) c.getString(0)?.trim()?.takeIf { it.isNotEmpty() }?.let { out.add(it) }
+                        out
+                    }
+                }.getOrNull()
+                if (!read.isNullOrEmpty()) {
+                    found = read
+                    break
+                }
             }
+            found
         }.getOrNull()
         if (!fresh.isNullOrEmpty()) {
             keys = fresh
@@ -87,7 +102,16 @@ object CompanyLogoStore {
      * company - and then the card draws no logo, by his instruction.
      */
     fun forManufacturer(ctx: Context, name: String?, monochrome: Boolean = false): Bitmap? {
-        val key = pickLogoKey(keys(ctx), name) ?: return null
+        val known = keys(ctx)
+        val key = pickLogoKey(known, name)
+        if (key == null) {
+            // Once per company per process: the card asks on every recomposition, and the trace is
+            // for the one line that explains why nothing was drawn.
+            if (name != null && reported.add("miss:$name")) {
+                PdTrace.note("card.logo", "company=$name no key among ${known.size} keys")
+            }
+            return null
+        }
         val cacheKey = (if (monochrome) "pack-mono:" else "pack:") + key
         bitmaps.get(cacheKey)?.let { return it }
         return logoFromPack(ctx, key, monochrome)?.also { bitmaps.put(cacheKey, it) }
@@ -96,22 +120,46 @@ object CompanyLogoStore {
     /** One logo's bytes out of the pack, decoded. Null when the pack is absent or has no row. */
     private fun logoFromPack(ctx: Context, key: String, monochrome: Boolean): Bitmap? {
         testPackLogo?.let { return it }
-        val db = runCatching { DeviceDb.open(ctx, DeviceDb.Part.Logos) }.getOrNull()
-            ?: runCatching { DeviceDb.open(ctx, DeviceDb.Part.Medicines) }.getOrNull() ?: return null
-        if (!monochrome) return runCatching { blobFor(db, key, "png") }.getOrNull()
         // His rule, 23 Dec 2026: the card's background mark is the monochrome logo from png_mono and
         // nothing else. A company without a mono logo draws no mark - the coloured logo is never a
         // stand-in for it, and there is no other source. Every pack from 2026122102 on carries the
         // column, and 2026122306 carries a mono for all 674 rows.
-        return runCatching { blobFor(db, key, "png_mono") }.getOrNull()
+        val column = if (monochrome) "png_mono" else "png"
+        for (db in logoDbs(ctx)) {
+            val bmp = runCatching { blobFor(db, key, column) }.getOrNull()
+            if (bmp != null) return bmp
+        }
+        PdTrace.note("card.logo", "no $column row for key=$key in any pack")
+        return null
     }
+
+    /**
+     * The packs a logo can come from, in the order they are asked. The medicines pack has to stay in
+     * this list: it is where the table lives since the logos pack was retired, and a lookup that
+     * stops at the retired pack finds nothing on a fresh install.
+     */
+    internal fun logoPackKeys(): List<String> =
+        listOf(DeviceDb.Part.Logos.key, DeviceDb.Part.Medicines.key)
+
+    private fun logoDbs(ctx: Context): List<DeviceDb.DbHandle> =
+        listOf(DeviceDb.Part.Logos, DeviceDb.Part.Medicines).mapNotNull { p ->
+            runCatching { DeviceDb.open(ctx, p) }.getOrNull()
+        }
 
     /** One logo row's decoded bitmap for a named column. */
     private fun blobFor(db: DeviceDb.DbHandle, key: String, column: String): Bitmap? {
         db.rawQuery("SELECT $column FROM logo WHERE name_key = ? LIMIT 1", arrayOf(key)).use { c ->
             if (!c.moveToNext()) return null
             val b = c.getBlob(0) ?: return null
-            return BitmapFactory.decodeByteArray(b, 0, b.size)
+            val bmp = BitmapFactory.decodeByteArray(b, 0, b.size)
+            // The diagnostic he asked for: the row was found, here is its size, and here is what it
+            // decoded to. A null decode with a non-zero blob is a format problem, not a lookup one.
+            PdTrace.note(
+                "card.logo",
+                "key=$key column=$column bytes=${b.size} decoded=" +
+                    (if (bmp == null) "null" else "${bmp.width}x${bmp.height}"),
+            )
+            return bmp
         }
     }
 }

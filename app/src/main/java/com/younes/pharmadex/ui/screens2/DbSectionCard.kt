@@ -257,11 +257,29 @@ internal fun DbSectionCard(
     val anyMissing = coreParts.any { onDiskMap[it] != true }
     val nothing = coreParts.none { onDiskMap[it] == true }
 
+    // The chip reads the same rule the updates page does, from the same helper, so the two cannot
+    // say different things: a pack turned off is not an update, and a pack already installed at the
+    // offered version is not one either. It said "Update available" beside v2026122309 while the page
+    // said everything was up to date (his report, 23 Dec 2026).
+    val installedNow = remember(metas, onDiskMap) {
+        DeviceDb.Part.values().associateWith { p -> metas[p]?.version ?: DeviceDb.storedVersion(ctx, p) }
+    }
+    val chosenNow = remember(metas, onDiskMap) {
+        DeviceDb.Part.values().associateWith { PackPrefs.isChosen(ctx, it) }
+    }
+    val pendingNow = packsToOffer(
+        live = DeviceDb.Part.values().toList(),
+        newer = newer,
+        installed = { p -> installedNow[p] ?: 0L },
+        onDisk = onDiskMap,
+        chosen = chosenNow,
+    )
+
     val stateText = when {
         checking -> if (arabic) "بيفحص التحديثات" else "Checking for updates"
         activePartsCount > 1 -> if (arabic) isolateNumbers("تحديث $activePartsCount قواعد") else "Updating $activePartsCount DBs"
         activePartsCount == 1 -> if (arabic) "جارٍ التحديث" else "Updating"
-        newer.isNotEmpty() -> if (arabic) "تحديث متاح" else "Update available"
+        pendingNow.isNotEmpty() -> if (arabic) "تحديث متاح" else "Update available"
         !anyMissing -> if (arabic) "محدّثة" else "Up to date"
         nothing -> if (arabic) "غير محمّلة" else "Not downloaded"
         else -> if (arabic) "غير مكتملة" else "Incomplete"

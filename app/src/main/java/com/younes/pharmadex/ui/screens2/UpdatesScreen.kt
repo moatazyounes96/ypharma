@@ -583,9 +583,10 @@ fun UpdatesScreen(
     // or when it is required and not on the phone. This deliberately does not ask whether a download
     // is running - a pack mid-download is still a pack that needs updating, and the header said "All
     // up to date" directly above a card that said "Update ready" (his screenshot, 23 Dec 2026).
-    val packsNeedingUpdate = pendingPacks(
+    val packsNeedingUpdate = packsToOffer(
         live = UPDATES_LIVE_PARTS,
-        newer = newerDb.keys,
+        newer = newerDb,
+        installed = { p -> metas[p]?.version ?: DeviceDb.storedVersion(ctx, p) },
         onDisk = onDiskMap,
         chosen = chosenMap,
     )

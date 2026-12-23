@@ -3,6 +3,7 @@ package com.younes.pharmadex
 import com.younes.pharmadex.data.CatalogueAutoUpdate
 import com.younes.pharmadex.data.DeviceDb
 import com.younes.pharmadex.ui.screens2.packsStillMissing
+import com.younes.pharmadex.ui.screens2.packsToOffer
 import com.younes.pharmadex.ui.screens2.pendingPacks
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -113,4 +114,63 @@ class UpdatesRulesTest {
         codec = "xz",
         dbSha256 = "",
     )
+
+    // ---------------------------------------------------------------- what the chip may say
+
+    /** A version file that offers something, as the check hands it over. */
+    private fun offer(version: Long) = DeviceDb.Meta(
+        version = version, bytes = 1L, dbBytes = 1L, sha256 = "", built = "2026-12-23",
+        file = "", codec = "xz",
+    )
+
+    @Test
+    fun aPackAlreadyInstalledAtTheOfferedVersionIsNotAnUpdate() {
+        // The chip said "Update available" beside v2026122309 while every pack was on 2026122309
+        // (his report, 23 Dec 2026).
+        val offered = packsToOffer(
+            live = live,
+            newer = mapOf(DeviceDb.Part.Medicines to offer(2026122309)),
+            installed = { 2026122309L },
+            onDisk = live.associateWith { true },
+            chosen = emptyMap(),
+        )
+        assertTrue("nothing is waiting: $offered", offered.isEmpty())
+    }
+
+    @Test
+    fun aPackOfferedNewerThanTheOneOnThePhoneIsAnUpdate() {
+        val offered = packsToOffer(
+            live = live,
+            newer = mapOf(DeviceDb.Part.Medicines to offer(2026122310)),
+            installed = { 2026122309L },
+            onDisk = live.associateWith { true },
+            chosen = emptyMap(),
+        )
+        assertEquals(listOf(DeviceDb.Part.Medicines), offered)
+    }
+
+    @Test
+    fun aPackTurnedOffIsNeverOffered() {
+        // The leaflet pack is published and 337 MB; he turned it off, so it is not an update.
+        val offered = packsToOffer(
+            live = live,
+            newer = mapOf(DeviceDb.Part.Leaflets to offer(2026122320)),
+            installed = { 0L },
+            onDisk = live.associateWith { true } - DeviceDb.Part.Leaflets,
+            chosen = mapOf(DeviceDb.Part.Leaflets to false),
+        )
+        assertTrue("the leaflet pack was offered: $offered", offered.isEmpty())
+    }
+
+    @Test
+    fun aRequiredPackMissingFromThePhoneIsStillOffered() {
+        val offered = packsToOffer(
+            live = live,
+            newer = emptyMap(),
+            installed = { 0L },
+            onDisk = mapOf(DeviceDb.Part.Medicines to true, DeviceDb.Part.Search to false),
+            chosen = emptyMap(),
+        )
+        assertTrue(offered.contains(DeviceDb.Part.Search))
+    }
 }

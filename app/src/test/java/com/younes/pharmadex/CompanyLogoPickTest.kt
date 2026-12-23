@@ -7,6 +7,7 @@ import com.younes.pharmadex.ui.screens2.resolveMakerLogo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -79,5 +80,21 @@ class CompanyLogoPickTest {
     @Test fun noRowMeansNoLogo() {
         assertNull(resolveMakerLogo(names = listOf("Unknown"), byName = { null }))
         assertNull(resolveMakerLogo(names = emptyList(), byName = { error("nothing to ask") }))
+    }
+
+    // ---------------------------------------------------------------- the pack the lookup reads
+
+    @Test fun theMedicinesPackIsAlwaysAskedForALogo() {
+        // The logos pack was retired and the logo table moved into the medicines pack. A lookup that
+        // stopped at the first pack could find nothing on a fresh install, which is how the card drew
+        // no mark at all on his phone (23 Dec 2026).
+        assertTrue(CompanyLogoStore.logoPackKeys().contains("medicines"))
+        assertTrue(CompanyLogoStore.logoPackKeys().first() == "logos")
+    }
+
+    @Test fun theCompanyTheCardPassesReachesTheKeyThePackHolds() {
+        // What the card has on screen: the manufacturer name "GSK" against a row keyed "gsk".
+        assertEquals("gsk", CompanyLogoStore.pickLogoKey(setOf("gsk", "pharco", "jedco"), "GSK"))
+        assertEquals("gsk", CompanyLogoStore.pickLogoKey(setOf("gsk"), "GSK Consumer Healthcare"))
     }
 }

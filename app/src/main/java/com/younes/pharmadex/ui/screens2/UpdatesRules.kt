@@ -26,6 +26,26 @@ internal fun pendingPacks(
 }
 
 /**
+ * The packs that are actually worth offering right now: [pendingPacks], minus the ones already
+ * installed at the version the pack file offers.
+ *
+ * One rule for both screens. The settings card's chip used to count a retired offer and a leaflet
+ * pack the person had turned off, so it said "Update available" beside v2026122309 while the updates
+ * page said everything was up to date (his report, 23 Dec 2026). Neither screen decides for itself
+ * any more.
+ */
+internal fun packsToOffer(
+    live: List<DeviceDb.Part>,
+    newer: Map<DeviceDb.Part, DeviceDb.Meta>,
+    installed: (DeviceDb.Part) -> Long,
+    onDisk: Map<DeviceDb.Part, Boolean>,
+    chosen: Map<DeviceDb.Part, Boolean>,
+): List<DeviceDb.Part> = pendingPacks(live, newer.keys, onDisk, chosen).filter { p ->
+    val offered = newer[p]?.version ?: 0L
+    if (offered > 0L) offered > installed(p) else onDisk[p] != true
+}
+
+/**
  * The offer's lines that are still true on this phone: a line leaves the banner as soon as the pack
  * it names is installed at that version or newer, so the banner cannot outlive the download it
  * announced.
