@@ -111,7 +111,16 @@ internal suspend fun loadCatalogResults(
             // this used to wait for took 16-18 seconds to build on his phone and every keystroke issued
             // in that window queued behind it (his trace, 22 Dec 2026) - so it is gone from this path.
             PdTrace.note("ui.search.card", "begin len=${query.length}")
-            runCatching { local.searchFromDb(localContext.applicationContext, query, dept) }.getOrNull()
+            val tCard = System.currentTimeMillis()
+            val rows = runCatching { local.searchFromDb(localContext.applicationContext, query, dept) }.getOrNull()
+            // The line that says whether the pack answered at all, and how many rows it gave: the
+            // screen's own search, not the function's internal steps (his 1.0.86 trace had a begin
+            // and an eight-second timeout with nothing in between).
+            PdTrace.note(
+                "ui.search.card",
+                "end rows=${rows?.size ?: -1} in ${System.currentTimeMillis() - tCard}ms",
+            )
+            rows
         }
     } else null
     if (fromDb != null) {

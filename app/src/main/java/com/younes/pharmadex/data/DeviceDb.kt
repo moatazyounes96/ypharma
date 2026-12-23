@@ -1861,7 +1861,11 @@ object DeviceDb {
         // dosage_form and company. Prices attach beside it. There is no static base any more, by the
         // owner's decision on 17 Dec 2026: a phone without the medicines pack shows the download state
         // rather than an older copy.
-        val base = open(ctx, Part.Medicines) ?: return null
+        PdTrace.note("db.openSearch.step", "open start")
+        val base = open(ctx, Part.Medicines) ?: run {
+            PdTrace.note("db.openSearch.step", "open returned null after ${System.currentTimeMillis() - t0}ms")
+            return null
+        }
         PdTrace.done("db.openSearch.step", t0, "open ${System.currentTimeMillis() - t0}ms")
         // The merged medicines file carries the price tables itself; the separate file is attached
         // only on a phone that still has it and does not yet have the merged pack.
@@ -1872,8 +1876,12 @@ object DeviceDb {
         // every product re-reads and re-decrypts the same pages from the start (his 1.0.26 plan,
         // 20 Dec 2026). 16 MB of pages keeps the hot tables resident for the session.
         val tPragma = System.currentTimeMillis()
+        // Named on both sides: a PRAGMA waits for the connection, and a read in progress on the same
+        // handle makes it wait a long time. If the next trace ends on "pragma start", that is the
+        // line to look at, not the search.
+        PdTrace.note("db.openSearch.step", "pragma start")
         try { base.execSql("PRAGMA cache_size = -16384") } catch (_: Exception) {}
-        PdTrace.note("db.openSearch.step", "cache_size ${System.currentTimeMillis() - tPragma}ms")
+        PdTrace.note("db.openSearch.step", "pragma done ${System.currentTimeMillis() - tPragma}ms")
         PdTrace.done("db.openSearch", t0, "merged=${mergedPrices}")
         base
     }
