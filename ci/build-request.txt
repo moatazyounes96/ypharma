@@ -1,5 +1,5 @@
 version_code=1403
 version_name=1.0.95
-commit=e0d0801e60bcc62980cf4eb503b229698e834cf6
+commit=b07e969b7883e4b97653f825f9fcd5db3b029e60
 publish=true
 abis=universal
