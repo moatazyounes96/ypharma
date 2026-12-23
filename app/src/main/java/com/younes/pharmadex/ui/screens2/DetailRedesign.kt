@@ -7,6 +7,10 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.rememberTransformableState
+import androidx.compose.foundation.gestures.transformable
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -34,6 +38,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.graphics.drawscope.scale
@@ -1335,6 +1340,12 @@ internal fun DdObsidianDrugHero(
      * instead of the line-art glyph (his ask, 22 Dec 2026). Null keeps the glyph.
      */
     formDrawable: Int? = null,
+    /**
+     * The product's own pack shot, when the images pack holds one for it. It stands in the place the
+     * drawn dosage form fills in the "dosage form" tile, and a tap opens it full screen; null keeps
+     * the drawing and no preview (his ask, 23 Dec 2026).
+     */
+    productImage: android.graphics.Bitmap? = null,
     tokens: DdTokens,
     onBack: () -> Unit,
     onLanguage: () -> Unit,
@@ -1565,6 +1576,7 @@ internal fun DdObsidianDrugHero(
                             icon = formIcon,
                             tint = Color(0xFF34D399),
                             imageRes = formDrawable,
+                            bitmap = productImage,
                         )
                     }
                     packValue?.let { pk ->
@@ -1591,7 +1603,11 @@ private fun RowScope.DdHeroSpecCell(
     icon: ImageVector,
     tint: Color,
     imageRes: Int? = null,
+    bitmap: android.graphics.Bitmap? = null,
 ) {
+    // The pack shot opens full screen on a tap (his ask, 23 Dec 2026). The dialog lives with the
+    // cell so both heroes that draw this strip get the same behaviour from one place.
+    var previewOpen by remember { mutableStateOf(false) }
     Box(
         Modifier
             .weight(1f)
@@ -1600,10 +1616,22 @@ private fun RowScope.DdHeroSpecCell(
             .clip(RoundedCornerShape(12.dp))
             .background(Color.White.copy(alpha = 0.03f))
             .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(12.dp))
-            .clipToBounds(),
+            .clipToBounds()
+            .then(if (bitmap != null) Modifier.clickable { previewOpen = true } else Modifier),
         contentAlignment = Alignment.Center,
     ) {
-        if (imageRes != null) {
+        if (bitmap != null) {
+            // The real photo, at the same place and size the drawn form held.
+            Image(
+                bitmap = bitmap.asImageBitmap(),
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .offset(x = 2.dp, y = 4.dp)
+                    .size(40.dp),
+            )
+        } else if (imageRes != null) {
             // The same 3D image the search card draws, upright in the corner and at full strength: a
             // photograph of a capsule has no outline to tint, so it is not washed down like the
             // line-art watermark it replaces.
@@ -1637,6 +1665,64 @@ private fun RowScope.DdHeroSpecCell(
                 textAlign = TextAlign.Center,
                 overflow = TextOverflow.Ellipsis,
             )
+        }
+    }
+    if (bitmap != null && previewOpen) {
+        ProductPhotoPreview(bitmap) { previewOpen = false }
+    }
+}
+
+/**
+ * The product's pack shot, full screen: pinch to zoom, drag to move, and a close that is always
+ * there. Built for the drug page's dosage-form tile (his ask, 23 Dec 2026).
+ */
+@Composable
+private fun ProductPhotoPreview(bitmap: android.graphics.Bitmap, onClose: () -> Unit) {
+    Dialog(
+        onDismissRequest = onClose,
+        properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = true),
+    ) {
+        var scale by remember { mutableStateOf(1f) }
+        var offset by remember { mutableStateOf(Offset.Zero) }
+        val zoomState = rememberTransformableState { zoomChange, panChange, _ ->
+            scale = (scale * zoomChange).coerceIn(1f, 6f)
+            offset = if (scale <= 1.01f) Offset.Zero else offset + panChange
+        }
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.96f))
+                .testTag("detail-photo-preview"),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                bitmap = bitmap.asImageBitmap(),
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(16.dp)
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                        translationX = offset.x
+                        translationY = offset.y
+                    }
+                    .transformable(zoomState),
+            )
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(14.dp)
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.16f))
+                    .clickable { onClose() }
+                    .testTag("detail-photo-preview-close"),
+                contentAlignment = Alignment.Center,
+            ) {
+                PdIcon(PdIcons.Close, null, Color.White, size = 22.dp)
+            }
         }
     }
 }

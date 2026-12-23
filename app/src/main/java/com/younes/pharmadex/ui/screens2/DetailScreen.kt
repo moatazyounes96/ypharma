@@ -775,6 +775,20 @@ fun DetailScreen(
                     val p = state.data
                     val f = facts!!
                     val isCos = isCosCategory(p.category)
+                    // His ask, 23 Dec 2026: on the drug page the product's own pack shot takes the
+                    // place the drawn dosage form holds, and tapping it opens the photo full screen.
+                    // A product with no photo keeps the drawing exactly as it was.
+                    val ddPhotoId = p.productId?.takeIf { it.isNotBlank() } ?: productId
+                    val ddPhoto by produceState<android.graphics.Bitmap?>(null, ddPhotoId) {
+                        value = if (ddPhotoId.isNullOrBlank()) null else
+                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                runCatching {
+                                    com.younes.pharmadex.data.ProductImageStore.forProduct(
+                                        localCtx.applicationContext, ddPhotoId,
+                                    )
+                                }.getOrNull()
+                            }
+                    }
                     // B-04: every piece of state below belongs to ONE product, so it is keyed on that
                     // product's own identity. rowNo is 0 for a product that has no legacy id, and keying
                     // on it made two different products share one slot (one medicine's prices under
@@ -857,6 +871,7 @@ fun DetailScreen(
                                 f.route,
                                 p.category,
                             ),
+                            productImage = ddPhoto,
                             tokens = dd,
                             onBack = onBack,
                             onLanguage = toggleLangAction,
