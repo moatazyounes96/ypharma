@@ -331,8 +331,10 @@ jobs:
           # The retired-pack cleanup deletes files from the phone, so it is proved before the APK is
           # assembled rather than after he installs it (main, 23 Dec 2026).
           ./gradlew :app:testDebugUnitTest --tests "com.younes.pharmadex.RetireUnusedPacksTest" --stacktrace 2>&1 | tee -a retire-packs-test.log
-          grep -q 'failures="0"' app/build/test-results/testDebugUnitTest/TEST-com.younes.pharmadex.RetireUnusedPacksTest.xml || {
-            echo "::error::the retired-pack cleanup test did not pass"; exit 1; }
+          xml=app/build/test-results/testDebugUnitTest/TEST-com.younes.pharmadex.RetireUnusedPacksTest.xml
+          if [ -f "$xml" ]; then head -60 "$xml" >> retire-packs-test.log; else echo "no result XML at $xml" >> retire-packs-test.log; fi
+          grep -q 'failures="0"' "$xml" || {
+            echo "::error::the retired-pack cleanup test did not pass - see releases/diag/retire-packs-test.log"; exit 1; }
             if [ ! -f "$xml" ]; then
               echo "::warning::attempt $attempt produced no result - the test did not run"
             elif grep -q 'failures="0"' "$xml"; then
@@ -374,6 +376,12 @@ jobs:
           if [ -f real-file-test.log ]; then
             aws s3 cp real-file-test.log \
               "s3://${{ secrets.R2_BUCKET }}/releases/diag/real-file-test.log" \
+              --endpoint-url "https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com" \
+              --content-type text/plain || true
+          fi
+          if [ -f retire-packs-test.log ]; then
+            aws s3 cp retire-packs-test.log \
+              "s3://${{ secrets.R2_BUCKET }}/releases/diag/retire-packs-test.log" \
               --endpoint-url "https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com" \
               --content-type text/plain || true
           fi
