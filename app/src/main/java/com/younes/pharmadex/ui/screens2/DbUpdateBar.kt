@@ -327,7 +327,14 @@ internal object DbRun {
                     onResult = { result ->
                         if (result.download is DeviceDb.Download.Ready) {
                             if (result.part == DeviceDb.Part.Medicines) {
-                                com.younes.pharmadex.data.OfflineBundle.load(app)
+                                // The in-memory index is not built here any more. It is a full read of
+                                // 97,638 rows with a correlated subquery per row, and on the encrypted
+                                // pack it took minutes inside the download job: the card kept the last
+                                // phase it saw ("Encrypting") long after the trace had the pack
+                                // installed and opening in 57 ms, and every search queued behind the
+                                // read on the same connection (his 1.0.85 and 1.0.86 traces,
+                                // 23 Dec 2026). The search answers from the pack; the in-memory copy is
+                                // the fallback and it loads itself when it is actually asked for.
                                 staticGeneration++
                             }
                             anyGeneration++
@@ -570,7 +577,9 @@ internal object DbRun {
                 val ready = d as? DeviceDb.Download.Ready
                 if (ready != null) {
                     if (p == DeviceDb.Part.Medicines) {
-                        com.younes.pharmadex.data.OfflineBundle.load(app)
+                        // Same reason as the concurrent path: a full-table read on the encrypted pack
+                        // inside the install job is what kept this screen on "Encrypting" for minutes
+                        // after the work was done.
                         staticGeneration++
                     }
                     anyGeneration++

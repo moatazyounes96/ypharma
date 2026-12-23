@@ -397,19 +397,13 @@ fun AppRoot() {
                 // the trace is best effort; a launch never fails because of it
             }
         }
-        // One catalogue warm-up on IO. The splash observes its outcome without owning or cancelling it.
-        Perf.begin("bundle-load")
-        try {
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                com.younes.pharmadex.data.OfflineBundle.load(baseCtx.applicationContext)
-            }
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            Perf.mark("bundle-load-failed")
-        } finally {
-            Perf.end("bundle-load")
-        }
+        // No catalogue warm-up at launch any more.
+        //
+        // It read every row of the 286 MB pack through SQLCipher and kept the connection while it
+        // ran, so the first keystroke waited behind a read nobody had asked for - his 1.0.86 trace
+        // shows a search that opens in 0 ms and then logs nothing at all, because the in-memory read
+        // had the database (23 Dec 2026). The search answers from the pack on its own; the in-memory
+        // copy is the fallback and loads itself the first time something actually needs it.
         val bundleRows = com.younes.pharmadex.data.OfflineBundle.size
         Perf.note("bundle-rows", bundleRows)
         if (bundleRows > 0) Perf.mark("bundle-ready")
@@ -998,9 +992,10 @@ private fun AppNavHost(
                     val isSetup = entry.arguments?.getBoolean("setup") ?: false
                     val updScope = rememberCoroutineScope()
                     fun goHomeFromUpdates() {
-                        updScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                            com.younes.pharmadex.data.OfflineBundle.load(appCtx)
-                        }
+                        // Leaving the updates screen used to start the in-memory catalogue read in the
+                        // background, right when the person lands on home and types: that read holds
+                        // the database for minutes on the encrypted pack. It loads itself if and when
+                        // a caller needs it.
                         nav.navigate("home") {
                             popUpTo("updates?setup={setup}") { inclusive = true }
                             launchSingleTop = true

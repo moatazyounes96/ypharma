@@ -248,8 +248,14 @@ internal object OfflineBundle {
      */
     fun load(ctx: Context) = synchronized(this) {
         if (rows.isNotEmpty()) return
-        val db = DeviceDb.openSearch(ctx) ?: return
+        val tLoad = System.currentTimeMillis()
+        PdTrace.note("bundle.load", "start: reading the whole catalogue into memory")
+        val db = DeviceDb.openSearch(ctx) ?: run {
+            PdTrace.note("bundle.load", "no handle after ${System.currentTimeMillis() - tLoad}ms")
+            return
+        }
         val loaded = try { readAll(db, DeviceDb.pricePrefix(ctx)) } catch (_: Exception) { emptyList() }
+        PdTrace.note("bundle.load", "rows=${loaded.size} in ${System.currentTimeMillis() - tLoad}ms")
         rows = loaded
         searchHandle = db
         ftsReady = try {
