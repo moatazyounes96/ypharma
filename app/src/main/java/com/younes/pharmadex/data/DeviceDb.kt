@@ -1377,7 +1377,7 @@ object DeviceDb {
                     PdTrace.done("db.secure", t0, "${part.key} secured in front of the user")
                     null
                 }
-                false -> "the encrypted copy did not prove itself"
+                false -> lastSecureFailure ?: "the encrypted copy did not prove itself"
                 null -> "the copy did not finish"
             }
             if (reason != null) PdTrace.done("db.secure", t0, "${part.key} not secured: $reason")
@@ -1423,7 +1423,7 @@ object DeviceDb {
                 Thread.sleep(120)
             }
             val ok = try { future.get() } catch (_: Throwable) { false }
-            if (ok) null else "the encrypted copy did not prove itself"
+            if (ok) null else (lastSecureFailure ?: "the encrypted copy did not prove itself")
         } catch (_: InterruptedException) {
             "interrupted"
         } finally {
@@ -1645,7 +1645,11 @@ object DeviceDb {
         }
     }
 
+    /** The last reason a copy or its proof failed, so the caller can say what actually happened. */
+    @Volatile private var lastSecureFailure: String? = null
+
     private fun migratePlaintextInPlace(ctx: Context, f: File, part: Part, pass: String): Boolean {
+        lastSecureFailure = null
         val migrated = File(ctx.filesDir, part.dbName + ".migrating")
         val backup = File(ctx.filesDir, part.dbName + PLAIN_BACKUP_SUFFIX)
         migrated.delete()
@@ -1658,11 +1662,13 @@ object DeviceDb {
         val proved = failure == null && proveCipherIsOurDatabase(migrated, part, pass)
         PdTrace.note("db.secure", "${part.key} proof ${if (proved) "ok" else "failed"}")
         if (!proved) {
+            lastSecureFailure = if (failure != null) "copy failed: $failure" else "proof failed: the copy did not open with the key"
             migrated.delete()
             if (failure != null) android.util.Log.w("PdDbCipher", "${part.key}: migrate export failed: $failure")
             return false
         }
         if (!f.renameTo(backup)) {
+            lastSecureFailure = "swap failed: the plaintext could not be moved aside"
             PdTrace.note("db.secure", "${part.key} swap failed: the plaintext could not be moved aside")
             migrated.delete()
             return false
