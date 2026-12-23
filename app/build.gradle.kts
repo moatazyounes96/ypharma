@@ -233,6 +233,8 @@ dependencies {
     // Home slider images. Pinned on purpose: the admin platform owns the image URLs, so the
     // pipeline needs disk cache, placeholders and request cancellation when a card scrolls away.
     implementation("io.coil-kt:coil-compose:2.7.0")
+    // The photo preview takes its background from the photo itself (his ask, 23 Dec 2026).
+    implementation("androidx.palette:palette-ktx:1.0.0")
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.activity:activity-compose:1.9.2")
     implementation("androidx.compose.ui:ui")

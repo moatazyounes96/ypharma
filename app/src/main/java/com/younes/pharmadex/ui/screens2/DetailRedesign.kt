@@ -17,6 +17,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.LaunchedEffect
+import androidx.palette.graphics.Palette
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -1688,10 +1694,51 @@ private fun ProductPhotoPreview(bitmap: android.graphics.Bitmap, onClose: () -> 
             scale = (scale * zoomChange).coerceIn(1f, 6f)
             offset = if (scale <= 1.01f) Offset.Zero else offset + panChange
         }
+        // The backdrop is taken from the photo itself instead of a flat black sheet (his ask, 23 Dec
+        // 2026, the effect he sent): a vibrant swatch for the glow and a dark one for the base, both
+        // animated in so the screen settles rather than snaps. Vibrant comes first because a medicine
+        // box is mostly white and the dominant swatch would be white too.
+        var glow by remember(bitmap) { mutableStateOf(Color(0xFF444444)) }
+        var base by remember(bitmap) { mutableStateOf(Color(0xFF1A1A1A)) }
+        LaunchedEffect(bitmap) {
+            val picked = withContext(Dispatchers.Default) {
+                val palette = runCatching { Palette.from(bitmap).generate() }.getOrNull()
+                val glowRgb = palette?.vibrantSwatch?.rgb
+                    ?: palette?.lightVibrantSwatch?.rgb
+                    ?: palette?.dominantSwatch?.rgb
+                    ?: 0xFF444444.toInt()
+                val baseRgb = palette?.darkMutedSwatch?.rgb
+                    ?: palette?.darkVibrantSwatch?.rgb
+                    ?: 0xFF1A1A1A.toInt()
+                Color(glowRgb) to Color(baseRgb)
+            }
+            glow = picked.first
+            base = picked.second
+        }
+        val animatedGlow by animateColorAsState(glow, tween(600), label = "glow")
+        val animatedBase by animateColorAsState(base, tween(600), label = "base")
         Box(
             Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.96f))
+                .background(animatedBase)
+                .drawBehind {
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(animatedBase.copy(alpha = 0.6f), Color(0xFF121010)),
+                        ),
+                    )
+                    drawRect(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                animatedGlow.copy(alpha = 0.85f),
+                                animatedGlow.copy(alpha = 0.35f),
+                                Color.Transparent,
+                            ),
+                            center = Offset(x = size.width * 0.25f, y = size.height * 0.18f),
+                            radius = size.width * 0.9f,
+                        ),
+                    )
+                }
                 .testTag("detail-photo-preview"),
             contentAlignment = Alignment.Center,
         ) {
