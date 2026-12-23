@@ -172,7 +172,10 @@ fun HomeScreen(
                     mutableStateOf<Resource<List<SearchIdxRow>>>(Resource.Loading)
                 }
                 var rankedSuggestions by remember { mutableStateOf(emptyList<String>()) }
-                LaunchedEffect(term, ar, category, refresh) {
+                // staticGeneration is in the key on purpose: a pack that finishes installing resets
+                // the result holder above, and without this the screen sat on the shimmer with no
+                // search in flight and nothing to log (his 1.0.80 trace, 23 Dec 2026).
+                LaunchedEffect(term, ar, category, refresh, staticGeneration) {
                     if (HomeSuggestionOverride != null || term.length < 2) rankedSuggestions = emptyList()
                     if (term.isEmpty() || (robolectricRuntime && SearchPreviewOverride == null)) {
                         hits = Resource.Success(emptyList())

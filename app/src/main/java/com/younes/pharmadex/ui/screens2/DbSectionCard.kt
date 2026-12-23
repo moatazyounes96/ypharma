@@ -636,7 +636,12 @@ private fun DbPartTile(
     onStop: () -> Unit,
 ) {
     val stage = progress?.stage
-    val active = stage == PartStage.Active
+    // The card may only say "in progress" while the part is actually in flight. PartProgress is a
+    // snapshot that survives the job that wrote it, and a stale Active entry is what left every pack
+    // on his settings screen at "Verifying & unpacking 100% / Verify: checking" while the trace
+    // showed all three installed and opening in 38 ms (23 Dec 2026). DbRun.isRunning is the set the
+    // runner removes from in its own finally, so it cannot outlive the job.
+    val active = stage == PartStage.Active && DbRun.isRunning(part)
     val stopped = stage == PartStage.Stopped
     val failed = stage == PartStage.Failed
     val doneNow = stage == PartStage.Done
