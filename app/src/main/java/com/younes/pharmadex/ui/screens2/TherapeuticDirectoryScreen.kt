@@ -205,11 +205,16 @@ internal fun TherapeuticDirectoryScreen(
     // showing a zero (his word through main, 23 Dec 2026).
     val ctx = LocalContext.current
     var classCounts by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
+    // Loading and "there is nothing to read" are different states, and the card says different
+    // things for them: a dot-dot-dot while the pack is being read, "no data" once it answered
+    // nothing at all (a phone without the catalogue).
+    var countsLoaded by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         val seeds = PHARMADEX_CLINICAL_GROUPS.flatMap { g -> g.items.map { it.searchQuery } }
         classCounts = withContext(Dispatchers.IO) {
             com.younes.pharmadex.data.TherapeuticCounts.counts(ctx, seeds)
         }
+        countsLoaded = true
     }
 
     val totalCount = remember { PHARMADEX_CLINICAL_GROUPS.sumOf { it.items.size } }
@@ -439,7 +444,7 @@ internal fun TherapeuticDirectoryScreen(
                                             item = item,
                                             icon = group.icon,
                                             accent = group.accent,
-                                            count = classCounts[item.searchQuery],
+                                            count = if (countsLoaded) classCounts[item.searchQuery] ?: -1 else null,
                                             arabic = arabic,
                                             tokens = tokens,
                                             modifier = Modifier

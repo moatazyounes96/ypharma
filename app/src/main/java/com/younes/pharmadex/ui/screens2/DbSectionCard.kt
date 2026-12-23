@@ -127,7 +127,11 @@ internal fun DbSectionCard(
     }
     var checking by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
-    var leafletUnavailable by remember { mutableStateOf(false) }
+    // Which optional packs could not be read. It used to be one flag named after the leaflet pack, so
+    // any optional pack failing a check made the leaflets tile say "not published yet" - a claim
+    // about a pack the app never asked about (24 Dec 2026). One entry per pack, and each tile reads
+    // its own.
+    var failedOptional by remember { mutableStateOf<Set<DeviceDb.Part>>(emptySet()) }
     var message by remember { mutableStateOf<String?>(null) }
     var liveCounts by remember { mutableStateOf(Triple(0L, 0L, 0L)) }
 
@@ -220,24 +224,29 @@ internal fun DbSectionCard(
             val found = withContext(Dispatchers.IO) {
                 val out = LinkedHashMap<DeviceDb.Part, DeviceDb.Meta>()
                 var coreFailed = false
-                var optLeafletFailed = false
+                val optFailed = LinkedHashSet<DeviceDb.Part>()
                 for (p in LIVE_PARTS) {
                     when (val r = DeviceDb.check(ctx, p)) {
                         is DeviceDb.Check.Newer -> out[p] = r.meta
                         DeviceDb.Check.UpToDate -> Unit
-                        DeviceDb.Check.Failed -> if (p.optional) optLeafletFailed = true else coreFailed = true
+                        DeviceDb.Check.Failed -> if (p.optional) optFailed.add(p) else coreFailed = true
                     }
                 }
-                Triple(out, coreFailed, optLeafletFailed)
+                Triple(out, coreFailed, optFailed)
             }
             newer = found.first
             failed = found.second
-            leafletUnavailable = found.third
+            failedOptional = found.third
             checking = false
             if (found.first.isEmpty() && !found.second) {
-                message = if (found.third) {
-                    if (arabic) "الملفات الأساسية محدّثة (حزمة النشرات الاختيارية غير منشورة حاليًا)."
-                    else "Core files are up to date (optional leaflet pack is not published yet)."
+                message = if (found.third.isNotEmpty()) {
+                    // Named, not guessed: the sentence says which optional packs could not be read
+                    // instead of blaming the leaflets for every failure.
+                    val names = found.third.joinToString(if (arabic) "، " else ", ") {
+                        if (arabic) it.labelAr else it.labelEn
+                    }
+                    if (arabic) "الملفات الأساسية محدّثة (تعذّر قراءة: $names)."
+                    else "Core files are up to date (could not read: $names)."
                 } else {
                     if (arabic) "كل شيء محدَّث." else "Everything is up to date."
                 }
@@ -568,7 +577,7 @@ internal fun DbSectionCard(
                         plainReason = plainMap[part],
                         next = newer[part],
                         progress = effectiveParts[part],
-                        leafletUnavailable = leafletUnavailable,
+                        leafletUnavailable = failedOptional.contains(part),
                         arabic = arabic,
                         tokens = tokens,
                         chosen = chosenMap[part] != false,
