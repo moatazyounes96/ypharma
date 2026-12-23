@@ -180,6 +180,15 @@ object CatalogueAutoUpdate {
             }
         }
         if (failed) recordFailure(app, now)
+        // The photos are one logical pack that grows a few at a time: once the sealed images pack is
+        // on the phone, this pulls only the photos whose sha changed or that are new (his rule,
+        // 23 Dec 2026: an update must never re-download what the phone already has).
+        runCatching {
+            if (DeviceDb.hasDatabase(app, DeviceDb.Part.Images)) {
+                val sync = ImagesSync.sync(app)
+                PdTrace.note("images.sync", "auto: total=${sync.total} held=${sync.held} new=${sync.downloaded}")
+            }
+        }
         val declined = prefs.getLong(K_DECLINED, 0L)
         // Two filters, both numeric: never offer what the phone already has or anything older, and
         // never re-offer a version the user declined.

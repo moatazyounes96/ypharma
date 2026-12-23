@@ -36,6 +36,17 @@ object ProductImageStore {
         testPackImage?.let { return it }
         val id = productId?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         bitmaps.get(id)?.let { return it }
+        // A photo the incremental sync fetched lives beside the packs and wins over the pack row:
+        // it is the newer one by definition, because it was fetched when its sha changed.
+        val synced = runCatching { ImagesSync.photoFile(ctx, id) }.getOrNull()
+        if (synced != null && synced.isFile) {
+            val bmp = runCatching { BitmapFactory.decodeFile(synced.absolutePath) }.getOrNull()
+            if (bmp != null) {
+                PdTrace.note("card.image", "pd_med=$id from synced file ${bmp.width}x${bmp.height}")
+                bitmaps.put(id, bmp)
+                return bmp
+            }
+        }
         val db = runCatching { DeviceDb.open(ctx, DeviceDb.Part.Images) }.getOrNull()
         if (db == null) {
             if (reported.add("nopack")) PdTrace.note("card.image", "no images pack on disk")
