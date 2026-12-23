@@ -288,6 +288,32 @@ internal fun numericPriceOf(row: SearchIdxRow): Double? {
     return match.toDoubleOrNull()?.takeIf { it > 0.0 }
 }
 
+/**
+ * The watermark's box on a card, in pixels: 80% of the card body's height (the card down to the
+ * divider over the ingredient row), never wider than a third of the card, with the logo's own
+ * proportions kept - a wider mark is scaled down to fit that third, never stretched.
+ *
+ * His final word of 23 Dec 2026. Pulled out of the draw block so the rule can be read and tested
+ * without rendering a card.
+ */
+internal fun watermarkBox(
+    cardWidth: Float,
+    cardHeight: Float,
+    footerHeight: Float,
+    aspect: Float,
+): Pair<Float, Float> {
+    val body = (cardHeight - footerHeight).coerceAtLeast(0f)
+    val safeAspect = aspect.coerceAtLeast(0.01f)
+    var h = body * 0.8f
+    var w = h * safeAspect
+    val maxW = cardWidth / 3f
+    if (w > maxW) {
+        w = maxW
+        h = w / safeAspect
+    }
+    return w to h
+}
+
 internal fun applyDosageAndSort(
     rows: List<SearchIdxRow>,
     dosageFilter: String,
@@ -985,37 +1011,33 @@ internal fun CatalogResultCard(
                     // Not gated on the price cell any more: a card with no price drew no mark at all,
                     // because the width it positions against was still zero.
                     if (bmp != null) {
-                        // His five points on the mark, 21 Dec 2026, approved from the mockup: upright,
-                        // at most a third of the card's width, 5% on the light themes and 6% on the dark
-                        // ones, filling the card from its top edge down and clipped just above the
-                        // ingredient row, and starting just inside the price column so the price keeps
-                        // clean space of its own. It is drawn behind the content (drawContent comes
-                        // after), so the price, the name and the meta line all sit on top of it.
+                        // The mark is a watermark: drawn behind the content (drawContent comes after),
+                        // so the price, the name and the meta line all sit on top of it. Its size and
+                        // place are his final word of 23 Dec 2026, spelled out below.
                         val aspect = bmp.width.toFloat() / bmp.height.coerceAtLeast(1).toFloat()
                         val pad = 10.dp.toPx()
-                        val gap = 8.dp.toPx()
+                        // His word, 23 Dec 2026: the mark sits 12dp further toward the price than the
+                        // 8dp gap it had - left in Arabic, right in English, which is the same
+                        // trailing-edge direction the code already reads from the layout.
+                        val gap = (-4).dp.toPx()
                         // The band runs from the card's top to the divider over the ingredient row.
                         val bandBottom = (size.height - footerHeight).coerceAtLeast(0f)
-                        var h = bandBottom
-                        var w = h * aspect
-                        val maxW = size.width / 3f
-                        if (w > maxW) {
-                            w = maxW
-                            h = w / aspect.coerceAtLeast(0.01f)
+                        // His final word on the mark, 23 Dec 2026: 80% of the card body's own height
+                        // (the card down to the divider over the ingredient row), never more than a
+                        // third of the card's width - a wider logo is scaled down to fit that third
+                        // with its own proportions, never stretched - and placed just inside the price
+                        // column instead of the middle of the card. Behind the content, same tint,
+                        // same alpha, clipped to the card's rounded bounds.
+                        val (w, h) = watermarkBox(size.width, size.height, footerHeight, aspect)
+                        // The price column sits on the trailing edge in both directions: on the left
+                        // in Arabic, on the right in English. The mark starts just inside it, so the
+                        // price keeps a column of its own and the mark fills the body beside it.
+                        val rtl = layoutDirection == LayoutDirection.Rtl
+                        val x = if (rtl) {
+                            (priceCellWidth + gap).coerceAtMost((size.width - w).coerceAtLeast(0f))
+                        } else {
+                            (size.width - priceCellWidth - gap - w).coerceAtLeast(0f)
                         }
-                        // Just inside the price column, which sits on the trailing edge in both
-                        // directions: to its right in Arabic, to its left in English. With no price
-                        // cell there is nothing to clear, so the mark starts at the card's edge.
-                        // His request of 23 Dec 2026, corrected within a minute: the mark is 20%
-                        // smaller than it was, not half. Only the size changes - the same mono logo,
-                        // the same tint, the same alpha, the same trailing-edge anchor.
-                        h *= 0.8f
-                        w *= 0.8f
-                        // His word, 23 Dec 2026: the mark sits in the middle of the card body, not
-                        // hanging from the top edge. Same size as the 20% reduction left it, same
-                        // tint, same alpha - only its place changed: centred in the band that runs
-                        // from the top of the card down to the divider over the ingredient row.
-                        val x = ((size.width - w) / 2f).coerceAtLeast(0f)
                         val y = ((bandBottom - h) / 2f).coerceAtLeast(0f)
                         clipRect(top = 0f, bottom = bandBottom) {
                             drawImage(

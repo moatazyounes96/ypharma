@@ -377,12 +377,9 @@ fun PdBottomNav(
                     .clip(pillShape)
                     .then(
                         when {
-                            isTalk && active -> Modifier
-                                .background(Brush.linearGradient(listOf(Color(0xFF0EA5E9), Color(0xFF10B981))))
-                                .border(1.dp, Color.White.copy(alpha = 0.28f), pillShape)
-                            isTalk -> Modifier
-                                .background(Brush.linearGradient(listOf(Color(0x360EA5E9), Color(0x3610B981))))
-                                .border(1.dp, Color(0x5234D399), pillShape)
+                            // His word, 23 Dec 2026: the Talk tab carries no background of its own -
+                            // no circle, no square, no border, no shadow. Only its ink stays: the
+                            // icon and the word, the same as every other tab in the bar.
                             active -> Modifier
                                 .background(activePillBg)
                                 .border(1.dp, activePillBorder, pillShape)

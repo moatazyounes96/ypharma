@@ -112,6 +112,14 @@ sealed class ProfileLookup {
     data class Failed(val message: String) : ProfileLookup()
     /** The catalogue packs this read needs are not on this phone yet. */
     data object NotInstalled : ProfileLookup()
+
+    /**
+     * The product is not in the medicines catalogue this file is keyed against: a cosmetic, a device,
+     * or a row the pack no longer carries. There is nothing to read and nothing to blame - it is an
+     * answer, not an error (his report of 23 Dec 2026: a cosmetic showed "the interaction file could
+     * not be read on this phone" and the tool stopped).
+     */
+    data class NoData(val rowNo: Long, val productId: String?) : ProfileLookup()
 }
 
 /**

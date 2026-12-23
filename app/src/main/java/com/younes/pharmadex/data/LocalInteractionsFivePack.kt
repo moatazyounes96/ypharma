@@ -76,7 +76,26 @@ internal object LocalInteractionsFivePack {
     private fun head(ctx: Context, rowNo: Long): Head? {
         val catalogue = DeviceDb.catalogueDb(ctx) ?: return null
         val med = medCodeForRow(catalogue, rowNo) ?: return null
+        return headOf(catalogue, med)
+    }
+
+    /**
+     * The same head, reached by the product's own code instead of a row number.
+     *
+     * The search card carries the product's code (`pd_med`) beside the row number, and the code is
+     * the identity that survives a renumbered pack: the row number is the search index's own, and a
+     * pack that renumbers it made every row-number lookup answer "not a product in the catalogue"
+     * (his report of 23 Dec 2026, row 29769). Reading by the code removes that dependency entirely.
+     */
+    private fun headForProduct(ctx: Context, productId: String?): Head? {
+        val catalogue = DeviceDb.catalogueDb(ctx) ?: return null
+        val med = productId?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        return headOf(catalogue, med)
+    }
+
+    private fun headOf(catalogue: DeviceDb.DbHandle, med: String): Head? {
         var name = ""
+        var found = false
         val byCode = hasColumn(catalogue, "product", "pd_med")
         try {
             val sql = if (byCode) {
@@ -85,11 +104,17 @@ internal object LocalInteractionsFivePack {
                 "SELECT trade_name_en FROM product WHERE product_id = ? LIMIT 1"
             }
             catalogue.rawQuery(sql, arrayOf(med)).use { c ->
-                if (c.moveToFirst()) name = c.getString(0) ?: ""
+                if (c.moveToFirst()) {
+                    found = true
+                    name = c.getString(0) ?: ""
+                }
             }
         } catch (_: Exception) {
             // The name is cosmetic here; the codes below are what the read needs.
         }
+        // A code the catalogue does not carry is the answer "no such product", not a product with
+        // an empty name: the caller turns that into the no-data card instead of reading on.
+        if (!found) return null
         val gap = try {
             val sql = if (hasColumn(catalogue, "product_ingredient_gap", "pd_med")) {
                 "SELECT reason FROM product_ingredient_gap WHERE pd_med = ? LIMIT 1"
@@ -336,10 +361,21 @@ internal object LocalInteractionsFivePack {
 
     // ---------------------------------------------------------------- the two answers the screens ask
 
-    fun profileForRow(ctx: Context, rowNo: Long): ProfileLookup? {
+    fun profileForRow(ctx: Context, rowNo: Long, productId: String? = null): ProfileLookup? {
         if (!available(ctx)) return null
         val db = interactions(ctx) ?: return null
-        val h = head(ctx, rowNo) ?: return ProfileLookup.Failed("row $rowNo is not a product in the catalogue")
+        // The code first: it is the identity the pack is keyed by. The row number stays as the
+        // fallback for callers that only carry one.
+        val h = headForProduct(ctx, productId) ?: head(ctx, rowNo)
+        if (h == null) {
+            // Not an error: a cosmetic or a device is simply not in the medicines catalogue, and a
+            // row the pack has dropped is the same answer. One line in the log, never a dead tool.
+            android.util.Log.w(
+                "PdInteractions",
+                "no catalogue row for productId=$productId rowNo=$rowNo: no interaction data",
+            )
+            return ProfileLookup.NoData(rowNo, productId)
+        }
 
         val arabicUi = com.younes.pharmadex.AppSettings.language == com.younes.pharmadex.AppLanguage.ARABIC
         val own = ownIngredients(ctx, h.medCode)
@@ -399,8 +435,8 @@ internal object LocalInteractionsFivePack {
         )
     }
 
-    fun summaryForRow(ctx: Context, rowNo: Long): RowInteractionSummary? {
-        val loaded = profileForRow(ctx, rowNo) as? ProfileLookup.Loaded ?: return null
+    fun summaryForRow(ctx: Context, rowNo: Long, productId: String? = null): RowInteractionSummary? {
+        val loaded = profileForRow(ctx, rowNo, productId) as? ProfileLookup.Loaded ?: return null
         val p = loaded.profile
         val counts = HashMap<String, Int>()
         p.partners.forEach { counts[it.severity] = (counts[it.severity] ?: 0) + 1 }

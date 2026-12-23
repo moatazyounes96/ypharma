@@ -462,11 +462,6 @@ internal fun packLineText(p: PackageDetail, ar: Boolean): String? {
     return if (ar) com.younes.pharmadex.isolateNumbers(joined) else joined
 }
 
-private fun Modifier.pullUp(amount: Dp) = layout { m, c ->
-    val p = m.measure(c); val a = amount.roundToPx()
-    layout(p.width, (p.height - a).coerceAtLeast(0)) { p.place(0, -a) }
-}
-
 @Composable
 private fun IconTile(icon: ImageVector, size: Dp, radius: Dp, bg: Color, tint: Color, iconSize: Dp = 20.dp) {
     Box(Modifier.size(size).clip(RoundedCornerShape(radius)).background(bg), contentAlignment = Alignment.Center) {
@@ -859,14 +854,22 @@ fun DetailScreen(
                             onSaved = toggleSaveAction,
                             onSelectConcentration = {},
                         )
-                        Column(Modifier.pullUp(56.dp).padding(horizontal = PdSpace.ScreenPadding)) {
-                            DdActiveIngredientCard(
-                                label = if (ar) "المكونات" else "Ingredients",
-                                ingredients = cosFields.ingredients.map { it to null },
-                                unpairedStrength = null,
-                                tokens = dd,
-                            )
-                        }
+                        // His report of 23 Dec 2026: this card was pulled up 56dp and drew over the
+                        // hero's Dosage form / Pack strip. The pull belonged to the light summary card
+                        // the cosmetic page used to have; with the shared obsidian hero there is
+                        // nothing to tuck under, so the card now sits below the hero with the same
+                        // 14dp gap the human drug page uses - one shape, one spacing, no overlap.
+                        DdActiveIngredientCard(
+                            label = if (ar) "المكونات" else "Ingredients",
+                            ingredients = cosFields.ingredients.map { it to null },
+                            unpairedStrength = null,
+                            tokens = dd,
+                            modifier = Modifier.padding(
+                                start = PdSpace.ScreenPadding,
+                                end = PdSpace.ScreenPadding,
+                                top = 14.dp,
+                            ),
+                        )
                     } else {
                         val ddRows = ingredientRows(p, ar)
                         val ddConc = strengthParts(p).mapIndexed { i, t ->

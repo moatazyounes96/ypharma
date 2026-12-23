@@ -904,13 +904,15 @@ object ClinicalReference {
     suspend fun profileForRow(
         productId: Long,
         ctx: android.content.Context? = null,
+        /** The product's own code (`pd_med`): the identity the interaction file is keyed by. */
+        pdMed: String? = null,
     ): ProfileLookup = withContext(Dispatchers.IO) {
         if (ctx == null) return@withContext ProfileLookup.NotInstalled
         // The pair file is keyed by its own codes, and the pack reader is the only thing that reads
         // it. The old fallback that asked interaction_pair for ingredient_a_id / ingredient_b_id is
         // gone: no shipped pack has those columns, so it could only answer "nothing found" and hid
         // the fact that there was no second reader at all.
-        return@withContext LocalInteractionsFivePack.profileForRow(ctx, productId) ?: ProfileLookup.NotInstalled
+        return@withContext LocalInteractionsFivePack.profileForRow(ctx, productId, pdMed) ?: ProfileLookup.NotInstalled
     }
 
     /**
@@ -921,16 +923,20 @@ object ClinicalReference {
         rowA: Long,
         rowB: Long,
         ctx: android.content.Context? = null,
+        pdMedA: String? = null,
+        pdMedB: String? = null,
     ): PairCheck = withContext(Dispatchers.IO) {
         if (ctx == null) return@withContext PairCheck.NotInstalled
-        val a = when (val look = profileForRow(rowA, ctx)) {
+        val a = when (val look = profileForRow(rowA, ctx, pdMedA)) {
             is ProfileLookup.Loaded -> look.profile
             ProfileLookup.NotInstalled -> return@withContext PairCheck.NotInstalled
+            is ProfileLookup.NoData -> return@withContext PairCheck.NoIngredient
             is ProfileLookup.Failed -> return@withContext PairCheck.Failed(look.message)
         }
-        val b = when (val look = profileForRow(rowB, ctx)) {
+        val b = when (val look = profileForRow(rowB, ctx, pdMedB)) {
             is ProfileLookup.Loaded -> look.profile
             ProfileLookup.NotInstalled -> return@withContext PairCheck.NotInstalled
+            is ProfileLookup.NoData -> return@withContext PairCheck.NoIngredient
             is ProfileLookup.Failed -> return@withContext PairCheck.Failed(look.message)
         }
         pairBetween(a, b)
@@ -940,9 +946,10 @@ object ClinicalReference {
     suspend fun interactionSummary(
         productId: Long,
         ctx: android.content.Context? = null,
+        pdMed: String? = null,
     ): RowInteractionSummary? = withContext(Dispatchers.IO) {
         if (ctx == null) return@withContext null
-        LocalInteractionsFivePack.summaryForRow(ctx, productId)
+        LocalInteractionsFivePack.summaryForRow(ctx, productId, pdMed)
     }
 
     suspend fun labelInteractions(

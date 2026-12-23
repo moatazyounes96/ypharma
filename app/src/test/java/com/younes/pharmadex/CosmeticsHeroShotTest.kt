@@ -20,6 +20,7 @@ import com.younes.pharmadex.ui.theme.ThemeMode
 import com.younes.pharmadex.ui.theme.ThemeStyle
 import com.younes.pharmadex.ui.theme.PharmadexTheme
 import org.junit.After
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -62,6 +63,31 @@ class CosmeticsHeroShotTest {
     @Test fun cosmeticsPricedAr() = cosmeticsShot(ar = true, priced = true)
     @Test fun cosmeticsNoPackEn() = cosmeticsShot(ar = false, priced = false)
     @Test fun cosmeticsNoPackAr() = cosmeticsShot(ar = true, priced = false)
+
+    // His report of 23 Dec 2026: on a cosmetic the Ingredients card drew on top of the hero's
+    // Dosage form / Pack strip. This fixture is the same page with a long ingredient list, and the
+    // assertion is the geometry rather than a picture: the first ingredient must sit below the pack
+    // strip, not over it.
+    private val cosmeticRich = cosmetic.copy(
+        productId = "shot-cosmetic-rich",
+        activeIngredientEn = "Hyaluronic Acid|Panthenol|Shea Butter|Vitamin E|Zinc Oxide",
+        activeIngredientAr = null,
+    )
+
+    @Test fun cosmeticsManyIngredientsEn() = cosmeticsManyIngredientsShot(ar = false)
+    @Test fun cosmeticsManyIngredientsAr() = cosmeticsManyIngredientsShot(ar = true)
+
+    private fun cosmeticsManyIngredientsShot(ar: Boolean) {
+        render(cosmeticRich, ar)
+        rule.onRoot().captureRoboImage("hero-${language(ar)}-cosmetics-many-ingredients.png")
+        val pack = rule.onNodeWithTag("detail-pack-chip").fetchSemanticsNode().boundsInRoot
+        val first = rule.onNodeWithText("Hyaluronic Acid").fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            "the Ingredients card (top=${first.top}) must sit below the hero's pack strip " +
+                "(bottom=${pack.bottom}), not over it",
+            first.top >= pack.bottom,
+        )
+    }
 
     private fun medicineShot(ar: Boolean) {
         render(medicine, ar)

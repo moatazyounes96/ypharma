@@ -130,6 +130,74 @@ class PriceLockupShotTest {
         com.younes.pharmadex.data.CompanyLogoStore.testPackKeys = null
     }
 
+    /**
+     * The mono mark's two shapes on a real card, as his rule of 23 Dec 2026 draws them: 80% of the
+     * card body's height, at most a third of the card's width, beside the price on its inner side.
+     * A tall mark (GSK-shaped, 1.78:1) and a wide one with lettering inside the art (Kahira, 3.55:1,
+     * the real hosted file), each against the longest product name the card meets.
+     */
+    @Test fun cardWatermarkTallLogo() = watermarkShot("tall", tallLogo())
+    @Test fun cardWatermarkWideLogo() = watermarkShot("wide", wideLogo())
+    @Test fun cardWatermarkWideLogoEnglish() = watermarkShot("wide", wideLogo(), ar = false)
+
+    private fun tallLogo(): android.graphics.Bitmap {
+        val bmp = android.graphics.Bitmap.createBitmap(178, 100, android.graphics.Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(bmp)
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.WHITE
+            style = android.graphics.Paint.Style.FILL
+        }
+        // Three blocks in a row: a mark with real ink area at 1.78:1, so the frame shows a watermark
+        // rather than a smudge.
+        c.drawRect(0f, 20f, 52f, 92f, paint)
+        c.drawRect(62f, 20f, 114f, 92f, paint)
+        c.drawRect(124f, 20f, 178f, 92f, paint)
+        return bmp
+    }
+
+    private fun wideLogo(): android.graphics.Bitmap {
+        val stream = javaClass.classLoader!!.getResourceAsStream("hosted-kahira.png")
+        return android.graphics.BitmapFactory.decodeStream(stream)
+    }
+
+    private fun watermarkShot(kind: String, logo: android.graphics.Bitmap, ar: Boolean = true) {
+        AppThemeState.mode = ThemeMode.LIGHT
+        com.younes.pharmadex.data.CompanyLogoStore.testPackLogo = logo
+        com.younes.pharmadex.data.CompanyLogoStore.testPackKeys = setOf("al amriya")
+        val rows = listOf(
+            SearchIdxRow(
+                category = "drugs", rowNo = 1, productId = "PD-MED-00001",
+                tradeNameEn = "Amoxicillin Trihydrate and Potassium Clavulanate 875 mg / 125 mg",
+                tradeNameAr = "أموكسيسيلين تراي هيدرات وحمض الكلافولانيك ٨٧٥ مجم / ١٢٥ مجم",
+                price = "145", shortFormEn = "Film-coated tablets", ingredientEn = "Amoxicillin",
+                companyEn = "Al Amriya", companyAr = "العامرية",
+            ),
+        )
+        rule.setContent {
+            PharmadexTheme {
+                CompositionLocalProvider(
+                    LocalLayoutDirection provides if (ar) LayoutDirection.Rtl else LayoutDirection.Ltr,
+                ) {
+                    val tokens = ddTokens()
+                    Box(Modifier.fillMaxSize().background(tokens.recessed)) {
+                        CatalogResultsList(
+                            rows = rows,
+                            sortMode = CatalogSortMode.MATCH,
+                            selectedCategory = "drugs",
+                            arabic = ar,
+                            tokens = tokens,
+                            onItemClick = {},
+                        )
+                    }
+                }
+            }
+        }
+        rule.settleForShot()
+        rule.onRoot().captureRoboImage("card-watermark-$kind-${if (ar) "ar" else "en"}.png")
+        com.younes.pharmadex.data.CompanyLogoStore.testPackLogo = null
+        com.younes.pharmadex.data.CompanyLogoStore.testPackKeys = null
+    }
+
     private fun hero(ar: Boolean, scale: Float) {
         AppThemeState.mode = ThemeMode.LIGHT
         DetailPreviewOverride = product

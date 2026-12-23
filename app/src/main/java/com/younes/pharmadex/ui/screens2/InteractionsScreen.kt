@@ -104,6 +104,12 @@ internal data class ChosenDrug(
     val name: String,
     val strength: String? = null,
     val form: String? = null,
+    /**
+     * The product's own code (`pd_med`). The interaction file is keyed by it, and the row number is
+     * only the search index's own numbering - a pack that renumbers rows must not turn a product
+     * into "not in the catalogue" (his report of 23 Dec 2026).
+     */
+    val productId: String? = null,
 )
 
 @Composable
@@ -222,27 +228,29 @@ fun InteractionsScreen(
             results = rows
             searchError = (r as? Resource.Error)?.message
             // One cheap count per row, so a picker row carries a real number or no number at all.
-            summaries = rows.mapNotNull { it.row.rowNo.takeIf { rn -> rn > 0L } }
-                .distinct()
-                .mapNotNull { rn -> ClinicalReference.interactionSummary(rn, ctx)?.let { rn to it } }
-                .toMap()
+            summaries = rows.mapNotNull { hit ->
+                val rn = hit.row.rowNo.takeIf { it > 0L } ?: return@mapNotNull null
+                ClinicalReference.interactionSummary(rn, ctx, hit.row.productId)?.let { rn to it }
+            }.toMap()
         } finally {
             searching = false
         }
     }
 
     // The profile of the chosen medicine.
-    LaunchedEffect(chosen?.rowNo, arabic) {
+    LaunchedEffect(chosen?.rowNo, chosen?.productId, arabic) {
         val drug = chosen ?: run { profile = null; return@LaunchedEffect }
         InteractionsProfileOverride?.let { profile = it; return@LaunchedEffect }
         profile = null
-        profile = ClinicalReference.profileForRow(drug.rowNo, ctx)
+        // The product's own code, not its row number: the row number is the search index's, and a
+        // pack that renumbers it must not turn a product into "not in the catalogue".
+        profile = ClinicalReference.profileForRow(drug.rowNo, ctx, drug.productId)
     }
 
     // The pair between the medicine on screen and the second one the reader picked, read from the
     // same file the single-drug list above comes from. Cleared with the pair, so a stale answer can
     // never sit under a newly picked medicine.
-    LaunchedEffect(chosen?.rowNo, pairSecond?.rowNo) {
+    LaunchedEffect(chosen?.rowNo, chosen?.productId, pairSecond?.rowNo, pairSecond?.productId) {
         val first = chosen
         val other = pairSecond
         if (first == null || other == null) {
@@ -251,7 +259,9 @@ fun InteractionsScreen(
             return@LaunchedEffect
         }
         pairBusy = true
-        pairState = ClinicalReference.pairCheck(first.rowNo, other.rowNo, ctx)
+        pairState = ClinicalReference.pairCheck(
+            first.rowNo, other.rowNo, ctx, first.productId, other.productId,
+        )
         pairBusy = false
     }
 
@@ -336,6 +346,7 @@ fun InteractionsScreen(
                                     name = shown.name,
                                     strength = shown.strength,
                                     form = shown.form,
+                                    productId = shown.row.productId,
                                 ),
                             )
                         },
@@ -344,7 +355,7 @@ fun InteractionsScreen(
                                 val rn = withContext(Dispatchers.IO) {
                                     com.younes.pharmadex.data.LocalDetail.legacyRowFor(ctx, pid)
                                 }
-                                if (rn != null && rn > 0L) choose(ChosenDrug(rn, name))
+                                if (rn != null && rn > 0L) choose(ChosenDrug(rn, name, productId = pid))
                             }
                         },
                     )
@@ -810,6 +821,22 @@ private fun StepTwo(
             Text(profile.message, style = ddSt(10f, FontWeight.Medium, tokens.textSecondary))
         }
 
+        // Not a failure: the product is not in the medicines catalogue the interaction file is keyed
+        // against (a cosmetic, a device, or a row the pack no longer carries). The tool stays usable
+        // and says which of the two it is (his report of 23 Dec 2026).
+        profile is ProfileLookup.NoData -> DdCard(tokens = tokens, radius = 24.dp, padding = 16.dp) {
+            Text(
+                if (arabic) "مفيش بيانات تداخلات للمنتج ده." else "No interaction data for this product.",
+                style = ddSt(12f, FontWeight.SemiBold, tokens.textPrimary, lh = 18f),
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                if (arabic) "ملف التداخلات مربوط بأدوية الكاتالوج، والمنتج ده مش منها."
+                else "The interaction file covers the medicines catalogue, and this product is not part of it.",
+                style = ddSt(10f, FontWeight.Medium, tokens.textSecondary),
+            )
+        }
+
         loaded == null -> Unit
 
         else -> {
@@ -947,17 +974,17 @@ private fun PairCheckCard(
             }
             val rows = if (r is Resource.Success) shownSuggestions(ctx, r.data.take(6), arabic) else emptyList()
             results = rows
-            summaries = rows.mapNotNull { it.row.rowNo.takeIf { rn -> rn > 0L } }
-                .distinct()
-                .mapNotNull { rn -> ClinicalReference.interactionSummary(rn, ctx)?.let { rn to it } }
-                .toMap()
+            summaries = rows.mapNotNull { hit ->
+                val rn = hit.row.rowNo.takeIf { it > 0L } ?: return@mapNotNull null
+                ClinicalReference.interactionSummary(rn, ctx, hit.row.productId)?.let { rn to it }
+            }.toMap()
         } finally {
             searching = false
         }
     }
 
     fun pick(shown: ShownSuggestion) {
-        onPick(ChosenDrug(shown.row.rowNo, shown.name, shown.strength, shown.form))
+        onPick(ChosenDrug(shown.row.rowNo, shown.name, shown.strength, shown.form, shown.row.productId))
         pickOpen = false
         query = ""
     }
@@ -1143,7 +1170,7 @@ private fun PairCheckCard(
                                 com.younes.pharmadex.data.LocalDetail.legacyRowFor(ctx, pid)
                             }
                             if (rn != null && rn > 0L) {
-                                onPick(ChosenDrug(rn, shown.name))
+                                onPick(ChosenDrug(rn, shown.name, productId = pid))
                                 pickOpen = false
                                 query = ""
                             }

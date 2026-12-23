@@ -1502,22 +1502,29 @@ internal fun DdObsidianDrugHero(
                     // passes its own leading visual still gets one there.
                     leadingVisual?.invoke()
                     // His word, 23 Dec 2026: the pack shot floats beside the drug name here, not in
-                    // the dosage-form tile. No frame, no background, and nothing at all when the
-                    // product has no photo - the name then keeps its place with no gap reserved.
+                    // the dosage-form tile. No plain frame: it sits on the same palette glow the
+                    // preview window uses (one shared component, PhotoGlow.kt), 56dp with 14dp
+                    // corners as the approved B, and the glow is drawn inside those corners so it
+                    // never reaches the name beside it. Nothing at all when the product has no photo.
                     if (productImage != null) {
                         var previewOpen by remember { mutableStateOf(false) }
                         val photoShape = RoundedCornerShape(14.dp)
-                        Image(
-                            bitmap = productImage.asImageBitmap(),
-                            contentDescription = null,
-                            contentScale = ContentScale.Fit,
+                        PdPhotoGlow(
+                            bitmap = productImage,
+                            shape = photoShape,
                             modifier = Modifier
                                 .size(56.dp)
                                 .shadow(elevation = 8.dp, shape = photoShape, clip = false)
-                                .clip(photoShape)
                                 .clickable { previewOpen = true }
                                 .testTag("detail-hero-photo"),
-                        )
+                        ) {
+                            Image(
+                                bitmap = productImage.asImageBitmap(),
+                                contentDescription = null,
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.fillMaxSize().padding(4.dp),
+                            )
+                        }
                         if (previewOpen) {
                             ProductPhotoPreview(productImage, photoProductId) { previewOpen = false }
                         }
@@ -1730,28 +1737,10 @@ private fun ProductPhotoPreview(
             scale = (scale * zoomChange).coerceIn(1f, 6f)
             offset = if (scale <= 1.01f) Offset.Zero else offset + panChange
         }
-        // A vibrant swatch for the glow and a dark one for the base, both animated in so the panel
-        // settles rather than snaps. Vibrant comes first because a medicine box is mostly white and
-        // the dominant swatch would be white too.
-        var glow by remember(bitmap) { mutableStateOf(Color(0xFF444444)) }
-        var base by remember(bitmap) { mutableStateOf(Color(0xFF1A1A1A)) }
-        LaunchedEffect(bitmap) {
-            val picked = withContext(Dispatchers.Default) {
-                val palette = runCatching { Palette.from(bitmap).generate() }.getOrNull()
-                val glowRgb = palette?.vibrantSwatch?.rgb
-                    ?: palette?.lightVibrantSwatch?.rgb
-                    ?: palette?.dominantSwatch?.rgb
-                    ?: 0xFF444444.toInt()
-                val baseRgb = palette?.darkMutedSwatch?.rgb
-                    ?: palette?.darkVibrantSwatch?.rgb
-                    ?: 0xFF1A1A1A.toInt()
-                Color(glowRgb) to Color(baseRgb)
-            }
-            glow = picked.first
-            base = picked.second
-        }
-        val animatedGlow by animateColorAsState(glow, tween(600), label = "glow")
-        val animatedBase by animateColorAsState(base, tween(600), label = "base")
+        // The panel's palette comes from the one shared component (PhotoGlow.kt), so the ring around
+        // the panel and the panel's own paint are the same pair of colours. The hero's pack shot
+        // calls the same component: one glow, two sizes.
+        val (animatedGlow, _) = rememberPhotoGlow(shown)
         val ratio = if (shown.height > 0) shown.width.toFloat() / shown.height.toFloat() else 1f
         val panelShape = RoundedCornerShape(24.dp)
         Box(
@@ -1798,35 +1787,20 @@ private fun ProductPhotoPreview(
                             translationX = offset.x
                             translationY = offset.y
                         }
-                        .transformable(zoomState)
-                        .clip(panelShape)
-                        .background(animatedBase)
-                        .drawBehind {
-                            drawRect(
-                                brush = Brush.verticalGradient(
-                                    colors = listOf(animatedBase.copy(alpha = 0.6f), Color(0xFF121010)),
-                                ),
-                            )
-                            drawRect(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(
-                                        animatedGlow.copy(alpha = 0.85f),
-                                        animatedGlow.copy(alpha = 0.35f),
-                                        Color.Transparent,
-                                    ),
-                                    center = Offset(x = size.width * 0.25f, y = size.height * 0.18f),
-                                    radius = size.width * 0.9f,
-                                ),
-                            )
-                        },
-                    contentAlignment = Alignment.Center,
+                        .transformable(zoomState),
                 ) {
-                    Image(
-                        bitmap = shown.asImageBitmap(),
-                        contentDescription = null,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize().padding(10.dp),
-                    )
+                    PdPhotoGlow(
+                        bitmap = shown,
+                        shape = panelShape,
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        Image(
+                            bitmap = shown.asImageBitmap(),
+                            contentDescription = null,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxSize().padding(10.dp),
+                        )
+                    }
                 }
             }
             Box(
