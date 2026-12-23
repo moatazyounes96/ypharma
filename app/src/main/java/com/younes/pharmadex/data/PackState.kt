@@ -49,6 +49,7 @@ object PackStates {
      */
     private val COUNTED: Map<DeviceDb.Part, List<String>> = mapOf(
         DeviceDb.Part.Medicines to listOf("product", "search_row", "product_pack_price", "logo", "dosage_form"),
+        DeviceDb.Part.Search to listOf("search_row"),
         DeviceDb.Part.Interactions to listOf("interaction_pair", "interaction_text"),
         DeviceDb.Part.Doses to listOf("dose_rule_engine"),
         DeviceDb.Part.Leaflets to listOf("leaflet"),

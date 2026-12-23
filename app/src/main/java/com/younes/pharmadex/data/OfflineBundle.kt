@@ -342,6 +342,28 @@ internal object OfflineBundle {
         formCode = if (c.isNull(17)) null else c.getString(17),
     )
 
+    /** The card's row, read from the search index's own table. */
+    private fun rowFromIndex(c: android.database.Cursor): Row = Row(
+        productId = if (c.isNull(0)) null else c.getString(0),
+        rowNo = if (c.isNull(1)) 0L else c.getLong(1),
+        dept = if (c.isNull(2)) null else c.getString(2),
+        nameEn = c.getString(3) ?: "",
+        nameAr = if (c.isNull(4)) null else c.getString(4),
+        strength = if (c.isNull(5)) null else c.getString(5),
+        formEn = if (c.isNull(6)) null else c.getString(6),
+        formAr = if (c.isNull(7)) null else c.getString(7),
+        companyId = null,
+        atc = null,
+        ingEn = if (c.isNull(8)) null else c.getString(8),
+        ingAr = if (c.isNull(9)) null else c.getString(9),
+        companyEn = if (c.isNull(10)) null else c.getString(10),
+        companyAr = if (c.isNull(11)) null else c.getString(11),
+        priceEgp = if (c.isNull(12)) null else c.getDouble(12),
+        packEn = if (c.isNull(13)) null else c.getString(13),
+        packAr = if (c.isNull(13)) null else c.getString(13),
+        formCode = null,
+    )
+
     /** The card's row for one catalogue row. */
     private fun toSearchIdxRow(r: Row): SearchIdxRow = SearchIdxRow(
         category = r.dept ?: "drugs",
@@ -431,8 +453,11 @@ internal object OfflineBundle {
 
     fun searchFromDb(ctx: Context, query: String, dept: String?, limit: Int = 80): List<SearchIdxRow>? {
         val tSearch = System.currentTimeMillis()
-        val db = DeviceDb.openSearch(ctx) ?: run {
-            PdTrace.note("search", "no handle after ${System.currentTimeMillis() - tSearch}ms")
+        // The search index and nothing else. The medicines pack is read when a product page opens;
+        // a search never touches it, so a search cannot be slowed down by a 286 MB file or by
+        // whatever else is reading it (main, 23 Dec 2026).
+        val db = DeviceDb.openSearchIndex(ctx) ?: run {
+            PdTrace.note("search", "no index pack on the phone after ${System.currentTimeMillis() - tSearch}ms")
             return null
         }
         PdTrace.done("search.open", tSearch, "len=${query.length}")
@@ -446,7 +471,7 @@ internal object OfflineBundle {
         if (q.isEmpty()) return null
         val ql = normalizeAr(q)
         val target = dept?.let { CategoryLabels.normalizeDepartment(it) }
-        val deptClause = if (target != null) " AND d.code = ?" else ""
+        val deptClause = if (target != null) " AND s.dept = ?" else ""
         val hi = ql + "\uFFFF"
         val qs = ql.replace(" ", "")
         // The ids the tiers found, in tier order. No row is built until the tiers are done.
@@ -460,9 +485,7 @@ internal object OfflineBundle {
 
         /** The id-only statement: one indexed table, no joins beyond the department filter. */
         fun idSql(where: String): String =
-            "SELECT p.pd_med FROM product p" +
-                (if (target != null) " LEFT JOIN department d ON d.department_id = p.department_id" else "") +
-                " WHERE " + where + deptClause + " /*LIMIT*/"
+            "SELECT s.pd_med FROM search_row s WHERE " + where + deptClause + " /*LIMIT*/"
 
         fun run(where: String, args: List<String>, cap: Int) {
             val thisTier = tier++
@@ -525,7 +548,7 @@ internal object OfflineBundle {
             val tOne = System.currentTimeMillis()
             try {
                 val read = boundedStatement("suggest", STATEMENT_CAP_MS) { signal ->
-                    val sql = "SELECT pd_med FROM product ORDER BY name_key LIMIT $limit"
+                    val sql = "SELECT pd_med FROM search_row ORDER BY name_key LIMIT $limit"
                     db.rawQuery(sql, null, signal).use { c ->
                         while (c.moveToNext()) {
                             val pd = c.getString(0) ?: continue
@@ -542,9 +565,9 @@ internal object OfflineBundle {
             PdTrace.note("search.sql", "suggest ${System.currentTimeMillis() - tOne}ms ids=${ids.size}")
         } else {
             // 0: the name is the query
-            run("(p.name_key = ? OR p.name_key_ar = ?)", listOf(ql, ql), limit)
+            run("(s.name_key = ? OR s.name_key_ar = ?)", listOf(ql, ql), limit)
             // 1: the name starts with it - a range on the indexed key, never a LIKE
-            run("((p.name_key >= ? AND p.name_key < ?) OR (p.name_key_ar >= ? AND p.name_key_ar < ?))",
+            run("((s.name_key >= ? AND s.name_key < ?) OR (s.name_key_ar >= ? AND s.name_key_ar < ?))",
                 listOf(ql, hi, ql, hi), limit * 2)
             // 1c: the trigram index, when the pack carries it
             if (ids.size < 3) {
@@ -614,14 +637,15 @@ internal object OfflineBundle {
         val built = HashMap<String, Row>(wanted.size * 2)
         try {
             val marks = wanted.joinToString(",") { "?" }
-            val sql = catalogueSql(DeviceDb.pricePrefix(ctx))
-                .replace("/*WHERE*/", "WHERE p.pd_med IN ($marks)")
-                .replace("/*LIMIT*/", "LIMIT " + wanted.size)
+            // One table, the columns the card draws, no join and no subquery: on the index pack this
+            // is a handful of pages, whatever the catalogue's size.
+            val sql = "SELECT pd_med, row_no, dept, name_en, name_ar, strength, form_en, form_ar, " +
+                "co_en, co_ar, ing_en, ing_ar, price, pack_size FROM search_row WHERE pd_med IN ($marks)"
             PdTrace.note("search.sql", "fetch start rows=${wanted.size}")
             boundedStatement("fetch", STATEMENT_CAP_MS * 2) { signal ->
                 db.rawQuery(sql, wanted.toTypedArray(), signal).use { c ->
                     while (c.moveToNext()) {
-                        val r = rowFrom(c)
+                        val r = rowFromIndex(c)
                         r.productId?.let { built[it] = r }
                     }
                 }
@@ -973,7 +997,8 @@ internal object OfflineBundle {
             PdTrace.note("search.sql", "fts start cap=${STATEMENT_CAP_MS}ms")
             val read = boundedStatement("fts", STATEMENT_CAP_MS) { signal ->
                 db.rawQuery(
-                    "SELECT pd_med FROM product_fts WHERE product_fts MATCH ? LIMIT ?",
+                    "SELECT s.pd_med FROM product_fts f JOIN search_row s ON s.rowid = f.rowid " +
+                        "WHERE product_fts MATCH ? LIMIT ?",
                     arrayOf("\"" + q.replace("\"", "") + "\"", limit.toString()),
                     signal,
                 ).use { c ->

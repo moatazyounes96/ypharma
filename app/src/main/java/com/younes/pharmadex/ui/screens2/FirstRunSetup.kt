@@ -68,6 +68,9 @@ internal fun FirstRunSetupScreen(
     val parts = remember {
         listOf(
             DeviceDb.Part.Medicines,
+            // The search index is part of the first run because the search reads it and nothing
+            // else: a phone without it has no search at all (main, 23 Dec 2026).
+            DeviceDb.Part.Search,
             DeviceDb.Part.Interactions,
             DeviceDb.Part.Doses,
             DeviceDb.Part.Leaflets,
