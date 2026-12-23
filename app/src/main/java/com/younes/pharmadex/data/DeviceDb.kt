@@ -1236,7 +1236,13 @@ object DeviceDb {
     fun partsAwaitingEncryption(ctx: Context): List<Part> = LIVE_PARTS.filter { part ->
         if (!hasDatabase(ctx, part)) return@filter false
         val f = File(ctx.filesDir, part.dbName)
-        f.isFile && f.length() > 0L && isPlainSqliteHeader(f)
+        if (f.isFile && f.length() > 0L) return@filter isPlainSqliteHeader(f)
+        // An interrupted swap leaves the plaintext under the backup name and nothing at the real name.
+        // hasDatabase counts that copy as installed and secureInForeground restores it, so it has to be
+        // queued here too - otherwise the one state the recovery exists for is the one it never sees
+        // (work order item 3, 23 Dec 2026).
+        val backup = File(ctx.filesDir, part.dbName + PLAIN_BACKUP_SUFFIX)
+        backup.isFile && backup.length() > 0L
     }
 
     /**
@@ -1345,14 +1351,15 @@ object DeviceDb {
             val exec = java.util.concurrent.Executors.newSingleThreadExecutor()
             val ok: Boolean? = try {
                 val future = exec.submit(java.util.concurrent.Callable {
-                    if (!copyInFlight.compareAndSet(false, true)) {
-                        PdTrace.note("db.secure", "${part.key} copy refused: the previous one is still winding down")
+                    if (!acquireCopyLock()) {
+                        PdTrace.note("db.secure", "${part.key} gave up waiting for the copy in front of it")
                         false
                     } else {
                         try {
+                            PdTrace.note("db.secure", "${part.key} holds the copy lock")
                             migratePlaintextInPlace(ctx, f, part, pass)
                         } finally {
-                            copyInFlight.set(false)
+                            copyLock.unlock()
                         }
                     }
                 })
@@ -1405,14 +1412,15 @@ object DeviceDb {
         val migrated = File(ctx.filesDir, part.dbName + ".migrating")
         val exec = java.util.concurrent.Executors.newSingleThreadExecutor()
         val future = exec.submit(java.util.concurrent.Callable {
-            if (!copyInFlight.compareAndSet(false, true)) {
-                PdTrace.note("db.secure", "${part.key} copy refused: another one is still running")
+            if (!acquireCopyLock()) {
+                PdTrace.note("db.secure", "${part.key} gave up waiting for the copy in front of it")
                 false
             } else {
                 try {
+                    PdTrace.note("db.secure", "${part.key} holds the copy lock")
                     migratePlaintextInPlace(ctx, f, part, pass)
                 } finally {
-                    copyInFlight.set(false)
+                    copyLock.unlock()
                 }
             }
         })
@@ -1452,11 +1460,24 @@ object DeviceDb {
     }
 
     /**
-     * True while a copy thread is still running, including after its caller stopped waiting for it.
-     * A timed-out copy keeps writing; starting a second one on the same file is the one thing that
-     * can block for ever on a file lock, so Try again says "still finishing" until this clears.
+     * One encryption at a time, and everyone else waits for it.
+     *
+     * DbRun starts one job per pack, so three packs can reach the copy together. This used to be a
+     * flag that refused the second one, which left that pack plaintext with no way back (work order
+     * item 2, 23 Dec 2026). A lock is the right shape: the second copy waits, and a copy that
+     * outlived its caller's timeout keeps holding it until it is really finished, so nothing ever
+     * starts a second copy of the same file.
      */
-    private val copyInFlight = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val copyLock = java.util.concurrent.locks.ReentrantLock()
+
+    /** How long a caller waits for the copy in front of it before saying so instead of hanging. */
+    private const val COPY_WAIT_SECONDS = 600L
+
+    private fun acquireCopyLock(): Boolean = try {
+        copyLock.tryLock(COPY_WAIT_SECONDS, java.util.concurrent.TimeUnit.SECONDS)
+    } catch (_: InterruptedException) {
+        false
+    }
 
     private fun isPlainSqliteHeader(file: File): Boolean {
         if (!file.isFile || file.length() < 16L) return false

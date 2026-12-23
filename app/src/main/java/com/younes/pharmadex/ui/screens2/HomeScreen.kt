@@ -172,6 +172,8 @@ fun HomeScreen(
                     mutableStateOf<Resource<List<SearchIdxRow>>>(Resource.Loading)
                 }
                 var rankedSuggestions by remember { mutableStateOf(emptyList<String>()) }
+                val searchScope = androidx.compose.runtime.rememberCoroutineScope()
+                var inflightSearch by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
                 // staticGeneration is in the key on purpose: a pack that finishes installing resets
                 // the result holder above, and without this the screen sat on the shimmer with no
                 // search in flight and nothing to log (his 1.0.80 trace, 23 Dec 2026).
@@ -194,17 +196,21 @@ fun HomeScreen(
                     // runs on its own dispatcher and the UI races it against a plain delay, which
                     // always fires; whatever the database is doing, the screen leaves the loading
                     // state and says what happened.
-                    val rowsFound = coroutineScope {
-                        // The work runs on its own dispatcher and the wait is cancelled at eight
-                        // seconds, so the screen leaves the loading state even when the database call
-                        // itself cannot be interrupted. The call keeps running in the background and
-                        // its answer is discarded - a search that is still busy is not an error.
-                        val work = async(Dispatchers.IO) {
+                    // The query runs in the composition's scope, not inside this effect. A
+                    // coroutineScope here cannot return until its child does, so the eight-second
+                    // race could never release the screen: the timeout was computed and thrown away
+                    // while the effect waited for the query, which is the "begin with no done" in his
+                    // trace (work order item 5, 23 Dec 2026). The previous query is cancelled before
+                    // a new one starts, so abandoned keystrokes cannot pile up.
+                    inflightSearch?.cancel()
+                    val rowsFound = run {
+                        val work = searchScope.async(Dispatchers.IO) {
                             com.younes.pharmadex.data.PdTrace.note("ui.search", "begin len=${term.length}")
                             val tWork = System.currentTimeMillis()
                             runCatching { loadCatalogResults(term, category, localContext = dbCtx) }.getOrNull()
                                 .also { com.younes.pharmadex.data.PdTrace.done("ui.search", tWork, "ok=${it != null}") }
                         }
+                        inflightSearch = work
                         withTimeoutOrNull(8_000) { work.await() }
                             ?: run {
                                 // The trace has to say this happened: a search that starts and never

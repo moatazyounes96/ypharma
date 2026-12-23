@@ -110,7 +110,7 @@ internal suspend fun loadCatalogResults(
             // on an encrypted 286 MB file, and nothing is loaded into memory first. The in-memory index
             // this used to wait for took 16-18 seconds to build on his phone and every keystroke issued
             // in that window queued behind it (his trace, 22 Dec 2026) - so it is gone from this path.
-            PdTrace.note("ui.search", "begin len=${query.length}")
+            PdTrace.note("ui.search.card", "begin len=${query.length}")
             runCatching { local.searchFromDb(localContext.applicationContext, query, dept) }.getOrNull()
         }
     } else null

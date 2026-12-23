@@ -339,9 +339,12 @@ fun UpdatesScreen(
     // 23 Dec 2026: db.open ok=false at launch, ok=true 38 ms later, nothing recomputed).
     LaunchedEffect(metas, DbRun.staticGeneration, DbRun.anyGeneration) {
         liveCounts = withContext(Dispatchers.IO) {
+            // Bounded backoff rather than one retry: the first reads can land while a pack is still
+            // opening, and giving up after one is how three zeroes survived a whole session.
             var counts = readPackCounts(ctx)
-            if (counts.first < 0L && counts.second < 0L && counts.third < 0L) {
-                kotlinx.coroutines.delay(1_500)
+            for (wait in longArrayOf(700L, 1_500L, 3_000L)) {
+                if (counts.first >= 0L || counts.second >= 0L || counts.third >= 0L) break
+                kotlinx.coroutines.delay(wait)
                 counts = readPackCounts(ctx)
             }
             counts
