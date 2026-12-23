@@ -38,6 +38,19 @@ class ResultMetaLineTest {
     }
 
     @Test
+    fun aRepeatedPackValueIsPrintedOnce() {
+        // His Zithromax card printed "15 ml | 15 ml | 22.5 ml | 22.5 ml" (23 Dec 2026). One value
+        // survives, and it is the size the name states when the name states one.
+        assertEquals(
+            "15 ml",
+            singlePackSize("15 ml | 15 ml | 22.5 ml | 22.5 ml", "Zithromax 600 mg (15 ml) suspension 200 mg/5 ml"),
+        )
+        assertEquals("22.5 ml", singlePackSize("15 ml | 15 ml | 22.5 ml | 22.5 ml"))
+        assertEquals("80 ml", singlePackSize("80 ml | 80 ml"))
+        assertEquals("10 tab", singlePackSize("10 tab | 10 tab | 10 tab"))
+    }
+
+    @Test
     fun theAugmentinSyrupLineHasFourSlots() {
         // IMG_2810: "5 ml; 80 ml | Powder for oral suspension | Oral | GSK" becomes this.
         assertEquals(

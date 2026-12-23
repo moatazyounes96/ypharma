@@ -903,7 +903,7 @@ internal fun CatalogResultCard(
     // His word on 22 Dec 2026: no multi-company card at all. Every company's product is its own
     // result row with its own company, form, pack and price, so the card never groups or labels.
     // One pack size only: the final one ("80 ml", "10 tablets"), never both numbers together.
-    val packLine = singlePackSize(localizedPack)
+    val packLine = singlePackSize(localizedPack, item.name)
     val metaLine = resultMetaLine(form, route, packLine, companyNotIngredient)
     // The mark belongs to the company the card actually shows, so the lookup takes the same name the
     // footer prints and only falls back to the payload's column. Handing it the ingredient is how the
@@ -1005,16 +1005,16 @@ internal fun CatalogResultCard(
                         // the same tint, the same alpha, the same trailing-edge anchor.
                         h *= 0.8f
                         w *= 0.8f
-                        val reserve = if (priceCellWidth > 0) priceCellWidth + gap else pad
-                        val x = if (layoutDirection == LayoutDirection.Rtl) {
-                            pad + reserve
-                        } else {
-                            size.width - pad - reserve - w
-                        }
+                        // His word, 23 Dec 2026: the mark sits in the middle of the card body, not
+                        // hanging from the top edge. Same size as the 20% reduction left it, same
+                        // tint, same alpha - only its place changed: centred in the band that runs
+                        // from the top of the card down to the divider over the ingredient row.
+                        val x = ((size.width - w) / 2f).coerceAtLeast(0f)
+                        val y = ((bandBottom - h) / 2f).coerceAtLeast(0f)
                         clipRect(top = 0f, bottom = bandBottom) {
                             drawImage(
                                 image = bmp.asImageBitmap(),
-                                dstOffset = IntOffset(x.toInt(), 0),
+                                dstOffset = IntOffset(x.toInt(), y.toInt()),
                                 dstSize = IntSize(w.toInt(), h.toInt()),
                                 // 5% was invisible on his phone: the mark he approved in the mockup
                                 // could not be seen on a real card, which is why he reported the
@@ -1354,10 +1354,22 @@ internal fun resultMetaLine(form: String?, route: String?, pack: String?, compan
  * bottle and its fill, "1 g; 14 tab" for a vial and its tablets). He asked for the final pack size
  * only, so the last segment wins and the earlier ones are dropped.
  */
-internal fun singlePackSize(pack: String?): String? {
+internal fun singlePackSize(pack: String?, nameHint: String? = null): String? {
     val p = pack?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-    val parts = p.split(';', '؛').map { it.trim() }.filter { it.isNotEmpty() }
-    return if (parts.size <= 1) p else parts.last()
+    // The catalogue writes the pack several ways: "5 ml; 80 ml" (dose then bottle), "1 g; 14 tab",
+    // and rows that carry the same value twice or more ("15 ml | 15 ml | 22.5 ml | 22.5 ml"). His
+    // Zithromax card printed all four (23 Dec 2026), so every separator is split and the repeats
+    // dropped before one value is chosen.
+    val parts = p.split(';', '|', '؛').map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+    if (parts.size <= 1) return parts.firstOrNull() ?: p
+    // One value, the one the product is sold in: a size the name already states wins ("Zithromax
+    // 600 mg (15 ml)"), otherwise the last is the pack the earlier numbers add up to ("5 ml; 80 ml").
+    val hint = nameHint?.lowercase().orEmpty()
+    if (hint.isNotEmpty()) {
+        val named = parts.firstOrNull { hint.contains(it.lowercase()) }
+        if (named != null) return named
+    }
+    return parts.last()
 }
 
 /**
