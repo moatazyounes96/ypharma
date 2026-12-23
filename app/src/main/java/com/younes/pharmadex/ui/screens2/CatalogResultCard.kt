@@ -936,6 +936,14 @@ internal fun CatalogResultCard(
     val cs = CategoryStyles.of(item.category)
     val formKind = DosageForms.kindFor(item.shortFormEn ?: item.shortFormAr, item.category)
     val form3dRes = DosageForm3dIcons.drawableFor(null, item.shortFormEn, item.shortFormAr, route, item.category)
+    // His final word, 23 Dec 2026: the card behaves exactly as it did in 1.0.108 - the pack shot
+    // takes the dosage-form slot when the images pack has one for this product, and a product with no
+    // photo keeps the drawn artwork. Nothing sits beside the name.
+    val productImage by produceState<android.graphics.Bitmap?>(initialValue = null, item.productId) {
+        value = if (item.productId.isNullOrBlank()) null else withContext(Dispatchers.IO) {
+            runCatching { ProductImageStore.forProduct(ctx.applicationContext, item.productId) }.getOrNull()
+        }
+    }
     val cardPalette = DosageForm3dIcons.cardPalette(formKind, item.category, tokens.isDark)
     val cardShape = RoundedCornerShape(17.dp)
     // The card's own surface. The theme's card brush is white on the light themes - the plain surface
@@ -1037,18 +1045,26 @@ internal fun CatalogResultCard(
                     .padding(horizontal = 10.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                // The drawn dosage form keeps this slot for every product, photo or not. His word,
-                // 23 Dec 2026: the pack shot belongs beside the name, not in place of the drawing.
                 Box(
                     Modifier.size(48.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Image(
-                        painter = painterResource(form3dRes),
-                        contentDescription = form,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize(),
-                    )
+                    val shot = productImage
+                    if (shot != null) {
+                        Image(
+                            bitmap = shot.asImageBitmap(),
+                            contentDescription = form,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    } else {
+                        Image(
+                            painter = painterResource(form3dRes),
+                            contentDescription = form,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
                 }
 
                 Spacer(Modifier.width(9.dp))
