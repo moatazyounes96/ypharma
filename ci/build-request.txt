@@ -1,5 +1,5 @@
 version_code=1399
 version_name=1.0.91
-commit=e2b79d59411b20ee13c2a354418b0a88a59d5a1b
+commit=1b07e7f1b79791a35f072efc1437ba88e57671b6
 publish=true
 abis=universal
