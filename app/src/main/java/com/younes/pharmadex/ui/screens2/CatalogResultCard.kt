@@ -1034,9 +1034,9 @@ internal fun CatalogResultCard(
                         // price keeps a column of its own and the mark fills the body beside it.
                         val rtl = layoutDirection == LayoutDirection.Rtl
                         val x = if (rtl) {
-                            (priceCellWidth + gap).coerceAtMost((size.width - w).coerceAtLeast(0f))
+                            (priceCellWidth.toFloat() + gap).coerceAtMost((size.width - w).coerceAtLeast(0f))
                         } else {
-                            (size.width - priceCellWidth - gap - w).coerceAtLeast(0f)
+                            (size.width - priceCellWidth.toFloat() - gap - w).coerceAtLeast(0f)
                         }
                         val y = ((bandBottom - h) / 2f).coerceAtLeast(0f)
                         clipRect(top = 0f, bottom = bandBottom) {
