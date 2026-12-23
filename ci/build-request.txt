@@ -1,5 +1,5 @@
-version_code=1403
-version_name=1.0.95
-commit=b07e969b7883e4b97653f825f9fcd5db3b029e60
+version_code=1404
+version_name=1.0.96
+commit=7698e4ebd4000d3940693257023a196025c80ec6
 publish=true
 abis=universal
