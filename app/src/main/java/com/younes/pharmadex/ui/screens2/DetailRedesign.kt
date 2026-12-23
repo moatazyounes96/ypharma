@@ -1493,7 +1493,7 @@ internal fun DdObsidianDrugHero(
                 Row(
                     Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     // His note of 22 Dec 2026: the round pill tile above the hero goes completely, and
                     // the product name takes its place at the edge of the card. Only a caller that
@@ -1504,12 +1504,15 @@ internal fun DdObsidianDrugHero(
                     // product has no photo - the name then keeps its place with no gap reserved.
                     if (productImage != null) {
                         var previewOpen by remember { mutableStateOf(false) }
+                        val photoShape = RoundedCornerShape(14.dp)
                         Image(
                             bitmap = productImage.asImageBitmap(),
                             contentDescription = null,
                             contentScale = ContentScale.Fit,
                             modifier = Modifier
-                                .size(44.dp)
+                                .size(56.dp)
+                                .shadow(elevation = 8.dp, shape = photoShape, clip = false)
+                                .clip(photoShape)
                                 .clickable { previewOpen = true }
                                 .testTag("detail-hero-photo"),
                         )
