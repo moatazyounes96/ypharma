@@ -85,6 +85,28 @@ internal object DbAutoStart {
     var pending by mutableStateOf(false)
 }
 
+/**
+ * The packs a banner's View asked the database card to open on.
+ *
+ * The settings banner said "13.0 MB, installed 2026122304, available 2026122306" with a View that led
+ * nowhere useful, because the page it opened had no idea which pack the banner was about and the card
+ * under the banner kept showing the medicines pack (his report, 23 Dec 2026). The banner now names the
+ * packs and leaves them here; every database card that draws next opens on them, whether the tap
+ * navigated or not.
+ */
+internal object DbFocus {
+    var parts by mutableStateOf<Set<DeviceDb.Part>>(emptySet())
+        private set
+
+    fun focusOn(list: Collection<DeviceDb.Part>) {
+        parts = list.toSet()
+    }
+
+    fun clear() {
+        parts = emptySet()
+    }
+}
+
 internal object DbRun {
     // Anything that escapes a download job is logged with its class and message before it is lost.
     // The first-run download failed with no line anywhere, which is the one place in this app that

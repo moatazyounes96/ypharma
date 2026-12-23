@@ -62,7 +62,9 @@ internal fun UpdateSectionCard(arabic: Boolean, tokens: DdTokens?, onOpenUpdates
                     // an install: the 30 MB is not fetched twice (user crawl, 21 Dec 2026).
                     val kept = withContext(Dispatchers.IO) { AppUpdater.readyFile(ctx, r.update) }
                     if (kept != null) { file = kept; stage = UpdStage.Ready } else stage = UpdStage.Available
-                    onOpenUpdates()
+                    // The result stays on this card. Navigating away the moment a check found something
+                    // made the button look dead: the person pressed it and the screen they were on did
+                    // not change (his report, 23 Dec 2026). The button itself becomes Update.
                 }
                 AppUpdater.Check.UpToDate -> {
                     update = null
@@ -204,31 +206,54 @@ internal fun UpdateSectionCard(arabic: Boolean, tokens: DdTokens?, onOpenUpdates
                 watermark = { DdWatermark(PdIcons.Refresh, tokens.brand.copy(alpha = 0.10f)) },
             ) {
                 val dataOffer = CatalogueAutoUpdate.offer
-                if (dataOffer != null) {
+                // The offer is a snapshot from the last check; what the banner may say is what the
+                // phone still lacks right now. It offered the search pack while the card underneath
+                // showed the medicines pack as current, and it stayed after the download (his report,
+                // 23 Dec 2026). Both go away when each line is read against the phone.
+                val packGeneration = DbRun.anyGeneration
+                val pendingLive = remember(dataOffer, packGeneration) {
+                    dataOffer?.pending.orEmpty().filter { p ->
+                        val installed = runCatching { DeviceDb.storedVersion(ctx, p.part) }.getOrDefault(0L)
+                        installed < p.meta.version
+                    }
+                }
+                LaunchedEffect(dataOffer, pendingLive) {
+                    if (dataOffer != null && pendingLive.isEmpty()) CatalogueAutoUpdate.clearOffer()
+                }
+                if (pendingLive.isNotEmpty()) {
+                    val offerBytes = pendingLive.sumOf { it.meta.bytes }
+                    val names = pendingLive.joinToString(if (arabic) "، " else ", ") {
+                        if (arabic) it.part.labelAr else it.part.labelEn
+                    }
+                    val countPart = if (pendingLive.size > 1) {
+                        if (arabic) "${pendingLive.size} حزم: " else "${pendingLive.size} packs: "
+                    } else ""
+                    val versions = if (pendingLive.size == 1) {
+                        val p = pendingLive.first()
+                        val installed = runCatching { DeviceDb.storedVersion(ctx, p.part) }.getOrDefault(0L)
+                        if (installed > 0L) {
+                            if (arabic) " · المثبّت: $installed · المتاح: ${p.meta.version}"
+                            else " · installed: $installed · available: ${p.meta.version}"
+                        } else if (arabic) " · المتاح: ${p.meta.version}" else " · available: ${p.meta.version}"
+                    } else ""
                     Row(
                         Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
                             .background(tokens.accentLookalike.copy(alpha = 0.12f))
                             .border(1.dp, tokens.accentLookalike.copy(alpha = 0.28f), RoundedCornerShape(12.dp))
-                            .clickable { onOpenUpdates() }
+                            .clickable {
+                                // Name the packs to the page, then open it: the tap leads to the rows
+                                // the banner is about, not to a page that shows a different pack.
+                                DbFocus.focusOn(pendingLive.map { it.part })
+                                onOpenUpdates()
+                            }
                             .padding(horizontal = 10.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        // Name both numbers: the offer only fires when the published version beats the
-                        // installed one, so "available" beside a bare "current" read as a contradiction
-                        // (his round 4, 20 Dec 2026). Installed is what the phone holds; available is
-                        // what the version file publishes.
-                        val topPending = dataOffer.pending.maxByOrNull { it.meta.version }
-                        val installedVersion = topPending?.let { p ->
-                            runCatching { DeviceDb.storedVersion(ctx, p.part) }.getOrDefault(0L)
-                        } ?: 0L
                         Text(
-                            (if (arabic) "تحديث بيانات متاح · " else "Data update available · ") + mb(dataOffer.bytes, arabic) +
-                                if (topPending != null && installedVersion > 0L) {
-                                    if (arabic) " · المثبّت: $installedVersion · المتاح: ${topPending.meta.version}"
-                                    else " · installed: $installedVersion · available: ${topPending.meta.version}"
-                                } else "",
+                            (if (arabic) "تحديث بيانات متاح · " else "Data update available · ") +
+                                mb(offerBytes, arabic) + " · " + countPart + names + versions,
                             style = ddSt(11.5f, FontWeight.Bold, tokens.textPrimary),
                             modifier = Modifier.weight(1f),
                         )
@@ -300,7 +325,15 @@ internal fun UpdateSectionCard(arabic: Boolean, tokens: DdTokens?, onOpenUpdates
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    PdIcon(PdIcons.Refresh, null, Color.White, size = 14.dp)
+                    if (stage == UpdStage.Checking) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(14.dp),
+                            strokeWidth = 2.dp,
+                            color = Color.White,
+                        )
+                    } else {
+                        PdIcon(PdIcons.Refresh, null, Color.White, size = 14.dp)
+                    }
                     Spacer(Modifier.width(8.dp))
                     Text(buttonLabel, style = ddSt(12f, FontWeight.ExtraBold, Color.White))
                 }

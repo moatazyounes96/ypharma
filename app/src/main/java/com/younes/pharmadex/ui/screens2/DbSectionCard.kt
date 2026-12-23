@@ -431,7 +431,72 @@ internal fun DbSectionCard(
             )
         }
 
-        var packsExpanded by remember(collapsiblePacks) { mutableStateOf(!collapsiblePacks) }
+        // A banner's View leaves the packs it named here: the card opens folded tiles for them and
+        // says which pack and which version the person came for.
+        val focusSet = DbFocus.parts
+        if (focusSet.isNotEmpty()) {
+            val missing = focusSet.filter { p ->
+                val held = metas[p]?.version ?: DeviceDb.storedVersion(ctx, p)
+                val offered = newer[p]?.version ?: 0L
+                offered > held
+            }
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(tokens.accentLookalike.copy(alpha = 0.10f))
+                    .border(1.dp, tokens.accentLookalike.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+                    .padding(12.dp)
+                    .testTag("db-focus-panel"),
+            ) {
+                Text(
+                    if (missing.size > 1) {
+                        if (arabic) "الحزم التي تحتاج تحديثاً (${missing.size})" else "Packs that need an update (${missing.size})"
+                    } else {
+                        if (arabic) "الحزمة التي تحتاج تحديثاً" else "The pack that needs an update"
+                    },
+                    style = ddSt(12f, FontWeight.ExtraBold, tokens.textPrimary),
+                )
+                for (p in focusSet) {
+                    val held = metas[p]?.version ?: DeviceDb.storedVersion(ctx, p)
+                    val offered = newer[p]?.version ?: 0L
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        (if (arabic) p.labelAr else p.labelEn) +
+                            (if (held > 0L) (if (arabic) " · المثبّت: v" else " · on the phone: v") + held else (if (arabic) " · غير منزَّلة" else " · not installed")) +
+                            (if (offered > 0L) (if (arabic) " · الجديد: v" else " · new: v") + offered else ""),
+                        style = ddSt(11.5f, FontWeight.Bold, tokens.textSecondary),
+                    )
+                }
+                if (missing.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(tokens.accentLookalike)
+                            .clickable { download(missing) }
+                            .padding(horizontal = 14.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        PdIcon(PdIcons.Download, null, Color.White, size = 14.dp)
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            if (missing.size > 1) {
+                                if (arabic) "نزّل الحزم (${missing.size})" else "Download all (${missing.size})"
+                            } else {
+                                if (arabic) "نزّل الحزمة" else "Download the pack"
+                            },
+                            style = ddSt(11.5f, FontWeight.ExtraBold, Color.White),
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+        }
+
+        var packsExpanded by remember(collapsiblePacks, focusSet) {
+            mutableStateOf(!collapsiblePacks || focusSet.isNotEmpty())
+        }
         val hasActiveWork = effectiveParts.values.any { it.stage == PartStage.Active } || newer.isNotEmpty()
         val showPacks = !collapsiblePacks || packsExpanded || hasActiveWork
 
@@ -482,6 +547,7 @@ internal fun DbSectionCard(
                         arabic = arabic,
                         tokens = tokens,
                         chosen = chosenMap[part] != false,
+                        highlighted = focusSet.contains(part),
                         onToggleChosen = if (PackPrefs.required(part)) null else {
                             {
                                 val next = chosenMap[part] != true
@@ -631,6 +697,8 @@ private fun DbPartTile(
     arabic: Boolean,
     tokens: DdTokens,
     chosen: Boolean = true,
+    /** A banner sent the person here for this pack: its tile carries the accent edge. */
+    highlighted: Boolean = false,
     onToggleChosen: (() -> Unit)? = null,
     onDownload: () -> Unit,
     onStop: () -> Unit,
@@ -686,6 +754,7 @@ private fun DbPartTile(
         active -> tokens.brand.copy(alpha = 0.40f)
         failed -> tokens.brand.copy(alpha = 0.35f)
         next != null -> tokens.accentLookalike.copy(alpha = 0.35f)
+        highlighted -> tokens.accentLookalike
         else -> tokens.recessedBorder
     }
 

@@ -120,12 +120,17 @@ private val RELEASES = listOf(
 /** The live offline packs served by the catalogue backend. */
 private val UPDATES_LIVE_PARTS = listOf(
     DeviceDb.Part.Medicines,
+    // The search index is a live pack with its own version file and its own download, and it is
+    // installed on the first run - so it belongs on this page beside the others. It was missing here
+    // while the banner offered it, which is why a "13.0 MB" update had no row to land on (his report,
+    // 23 Dec 2026).
+    DeviceDb.Part.Search,
     DeviceDb.Part.Leaflets,
     DeviceDb.Part.Interactions,
     DeviceDb.Part.Doses,
 )
-// Prices, logos, and legal classification are merged into the medicines pack (22 Dec 2026),
-// so the updates screen shows only the 4 live packs in a symmetrical 2x2 grid.
+// Prices, logos, and legal classification are merged into the medicines pack (22 Dec 2026), so the
+// updates screen shows the live packs only.
 
 /** Release notes arrive as one paragraph; each sentence becomes one bullet. */
 private fun splitNotes(text: String?): List<String> =
@@ -567,16 +572,21 @@ fun UpdatesScreen(
         ?: DeviceDb.storedVersion(ctx, DeviceDb.Part.Medicines)
     val dbVersionLabel = if (installedDbVersion > 0L) "v$installedDbVersion" else "—"
 
-    val pendingDbParts = UPDATES_LIVE_PARTS.filter { p ->
-        chosenMap[p] != false && !DbRun.isRunning(p) &&
+    // The same rule the cards draw by: a pack is waiting when the version file offers something newer
+    // or when it is required and not on the phone. This deliberately does not ask whether a download
+    // is running - a pack mid-download is still a pack that needs updating, and the header said "All
+    // up to date" directly above a card that said "Update ready" (his screenshot, 23 Dec 2026).
+    val packsNeedingUpdate = UPDATES_LIVE_PARTS.filter { p ->
+        chosenMap[p] != false &&
             (newerDb.containsKey(p) || (!p.optional && onDiskMap[p] != true))
     }
-    val hasUpdates = update != null || pendingDbParts.isNotEmpty()
+    val pendingDbParts = packsNeedingUpdate.filter { !DbRun.isRunning(it) }
+    val hasUpdates = update != null || packsNeedingUpdate.isNotEmpty()
     val anyChecking = checkingApp || checkingDb
     val anyDownloading = apkDownloading || anyDbDownloading
     val anyFailed = appFailed || dbFailed
 
-    val pendingBytes = pendingDbParts.sumOf { p ->
+    val pendingBytes = packsNeedingUpdate.sumOf { p ->
         newerDb[p]?.bytes ?: metas[p]?.bytes ?: 0L
     }
 
@@ -614,6 +624,7 @@ fun UpdatesScreen(
                 activeDbPartsCount = activeDbPartsCount,
                 anyChecking = anyChecking,
                 hasUpdates = hasUpdates,
+                pendingPacks = packsNeedingUpdate.size,
                 anyFailed = anyFailed,
                 pendingBytes = pendingBytes,
                 statusMessage = appMessage ?: dbMessage,
@@ -735,7 +746,9 @@ fun UpdatesScreen(
                     ) {
                         pair.forEach { part ->
                             UpdatesPackBentoCard(
-                                modifier = Modifier.weight(1f),
+                                // An odd pack out takes the whole row instead of half a card with an
+                                // empty half beside it.
+                                modifier = if (pair.size == 1) Modifier.fillMaxWidth() else Modifier.weight(1f),
                                 part = part,
                                 tokens = tokens,
                                 arabic = arabic,
@@ -757,9 +770,6 @@ fun UpdatesScreen(
                                 onDownload = { downloadDb(listOf(part)) },
                                 onStop = { DbRun.stop(part) },
                             )
-                        }
-                        if (pair.size == 1) {
-                            Spacer(Modifier.weight(1f))
                         }
                     }
                 }
@@ -928,6 +938,7 @@ private fun UpdatesCockpitHeader(
     activeDbPartsCount: Int,
     anyChecking: Boolean,
     hasUpdates: Boolean,
+    pendingPacks: Int,
     anyFailed: Boolean,
     pendingBytes: Long,
     statusMessage: String?,
@@ -950,7 +961,8 @@ private fun UpdatesCockpitHeader(
         anyDbDownloading -> if (arabic) isolateNumbers("تحديث $activeDbPartsCount حزم…") else "Updating $activeDbPartsCount packs…"
         anyChecking -> if (arabic) "جارٍ الفحص…" else "Checking…"
         apkFile != null -> if (arabic) "جاهز للتثبيت" else "Ready to install"
-        hasUpdates -> if (arabic) "تحديث متاح" else "Update available"
+        hasUpdates -> (if (arabic) "تحديث متاح" else "Update available") +
+            if (pendingPacks > 0) " ($pendingPacks)" else ""
         anyFailed -> if (arabic) "تعذر التحقق" else "Check failed"
         else -> if (arabic) "كل شيء محدّث" else "All up to date"
     }
