@@ -990,11 +990,11 @@ internal fun CatalogResultCard(
                         // Just inside the price column, which sits on the trailing edge in both
                         // directions: to its right in Arabic, to its left in English. With no price
                         // cell there is nothing to clear, so the mark starts at the card's edge.
-                        // His request of 23 Dec 2026: the mark is half the size it was, and only the
-                        // size changes - the same mono logo, the same tint, the same alpha, the same
-                        // trailing-edge anchor.
-                        h *= 0.5f
-                        w *= 0.5f
+                        // His request of 23 Dec 2026, corrected within a minute: the mark is 20%
+                        // smaller than it was, not half. Only the size changes - the same mono logo,
+                        // the same tint, the same alpha, the same trailing-edge anchor.
+                        h *= 0.8f
+                        w *= 0.8f
                         val reserve = if (priceCellWidth > 0) priceCellWidth + gap else pad
                         val x = if (layoutDirection == LayoutDirection.Rtl) {
                             pad + reserve
