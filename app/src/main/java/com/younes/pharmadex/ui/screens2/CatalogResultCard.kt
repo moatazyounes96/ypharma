@@ -836,7 +836,18 @@ internal fun CatalogResultCard(
         initialValue = item.companyEn to item.companyAr,
         item.productId, item.companyEn, item.companyAr,
     ) {
-        value = if (!item.companyEn.isNullOrBlank() || !item.companyAr.isNullOrBlank() || item.productId.isNullOrBlank()) {
+        // The payload's company column is the ingredient on some rows (his card, 23 Dec 2026: the
+        // logo lookup was handed "Amoxicillin, Clavulanic Acid" for an Augmentin card). When that is
+        // what it says, the pack is asked for the real company rather than trusting the row.
+        val looksLikeIngredient = run {
+            val c = item.companyEn?.trim().orEmpty()
+            val ing = item.ingredientEn?.trim().orEmpty()
+            c.isNotEmpty() && ing.isNotEmpty() && c.equals(ing, ignoreCase = true)
+        }
+        value = if (
+            ((!item.companyEn.isNullOrBlank() || !item.companyAr.isNullOrBlank()) && !looksLikeIngredient) ||
+            item.productId.isNullOrBlank()
+        ) {
             item.companyEn to item.companyAr
         } else {
             withContext(Dispatchers.IO) {
@@ -891,7 +902,11 @@ internal fun CatalogResultCard(
     // His word on 22 Dec 2026: no multi-company card at all. Every company's product is its own
     // result row with its own company, form, pack and price, so the card never groups or labels.
     val metaLine = resultMetaLine(form, route, localizedPack, companyNotIngredient)
-    val logoName = companyNames.first?.takeIf { it.isNotBlank() }
+    // The mark belongs to the company the card actually shows, so the lookup takes the same name the
+    // footer prints and only falls back to the payload's column. Handing it the ingredient is how the
+    // card drew no mark at all on his phone (23 Dec 2026).
+    val logoName = companyNotIngredient?.takeIf { it.isNotBlank() }
+        ?: companyNames.first?.takeIf { it.isNotBlank() }
         ?: companyNames.second?.takeIf { it.isNotBlank() }
     // The monochrome set in both themes, tinted by the theme: dark ink on the light themes, white on
     // the dark ones. The coloured png set is not used by this card any more (his call, 21 Dec 2026,
