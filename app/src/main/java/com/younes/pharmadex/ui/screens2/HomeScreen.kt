@@ -78,10 +78,21 @@ internal var HomeSuggestionOverride: List<String>? = null
  * test can hold the expression it replaced and compare the two lists: a faster suggestion list that
  * offers different names is a regression, not an optimisation.
  */
-internal fun homeSuggestions(term: String, ar: Boolean): List<String> {
+internal fun homeSuggestions(term: String, ar: Boolean, ctx: android.content.Context? = null): List<String> {
     Perf.begin("suggest-rank")
-    val ranked = runCatching { NameIndex.ranked(term.trim(), 24) }.getOrElse { emptyList() }
-    val out = shapeSuggestions(ranked, ar)
+    // The suggestions come from the search index pack, through the same search the result list uses.
+    // They used to come from NameIndex, which only answered once the whole catalogue had been read
+    // into memory - and that read was removed because it held the database and stopped every search
+    // (23 Dec 2026). One indexed query on a 70 MB pack costs milliseconds and needs nothing in
+    // memory, so the row keeps working and the app no longer has to carry a copy of the catalogue.
+    val rows = if (ctx == null) emptyList() else runCatching {
+        com.younes.pharmadex.data.OfflineBundle.searchFromDb(ctx.applicationContext, term.trim(), null, 24)
+    }.getOrNull().orEmpty()
+    val out = rows.map { if (ar) (it.tradeNameAr ?: it.tradeNameEn) else it.tradeNameEn }
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+        .distinctBy { it.lowercase() }
+        .take(6)
     Perf.end("suggest-rank")
     return out
 }
@@ -225,7 +236,7 @@ fun HomeScreen(
                     // The suggestions share the same debounce and the same cancelled job, off the
                     // frame thread; the list is the same list the separate effect produced.
                     if (HomeSuggestionOverride == null && term.length >= 2) {
-                        rankedSuggestions = withContext(Dispatchers.Default) { homeSuggestions(term, ar) }
+                        rankedSuggestions = withContext(Dispatchers.Default) { homeSuggestions(term, ar, dbCtx) }
                     }
                 }
                 // The test hook stays synchronous: the screenshot tests set it and expect a frame with
