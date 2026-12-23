@@ -940,9 +940,9 @@ internal fun CatalogResultCard(
                 // about the drug's kind. The dark theme keeps the card it already had.
                 .background(
                     when {
-                        advertised -> Color(0xFFF5C542).copy(alpha = if (tokens.isDark) 0.22f else 0.16f)
+                        advertised -> SolidColor(Color(0xFFF5C542).copy(alpha = if (tokens.isDark) 0.22f else 0.16f))
                         tokens.isDark -> cardPalette.background
-                        else -> tokens.card
+                        else -> SolidColor(tokens.card)
                     }
                 )
                 .border(1.dp, cardPalette.border, cardShape)
