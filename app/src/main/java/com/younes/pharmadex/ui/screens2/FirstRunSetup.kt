@@ -71,6 +71,9 @@ internal fun FirstRunSetupScreen(
             // The search index is part of the first run because the search reads it and nothing
             // else: a phone without it has no search at all (main, 23 Dec 2026).
             DeviceDb.Part.Search,
+            // The product photos: one more file on the first run, and the card draws the box
+            // instead of the drawn form once it is there (his ask, 23 Dec 2026).
+            DeviceDb.Part.Images,
             DeviceDb.Part.Interactions,
             DeviceDb.Part.Doses,
             DeviceDb.Part.Leaflets,

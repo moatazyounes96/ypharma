@@ -125,6 +125,7 @@ private val UPDATES_LIVE_PARTS = listOf(
     // while the banner offered it, which is why a "13.0 MB" update had no row to land on (his report,
     // 23 Dec 2026).
     DeviceDb.Part.Search,
+    DeviceDb.Part.Images,
     DeviceDb.Part.Leaflets,
     DeviceDb.Part.Interactions,
     DeviceDb.Part.Doses,
