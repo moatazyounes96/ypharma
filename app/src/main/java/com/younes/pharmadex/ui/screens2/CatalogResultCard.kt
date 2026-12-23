@@ -915,6 +915,15 @@ internal fun CatalogResultCard(
     val form3dRes = DosageForm3dIcons.drawableFor(null, item.shortFormEn, item.shortFormAr, route, item.category)
     val cardPalette = DosageForm3dIcons.cardPalette(formKind, item.category, tokens.isDark)
     val cardShape = RoundedCornerShape(17.dp)
+    // The card's own surface. The theme's card brush is white on the light themes - the plain surface
+    // he asked for - and the palette gradient is what the dark theme has always drawn. The gold is for
+    // an advertised product; nothing is advertised today. All three are brushes, which is what the
+    // background call takes.
+    val cardSurface: Brush = when {
+        advertised -> SolidColor(Color(0xFFF5C542).copy(alpha = if (tokens.isDark) 0.22f else 0.16f))
+        tokens.isDark -> cardPalette.background
+        else -> tokens.card
+    }
 
     Column(modifier.fillMaxWidth()) {
         if (showCategory) {
@@ -929,7 +938,6 @@ internal fun CatalogResultCard(
             Modifier
                 .fillMaxWidth()
                 .clip(cardShape)
-                .background(cardPalette.background)
                 // His note of 22 Dec 2026: every card carries its own type's colour, the same colour as
                 // that type's filter-chip dot - human medicines the green, then each type's own dot
                 // colour. A tint over the card's palette, never a flood. An advertised product takes the
@@ -938,13 +946,7 @@ internal fun CatalogResultCard(
                 // the category colour lives on the ingredient strip at the bottom. A tinted card made
                 // every row look like a category banner; the colour now marks the one line that is
                 // about the drug's kind. The dark theme keeps the card it already had.
-                .background(
-                    when {
-                        advertised -> SolidColor(Color(0xFFF5C542).copy(alpha = if (tokens.isDark) 0.22f else 0.16f))
-                        tokens.isDark -> cardPalette.background
-                        else -> SolidColor(tokens.card)
-                    }
-                )
+                .background(brush = cardSurface)
                 .border(1.dp, cardPalette.border, cardShape)
                 .clickable(onClick = onClick)
                 .drawWithContent {
