@@ -901,7 +901,9 @@ internal fun CatalogResultCard(
     // Compact pipe-separated metadata line: ١٥ جم | كريم | الشركة المصنعة
     // His word on 22 Dec 2026: no multi-company card at all. Every company's product is its own
     // result row with its own company, form, pack and price, so the card never groups or labels.
-    val metaLine = resultMetaLine(form, route, localizedPack, companyNotIngredient)
+    // One pack size only: the final one ("80 ml", "10 tablets"), never both numbers together.
+    val packLine = singlePackSize(localizedPack)
+    val metaLine = resultMetaLine(form, route, packLine, companyNotIngredient)
     // The mark belongs to the company the card actually shows, so the lookup takes the same name the
     // footer prints and only falls back to the payload's column. Handing it the ingredient is how the
     // card drew no mark at all on his phone (23 Dec 2026).
@@ -1105,7 +1107,7 @@ internal fun CatalogResultCard(
                     if (metaLine.isNotBlank()) {
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            text = resultMetaLineStyled(form, route, localizedPack, companyNotIngredient),
+                            text = resultMetaLineStyled(form, route, packLine, companyNotIngredient),
                             style = ddSt(11.2f, FontWeight.SemiBold, tokens.textSecondary, lh = 15f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -1304,8 +1306,21 @@ private fun formIcon(form: String?): ImageVector =
  */
 internal fun resultMetaLine(form: String?, route: String?, pack: String?, company: String?): String {
     fun clean(v: String?): String? = v?.trim()?.takeIf { it.isNotEmpty() && it != "—" && it != "-" && it != "null" }
-    // Compact pipe-separated format: ١٥ جم | كريم | الشركة المصنعة (with route preserved if present).
+    // His final word on 23 Dec 2026: exactly four slots, in this order - pack size, dosage form,
+    // route of administration, company. The strength is gone from this line: it lives in the badge
+    // above and on the product page, so the card never repeats it.
     return listOfNotNull(clean(pack), clean(form), clean(route), clean(company)).joinToString(" | ")
+}
+
+/**
+ * The pack size is one slot, and the catalogue often carries two numbers in it ("5 ml; 80 ml" for a
+ * bottle and its fill, "1 g; 14 tab" for a vial and its tablets). He asked for the final pack size
+ * only, so the last segment wins and the earlier ones are dropped.
+ */
+internal fun singlePackSize(pack: String?): String? {
+    val p = pack?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    val parts = p.split(';', '؛').map { it.trim() }.filter { it.isNotEmpty() }
+    return if (parts.size <= 1) p else parts.last()
 }
 
 /**

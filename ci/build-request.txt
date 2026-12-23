@@ -1,5 +1,5 @@
-version_code=1409
-version_name=1.0.101
-commit=800e00ee9c13fa11d7efb885039937559cf88fe1
+version_code=1410
+version_name=1.0.102
+commit=HEAD
 publish=true
 abis=universal

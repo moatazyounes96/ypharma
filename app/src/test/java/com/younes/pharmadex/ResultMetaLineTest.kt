@@ -1,6 +1,7 @@
 package com.younes.pharmadex
 
 import com.younes.pharmadex.ui.screens2.resultMetaLine
+import com.younes.pharmadex.ui.screens2.singlePackSize
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -12,8 +13,7 @@ class ResultMetaLineTest {
 
     @Test
     fun allFourKnownReadInOneLine() {
-        // The route sits between the form and the pack, because the line is drawn on one line and
-        // truncates from its end: form and route are the two that must always survive.
+        // His final word on 23 Dec 2026: exactly pack size | dosage form | route | company.
         assertEquals(
             "110 ml | Lotion | Oral | Laboratoires Gilbert",
             resultMetaLine("Lotion", "Oral", "110 ml", "Laboratoires Gilbert"),
@@ -21,7 +21,7 @@ class ResultMetaLineTest {
     }
 
     @Test
-    fun aRowWithoutARouteReadsAsBefore() {
+    fun aRowWithoutARouteReadsWithoutAGap() {
         assertEquals(
             "110 ml | Lotion | Laboratoires Gilbert",
             resultMetaLine("Lotion", null, "110 ml", "Laboratoires Gilbert"),
@@ -29,8 +29,25 @@ class ResultMetaLineTest {
     }
 
     @Test
-    fun theRouteIsKeptWhenThePackIsDroppedFirst() {
-        assertEquals("Lotion | Oral", resultMetaLine("Lotion", "Oral", null, null))
+    fun thePackSizeIsTheFinalOneOnly() {
+        assertEquals("80 ml", singlePackSize("5 ml; 80 ml"))
+        assertEquals("14 tab", singlePackSize("1 g; 14 tab"))
+        assertEquals("10 tablets", singlePackSize("10 tablets"))
+        assertEquals("70 ml", singlePackSize("5 ml؛ 70 ml"))
+        assertEquals(null, singlePackSize("  "))
+    }
+
+    @Test
+    fun theAugmentinSyrupLineHasFourSlots() {
+        // IMG_2810: "5 ml; 80 ml | Powder for oral suspension | Oral | GSK" becomes this.
+        assertEquals(
+            "80 ml | Powder for oral suspension | Oral | GSK",
+            resultMetaLine("Powder for oral suspension", "Oral", singlePackSize("5 ml; 80 ml"), "GSK"),
+        )
+        assertEquals(
+            "10 tablets | Tablet | Oral | GSK",
+            resultMetaLine("Tablet", "Oral", singlePackSize("10 tablets"), "GSK"),
+        )
     }
 
     @Test
