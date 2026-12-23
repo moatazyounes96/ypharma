@@ -337,7 +337,10 @@ fun UpdatesScreen(
     // comes back unreadable the read is retried once, because the first pass can land while a pack is
     // still opening - that is exactly how these three sat at 0 for a whole session (his 1.0.80 trace,
     // 23 Dec 2026: db.open ok=false at launch, ok=true 38 ms later, nothing recomputed).
-    LaunchedEffect(metas, DbRun.staticGeneration, DbRun.anyGeneration) {
+    // DbRun.running and DbRun.stage are keys as well: a job that ends without installing anything -
+    // an encryption-only pass, a stop, a failure - used to leave every card on the stage it last
+    // remembered, with nothing to recompute it.
+    LaunchedEffect(metas, DbRun.staticGeneration, DbRun.anyGeneration, DbRun.running, DbRun.stage) {
         liveCounts = withContext(Dispatchers.IO) {
             // Bounded backoff rather than one retry: the first reads can land while a pack is still
             // opening, and giving up after one is how three zeroes survived a whole session.
@@ -1476,7 +1479,11 @@ private fun UpdatesPackBentoCard(
     onStop: () -> Unit,
 ) {
     val accent = packAccent(part, tokens)
-    val active = progress?.stage == PartStage.Active
+    // A stage is only true while its job exists. This read the remembered stage alone, so a pack
+    // that had finished installing and encrypting kept the card on "Encrypting..." - the same stale
+    // line he photographed at 09:33 after the trace had it installed and opening in 48 ms (his 1.0.85
+    // report, 23 Dec 2026). DbPartTile got this rule already; the settings card gets it here.
+    val active = progress?.stage == PartStage.Active && DbRun.isRunning(part)
     val failed = progress?.stage == PartStage.Failed
     val stopped = progress?.stage == PartStage.Stopped
     val hasNewer = newerMeta != null && chosen

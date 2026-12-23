@@ -316,10 +316,15 @@ private fun DownloadingBody(
     // took more than twenty seconds on his phone and the screen still said "Downloading the data"
     // with a Pause button, so it read as stuck at 100% (Moa, 20 Dec 2026). It says what it is doing.
     val finishing = totalBytes > 0L && received >= totalBytes
+    // A stage is only shown while its job is alive. The screen kept the last phase it saw, so the
+    // frame he photographed said "Encrypting the file on this phone" with "57.4 of 57.4 MB" while
+    // the trace had the pack installed, proved, swapped and opening in 48 ms (his 1.0.85 report,
+    // 23 Dec 2026). With the job gone the line reports the result instead of the work.
+    val live = DbRun.running
     // The stage after the last byte, named and measured. The bar used to stay pinned at 100% for
     // over a hundred seconds with no stage, no error and no button at all, so the screen read as
     // hung (his QA, 21 Dec 2026). DbRun already publishes which stage is running and how far it is.
-    val phase = if (finishing) DbRun.phase else null
+    val phase = if (finishing && live) DbRun.phase else null
     val phaseDone = DbRun.phaseDone
     val phaseTotal = DbRun.phaseTotal
     val phasePct = if (phaseTotal > 0L) ((phaseDone * 100) / phaseTotal).toInt().coerceIn(0, 100) else -1
@@ -330,7 +335,9 @@ private fun DownloadingBody(
         textAlign = TextAlign.Center,
     )
     Text(
-        if (finishing) {
+        if (finishing && !live) {
+            if (arabic) "تم التثبيت على هذا الجهاز" else "Installed on this phone"
+        } else if (finishing) {
             when (phase) {
                 "unpack" -> if (arabic) "جارٍ فك الضغط والتحقق من الملف..." else "Unpacking and verifying the file..."
                 "secure" -> if (arabic) "جارٍ تشفير الملف على الجهاز..." else "Encrypting the file on this phone..."
