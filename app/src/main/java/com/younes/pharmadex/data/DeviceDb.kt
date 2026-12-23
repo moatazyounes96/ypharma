@@ -9,6 +9,7 @@ import java.security.SecureRandom
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.tukaani.xz.XZInputStream
 import java.io.File
@@ -923,7 +924,7 @@ object DeviceDb {
      */
     suspend fun syncAll(
         ctx: Context,
-        parts: List<Part> = Part.values().toList(),
+        parts: List<Part> = LIVE_PARTS,
         onPart: (index: Int, total: Int, part: Part) -> Unit = { _, _, _ -> },
         onProgress: (part: Part, done: Long, total: Long) -> Unit = { _, _, _ -> },
         onPhase: (part: Part, phase: String, done: Long, total: Long) -> Unit = { _, _, _, _ -> },
@@ -981,7 +982,7 @@ object DeviceDb {
     }
 
     /** The one file that has not arrived yet, if the phone is missing exactly one. */
-    fun firstMissing(ctx: Context): Part? = Part.values().firstOrNull { !hasDatabase(ctx, it) }
+    fun firstMissing(ctx: Context): Part? = LIVE_PARTS.firstOrNull { !hasDatabase(ctx, it) }
 
     // ---------------------------------------------------------------- one file, unqualified
     //
@@ -1201,10 +1202,50 @@ object DeviceDb {
      * Read once when the app opens and again whenever a pack finishes installing. An empty list is the
      * normal case: it means every pack on the phone is already encrypted.
      */
-    fun partsAwaitingEncryption(ctx: Context): List<Part> = Part.values().filter { part ->
+    fun partsAwaitingEncryption(ctx: Context): List<Part> = LIVE_PARTS.filter { part ->
         if (!hasDatabase(ctx, part)) return@filter false
         val f = File(ctx.filesDir, part.dbName)
         f.isFile && f.length() > 0L && isPlainSqliteHeader(f)
+    }
+
+    /**
+     * The packs this build reads. Exactly four: prices and logos were merged into the medicines pack
+     * on 22 Dec 2026, so the separate files are retired - nothing reads them, and the securing step
+     * was spending its time on them (his screenshot, 23 Dec: the screen said it was preparing the
+     * company logos, sitting at 16 MB of 16 MB, because a pack that no longer exists was the first
+     * thing it found on disk).
+     */
+    val LIVE_PARTS: List<Part> = listOf(Part.Medicines, Part.Interactions, Part.Doses, Part.Leaflets)
+
+    /**
+     * Deletes every pack file this build no longer has: the database, the download it came in, the
+     * version marker, the meta, the interrupted-copy names and the at-rest note.
+     *
+     * Runs once per launch, off the main thread, before anything is secured or counted, so a phone
+     * that still holds the old logos and prices packs cleans itself up and never shows them again.
+     */
+    fun retireUnusedPacks(ctx: Context) {
+        val live = LIVE_PARTS.toSet()
+        for (part in Part.values()) {
+            if (part in live) continue
+            try { synchronized(dbLock) { close(part) } } catch (_: Throwable) { }
+            val names = listOf(
+                part.dbName,
+                part.partName,
+                part.partName + ".part.sha",
+                part.dbName + ".migrating",
+                part.dbName + PLAIN_BACKUP_SUFFIX,
+                part.dbName + ".plain-at-rest",
+                part.versionName,
+                part.metaName,
+            )
+            var removed = 0
+            for (name in names) {
+                val f = File(ctx.filesDir, name)
+                if (f.exists() && f.delete()) removed++
+            }
+            if (removed > 0) PdTrace.note("db.retire", "${part.key} removed ($removed files): not part of this build")
+        }
     }
 
     /**
@@ -1222,10 +1263,10 @@ object DeviceDb {
         ctx: Context,
         part: Part,
         onProgress: (done: Long, total: Long) -> Unit,
-    ): Boolean = kotlinx.coroutines.coroutineScope {
+    ): String? = securingLock.withLock {
         kotlinx.coroutines.withContext(Dispatchers.IO) {
-            if (!isSqlCipherAvailable()) return@withContext false
-            val pass = getOrCreateDbPassphrase(ctx) ?: return@withContext false
+            if (!isSqlCipherAvailable()) return@withContext "cipher library missing"
+            val pass = getOrCreateDbPassphrase(ctx) ?: return@withContext "no key on this phone"
             val f = File(ctx.filesDir, part.dbName)
             // An interrupted swap leaves the plaintext under the backup name and nothing at the real
             // name. Put it back first, then secure it like any other plaintext file.
@@ -1233,13 +1274,17 @@ object DeviceDb {
                 val backup = File(ctx.filesDir, part.dbName + PLAIN_BACKUP_SUFFIX)
                 if (backup.isFile && backup.length() > 0L) {
                     synchronized(dbLock) { close(part) }
-                    if (!backup.renameTo(f)) return@withContext false
+                    if (!backup.renameTo(f)) {
+                        PdTrace.note("db.secure", "${part.key} could not be put back after an interrupted swap")
+                        return@withContext "interrupted copy could not be restored"
+                    }
                 }
             }
-            if (!f.isFile || !isPlainSqliteHeader(f)) return@withContext true
-            if (migrationRefusalReason(f, onMainThread = false, freeBytes = freeBytesOnDevice(ctx)) != null) {
-                PdTrace.note("db.secure", "${part.key} needs room before it can be secured")
-                return@withContext false
+            if (!f.isFile || !isPlainSqliteHeader(f)) return@withContext null
+            val refusal = migrationRefusalReason(f, onMainThread = false, freeBytes = freeBytesOnDevice(ctx))
+            if (refusal != null) {
+                PdTrace.note("db.secure", "${part.key} refused: $refusal")
+                return@withContext refusal
             }
             synchronized(dbLock) { close(part) }
             val total = f.length()
@@ -1254,20 +1299,47 @@ object DeviceDb {
                     delay(120)
                 }
             }
-            val ok = try {
-                migratePlaintextInPlace(ctx, f, part, pass)
+            // The copy is blocking Java on its own thread, so a coroutine timeout cannot interrupt it.
+            // A real wall-clock bound can: the screen moves on and says the step timed out, instead of
+            // holding a full progress bar for ever (his screenshot, 23 Dec 2026: logos at 16 MB of
+            // 16 MB, 100%, and there it stayed).
+            val exec = java.util.concurrent.Executors.newSingleThreadExecutor()
+            val ok: Boolean? = try {
+                val future = exec.submit(java.util.concurrent.Callable { migratePlaintextInPlace(ctx, f, part, pass) })
+                try {
+                    future.get(SECURE_STEP_TIMEOUT_SECONDS, java.util.concurrent.TimeUnit.SECONDS)
+                } catch (_: java.util.concurrent.TimeoutException) {
+                    PdTrace.note("db.secure", "${part.key} copy timed out after ${SECURE_STEP_TIMEOUT_SECONDS}s")
+                    future.cancel(true)
+                    null
+                } catch (_: Throwable) {
+                    null
+                }
             } finally {
                 poll.cancel()
+                exec.shutdownNow()
             }
-            if (ok) {
-                notePlainAtRest(ctx, part, null)
-                synchronized(dbLock) { migrationRefusals.remove(part) }
-                onProgress(total, total)
+            val reason = when (ok) {
+                true -> {
+                    notePlainAtRest(ctx, part, null)
+                    synchronized(dbLock) { migrationRefusals.remove(part) }
+                    onProgress(total, total)
+                    PdTrace.done("db.secure", t0, "${part.key} secured in front of the user")
+                    null
+                }
+                false -> "the encrypted copy did not prove itself"
+                null -> "the copy did not finish"
             }
-            PdTrace.done("db.secure", t0, "${part.key} ${if (ok) "secured" else "failed"} in front of the user")
-            ok
+            if (reason != null) PdTrace.done("db.secure", t0, "${part.key} not secured: $reason")
+            reason
         }
     }
+
+    /** One securing job at a time, whatever calls it: two at once write the same file and block. */
+    private val securingLock = kotlinx.coroutines.sync.Mutex()
+
+    /** How long one pack may take to copy before the screen says so and moves on. */
+    private const val SECURE_STEP_TIMEOUT_SECONDS = 300L
 
     private fun isPlainSqliteHeader(file: File): Boolean {
         if (!file.isFile || file.length() < 16L) return false
@@ -1461,16 +1533,24 @@ object DeviceDb {
         val backup = File(ctx.filesDir, part.dbName + PLAIN_BACKUP_SUFFIX)
         migrated.delete()
         backup.delete()
+        // Each phase names itself in the trace, because the screen can only say "it is taking a
+        // while" and the difference between the copy, the proof and the swap is the whole diagnosis.
+        PdTrace.note("db.secure", "${part.key} copy start ${f.length()} bytes")
         val failure = encryptPlainSqlite(f, migrated, pass)
-        if (failure != null || !proveCipherIsOurDatabase(migrated, part, pass)) {
+        PdTrace.note("db.secure", "${part.key} copy end ${if (failure == null) "ok" else failure} ${migrated.length()} bytes")
+        val proved = failure == null && proveCipherIsOurDatabase(migrated, part, pass)
+        PdTrace.note("db.secure", "${part.key} proof ${if (proved) "ok" else "failed"}")
+        if (!proved) {
             migrated.delete()
             if (failure != null) android.util.Log.w("PdDbCipher", "${part.key}: migrate export failed: $failure")
             return false
         }
         if (!f.renameTo(backup)) {
+            PdTrace.note("db.secure", "${part.key} swap failed: the plaintext could not be moved aside")
             migrated.delete()
             return false
         }
+        PdTrace.note("db.secure", "${part.key} plaintext moved aside")
         if (!migrated.renameTo(f)) {
             // Put the plaintext file back where the app looks for it. If even that fails, the data
             // stays in the backup and open() reads it there: a phone that keeps an unencrypted
@@ -1485,6 +1565,7 @@ object DeviceDb {
             return false
         }
         backup.delete()
+        PdTrace.note("db.secure", "${part.key} swapped in, plaintext deleted")
         return true
     }
 

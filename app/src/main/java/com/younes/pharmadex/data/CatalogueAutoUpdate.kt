@@ -154,7 +154,7 @@ object CatalogueAutoUpdate {
 
         val pending = ArrayList<Pending>()
         var failed = false
-        for (part in DeviceDb.Part.values()) {
+        for (part in DeviceDb.LIVE_PARTS) {
             when (val r = DeviceDb.check(app, part)) {
                 is DeviceDb.Check.Newer -> pending.add(Pending(part, r.meta))
                 DeviceDb.Check.UpToDate -> Unit
