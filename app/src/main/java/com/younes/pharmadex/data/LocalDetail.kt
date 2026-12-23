@@ -202,7 +202,7 @@ internal object LocalDetail {
     fun currentPrice(ctx: Context, productId: String): CurrentPrice? {
         if (productId.isBlank()) return null
         val db = DeviceDb.openSearch(ctx) ?: return null
-        return try {
+        val fromTable = try {
             val table = DeviceDb.pricePrefix(ctx) + "product_price"
             db.rawQuery(
                 "SELECT price_egp, price_source, price_date FROM $table WHERE pd_med = ? LIMIT 1",
@@ -216,6 +216,29 @@ internal object LocalDetail {
             }
         } catch (e: Exception) {
             android.util.Log.w("PdPackRead", "current price for $productId: ${e.message}")
+            null
+        }
+        if (fromTable != null) return fromTable
+        // A phone whose medicines pack predates the price table still has to show the same price the
+        // card shows. The card reads the search row, so this reads the search row too - the same
+        // column from the same search pack - before anything else is considered. Without this the
+        // page fell back to the summary column and read 140 over a card that said 92 (his report,
+        // 24 Dec 2026), which is the one thing the owner ruled out.
+        return searchRowPrice(ctx, productId)
+    }
+
+    /** The price the result card draws for this product: the search pack's own search_row.price. */
+    private fun searchRowPrice(ctx: Context, productId: String): CurrentPrice? {
+        val db = DeviceDb.openSearchIndex(ctx) ?: return null
+        return try {
+            db.rawQuery(
+                "SELECT price FROM search_row WHERE pd_med = ? LIMIT 1",
+                arrayOf(productId),
+            ).use { c ->
+                if (c.moveToNext() && !c.isNull(0)) CurrentPrice(c.getDouble(0), null, null) else null
+            }
+        } catch (e: Exception) {
+            android.util.Log.w("PdPackRead", "search row price for $productId: ${e.message}")
             null
         }
     }
