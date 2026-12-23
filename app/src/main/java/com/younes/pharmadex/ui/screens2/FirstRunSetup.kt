@@ -107,6 +107,15 @@ internal fun FirstRunSetupScreen(
     val allOnDisk = remember(DbRun.staticGeneration, DbRun.anyGeneration, chosen) {
         wanted.isNotEmpty() && wanted.all { com.younes.pharmadex.data.DeviceDb.hasDatabase(ctx, it) }
     }
+    // Readiness is derived from the packs themselves: a pack that is on disk, opens with this
+    // phone's key and answers a row. "Is the job still running" is not the question this screen
+    // asks - it kept the screen on "Encrypting the file on this phone" for minutes after the trace
+    // had every pack installed, encrypted and opening in 57 ms (his screenshot, 10:10, 23 Dec 2026).
+    val packsReady = remember(DbRun.staticGeneration, DbRun.anyGeneration, chosen, DbRun.running) {
+        wanted.isNotEmpty() && wanted.all {
+            com.younes.pharmadex.data.PackStates.of(ctx, it).usable
+        }
+    }
     val received = wanted.sumOf { p ->
         val prog = DbRun.progressOf(p)?.done ?: 0L
         maxOf(prog, onDisk[p] ?: 0L)
@@ -126,6 +135,9 @@ internal fun FirstRunSetupScreen(
     // "later" control does, so the app opens and the home banner offers the download again.
     androidx.activity.compose.BackHandler(enabled = !allOnDisk) { onLater() }
     val state = when {
+        // Done is done: every pack this screen installs is installed and opens, whatever the job
+        // object still thinks it is doing.
+        packsReady -> FirstRunState.Ready
         running -> FirstRunState.Downloading
         // A failure before a single byte was written is its own state. It used to fall through to
         // Before, so the screen redrew exactly as it was: the person tapped Start, nothing changed,
@@ -138,8 +150,8 @@ internal fun FirstRunSetupScreen(
         else -> FirstRunState.Before
     }
 
-    LaunchedEffect(DbRun.stage, DbRun.anyGeneration) {
-        if (!DbRun.running && DbRun.stage == DbStage.Ready) onReady()
+    LaunchedEffect(DbRun.stage, DbRun.anyGeneration, packsReady) {
+        if (packsReady || (!DbRun.running && DbRun.stage == DbStage.Ready)) onReady()
     }
 
     Column(Modifier.padding(horizontal = PdSpace.ScreenPadding, vertical = 16.dp)) {
