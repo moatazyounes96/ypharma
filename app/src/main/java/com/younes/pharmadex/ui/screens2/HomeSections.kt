@@ -17,6 +17,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -24,8 +25,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.younes.pharmadex.ui.icons.PdIcon
-import com.younes.pharmadex.ui.icons.PdIcons
+import com.younes.pharmadex.SearchHit
+import com.younes.pharmadex.ui.components.PdIcon
+import com.younes.pharmadex.ui.components.PdIcons
 
 // =================================================================================================
 // 1. Upgraded Quick Tools Grid (tinted duotone-style icon badges + clean non-overlapping watermark)
@@ -434,9 +436,9 @@ internal fun HomeMarketPulseSection(
             tabs.forEach { (id, label, dot) ->
                 val selected = activeTab == id
                 val shape = RoundedCornerShape(12.dp)
-                val bg = when {
-                    selected && tokens.isDark -> Color.White
-                    selected -> Color(0xFF111318)
+                val bg: Brush = when {
+                    selected && tokens.isDark -> SolidColor(Color.White)
+                    selected -> SolidColor(Color(0xFF111318))
                     else -> tokens.card
                 }
                 val fg = when {
@@ -448,7 +450,7 @@ internal fun HomeMarketPulseSection(
                     Modifier
                         .clip(shape)
                         .background(bg)
-                        .border(1.dp, if (selected) bg else tokens.cardBorder, shape)
+                        .border(1.dp, if (selected) bg else SolidColor(tokens.cardBorder), shape)
                         .clickable { activeTab = id }
                         .padding(horizontal = 12.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically,

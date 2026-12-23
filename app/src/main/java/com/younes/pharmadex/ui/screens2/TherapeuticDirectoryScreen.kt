@@ -26,8 +26,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.younes.pharmadex.ui.components.PdBottomNav
 import com.younes.pharmadex.ui.components.PdWordmark
-import com.younes.pharmadex.ui.icons.PdIcon
-import com.younes.pharmadex.ui.icons.PdIcons
+import com.younes.pharmadex.ui.components.PdIcon
+import com.younes.pharmadex.ui.components.PdIcons
 
 internal data class TherapeuticClassItem(
     val ar: String,
@@ -459,9 +459,9 @@ private fun DirectoryFilterChip(
     onClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(999.dp)
-    val bg = when {
-        active && tokens.isDark -> Color(0xFF0EA5E9)
-        active -> Color(0xFF111318)
+    val bg: Brush = when {
+        active && tokens.isDark -> SolidColor(Color(0xFF0EA5E9))
+        active -> SolidColor(Color(0xFF111318))
         else -> tokens.card
     }
     val fg = when {
@@ -474,7 +474,7 @@ private fun DirectoryFilterChip(
             .height(34.dp)
             .clip(shape)
             .background(bg)
-            .border(1.dp, if (active) bg else tokens.cardBorder, shape)
+            .border(1.dp, if (active) bg else SolidColor(tokens.cardBorder), shape)
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
