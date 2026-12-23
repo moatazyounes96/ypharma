@@ -101,10 +101,14 @@ fun DataSecuringScreen(arabic: Boolean) {
                         total = t
                     }
                     if (reason != null) {
+                        // One pack that will not secure is that pack's problem, not the screen's: the
+                        // loop used to stop here, so three packs updating together ended on a red
+                        // screen with the other two never secured (his report, 23 Dec 2026). The
+                        // failure is remembered and shown, and the rest carry on.
                         failure = reason
                         failedPart = part
                         PdTrace.note("db.secure", "${part.key} left unsecured: $reason")
-                        break
+                        continue
                     }
                     // Advance the moment a pack is done, so 100% is never where it stops.
                     active = null

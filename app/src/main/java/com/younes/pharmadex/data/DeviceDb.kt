@@ -902,6 +902,19 @@ object DeviceDb {
             tSecureMs = System.currentTimeMillis() - tSecure0
             android.util.Log.i("PdDbPhase", "${part.key}: secure ${tSecureMs}ms")
         }
+        // A copy of the file being replaced must not be running: the securing pass opens the target
+        // and reads it, and a rename underneath it is how it came to read a file that was not a
+        // database. Wait for it, bounded, so a stuck copy cannot hold the download for ever.
+        var waited = 0L
+        while (securingParts.contains(part) && waited < 120_000L) {
+            kotlinx.coroutines.delay(200L)
+            waited += 200L
+        }
+        if (securingParts.contains(part)) {
+            PdTrace.note("db.secure", "${part.key} install gave up waiting for the copy in front of it")
+            staged.delete()
+            return@withContext Download.Failed
+        }
         if (!staged.renameTo(target)) {
             // Some filesystems refuse to rename over an existing file. Never delete the installed
             // copy to make room for the new one - that was this branch's old shape, and a failed
@@ -1773,7 +1786,31 @@ object DeviceDb {
     /** The last reason a copy or its proof failed, so the caller can say what actually happened. */
     @Volatile private var lastSecureFailure: String? = null
 
+    /**
+     * The parts a copy is running on right now.
+     *
+     * One pack can be asked to secure from two places at once - the download that just installed it,
+     * and the securing pass the screen runs over everything still in plaintext. Two copies over the
+     * same file is how the interactions pack failed with "file is not a database ... PRAGMA
+     * journal_mode" while three packs were updating together (his report, 23 Dec 2026): one copy was
+     * reading the file the other had just renamed into place.
+     */
+    private val securingParts = java.util.concurrent.ConcurrentHashMap.newKeySet<Part>()
+
     private fun migratePlaintextInPlace(ctx: Context, f: File, part: Part, pass: String): Boolean {
+        if (!securingParts.add(part)) {
+            PdTrace.note("db.secure", "${part.key} is already being secured, this attempt steps aside")
+            lastSecureFailure = "already being secured"
+            return false
+        }
+        try {
+            return migratePlaintextLocked(ctx, f, part, pass)
+        } finally {
+            securingParts.remove(part)
+        }
+    }
+
+    private fun migratePlaintextLocked(ctx: Context, f: File, part: Part, pass: String): Boolean {
         lastSecureFailure = null
         val migrated = File(ctx.filesDir, part.dbName + ".migrating")
         val backup = File(ctx.filesDir, part.dbName + PLAIN_BACKUP_SUFFIX)
@@ -1781,6 +1818,14 @@ object DeviceDb {
         backup.delete()
         // Each phase names itself in the trace, because the screen can only say "it is taking a
         // while" and the difference between the copy, the proof and the swap is the whole diagnosis.
+        // The file must still be a plaintext SQLite database at the moment the copy starts: a
+        // download that finished in between may have renamed a new file over it, and opening that
+        // half-written pair is what produced "file is not a database".
+        if (!isPlainSqliteHeader(f)) {
+            lastSecureFailure = "the file changed under the copy"
+            PdTrace.note("db.secure", "${part.key} not a plaintext database any more, copy skipped")
+            return false
+        }
         PdTrace.note("db.secure", "${part.key} copy start ${f.length()} bytes")
         val failure = encryptPlainSqlite(f, migrated, pass)
         PdTrace.note("db.secure", "${part.key} copy end ${if (failure == null) "ok" else failure} ${migrated.length()} bytes")

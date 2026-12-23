@@ -4,6 +4,8 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
 import com.younes.pharmadex.data.DeviceDb
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -104,6 +106,54 @@ class DeviceDbTest {
      * has to seed this one - seeding the retired static file tests a part nothing reads.
      */
     private fun medicinesFile(): File = File(ctx.filesDir, DeviceDb.Part.Medicines.dbName)
+
+    // ---------------------------------------------------------------- three at once
+
+    /**
+     * Three packs downloaded together, the way "Update all now" does it.
+     *
+     * This is the shape that put the phone on the red "securing the data" screen with
+     * "file is not a database ... PRAGMA journal_mode" (his report, 23 Dec 2026): one pack's copy was
+     * reading a file another had just renamed into place. Each part must end up installed, whole, at
+     * its own name, with nothing left half-written.
+     */
+    @Test
+    fun `three packs download together and each one lands whole`() = runBlocking {
+        val parts = listOf(DeviceDb.Part.Medicines, DeviceDb.Part.Search, DeviceDb.Part.Interactions)
+        val bodies = parts.associateWith { part ->
+            val db = ourDatabase(products = 2)
+            gzip(db) to db.size.toLong()
+        }
+        val results = kotlinx.coroutines.coroutineScope {
+            parts.map { part ->
+                async(kotlinx.coroutines.Dispatchers.IO) {
+                    val (gz, dbBytes) = bodies.getValue(part)
+                    part to DeviceDb.download(
+                        ctx = ctx,
+                        part = part,
+                        meta = DeviceDb.Meta(
+                            version = 2026122308,
+                            bytes = gz.size.toLong(),
+                            dbBytes = dbBytes,
+                            sha256 = sha256(gz),
+                            built = "2026-12-23",
+                            file = part.dbName + ".gz",
+                            codec = "gz",
+                        ),
+                        transport = Fake(versionText = null, body = gz),
+                        freeBytes = { Long.MAX_VALUE },
+                    )
+                }
+            }.awaitAll()
+        }
+        for ((part, result) in results) {
+            assertTrue("$part should have installed, got $result", result is DeviceDb.Download.Ready)
+            val installed = File(ctx.filesDir, part.dbName)
+            assertTrue("$part installed file missing", installed.isFile)
+            assertTrue("$part installed file is empty", installed.length() > 0L)
+            assertFalse("$part left its .part behind", File(ctx.filesDir, part.partName).isFile)
+        }
+    }
 
     // ---------------------------------------------------------------- the version file
 
