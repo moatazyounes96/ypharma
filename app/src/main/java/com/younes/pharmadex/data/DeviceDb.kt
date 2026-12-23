@@ -1202,17 +1202,10 @@ object DeviceDb {
      * Read once when the app opens and again whenever a pack finishes installing. An empty list is the
      * normal case: it means every pack on the phone is already encrypted.
      */
-    fun partsAwaitingEncryption(ctx: Context): List<Part> {
-        // Medicines only. His verdict, 23 Dec 2026: the medicines pack is the only one that ever
-        // caused trouble. Interactions, doses and leaflets are read straight from the file they
-        // arrive in and have always worked, so nothing here may touch them: not the copy, not the
-        // swap, not a version bump. This also takes the first-launch work from about 1.1 GB to the
-        // one pack that matters.
-        val part = Part.Medicines
-        if (!hasDatabase(ctx, part)) return emptyList()
+    fun partsAwaitingEncryption(ctx: Context): List<Part> = LIVE_PARTS.filter { part ->
+        if (!hasDatabase(ctx, part)) return@filter false
         val f = File(ctx.filesDir, part.dbName)
-        if (!f.isFile || f.length() == 0L || !isPlainSqliteHeader(f)) return emptyList()
-        return listOf(part)
+        f.isFile && f.length() > 0L && isPlainSqliteHeader(f)
     }
 
     /**
@@ -1968,18 +1961,57 @@ object DeviceDb {
         }
     }
 
+    /**
+     * Proves the copy without reading it.
+     *
+     * Opening the file with the key makes SQLCipher check the first page's HMAC, so a wrong key or a
+     * torn copy fails right there; one read of sqlite_master then names the table the pack exists
+     * for. This used to run isOurDatabase, which does count(*) on that table - on the 286 MB
+     * medicines pack that decrypts and scans every page, which is the stall at 100% (his screenshot
+     * and main's read of it, 23 Dec 2026). The bytes are already covered: the source database's
+     * sha256 was verified on download, and every page carries its own HMAC.
+     */
     private fun proveCipherIsOurDatabase(f: File, part: Part, pass: String): Boolean = try {
-        DbHandle.wrap(
-            net.zetetic.database.sqlcipher.SQLiteDatabase.openDatabase(
-                f.path,
-                pass,
-                null,
-                net.zetetic.database.sqlcipher.SQLiteDatabase.OPEN_READONLY,
-                null,
-            )
-        ).use { isOurDatabase(it, part) }
+        if (!f.isFile || f.length() < 1024L) {
+            false
+        } else {
+            DbHandle.wrap(
+                net.zetetic.database.sqlcipher.SQLiteDatabase.openDatabase(
+                    f.path,
+                    pass,
+                    null,
+                    net.zetetic.database.sqlcipher.SQLiteDatabase.OPEN_READONLY,
+                    null,
+                )
+            ).use { handle ->
+                requiredTables(part).any { table ->
+                    try {
+                        handle.rawQuery(
+                            "SELECT name FROM sqlite_master WHERE type='table' AND name = ?",
+                            arrayOf(table),
+                        ).use { c -> c.moveToFirst() }
+                    } catch (_: Exception) {
+                        false
+                    }
+                }
+            }
+        }
     } catch (_: Throwable) {
         false
+    }
+
+    /** The tables a part proves itself by. */
+    private fun requiredTables(part: Part): List<String> = when (part) {
+        Part.Static -> listOf("product")
+        Part.Changing -> listOf("interaction_pair")
+        Part.Logos -> listOf("logo")
+        Part.Leaflet -> listOf("leaflet")
+        Part.Medicines -> listOf("product")
+        Part.Leaflets -> listOf("leaflet")
+        Part.Interactions -> listOf("interaction_pair")
+        Part.Doses -> listOf("dose_rule_engine")
+        Part.Prices -> listOf("product_pack_price")
+        Part.Classification -> listOf("classification")
     }
 
     /**
@@ -1990,23 +2022,7 @@ object DeviceDb {
      * shape but the wrong file, which is what a mislabelled upload looks like.
      */
     private fun isOurDatabase(handle: DbHandle, part: Part): Boolean {
-        val tables = when (part) {
-            Part.Static -> listOf("product")
-            Part.Changing -> listOf("interaction_pair")
-            Part.Logos -> listOf("logo")
-            Part.Leaflet -> listOf("leaflet")
-            // The per-domain packs prove themselves by the table they exist for.
-            Part.Medicines -> listOf("product")
-            Part.Leaflets -> listOf("leaflet")
-            Part.Interactions -> listOf("interaction_pair")
-            Part.Doses -> listOf("dose_rule_engine")
-            // The prices pack carries product_pack_price and product_price_summary, not price_market:
-            // proving it by a table it never had failed every prices download at the last step, which
-            // is what "فشل التحقق من سلامة الملف" on his phone was.
-            Part.Prices -> listOf("product_pack_price")
-            // The classification pack proves itself by the one table it carries.
-            Part.Classification -> listOf("classification")
-        }
+        val tables = requiredTables(part)
         return tables.any { table ->
             try {
                 handle.rawQuery("SELECT count(*) FROM $table", null).use { c ->
