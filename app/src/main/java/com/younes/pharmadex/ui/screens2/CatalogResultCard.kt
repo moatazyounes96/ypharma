@@ -129,18 +129,17 @@ internal suspend fun loadCatalogResults(
             else withContext(Dispatchers.IO) { orderByAvailability(localContext.applicationContext, fromDb) }
         )
     }
-    // Only when the pack could not answer is the in-memory index built - it is the slower road and
-    // the only reason to read every row.
-    if (localContext != null && !local.ready && DeviceDb.hasDatabase(localContext)) {
-        withContext(Dispatchers.IO) {
-            local.load(localContext.applicationContext)
-        }
+    // No in-memory catalogue is built from here, ever.
+    //
+    // This fallback read every row of the 286 MB pack through SQLCipher when the pack had not
+    // answered yet, and that read held the database: every later keystroke began and never finished
+    // (his 1.0.87 trace, 23 Dec 2026 - "bundle.load start" at 10:58:11 and nothing after it). The
+    // pack answers or it does not; when it does not, the screen says the catalogue could not be read
+    // instead of quietly starting a read that blocks the next search.
+    if (local.rows.isNotEmpty()) {
+        val found = withContext(Dispatchers.Default) { local.search(query, dept) }
+        found?.let { return Resource.Success(it) }
     }
-
-    val found = withContext(Dispatchers.Default) {
-        local.search(query, dept)
-    }
-    found?.let { return Resource.Success(it) }
     return networkSearch(query, dept, onPartial)
 }
 

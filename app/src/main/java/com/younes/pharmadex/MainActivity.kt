@@ -362,16 +362,13 @@ fun AppRoot() {
         // behind tens of thousands of rows and never answered. It is not needed to search (the pack
         // answers the query directly), so it now waits until the app has settled instead of racing the
         // first search the person makes.
-        launch {
-            kotlinx.coroutines.delay(45_000)
-            try {
-                com.younes.pharmadex.data.NameIndex.ensure(baseCtx.applicationContext)
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                Perf.mark("name-index-load-failed")
-            }
-        }
+        // The name index is not built at all any more.
+        //
+        // Delaying it was not enough: forty-five seconds into a session it started the same full
+        // read of the catalogue through SQLCipher and held the encrypted handle, so every search
+        // after it began and never finished (his 1.0.87 trace, 23 Dec 2026 - "bundle.load start" at
+        // 10:58:11, then nothing from any keystroke). The pack answers a query on its own; nothing on
+        // the search path needs this copy.
         launch {
             startupCoreReady = try {
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
