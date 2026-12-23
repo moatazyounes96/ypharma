@@ -97,13 +97,20 @@ class RealPublishedFileTest {
         note("STEP 1 ok: version=" + meta.version + " file=" + meta.file + " codec=" + meta.codec +
             " bytes=" + meta.bytes + " sha256=" + meta.sha256 + " db_sha256=" + meta.dbSha256)
 
-        val pinned = com.younes.pharmadex.data.DeviceDb.pinnedManifestKey()
-        assertEquals("STEP 2: this build carries no pinned key", true, pinned != null)
+        // Every key the build trusts, in the order the app tries them, and the one the manifest names
+        // is the one that verifies it. A single-key check here failed the moment the medicines pack
+        // was signed with the search key (2026c): the app resolves by key_id, and this test has to ask
+        // the same question the app asks, or it fails on a manifest a phone accepts (23 Dec 2026).
+        val pinnedAll = com.younes.pharmadex.data.DeviceDb.pinnedManifestKeys()
+        assertEquals("STEP 2: this build carries no pinned key", true, pinnedAll.isNotEmpty())
+        val named = runCatching { org.json.JSONObject(manifest).optString("key_id") }.getOrDefault("")
+        val pinned = pinnedAll.firstOrNull { it.keyId == named }
         // The installed copy this compares against is the served file's own version minus one: the
         // question is "is this manifest trusted as an update over the copy a phone would already
         // hold", and a fixed date-number answered a different question - it read as a rollback
         // against anything newer than the day it was written.
         val installed = meta.version - 1
+        assertEquals("STEP 2: no pinned key matches " + named, true, pinned != null)
         val verdict = com.younes.pharmadex.data.CatalogueManifest.verify(manifest, pinned!!, installed)
         note("STEP 2 verdict against installed " + installed + ": " + verdict)
         assertEquals("STEP 2: the manifest is not Trusted",
