@@ -836,27 +836,26 @@ object DeviceDb {
         // report: the owner asked for the numbers on the server, not only in logcat (main, 19 Dec).
         var freeAtSecure = -1L
         var needAtSecure = -1L
+        var cipherPass: String? = null
         if (isSqlCipherAvailable()) {
             tSecure0 = System.currentTimeMillis()
-            val pass = getOrCreateDbPassphrase(ctx)
-            val enc = File(ctx.filesDir, part.partName + ".enc")
+            cipherPass = getOrCreateDbPassphrase(ctx)
             val encBytes = plain.length()
             val freeNow = freeBytes()
-            val needForCipher = encBytes + CIPHER_HEADROOM_BYTES
             freeAtSecure = freeNow
-            needAtSecure = needForCipher
-            // The encrypted copy is made AFTER the pack is installed and usable, never inside the
-            // install. Doing it here is what hung his updates page at "التشفير: جار التأمين" on the
-            // 286 MB pack: sqlcipher_export writes a second full database, and on a Redmi that is tens
-            // of minutes during which the card has nothing to show and the pack is not installed yet
-            // (his report, 22 Dec 2026). The plaintext copy opens and searches exactly as well; the
-            // encryption runs in the background from startup and from the updates screen, with byte
-            // progress, and it survives the app being killed because the plaintext stays until the
-            // encrypted copy is proved and swapped in (see encryptPending).
-            note = "encryption_queued"
-            if (pass == null) note = "no_passphrase"
-            notePlainAtRest(ctx, part, note)
-            PdTrace.note("db.secure", "${part.key} queued bytes=$encBytes free=$freeNow need=$needForCipher")
+            needAtSecure = encBytes + CIPHER_HEADROOM_BYTES
+            // The encrypted copy is part of the install again, as it was in 1.0.65 - the pack is not
+            // installed until it is encrypted and the copy is proved. What changed is where it runs:
+            // here, with byte progress on the card, instead of inside open() where it held the
+            // database lock for 29 seconds and every search behind it timed out (his trace, 22 Dec
+            // 2026). A phone without the room keeps the plaintext, says why, and the securing screen
+            // picks it up on a later launch.
+            if (cipherPass == null) note = "no_passphrase"
+            else if (freeNow < needAtSecure) note = "no_space_for_cipher:$freeNow"
+            PdTrace.note(
+                "db.secure",
+                "${part.key} install will secure bytes=$encBytes free=$freeNow need=$needAtSecure",
+            )
         }
         if (tSecure0 > 0L) {
             tSecureMs = System.currentTimeMillis() - tSecure0
@@ -882,6 +881,23 @@ object DeviceDb {
         }
         // The pack has done its job: the copy on the phone is settled, so its bytes go now.
         partFile.delete()
+        if (cipherPass != null && note == null) {
+            val encBytes = target.length()
+            onPhase("secure", 0L, encBytes)
+            val reason = encryptInstalledWithProgress(ctx, part, cipherPass, onPhase)
+            if (reason == null) {
+                route = "in_place"
+                notePlainAtRest(ctx, part, null)
+                onPhase("secure", encBytes, encBytes)
+                PdTrace.note("db.secure", "${part.key} installed encrypted ${target.length()}B")
+            } else {
+                note = reason
+                notePlainAtRest(ctx, part, reason)
+                PdTrace.note("db.secure", "${part.key} installed plaintext: $reason")
+            }
+        } else if (note != null) {
+            notePlainAtRest(ctx, part, note)
+        }
         // Version and meta last: a phone that dies between the rename and this line re-downloads
         // the same build, which is harmless, while the reverse order would claim a copy it lacks.
         try {
@@ -1366,6 +1382,52 @@ object DeviceDb {
             }
             if (reason != null) PdTrace.done("db.secure", t0, "${part.key} not secured: $reason")
             reason
+        }
+    }
+
+    /**
+     * Encrypts the pack that has just been installed, in place, reporting the bytes as they land.
+     *
+     * Runs the copy on its own thread and watches the output file, because the copy itself is a
+     * single blocking SQLCipher call with no progress hook of its own. Returns null when the pack is
+     * encrypted and proved, or the reason it is not - and the caller then keeps the plaintext and
+     * says why, which is the 1.0.65 behaviour.
+     */
+    private fun encryptInstalledWithProgress(
+        ctx: Context,
+        part: Part,
+        pass: String,
+        onPhase: (phase: String, done: Long, total: Long) -> Unit,
+    ): String? {
+        val f = File(ctx.filesDir, part.dbName)
+        if (!f.isFile || !isPlainSqliteHeader(f)) return null
+        val total = f.length()
+        val migrated = File(ctx.filesDir, part.dbName + ".migrating")
+        val exec = java.util.concurrent.Executors.newSingleThreadExecutor()
+        val future = exec.submit(java.util.concurrent.Callable {
+            if (!copyInFlight.compareAndSet(false, true)) {
+                PdTrace.note("db.secure", "${part.key} copy refused: another one is still running")
+                false
+            } else {
+                try {
+                    migratePlaintextInPlace(ctx, f, part, pass)
+                } finally {
+                    copyInFlight.set(false)
+                }
+            }
+        })
+        return try {
+            while (!future.isDone) {
+                val done = if (migrated.isFile) migrated.length() else 0L
+                onPhase("secure", if (done > total) total else done, total)
+                Thread.sleep(120)
+            }
+            val ok = try { future.get() } catch (_: Throwable) { false }
+            if (ok) null else "the encrypted copy did not prove itself"
+        } catch (_: InterruptedException) {
+            "interrupted"
+        } finally {
+            exec.shutdownNow()
         }
     }
 
