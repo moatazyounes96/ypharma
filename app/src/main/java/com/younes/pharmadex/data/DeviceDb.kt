@@ -1081,6 +1081,18 @@ object DeviceDb {
         fun rawQuery(sql: String, selectionArgs: Array<String>? = null): Cursor =
             cipherDb?.rawQuery(sql, selectionArgs) ?: plainDb!!.rawQuery(sql, selectionArgs)
 
+        /**
+         * The same statement, with a way to interrupt it.
+         *
+         * A query on the encrypted pack that picks a scan cannot be stopped from the caller, and an
+         * abandoned one keeps the connection to itself: the next keystroke then waits behind a
+         * statement nobody is waiting for any more (his trace, 23 Dec 2026 - open in 0 ms, then no
+         * line at all, then an 8 s timeout). SQLCipher's rawQuery takes a CancellationSignal, so a
+         * statement can be given a wall clock of its own.
+         */
+        fun rawQuery(sql: String, selectionArgs: Array<String>?, signal: android.os.CancellationSignal?): Cursor =
+            cipherDb?.rawQuery(sql, selectionArgs, signal) ?: plainDb!!.rawQuery(sql, selectionArgs, signal)
+
         /** A statement with no result set, such as a PRAGMA that tunes the connection. */
         fun execSql(sql: String) {
             cipherDb?.execSQL(sql) ?: plainDb!!.execSQL(sql)

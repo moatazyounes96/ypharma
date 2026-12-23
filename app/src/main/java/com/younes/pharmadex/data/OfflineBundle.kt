@@ -384,6 +384,45 @@ internal object OfflineBundle {
      *
      * Null when there is no catalogue file, so the caller can fall back to the in-memory copy.
      */
+    /**
+     * Runs one statement with a wall clock of its own.
+     *
+     * A statement that picks a scan on the encrypted pack can take minutes, and until now nothing
+     * could stop it: the search gave up at eight seconds but the statement kept the connection, so
+     * every later keystroke queued behind a query nobody wanted (his trace, 23 Dec 2026: open in
+     * 0 ms, then no line at all). The cancel is the interruption SQLCipher's rawQuery accepts.
+     *
+     * Returns null when the statement was cancelled, so the caller can say which one it was.
+     */
+    private inline fun <T> boundedStatement(
+        label: String,
+        capMs: Long,
+        body: (android.os.CancellationSignal) -> T,
+    ): T? {
+        val signal = android.os.CancellationSignal()
+        val timer = Thread {
+            try {
+                Thread.sleep(capMs)
+            } catch (_: InterruptedException) {
+                return@Thread
+            }
+            if (!signal.isCanceled) {
+                PdTrace.note("search.sql", "$label cancelled at ${capMs}ms")
+                signal.cancel()
+            }
+        }
+        timer.isDaemon = true
+        timer.start()
+        return try {
+            body(signal)
+        } finally {
+            timer.interrupt()
+        }
+    }
+
+    /** How long one search statement may run before it is interrupted. */
+    private const val STATEMENT_CAP_MS = 2_500L
+
     fun searchFromDb(ctx: Context, query: String, dept: String?, limit: Int = 80): List<SearchIdxRow>? {
         val tSearch = System.currentTimeMillis()
         val tOpen = System.currentTimeMillis()
@@ -409,6 +448,8 @@ internal object OfflineBundle {
         val seen = HashSet<String>(limit * 4)
         var tier = 0
         var failedTiers = 0
+        var timedOutTiers = 0
+        var loggedPlan = false
         var firstFailure: String? = null
         fun run(where: String, args: List<String>, cap: Int) {
             val thisTier = tier++
@@ -421,13 +462,43 @@ internal object OfflineBundle {
             val sql = catalogueSql(DeviceDb.pricePrefix(ctx)).replace("/*WHERE*/", "WHERE " + where + deptClause)
                 .replace("/*LIMIT*/", "LIMIT $cap")
             val full = if (target != null) args + target else args
-            try {
-                db.rawQuery(sql, full.toTypedArray()).use { c ->
-                    while (c.moveToNext()) {
-                        val r = rowFrom(c)
-                        if (seen.add(r.productId ?: r.rowNo.toString())) out.add(thisTier to r)
+            // Every statement names itself before it runs and says when it returns. A tier that
+            // starts and never ends used to be invisible: the trace showed the search beginning and
+            // the eight-second timeout with nothing between them (his trace, 23 Dec 2026).
+            PdTrace.note("search.sql", "tier $thisTier start cap=${STATEMENT_CAP_MS}ms where=${where.take(70)}")
+            if (thisTier == 0 && !loggedPlan) {
+                loggedPlan = true
+                runCatching {
+                    boundedStatement("plan", 1_500L) { signal ->
+                        db.rawQuery("EXPLAIN QUERY PLAN " + sql, full.toTypedArray(), signal).use { c ->
+                            val plan = StringBuilder()
+                            while (c.moveToNext()) {
+                                plan.append(c.getString(c.columnCount - 1)).append(" | ")
+                            }
+                            PdTrace.note("search.sql", "plan tier 0: ${plan.toString().take(400)}")
+                        }
                     }
                 }
+            }
+            try {
+                val read = boundedStatement("tier $thisTier", STATEMENT_CAP_MS) { signal ->
+                    var n = 0
+                    db.rawQuery(sql, full.toTypedArray(), signal).use { c ->
+                        while (c.moveToNext()) {
+                            val r = rowFrom(c)
+                            if (seen.add(r.productId ?: r.rowNo.toString())) out.add(thisTier to r)
+                            n++
+                        }
+                    }
+                    n
+                }
+                if (read == null) {
+                    timedOutTiers++
+                    PdTrace.note("search.sql", "tier $thisTier cancelled at ${System.currentTimeMillis() - tTier}ms")
+                }
+            } catch (e: android.os.OperationCanceledException) {
+                timedOutTiers++
+                PdTrace.note("search.sql", "tier $thisTier cancelled at ${System.currentTimeMillis() - tTier}ms")
             } catch (e: Exception) {
                 // A tier that fails must not take the tiers after it with it - but it must not be
                 // silent either: a query that throws used to leave an empty list, and an empty list
@@ -482,17 +553,23 @@ internal object OfflineBundle {
             val hiFirst = first + "\uFFFF"
             val cand = ArrayList<Pair<String, String>>()
             try {
-                db.rawQuery(
-                    "SELECT pd_med, name_key, name_key_ar FROM search_row " +
-                        "WHERE (name_key >= ? AND name_key < ?) OR (name_key_ar >= ? AND name_key_ar < ?) " +
-                        "LIMIT 4000",
-                    arrayOf(first, hiFirst, first, hiFirst),
-                ).use { c ->
-                    while (c.moveToNext()) {
-                        val pd = c.getString(0) ?: continue
-                        cand.add(pd to ((c.getString(1) ?: "") + " " + (c.getString(2) ?: "")))
+                val tNear = System.currentTimeMillis()
+                PdTrace.note("search.sql", "near start cap=${STATEMENT_CAP_MS}ms")
+                boundedStatement("near", STATEMENT_CAP_MS) { signal ->
+                    db.rawQuery(
+                        "SELECT pd_med, name_key, name_key_ar FROM search_row " +
+                            "WHERE (name_key >= ? AND name_key < ?) OR (name_key_ar >= ? AND name_key_ar < ?) " +
+                            "LIMIT 4000",
+                        arrayOf(first, hiFirst, first, hiFirst),
+                        signal,
+                    ).use { c ->
+                        while (c.moveToNext()) {
+                            val pd = c.getString(0) ?: continue
+                            cand.add(pd to ((c.getString(1) ?: "") + " " + (c.getString(2) ?: "")))
+                        }
                     }
                 }
+                PdTrace.note("search.sql", "near ${System.currentTimeMillis() - tNear}ms cand=${cand.size}")
             } catch (_: Exception) {
                 // A pack without the table has no near-match tier; the literal tiers still answered.
             }
@@ -516,11 +593,14 @@ internal object OfflineBundle {
         // No rows and at least one broken tier is "the catalogue could not be read", not "nothing
         // matched". Null sends the caller down its fallback path, which ends in a message that says
         // the answer never arrived - the truth - instead of a confident "No matches".
-        if (searchIsUnreadable(out.size, failedTiers)) {
+        if (searchIsUnreadable(out.size, failedTiers + timedOutTiers)) {
             PdTrace.done("search", tSearch, "unreadable failedTiers=$failedTiers first=$firstFailure")
             return null
         }
-        PdTrace.done("search", tSearch, "rows=${out.size} failedTiers=$failedTiers len=${query.length}")
+        PdTrace.done(
+            "search", tSearch,
+            "rows=${out.size} failedTiers=$failedTiers timedOut=$timedOutTiers len=${query.length}",
+        )
         return out
             .sortedWith(compareBy({ if (it.second.priceEgp == null) 1 else 0 }, { it.first }))
             .map { (_, r) -> r }
@@ -853,12 +933,19 @@ internal object OfflineBundle {
         if (q.replace(" ", "").length < 3) return emptyList()
         val out = ArrayList<String>(limit)
         return try {
-            db.rawQuery(
-                "SELECT pd_med FROM product_fts WHERE product_fts MATCH ? LIMIT ?",
-                arrayOf("\"" + q.replace("\"", "") + "\"", limit.toString()),
-            ).use { c ->
-                while (c.moveToNext()) c.getString(0)?.let { out.add(it) }
+            val t0 = System.currentTimeMillis()
+            PdTrace.note("search.sql", "fts start cap=${STATEMENT_CAP_MS}ms")
+            val read = boundedStatement("fts", STATEMENT_CAP_MS) { signal ->
+                db.rawQuery(
+                    "SELECT pd_med FROM product_fts WHERE product_fts MATCH ? LIMIT ?",
+                    arrayOf("\"" + q.replace("\"", "") + "\"", limit.toString()),
+                    signal,
+                ).use { c ->
+                    while (c.moveToNext()) c.getString(0)?.let { out.add(it) }
+                }
+                out.size
             }
+            PdTrace.note("search.sql", "fts ${System.currentTimeMillis() - t0}ms rows=${read ?: -1}")
             out
         } catch (e: Exception) {
             // No index, or a MATCH the tokenizer refuses: the scan tiers still run, exactly as before.
