@@ -99,15 +99,11 @@ object CompanyLogoStore {
         val db = runCatching { DeviceDb.open(ctx, DeviceDb.Part.Logos) }.getOrNull()
             ?: runCatching { DeviceDb.open(ctx, DeviceDb.Part.Medicines) }.getOrNull() ?: return null
         if (!monochrome) return runCatching { blobFor(db, key, "png") }.getOrNull()
-        // The monochrome set arrived with pack 2026122102. A NULL in png_mono means this company has
-        // no mono logo, and then the dark themes draw no watermark at all rather than the coloured
-        // one (main, 21 Dec 2026). A pack from before that version has no png_mono column at all,
-        // and there the coloured logo is the only set there is, so it is the one drawn.
-        runCatching { blobFor(db, key, "png_mono") }.getOrNull()?.let { return it }
-        val hasMonoColumn = runCatching {
-            db.rawQuery("SELECT png_mono FROM logo LIMIT 1", null).use { true }
-        }.getOrDefault(false)
-        return if (hasMonoColumn) null else runCatching { blobFor(db, key, "png") }.getOrNull()
+        // His rule, 23 Dec 2026: the card's background mark is the monochrome logo from png_mono and
+        // nothing else. A company without a mono logo draws no mark - the coloured logo is never a
+        // stand-in for it, and there is no other source. Every pack from 2026122102 on carries the
+        // column, and 2026122306 carries a mono for all 674 rows.
+        return runCatching { blobFor(db, key, "png_mono") }.getOrNull()
     }
 
     /** One logo row's decoded bitmap for a named column. */
