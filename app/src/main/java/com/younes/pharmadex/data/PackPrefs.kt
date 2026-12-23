@@ -29,6 +29,7 @@ object PackPrefs {
         DeviceDb.Part.Logos,
         DeviceDb.Part.Interactions,
         DeviceDb.Part.Doses,
+        DeviceDb.Part.Images,
         DeviceDb.Part.Prices -> true
         else -> false
     }

@@ -2362,6 +2362,7 @@ object DeviceDb {
         Part.Doses -> listOf("dose_rule_engine")
         Part.Prices -> listOf("product_pack_price")
         Part.Classification -> listOf("classification")
+        Part.Images -> listOf("product_image")
     }
 
     /**
