@@ -1352,6 +1352,8 @@ internal fun DdObsidianDrugHero(
      * the drawing and no preview (his ask, 23 Dec 2026).
      */
     productImage: android.graphics.Bitmap? = null,
+    /** The catalogue id the preview asks the CDN for its full-size photo by. */
+    photoProductId: String? = null,
     tokens: DdTokens,
     onBack: () -> Unit,
     onLanguage: () -> Unit,
@@ -1517,7 +1519,7 @@ internal fun DdObsidianDrugHero(
                                 .testTag("detail-hero-photo"),
                         )
                         if (previewOpen) {
-                            ProductPhotoPreview(productImage) { previewOpen = false }
+                            ProductPhotoPreview(productImage, photoProductId) { previewOpen = false }
                         }
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1696,11 +1698,32 @@ private fun RowScope.DdHeroSpecCell(
  * a calm dark so the panel reads as a card (his word, 22:09).
  */
 @Composable
-private fun ProductPhotoPreview(bitmap: android.graphics.Bitmap, onClose: () -> Unit) {
+private fun ProductPhotoPreview(
+    bitmap: android.graphics.Bitmap,
+    productId: String?,
+    onClose: () -> Unit,
+) {
     Dialog(
         onDismissRequest = onClose,
-        properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = true),
+        // decorFitsSystemWindows = false: without it the dialog window is inset by the status and
+        // navigation bars and the page behind shows through as two bright strips at the top and
+        // bottom of the screen (his screenshot, 23 Dec 2026). With it the scrim covers everything.
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            dismissOnClickOutside = true,
+            decorFitsSystemWindows = false,
+        ),
     ) {
+        // The pack holds a 300px thumbnail; the window shows the 1024px original, fetched once and
+        // cached. Until it arrives the thumbnail is drawn, so the window never opens empty.
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        var shown by remember(bitmap) { mutableStateOf(bitmap) }
+        LaunchedEffect(bitmap, productId) {
+            val full = withContext(Dispatchers.IO) {
+                runCatching { com.younes.pharmadex.data.ProductImageStore.fullFor(ctx.applicationContext, productId) }.getOrNull()
+            }
+            if (full != null) shown = full
+        }
         var scale by remember { mutableStateOf(1f) }
         var offset by remember { mutableStateOf(Offset.Zero) }
         val zoomState = rememberTransformableState { zoomChange, panChange, _ ->
@@ -1729,7 +1752,7 @@ private fun ProductPhotoPreview(bitmap: android.graphics.Bitmap, onClose: () -> 
         }
         val animatedGlow by animateColorAsState(glow, tween(600), label = "glow")
         val animatedBase by animateColorAsState(base, tween(600), label = "base")
-        val ratio = if (bitmap.height > 0) bitmap.width.toFloat() / bitmap.height.toFloat() else 1f
+        val ratio = if (shown.height > 0) shown.width.toFloat() / shown.height.toFloat() else 1f
         val panelShape = RoundedCornerShape(24.dp)
         Box(
             Modifier
@@ -1743,6 +1766,28 @@ private fun ProductPhotoPreview(bitmap: android.graphics.Bitmap, onClose: () -> 
                 val maxW = maxWidth
                 val maxH = maxHeight
                 val width = if (maxW / ratio <= maxH) maxW else maxH * ratio
+                // The glow is drawn here, outside the panel and before it, so nothing clips it: four
+                // expanding rounded rects with falling alpha read as one soft shadow on any screen.
+                Box(
+                    Modifier
+                        .align(Alignment.Center)
+                        .size(width = width + 48.dp, height = width / ratio + 48.dp)
+                        .drawBehind {
+                            val spread = 10.dp.toPx()
+                            repeat(4) { i ->
+                                val grow = spread * (i + 1)
+                                drawRoundRect(
+                                    color = animatedGlow.copy(alpha = 0.10f - i * 0.02f),
+                                    topLeft = Offset(grow, grow),
+                                    size = androidx.compose.ui.geometry.Size(
+                                        size.width - grow * 2,
+                                        size.height - grow * 2,
+                                    ),
+                                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(34.dp.toPx()),
+                                )
+                            }
+                        },
+                )
                 Box(
                     Modifier
                         .align(Alignment.Center)
@@ -1754,7 +1799,6 @@ private fun ProductPhotoPreview(bitmap: android.graphics.Bitmap, onClose: () -> 
                             translationY = offset.y
                         }
                         .transformable(zoomState)
-                        .shadow(elevation = 28.dp, shape = panelShape, ambientColor = animatedGlow, spotColor = animatedGlow)
                         .clip(panelShape)
                         .background(animatedBase)
                         .drawBehind {
@@ -1778,7 +1822,7 @@ private fun ProductPhotoPreview(bitmap: android.graphics.Bitmap, onClose: () -> 
                     contentAlignment = Alignment.Center,
                 ) {
                     Image(
-                        bitmap = bitmap.asImageBitmap(),
+                        bitmap = shown.asImageBitmap(),
                         contentDescription = null,
                         contentScale = ContentScale.Fit,
                         modifier = Modifier.fillMaxSize().padding(10.dp),
