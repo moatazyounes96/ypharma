@@ -215,6 +215,21 @@ private fun describePack(ctx: android.content.Context, part: DeviceDb.Part): Str
 
 private fun formatCount(n: Long): String = NumberFormat.getIntegerInstance(Locale.US).format(n)
 
+/** A count as the strip shows it: a dash when it could not be read, never a silent zero. */
+private fun countText(n: Long): String = if (n < 0L) "—" else formatCount(n)
+
+/** The three numbers on the strip, read from the packs themselves. */
+private fun readPackCounts(ctx: android.content.Context): Triple<Long, Long, Long> {
+    val states = com.younes.pharmadex.data.PackStates.all(ctx)
+    fun rows(part: DeviceDb.Part, table: String): Long =
+        states.firstOrNull { it.part == part }?.rowCount(table) ?: -1L
+    return Triple(
+        rows(DeviceDb.Part.Medicines, "product"),
+        rows(DeviceDb.Part.Interactions, "interaction_pair"),
+        rows(DeviceDb.Part.Doses, "dose_rule_engine"),
+    )
+}
+
 private fun packAccent(part: DeviceDb.Part, tokens: DdTokens): Color = when (part) {
     DeviceDb.Part.Medicines -> tokens.emerald
     DeviceDb.Part.Leaflets -> Color(0xFF0284C7)
@@ -316,13 +331,20 @@ fun UpdatesScreen(
         }
     }
 
+    // The counters are read from the packs themselves, not from a job's memory of them: PackStates
+    // opens each pack, lists its tables and counts the rows. A count that could not be read is -1 and
+    // the strip shows a dash, never a zero that looks like an empty catalogue. If every one of them
+    // comes back unreadable the read is retried once, because the first pass can land while a pack is
+    // still opening - that is exactly how these three sat at 0 for a whole session (his 1.0.80 trace,
+    // 23 Dec 2026: db.open ok=false at launch, ok=true 38 ms later, nothing recomputed).
     LaunchedEffect(metas, DbRun.staticGeneration, DbRun.anyGeneration) {
         liveCounts = withContext(Dispatchers.IO) {
-            Triple(
-                DeviceDb.productCount(ctx),
-                DeviceDb.interactionPairCount(ctx),
-                DeviceDb.doseRuleCount(ctx),
-            )
+            var counts = readPackCounts(ctx)
+            if (counts.first < 0L && counts.second < 0L && counts.third < 0L) {
+                kotlinx.coroutines.delay(1_500)
+                counts = readPackCounts(ctx)
+            }
+            counts
         }
     }
 
@@ -1395,9 +1417,9 @@ private fun UpdatesMetricsStrip(
     doseRules: Long,
 ) {
     val metrics = listOf(
-        formatCount(products) to (if (arabic) "دواء" else "Drugs"),
-        formatCount(interactions) to (if (arabic) "تفاعل" else "Interactions"),
-        formatCount(doseRules) to (if (arabic) "قاعدة جرعة" else "Dose rules"),
+        countText(products) to (if (arabic) "دواء" else "Drugs"),
+        countText(interactions) to (if (arabic) "تفاعل" else "Interactions"),
+        countText(doseRules) to (if (arabic) "قاعدة جرعة" else "Dose rules"),
     )
     Row(
         Modifier.fillMaxWidth(),

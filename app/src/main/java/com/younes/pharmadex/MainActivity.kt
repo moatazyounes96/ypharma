@@ -383,6 +383,20 @@ fun AppRoot() {
                 false
             }
         }
+        // One line per pack on every launch: version, whether it opens, how it is stored, its tables
+        // and the row counts it actually reads. A screenshot of the trace then answers what a
+        // screenshot of a screen cannot (main, 23 Dec 2026).
+        launch {
+            try {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    com.younes.pharmadex.data.PackStates.trace(baseCtx.applicationContext)
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // the trace is best effort; a launch never fails because of it
+            }
+        }
         // One catalogue warm-up on IO. The splash observes its outcome without owning or cancelling it.
         Perf.begin("bundle-load")
         try {

@@ -2001,8 +2001,21 @@ object DeviceDb {
      * copy. Read by the updates card, which says so in one line rather than leaving it invisible.
      */
     fun plainAtRest(ctx: Context, part: Part): String? = try {
-        val f = File(ctx.filesDir, plainAtRestName(part))
-        if (f.isFile) f.readText().trim().takeIf { it.isNotEmpty() } else null
+        // The bytes decide, not the note. The note is written at download time and only cleared by a
+        // copy that finished, so a phone whose copy happened by another path kept saying "Unencrypted,
+        // encryption will be retried automatically" for ever while the securing step found nothing to
+        // do (his settings screen, 1.0.82, 23 Dec 2026). A file whose first sixteen bytes are the
+        // plaintext SQLite header is unencrypted; anything else is not, whatever the note says.
+        val db = File(ctx.filesDir, part.dbName)
+        if (!db.isFile || db.length() == 0L) {
+            null
+        } else if (!isPlainSqliteHeader(db)) {
+            null
+        } else {
+            val f = File(ctx.filesDir, plainAtRestName(part))
+            val reason = if (f.isFile) f.readText().trim().takeIf { it.isNotEmpty() } else null
+            reason ?: "plaintext"
+        }
     } catch (_: Exception) {
         null
     }

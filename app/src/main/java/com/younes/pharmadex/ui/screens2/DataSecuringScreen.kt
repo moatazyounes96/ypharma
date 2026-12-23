@@ -77,6 +77,10 @@ fun DataSecuringScreen(arabic: Boolean) {
                 DeviceDb.retireUnusedPacks(ctx)
                 DeviceDb.partsAwaitingEncryption(ctx)
             }
+            PdTrace.note(
+                "db.secure",
+                "queue: " + (if (list.isEmpty()) "nothing to secure" else list.joinToString(",") { it.key }),
+            )
             if (list.isEmpty()) {
                 finished = true
                 active = null
