@@ -2293,6 +2293,7 @@ object DeviceDb {
         Part.Logos -> listOf("logo")
         Part.Leaflet -> listOf("leaflet")
         Part.Medicines -> listOf("product")
+        Part.Search -> listOf("search_row")
         Part.Leaflets -> listOf("leaflet")
         Part.Interactions -> listOf("interaction_pair")
         Part.Doses -> listOf("dose_rule_engine")

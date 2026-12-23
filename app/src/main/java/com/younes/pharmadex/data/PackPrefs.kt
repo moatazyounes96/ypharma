@@ -17,13 +17,15 @@ object PackPrefs {
 
     /** True for the packs that cannot be switched off. */
     fun required(part: DeviceDb.Part): Boolean = when (part) {
-        DeviceDb.Part.Medicines, DeviceDb.Part.Logos -> true
+        // The search index cannot be switched off: a phone without it has no search at all.
+        DeviceDb.Part.Medicines, DeviceDb.Part.Logos, DeviceDb.Part.Search -> true
         else -> false
     }
 
     /** What a fresh install starts with, before the person touches a switch. */
     fun defaultOn(part: DeviceDb.Part): Boolean = when (part) {
         DeviceDb.Part.Medicines,
+        DeviceDb.Part.Search,
         DeviceDb.Part.Logos,
         DeviceDb.Part.Interactions,
         DeviceDb.Part.Doses,
