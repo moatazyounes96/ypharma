@@ -942,7 +942,7 @@ internal fun CatalogResultCard(
                     when {
                         advertised -> Color(0xFFF5C542).copy(alpha = if (tokens.isDark) 0.22f else 0.16f)
                         tokens.isDark -> cardPalette.background
-                        else -> androidx.compose.ui.graphics.SolidColor(tokens.card)
+                        else -> tokens.card
                     }
                 )
                 .border(1.dp, cardPalette.border, cardShape)
