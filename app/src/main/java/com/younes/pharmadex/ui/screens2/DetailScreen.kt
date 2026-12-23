@@ -814,8 +814,76 @@ fun DetailScreen(
                     val nameEn = p.tradeNameEn.trim().takeIf { it.isNotBlank() }
                     val ddName = cleanTradeName((if (ar) nameAr ?: nameEn else nameEn ?: nameAr) ?: "—")
                     if (isCos) {
+                        // One page shape for every department (his ask, 23 Dec 2026). The cosmetic page
+                        // opens on the same obsidian hero the human drug page uses - same name and price
+                        // lockup, same route/form/pack strip, same ingredient card - instead of its own
+                        // light summary card. A cosmetic has no route and no strengths, so those slots
+                        // stay empty exactly as the drug page leaves any missing fact empty.
+                        val cosFields = cosmeticHeroFields(p, ar)
+                        val cosForm = DosageForms.display(p.dosageFormShortEn, p.dosageFormShortAr, ar)
+                        DdObsidianDrugHero(
+                            ar = ar,
+                            categoryTitle = headerTitle,
+                            availabilityText = availabilityStatus
+                                ?.takeIf { it.isNotBlank() }
+                                ?.let { availabilityLabel(it, ar) }
+                                ?.takeIf { it.isNotBlank() },
+                            availabilityPositive = availabilityStatus?.lowercase()?.contains("avail") == true &&
+                                availabilityStatus?.lowercase()?.contains("unavail") != true,
+                            saved = isSavedNow,
+                            name = ddName,
+                            priceNumber = ArNum.digitsOrNull(cosFields.priceNumber, ar),
+                            priceCurrency = if (ar) "ج.م" else "EGP",
+                            concentrations = emptyList(),
+                            selectedConcentration = 0,
+                            manufacturerShort = null,
+                            routeLabel = "",
+                            route = null,
+                            formLabel = if (ar) "الشكل الدوائي" else "Dosage form",
+                            form = cosForm,
+                            packLabel = cosFields.packDescription,
+                            formIcon = formStyleFor(p, cosForm).icon,
+                            formDrawable = com.younes.pharmadex.ui.components.DosageForm3dIcons.drawableFor(
+                                null,
+                                p.dosageFormShortEn,
+                                p.dosageFormShortAr,
+                                null,
+                                p.category,
+                            ),
+                            productImage = ddPhoto,
+                            tokens = dd,
+                            onBack = onBack,
+                            onLanguage = toggleLangAction,
+                            onSaved = toggleSaveAction,
+                            onSelectConcentration = {},
+                        )
                         Column(Modifier.pullUp(56.dp).padding(horizontal = PdSpace.ScreenPadding)) {
-                            CosmeticSummaryCard(p, ddName, ar, dd)
+                            DdActiveIngredientCard(
+                                label = if (ar) "المكونات" else "Ingredients",
+                                ingredients = cosFields.ingredients.map { it to null },
+                                unpairedStrength = null,
+                                tokens = dd,
+                            )
+                            if (cosFields.ingredients.isEmpty()) {
+                                Spacer(Modifier.height(10.dp))
+                                Text(
+                                    if (ar) "الملف لا يذكر مكونات لهذا المستحضر."
+                                    else "The file lists no ingredients for this product.",
+                                    style = ddSt(12.5f, FontWeight.Medium, dd.textSecondary),
+                                )
+                            }
+                            Spacer(Modifier.height(14.dp))
+                            Column(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(DC.PanelMint).padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Text(if (ar) "نبذة" else "About", style = st(13f, FontWeight.Bold, DC.Green))
+                                Text(
+                                    if (ar) "لا يوجد وصف لهذا المستحضر في الكتالوج بعد. نعرض ما تجده الصيدليات ومنتجات نفس الماركة."
+                                    else "The catalog has no description for this cosmetic yet. We show what the pharmacies carry and other products from the same brand.",
+                                    style = st(13f, FontWeight.Normal, DC.Ink), maxLines = 10, overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                         }
                     } else {
                         val ddRows = ingredientRows(p, ar)
