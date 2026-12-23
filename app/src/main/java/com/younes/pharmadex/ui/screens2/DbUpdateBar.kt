@@ -303,7 +303,11 @@ internal object DbRun {
                 // "Active" for good - the card read "Verify: checking / Encrypt: pending" - and the
                 // whole run stayed in Downloading, which is what he saw on Dose rules and Company
                 // logos while Medicines and Interactions finished (his QA, 21 Dec 2026).
-                val results = try {
+                var results: List<DeviceDb.PartResult> = emptyList()
+                // Two attempts at most: a temp file that came down corrupt or partial is deleted and
+                // fetched once more before the card is told anything (his requirement, 23 Dec 2026).
+                for (attemptIndex in 0..1) {
+                results = try {
                 DeviceDb.syncAll(
                     ctx = app,
                     parts = listOf(p),
@@ -444,6 +448,15 @@ internal object DbRun {
                         t,
                     )
                     emptyList()
+                }
+                val bad = results.firstOrNull()?.download
+                val corrupt = bad is DeviceDb.Download.HashMismatch || bad is DeviceDb.Download.NotOurFile
+                if (!corrupt || attemptIndex == 1) break
+                // Whatever reached the phone is not the file the manifest describes. Drop it and ask
+                // for it once more, so a flaky transfer does not surface as an error the person has
+                // to read and act on.
+                java.io.File(app.filesDir, p.partName).delete()
+                android.util.Log.i("PdPackRead", "DbRun part ${p.partName}: bad temp deleted, retrying once")
                 }
 
                 val one = results.firstOrNull()
