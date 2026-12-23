@@ -1043,26 +1043,18 @@ internal fun CatalogResultCard(
                     .padding(horizontal = 10.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                // The drawn dosage form keeps this slot for every product, photo or not. His word,
+                // 23 Dec 2026: the pack shot belongs beside the name, not in place of the drawing.
                 Box(
                     Modifier.size(48.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    val shot = productImage
-                    if (shot != null) {
-                        Image(
-                            bitmap = shot.asImageBitmap(),
-                            contentDescription = form,
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    } else {
-                        Image(
-                            painter = painterResource(form3dRes),
-                            contentDescription = form,
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    }
+                    Image(
+                        painter = painterResource(form3dRes),
+                        contentDescription = form,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize(),
+                    )
                 }
 
                 Spacer(Modifier.width(9.dp))
@@ -1098,12 +1090,32 @@ internal fun CatalogResultCard(
                     }
                 }
                 Column(Modifier.weight(1f)) {
-                    NameAndBadge(
-                        name = titleName,
-                        badge = if (strength != null) strengthBadge else null,
-                        forceOwnLine = bigRow,
-                        tokens = tokens,
-                    )
+                    // The pack shot floats at the start of the name line - the right in Arabic - with
+                    // no frame, no background and no card of its own, and only for a product that has
+                    // one. A product with no photo draws nothing here, so the name takes the whole
+                    // line instead of leaving a gap (his word, 23 Dec 2026).
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        productImage?.let { shot ->
+                            Image(
+                                bitmap = shot.asImageBitmap(),
+                                contentDescription = null,
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.size(30.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                        }
+                        Box(Modifier.weight(1f)) {
+                            NameAndBadge(
+                                name = titleName,
+                                badge = if (strength != null) strengthBadge else null,
+                                forceOwnLine = bigRow,
+                                tokens = tokens,
+                            )
+                        }
+                    }
                     // The class strip sits on its own full-width line between the name and the meta
                     // line, so it never squeezes the name and never truncates the manufacturer. A
                     // product the sheet does not classify draws nothing here at all.
