@@ -139,14 +139,38 @@ internal object DbRun {
 
     fun progressOf(p: DeviceDb.Part): PartProgress? = parts[p]
 
-    /** When each part last reported anything, so a silent job can be settled instead of spinning. */
-    private val lastTick = java.util.concurrent.ConcurrentHashMap<DeviceDb.Part, Long>()
+    /**
+     * When each part last moved a byte, so a job that is genuinely silent can be settled instead of
+     * spinning for ever.
+     *
+     * This used to be stamped on every update, so a job that kept re-reporting the same number -
+     * the encryption step repainting "Encrypt: 100%" with nothing moving - reset the watchdog every
+     * time and the four-minute rule never fired (work order item 8, 23 Dec 2026). Only a byte that
+     * actually advances counts now.
+     */
+    private val lastByte = java.util.concurrent.ConcurrentHashMap<DeviceDb.Part, Long>()
+
+    /**
+     * Parts whose job has been launched and has not returned yet.
+     *
+     * The watchdog can settle a part as failed while its coroutine is still inside the database, and
+     * pressing Try again used to launch a second job for the same file on top of it. One job per part
+     * at a time: the retry is refused with a trace line and the live job settles the row itself when
+     * it returns.
+     */
+    private val liveJobs = java.util.concurrent.ConcurrentHashMap.newKeySet<DeviceDb.Part>()
 
     private fun updatePart(p: DeviceDb.Part, transform: (PartProgress?) -> PartProgress) {
-        lastTick[p] = System.currentTimeMillis()
         synchronized(stateLock) {
             val nextMap = parts.toMutableMap()
-            nextMap[p] = transform(nextMap[p])
+            val before = nextMap[p]
+            nextMap[p] = transform(before)
+            val after = nextMap[p]
+            if (before == null || after == null ||
+                after.done > before.done || after.phaseDone > before.phaseDone
+            ) {
+                lastByte[p] = System.currentTimeMillis()
+            }
             parts = nextMap
 
             // Aggregate progress across all currently active parts for the compact search progress bar.
@@ -174,7 +198,17 @@ internal object DbRun {
      */
     fun start(ctx: Context, parts: List<DeviceDb.Part>) {
         val todo = synchronized(stateLock) {
-            parts.distinct().filter { activeParts.add(it) }
+            parts.distinct().filter { p ->
+                if (!liveJobs.add(p)) {
+                    com.younes.pharmadex.data.PdTrace.note(
+                        "db.verify",
+                        "${p.key} retry refused: the previous job for it is still inside the database",
+                    )
+                    false
+                } else {
+                    activeParts.add(p)
+                }
+            }
         }
         if (todo.isEmpty()) {
             android.util.Log.w(
@@ -193,6 +227,7 @@ internal object DbRun {
         runCtx = app
         todo.forEach { p ->
             stopRequested.remove(p)
+            lastByte[p] = System.currentTimeMillis()
             updatePart(p) { prev ->
                 PartProgress(
                     stage = PartStage.Active,
@@ -218,7 +253,7 @@ internal object DbRun {
                 delay(10_000)
                 val now = System.currentTimeMillis()
                 for (p in activeParts.toList()) {
-                    val seen = lastTick[p] ?: now
+                    val seen = lastByte[p] ?: now
                     if (now - seen > STALL_MS) {
                         com.younes.pharmadex.data.PdTrace.note(
                             "db.verify",
@@ -383,6 +418,7 @@ internal object DbRun {
                 }
 
                 val one = results.firstOrNull()
+                liveJobs.remove(p)
                 synchronized(stateLock) {
                     // Whatever the job did, the part leaves this block with an outcome. A part still
                     // Active here means the call above died before reporting, and "failed" is the
@@ -443,12 +479,25 @@ internal object DbRun {
      * belongs to the file the screen names.
      */
     fun startSequential(ctx: Context, parts: List<DeviceDb.Part>) {
-        val todo = synchronized(stateLock) { parts.distinct().filter { activeParts.add(it) } }
+        val todo = synchronized(stateLock) {
+            parts.distinct().filter { p ->
+                if (!liveJobs.add(p)) {
+                    com.younes.pharmadex.data.PdTrace.note(
+                        "db.verify",
+                        "${p.key} retry refused: the previous job for it is still inside the database",
+                    )
+                    false
+                } else {
+                    activeParts.add(p)
+                }
+            }
+        }
         if (todo.isEmpty()) return
         val app = ctx.applicationContext
         runCtx = app
         todo.forEach { p ->
             stopRequested.remove(p)
+            lastByte[p] = System.currentTimeMillis()
             updatePart(p) { prev ->
                 PartProgress(
                     stage = PartStage.Active,
@@ -551,6 +600,7 @@ internal object DbRun {
                         )
                     }
                     activeParts.remove(p)
+                    liveJobs.remove(p)
                 }
                 if (d != null && ready == null && d !is DeviceDb.Download.Cancelled) {
                     // Every failed file leaves a line the server can read: which file, which stage,
