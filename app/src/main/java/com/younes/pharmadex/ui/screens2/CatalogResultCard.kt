@@ -1117,11 +1117,21 @@ internal fun CatalogResultCard(
                         // A gradient that starts at the strip's leading edge and fades out, so the text
                         // keeps its contrast at both ends of the line.
                         .background(
+                            // His correction of 23 Dec 2026, after the first frames: the gradient starts
+                            // where the text starts, not at the strip's geometric left edge. Arabic reads
+                            // right to left, so there the strong end is on the right and it fades leftward.
                             androidx.compose.ui.graphics.Brush.horizontalGradient(
-                                listOf(
-                                    sectionDotColor(item.category).copy(alpha = if (tokens.isDark) 0.30f else 0.17f),
-                                    sectionDotColor(item.category).copy(alpha = if (tokens.isDark) 0.06f else 0.03f),
-                                )
+                                if (isArabicView) {
+                                    listOf(
+                                        sectionDotColor(item.category).copy(alpha = if (tokens.isDark) 0.06f else 0.03f),
+                                        sectionDotColor(item.category).copy(alpha = if (tokens.isDark) 0.30f else 0.17f),
+                                    )
+                                } else {
+                                    listOf(
+                                        sectionDotColor(item.category).copy(alpha = if (tokens.isDark) 0.30f else 0.17f),
+                                        sectionDotColor(item.category).copy(alpha = if (tokens.isDark) 0.06f else 0.03f),
+                                    )
+                                }
                             )
                         )
                         .onSizeChanged { footerHeight = it.height }
