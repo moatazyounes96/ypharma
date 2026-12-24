@@ -18,6 +18,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -262,37 +263,55 @@ internal fun HomeTherapeuticSection(
 // 3. Pharmaceutical Companies Horizontal Rail
 // =================================================================================================
 
-private data class HomeCompanyItem(
+/**
+ * One company tile. There is no count here on purpose: the number under the name is measured from
+ * the catalogue ([com.younes.pharmadex.data.TherapeuticCounts.companyCounts]) and is the same number
+ * the company's own page opens with. The typed figures this used to carry ("340", "410") came from
+ * nowhere, which is the one thing the owner does not allow on a screen (23 Dec 2026).
+ */
+internal data class HomeCompanyItem(
     val code: String,
     val ar: String,
     val en: String,
-    val count: String,
     val accent: Color,
     val searchQuery: String,
 )
 
 private val HOME_COMPANIES = listOf(
-    HomeCompanyItem("EVA", "إيفا فارما", "EVA Pharma", "340", Color(0xFF0EA5E9), "eva"),
-    HomeCompanyItem("AMN", "آمون", "Amoun", "410", Color(0xFF10B981), "amoun"),
-    HomeCompanyItem("PHC", "فاركو", "Pharco", "385", Color(0xFF6366F1), "pharco"),
-    HomeCompanyItem("MUP", "المهن الطبية", "MUP", "295", Color(0xFFF59E0B), "mup"),
-    HomeCompanyItem("SNF", "سانوفي", "Sanofi", "195", Color(0xFF8B5CF6), "sanofi"),
-    HomeCompanyItem("GSK", "جلاكسو", "GSK", "160", Color(0xFFE11D48), "glaxo"),
+    HomeCompanyItem("EVA", "إيفا فارما", "EVA Pharma", Color(0xFF0EA5E9), "eva"),
+    HomeCompanyItem("AMN", "آمون", "Amoun", Color(0xFF10B981), "amoun"),
+    HomeCompanyItem("PHC", "فاركو", "Pharco", Color(0xFF6366F1), "pharco"),
+    HomeCompanyItem("MUP", "المهن الطبية", "MUP", Color(0xFFF59E0B), "mup"),
+    HomeCompanyItem("SNF", "سانوفي", "Sanofi", Color(0xFF8B5CF6), "sanofi"),
+    HomeCompanyItem("GSK", "جلاكسو", "GSK", Color(0xFFE11D48), "glaxo"),
 )
 
 @Composable
 internal fun HomeCompaniesSection(
     arabic: Boolean,
     tokens: DdTokens,
-    onSelectCompany: (String) -> Unit,
+    onSelectCompany: (HomeCompanyItem) -> Unit,
 ) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    // Every number on this rail is measured, once, off the main thread (his rule of 23 Dec 2026: no
+    // screen shows a figure it did not read). -1 draws "no data", not a zero.
+    var counts by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
+    var countsLoaded by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        counts = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            com.younes.pharmadex.data.TherapeuticCounts.companyCounts(
+                ctx, HOME_COMPANIES.map { it.searchQuery },
+            )
+        }
+        countsLoaded = true
+    }
     Column(Modifier.fillMaxWidth()) {
         HomeSectionHeaderRow(
             title = if (arabic) "شركات الأدوية" else "Pharma Companies",
             actionLabel = if (arabic) "عرض الكل" else "View All",
             arabic = arabic,
             tokens = tokens,
-            onAction = { onSelectCompany("pharma") },
+            onAction = { onSelectCompany(HOME_COMPANIES.first()) },
         )
         Spacer(Modifier.height(10.dp))
         Row(
@@ -310,10 +329,22 @@ internal fun HomeCompaniesSection(
                         .clip(shape)
                         .background(tokens.card)
                         .border(1.dp, tokens.cardBorder, shape)
-                        .clickable { onSelectCompany(co.searchQuery) }
+                        .clickable { onSelectCompany(co) }
                         .padding(horizontal = 10.dp, vertical = 12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
+                    // The company's own mark, monochrome, from the logos table in the medicine pack
+                    // and from nowhere else. A company the pack has no logo for keeps the code chip,
+                    // which is what this tile drew before (his instruction, 24 Dec 2026).
+                    val logo by produceState<android.graphics.Bitmap?>(initialValue = null, co.searchQuery) {
+                        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            runCatching {
+                                com.younes.pharmadex.data.CompanyLogoStore.forManufacturer(
+                                    ctx.applicationContext, co.en, monochrome = true,
+                                )
+                            }.getOrNull()
+                        }
+                    }
                     Box(
                         Modifier
                             .size(44.dp)
@@ -322,11 +353,24 @@ internal fun HomeCompaniesSection(
                             .border(1.5.dp, co.accent.copy(alpha = 0.28f), RoundedCornerShape(14.dp)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(
-                            text = co.code,
-                            style = ddSt(12.5f, FontWeight.Black, co.accent),
-                            maxLines = 1,
-                        )
+                        val bmp = logo
+                        if (bmp != null) {
+                            androidx.compose.foundation.Image(
+                                bitmap = bmp.asImageBitmap(),
+                                contentDescription = null,
+                                colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(
+                                    if (tokens.isDark) Color.White else Color(0xFF0F172A),
+                                    androidx.compose.ui.graphics.BlendMode.SrcIn,
+                                ),
+                                modifier = Modifier.size(30.dp),
+                            )
+                        } else {
+                            Text(
+                                text = co.code,
+                                style = ddSt(12.5f, FontWeight.Black, co.accent),
+                                maxLines = 1,
+                            )
+                        }
                     }
                     Spacer(Modifier.height(8.dp))
                     Text(
@@ -337,7 +381,14 @@ internal fun HomeCompaniesSection(
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        text = if (arabic) "${co.count} صنف" else "${co.count} items",
+                        text = when {
+                            !countsLoaded -> "…"
+                            (counts[co.searchQuery] ?: -1) < 0 -> if (arabic) "لا بيانات" else "No data"
+                            else -> {
+                                val n = counts[co.searchQuery] ?: 0
+                                if (arabic) com.younes.pharmadex.isolateNumbers("$n صنف") else "$n products"
+                            }
+                        },
                         style = ddSt(10.5f, FontWeight.Bold, tokens.textSecondary),
                         maxLines = 1,
                     )

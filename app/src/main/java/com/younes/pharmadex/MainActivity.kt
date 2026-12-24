@@ -780,6 +780,18 @@ private fun AppNavHost(
                             )
                         },
                         onOpenSaved = { nav.navigate("saved") },
+                        // A therapeutic class opens its own page with the whole group on it.
+                        onOpenClass = { seed, arName, enName ->
+                            nav.navigate(
+                                "class/${Uri.encode(seed)}?ar=${Uri.encode(arName)}&en=${Uri.encode(enName)}"
+                            )
+                        },
+                        // A company opens every product it makes, with the company's own logo.
+                        onOpenCompany = { key, name, logo ->
+                            nav.navigate(
+                                "company/${Uri.encode(key)}?name=${Uri.encode(name)}&logo=${Uri.encode(logo)}"
+                            )
+                        },
                         // The no-database prompt sends the user to the updates page, whose database
                         // card is the one place that starts a download and shows the three files with
                         // their versions and dates (owner, 14 Dec).
@@ -1271,6 +1283,75 @@ private fun AppNavHost(
                 }
 
                 composable(
+                    "class/{seed}?ar={ar}&en={en}",
+                    arguments = listOf(
+                        navArgument("seed") { type = NavType.StringType },
+                        navArgument("ar") { type = NavType.StringType; nullable = true; defaultValue = null },
+                        navArgument("en") { type = NavType.StringType; nullable = true; defaultValue = null }
+                    )
+                ) { entry ->
+                    val seed = entry.arguments?.getString("seed").orEmpty()
+                    com.younes.pharmadex.ui.screens2.TherapeuticClassScreen(
+                        arabic = lang == AppLanguage.ARABIC,
+                        tokens = com.younes.pharmadex.ui.screens2.ddTokens(),
+                        seed = seed,
+                        titleAr = entry.arguments?.getString("ar").orEmpty(),
+                        titleEn = entry.arguments?.getString("en").orEmpty(),
+                        onBack = { nav.popBackStack() },
+                        onOpenRow = { row ->
+                            com.younes.pharmadex.ui.screens2.openCatalogResult(row, seed) { c, rn, src, pid ->
+                                val p = pid?.let { "&productId=" + Uri.encode(it) }.orEmpty()
+                                nav.navigate("detail/${Uri.encode(c)}/$rn?sourceDb=${Uri.encode(src)}$p")
+                            }
+                        },
+                        onSelectTab = { id ->
+                            val r = when (id) {
+                                "interact" -> "interactions"
+                                "search" -> "home"
+                                else -> id
+                            }
+                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+                        },
+                    )
+                }
+
+                composable(
+                    "company/{key}?name={name}&logo={logo}",
+                    arguments = listOf(
+                        navArgument("key") { type = NavType.StringType },
+                        navArgument("name") { type = NavType.StringType; nullable = true; defaultValue = null },
+                        navArgument("logo") { type = NavType.StringType; nullable = true; defaultValue = null }
+                    )
+                ) { entry ->
+                    val key = entry.arguments?.getString("key").orEmpty()
+                    val name = entry.arguments?.getString("name").orEmpty()
+                    com.younes.pharmadex.ui.screens2.TherapeuticClassScreen(
+                        arabic = lang == AppLanguage.ARABIC,
+                        tokens = com.younes.pharmadex.ui.screens2.ddTokens(),
+                        seed = key,
+                        titleAr = name,
+                        titleEn = name,
+                        onBack = { nav.popBackStack() },
+                        onOpenRow = { row ->
+                            com.younes.pharmadex.ui.screens2.openCatalogResult(row, name) { c, rn, src, pid ->
+                                val p = pid?.let { "&productId=" + Uri.encode(it) }.orEmpty()
+                                nav.navigate("detail/${Uri.encode(c)}/$rn?sourceDb=${Uri.encode(src)}$p")
+                            }
+                        },
+                        onSelectTab = { id ->
+                            val r = when (id) {
+                                "interact" -> "interactions"
+                                "search" -> "home"
+                                else -> id
+                            }
+                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+                        },
+                        kind = com.younes.pharmadex.ui.screens2.GroupKind.COMPANY,
+                        logoName = entry.arguments?.getString("logo"),
+                    )
+                }
+
+                composable(
                     "detail/{category}/{rowNo}?sourceDb={sourceDb}&productId={productId}",
                     arguments = listOf(
                         navArgument("category") { type = NavType.StringType },
@@ -1341,6 +1422,37 @@ private fun AppNavHost(
                         }
                     )
                     }
+                    }
+                }
+            }
+
+            // The system back button, in one place, for every screen (his defect, 24 Dec 2026: it
+            // left the app instead of going back a page). A destination's own handler - the login
+            // form, the therapeutic directory, the post composer - registers when that screen
+            // composes, so it takes the press first; this one runs when nothing nearer claims it.
+            // With a page behind, it goes back. At the root it leaves only on a second press: the
+            // first one says what the second will do.
+            val exitCtx = androidx.compose.ui.platform.LocalContext.current
+            var exitArmed by remember { mutableStateOf(false) }
+            LaunchedEffect(exitArmed) {
+                if (exitArmed) {
+                    delay(2500)
+                    exitArmed = false
+                }
+            }
+            androidx.activity.compose.BackHandler(enabled = true) {
+                if (!nav.popBackStack()) {
+                    if (exitArmed) {
+                        exitArmed = false
+                        (exitCtx as? android.app.Activity)?.finish()
+                    } else {
+                        exitArmed = true
+                        android.widget.Toast.makeText(
+                            exitCtx,
+                            if (lang == AppLanguage.ARABIC) "اضغط رجوع مرة تانية للخروج"
+                            else "Press back again to exit",
+                            android.widget.Toast.LENGTH_SHORT,
+                        ).show()
                     }
                 }
             }

@@ -192,7 +192,8 @@ internal fun TherapeuticDirectoryScreen(
     tokens: DdTokens,
     initialGroupId: String? = null,
     onBack: () -> Unit,
-    onSelectClass: (String) -> Unit,
+    /** A class was tapped: the host opens the class's own page, whole (24 Dec 2026). */
+    onSelectClass: (TherapeuticClassItem) -> Unit,
     onSelectTab: (String) -> Unit,
 ) {
     BackHandler(onBack = onBack)
@@ -450,7 +451,7 @@ internal fun TherapeuticDirectoryScreen(
                                             modifier = Modifier
                                                 .weight(1f)
                                                 .fillMaxHeight(),
-                                            onClick = { onSelectClass(item.searchQuery) },
+                                            onClick = { onSelectClass(item) },
                                         )
                                     }
                                     if (pair.size == 1) Spacer(Modifier.weight(1f))

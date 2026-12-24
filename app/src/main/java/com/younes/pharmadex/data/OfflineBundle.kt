@@ -762,6 +762,63 @@ internal object OfflineBundle {
     """
 
     /**
+     * Every product in one therapeutic class, whole.
+     *
+     * A class is an active ingredient, and the search index's `ing_key` is the column that holds it,
+     * so this is the same predicate the directory card counts with
+     * ([TherapeuticCounts.MATCH]) - which is the point: the number on the card and the number at the
+     * top of this list are one query, and a tap can no longer open a list shorter than the card
+     * promised (his defect, 24 Dec 2026: "مكتوب عنده ٢٠٠ حاجة، تلاقي القايمة فاتحة ٤-٥ أصناف بس").
+     *
+     * No LIMIT and no paging: the owner asked for the whole group, and the biggest class in the pack
+     * is a few hundred rows, which one statement answers. The rows come back in name order so the
+     * list reads like a shelf rather than like a ranking.
+     *
+     * Null means the pack could not be read, which the screen says instead of drawing an empty list
+     * as if the class had nothing in it.
+     */
+    fun productsByIngredient(ctx: Context, seed: String): List<SearchIdxRow>? {
+        if (seed.trim().isEmpty()) return null
+        val db = DeviceDb.openSearchIndex(ctx) ?: return null
+        return try {
+            val out = ArrayList<Row>(512)
+            db.rawQuery(
+                "SELECT * FROM search_row WHERE " + TherapeuticCounts.MATCH + " ORDER BY name_key, name_en",
+                arrayOf(TherapeuticCounts.likeArg(seed)),
+            ).use { c ->
+                while (c.moveToNext()) out.add(rowFromIndex(c))
+            }
+            out.map { toSearchIdxRow(it) }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /**
+     * Every product one company makes, whole - the company page behind a tile in the companies rail.
+     *
+     * Same shape as [productsByIngredient] and for the same reason: the rail's number and the list a
+     * tap opens are one predicate (the company key), so the two cannot disagree on screen (his
+     * defect, 24 Dec 2026: the section did not filter by company at all).
+     */
+    fun productsByCompany(ctx: Context, key: String): List<SearchIdxRow>? {
+        if (key.trim().isEmpty()) return null
+        val db = DeviceDb.openSearchIndex(ctx) ?: return null
+        return try {
+            val out = ArrayList<Row>(1024)
+            db.rawQuery(
+                "SELECT * FROM search_row WHERE " + TherapeuticCounts.COMPANY_MATCH + " ORDER BY name_key, name_en",
+                arrayOf("%" + key.trim().lowercase().replace(" ", "") + "%"),
+            ).use { c ->
+                while (c.moveToNext()) out.add(rowFromIndex(c))
+            }
+            out.map { toSearchIdxRow(it) }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /**
      * The result list, from the device. Null when the bundle is not loaded, so a caller can fall back
      * to the server rather than show an empty screen as if nothing matched.
      */

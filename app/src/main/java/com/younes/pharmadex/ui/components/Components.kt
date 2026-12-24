@@ -328,8 +328,57 @@ fun VerifiedBadge(size: Dp = 14.dp) {
     )
 }
 
+/**
+ * The keyboard rule (owner, 24 Dec 2026, through main): the dock belongs to the bottom of the page,
+ * so while the keyboard is up it goes away instead of floating over the results, and it comes back
+ * when the keyboard closes. One wrapper here rather than a rule per screen, because every screen
+ * that writes into a field draws this same bar - search, the dose calculator, Talk and Settings
+ * included. The slide is short on purpose: the bar must be gone before the keyboard covers it.
+ */
 @Composable
 fun PdBottomNav(
+    activeId: String,
+    arabic: Boolean,
+    onSelect: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    notifBadge: Int? = NotifBadge.count,
+    tagPrefix: String = "pd-tab-",
+) {
+    val imeOpen = rememberImeVisible()
+    androidx.compose.animation.AnimatedVisibility(
+        visible = !imeOpen,
+        enter = androidx.compose.animation.slideInVertically(initialOffsetY = { it }) +
+            androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(180)),
+        exit = androidx.compose.animation.slideOutVertically(targetOffsetY = { it }) +
+            androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(140)),
+        modifier = modifier,
+    ) {
+        PdBottomNavBar(
+            activeId = activeId,
+            arabic = arabic,
+            onSelect = onSelect,
+            notifBadge = notifBadge,
+            tagPrefix = tagPrefix,
+        )
+    }
+}
+
+/**
+ * Whether the keyboard is up, read from the window's IME inset.
+ *
+ * The manifest keeps adjustResize, so the window shrinks for the keyboard and the IME inset is what
+ * reports its height; reading it here means the dock leaves on the same frame the keyboard starts
+ * to rise, not after it has landed.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+fun rememberImeVisible(): Boolean {
+    val density = LocalDensity.current
+    return WindowInsets.ime.getBottom(density) > 0
+}
+
+@Composable
+private fun PdBottomNavBar(
     activeId: String,
     arabic: Boolean,
     onSelect: (String) -> Unit,

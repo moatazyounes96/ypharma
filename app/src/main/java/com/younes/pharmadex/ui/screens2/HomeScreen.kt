@@ -122,6 +122,13 @@ fun HomeScreen(
     onOpenUpdates: () -> Unit = {},
     onCycleLanguage: () -> Unit = {},
     onOpenSaved: () -> Unit = {},
+    /**
+     * A therapeutic class was tapped: (ingredient seed, Arabic name, English name). The host opens
+     * the class page, which lists the whole group (24 Dec 2026).
+     */
+    onOpenClass: (String, String, String) -> Unit = { _, _, _ -> },
+    /** A company was tapped: (company key, English name, logo name). */
+    onOpenCompany: (String, String, String) -> Unit = { _, _, _ -> },
     /** Only for the visual fixtures: a field that already carries text. */
     initialQuery: String = "",
 ) {
@@ -136,6 +143,10 @@ fun HomeScreen(
         }
     }
     val tokens = ddTokens()
+    // The dock goes away while the keyboard is up (PdBottomNav), and the list gets the room back:
+    // with the dock hidden the results run to the bottom of the resized page instead of stopping
+    // 92dp short of it (owner, 24 Dec 2026).
+    val imeOpen = com.younes.pharmadex.ui.components.rememberImeVisible()
     var query by rememberSaveable { mutableStateOf(initialQuery) }
     var panelOpen by remember { mutableStateOf(initialQuery.isNotBlank()) }
     var category by rememberSaveable { mutableStateOf<String?>(null) }
@@ -169,9 +180,12 @@ fun HomeScreen(
             tokens = tokens,
             initialGroupId = directoryGroupId,
             onBack = { showTherapeuticDirectory = false },
-            onSelectClass = { classQuery ->
+            onSelectClass = { item ->
+                // A class opens its own page, not a name search. The search box matched trade names,
+                // so a class the card counted at 449 opened with the 40 products whose name carries
+                // the word, and the number and the list disagreed on screen (his defect, 24 Dec 2026).
                 showTherapeuticDirectory = false
-                pickQuery(classQuery)
+                onOpenClass(item.searchQuery, item.ar, item.en)
             },
             onSelectTab = { tab ->
                 showTherapeuticDirectory = false
@@ -179,6 +193,18 @@ fun HomeScreen(
             },
         )
         return
+    }
+
+    // System back closes what is open on this screen before it can leave the app. The results panel
+    // is a state of the home destination, not a route, so without this the system back button
+    // finished the activity from a list the user was reading (his defect, 24 Dec 2026: "زرار الباك
+    // بيخرج بره التطبيق بدل ما يرجع صفحة لورا").
+    androidx.activity.compose.BackHandler(enabled = query.isNotEmpty() || category != null) {
+        query = ""
+        category = null
+        dosageFilter = "all"
+        panelOpen = false
+        focus.clearFocus()
     }
 
     CompositionLocalProvider(
@@ -572,6 +598,10 @@ fun HomeScreen(
                                             arabic = ar,
                                             tokens = tokens,
                                             query = term,
+                                            // The dock sits over the end of this list, so the last
+                                            // row was cut off behind it; while the keyboard is up
+                                            // the dock is gone and the list takes the whole page.
+                                            modifier = Modifier.padding(bottom = if (imeOpen) 0.dp else 92.dp),
                                             onItemClick = { row ->
                                                 Perf.begin("result-to-detail")
                                                 panelOpen = false
@@ -631,7 +661,11 @@ fun HomeScreen(
                             HomeCompaniesSection(
                                 arabic = ar,
                                 tokens = tokens,
-                                onSelectCompany = { coQuery -> pickQuery(coQuery) },
+                                // A company opens every product it makes. A name search for the
+                                // company word answered with a handful of rows that carried the word
+                                // in their trade name, so the section never filtered by company (his
+                                // defect, 24 Dec 2026).
+                                onSelectCompany = { co -> onOpenCompany(co.searchQuery, co.en, co.en) },
                             )
 
                             Spacer(Modifier.height(20.dp))
