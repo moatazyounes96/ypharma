@@ -1001,7 +1001,14 @@ internal fun CatalogResultCard(
     // The mark belongs to the company the card actually shows, so the lookup takes the same name the
     // footer prints and only falls back to the payload's column. Handing it the ingredient is how the
     // card drew no mark at all on his phone (23 Dec 2026).
-    val logoName = companyNotIngredient?.takeIf { it.isNotBlank() }
+    //
+    // The logo keys in the pack are Latin ("october pharma"), so the lookup asks with the English
+    // company name even on an Arabic card: matching an Arabic display name against those keys found
+    // nothing, and the Arabic cards drew no watermark (his report, 24 Dec 2026).
+    val companyEnClean = item.companyEn?.trim()
+        ?.takeIf { it.isNotEmpty() && !it.equals(item.ingredientEn?.trim(), ignoreCase = true) }
+    val logoName = companyEnClean
+        ?: companyNotIngredient?.takeIf { it.isNotBlank() }
         ?: companyNames.first?.takeIf { it.isNotBlank() }
         ?: companyNames.second?.takeIf { it.isNotBlank() }
     // The monochrome set in both themes, tinted by the theme: dark ink on the light themes, white on
@@ -1416,6 +1423,11 @@ private fun NameAndBadge(
     forceOwnLine: Boolean,
     tokens: DdTokens,
 ) {
+    // His report, 24 Dec 2026: in Arabic the strength badge came before the name and pushed the name
+    // toward the price. The row must read, from the right: product icon, name, strength, price. This
+    // layout places its two parts at absolute pixels, so it has to mirror itself: in RTL the name
+    // sits at the box's right edge (the edge nearest the icon) and the badge goes to its left.
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val nameStyle = ddSt(14f, FontWeight.ExtraBold, tokens.textPrimary, lh = 18f)
     SubcomposeLayout(Modifier.fillMaxWidth()) { constraints ->
         val maxW = constraints.maxWidth
@@ -1435,8 +1447,14 @@ private fun NameAndBadge(
             }.first().measure(Constraints(maxWidth = (maxW - gap - badgePlaceable.width).coerceAtLeast(0)))
             val h = maxOf(namePlaceable.height, badgePlaceable.height)
             layout(maxW, h) {
-                namePlaceable.place(0, (h - namePlaceable.height) / 2)
-                badgePlaceable.place(namePlaceable.width + gap, (h - badgePlaceable.height) / 2)
+                if (rtl) {
+                    val nameX = maxW - namePlaceable.width
+                    namePlaceable.place(nameX, (h - namePlaceable.height) / 2)
+                    badgePlaceable.place(nameX - gap - badgePlaceable.width, (h - badgePlaceable.height) / 2)
+                } else {
+                    namePlaceable.place(0, (h - namePlaceable.height) / 2)
+                    badgePlaceable.place(namePlaceable.width + gap, (h - badgePlaceable.height) / 2)
+                }
             }
         } else {
             val namePlaceable = subcompose("name") {
@@ -1445,8 +1463,13 @@ private fun NameAndBadge(
             val gapY = if (badgePlaceable != null) 3.dp.roundToPx() else 0
             val h = namePlaceable.height + (badgePlaceable?.let { gapY + it.height } ?: 0)
             layout(maxW, h) {
-                namePlaceable.place(0, 0)
-                badgePlaceable?.place(0, namePlaceable.height + gapY)
+                if (rtl) {
+                    namePlaceable.place(maxW - namePlaceable.width, 0)
+                    badgePlaceable?.place(maxW - badgePlaceable.width, namePlaceable.height + gapY)
+                } else {
+                    namePlaceable.place(0, 0)
+                    badgePlaceable?.place(0, namePlaceable.height + gapY)
+                }
             }
         }
     }

@@ -306,6 +306,14 @@ private fun FilterChip(
             maxLines = 1,
         )
         if (count != null) {
+            // His note, 24 Dec 2026: "250 مجم / 5 مل 2" read as one run - the count sat against the
+            // value with nothing between them. A dot between the two makes the join visible in both
+            // directions, and the number keeps its own small style.
+            Text(
+                text = "·",
+                style = ddSt(10f, FontWeight.Bold, (if (active) ink else tokens.textSecondary).copy(alpha = 0.55f)),
+                maxLines = 1,
+            )
             Text(
                 text = if (label.any { it in '\u0600'..'\u06FF' }) isolateNumbers("$count") else count.toString(),
                 style = ddSt(10f, FontWeight.Bold, (if (active) ink else tokens.textSecondary).copy(alpha = 0.75f)),
