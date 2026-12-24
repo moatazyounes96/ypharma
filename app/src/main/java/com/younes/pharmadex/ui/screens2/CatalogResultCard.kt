@@ -54,6 +54,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -521,6 +522,8 @@ internal fun SearchFilterStrip(
     onToggleStrength: (String) -> Unit = {},
     onToggleAvailability: (String) -> Unit = {},
     onOpenSheet: () -> Unit = {},
+    /** The screen already pads its content: the strip adds none there, and 14.dp where it does not. */
+    horizontalPadding: Dp = 14.dp,
     // The section decides which forms are worth offering: a cosmetics result is never a syrup.
     formFilters: List<CatalogDosageFilter> = CATALOG_DOSAGE_FILTERS,
 ) {
