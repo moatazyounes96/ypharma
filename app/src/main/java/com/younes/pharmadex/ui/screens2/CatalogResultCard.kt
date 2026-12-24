@@ -158,20 +158,12 @@ internal fun orderByAvailability(
     rows: List<SearchIdxRow>,
 ): List<SearchIdxRow> {
     if (rows.size < 2) return rows
-    val info = com.younes.pharmadex.data.StaticCatalog.availabilityBatch(ctx, rows.mapNotNull { it.productId })
-    if (info.isEmpty()) return rows
-    fun rank(s: String?): Int = when (s?.trim()?.lowercase()) {
-        "available" -> 0
-        "scarce" -> 1
-        "unavailable" -> 2
-        else -> 3
-    }
-    return rows
-        .map { r -> info[r.productId]?.let { r.copy(availStatus = it.status, availPct = it.pct) } ?: r }
-        .sortedWith(
-            compareBy<SearchIdxRow> { rank(it.availStatus) }
-                .thenByDescending { it.availPct ?: -1.0 }
-        )
+    // One enricher for every surface: the card, the class page and the search all read the same
+    // status and percentage, so two screens cannot disagree about one product.
+    return enrichAvailability(ctx, rows).sortedWith(
+        compareBy<SearchIdxRow> { availabilityRank(it) }
+            .thenByDescending { it.availPct ?: -1.0 }
+    )
 }
 
 internal fun openCatalogResult(
@@ -201,18 +193,40 @@ internal fun openCatalogResult(
 // Shared Search Controls: Sort Mode, Dosage Filters, Category Accents
 // ---------------------------------------------------------------------------------------------
 
-internal enum class CatalogSortMode { MATCH, PRICE_ASC, PRICE_DESC }
+/**
+ * The order of a catalogue list.
+ *
+ * His decision of 24 Dec 2026, final: the default in a section's results and in search is the
+ * highest recorded availability first, then the lowest price, and a product with no availability
+ * row last. Relevance is still there, as a choice in the sort list, not as the default.
+ */
+internal enum class CatalogSortMode { AVAILABILITY, MATCH, PRICE_ASC, PRICE_DESC }
 
 internal fun CatalogSortMode.next(): CatalogSortMode = when (this) {
+    CatalogSortMode.AVAILABILITY -> CatalogSortMode.MATCH
     CatalogSortMode.MATCH -> CatalogSortMode.PRICE_ASC
     CatalogSortMode.PRICE_ASC -> CatalogSortMode.PRICE_DESC
-    CatalogSortMode.PRICE_DESC -> CatalogSortMode.MATCH
+    CatalogSortMode.PRICE_DESC -> CatalogSortMode.AVAILABILITY
 }
 
 internal fun CatalogSortMode.label(arabic: Boolean): String = when (this) {
+    CatalogSortMode.AVAILABILITY -> if (arabic) "التوافر أولًا" else "Availability first"
     CatalogSortMode.MATCH -> if (arabic) "المطابقة" else "Best match"
     CatalogSortMode.PRICE_ASC -> if (arabic) "الأقل سعرًا" else "Lowest price"
     CatalogSortMode.PRICE_DESC -> if (arabic) "الأعلى سعرًا" else "Highest price"
+}
+
+/** The one line under a sort option that says what it does, in the person's own terms. */
+internal fun CatalogSortMode.hint(arabic: Boolean): String = when (this) {
+    CatalogSortMode.AVAILABILITY ->
+        if (arabic) "الأعلى نسبة توافر الأول، وبعدها الأقل سعرًا، واللي مفيش له بيانات في الآخر"
+        else "Highest availability first, then the lowest price, no data last"
+    CatalogSortMode.MATCH ->
+        if (arabic) "الصلة بالفلاتر المختارة" else "Relevance to the chosen filters"
+    CatalogSortMode.PRICE_ASC ->
+        if (arabic) "الأقل سعرًا الأول، واللي بدون سعر في الآخر" else "Cheapest first, no price last"
+    CatalogSortMode.PRICE_DESC ->
+        if (arabic) "الأعلى سعرًا الأول، واللي بدون سعر في الآخر" else "Highest price first, no price last"
 }
 
 internal data class CatalogDosageFilter(
@@ -549,7 +563,7 @@ internal fun SearchFilterStrip(
         }
 
         val sortShape = RoundedCornerShape(12.dp)
-        val sortActive = sortMode != CatalogSortMode.MATCH
+        val sortActive = sortMode != CatalogSortMode.AVAILABILITY
         val sortInk = if (sortActive) {
             if (tokens.isDark) Color(0xFFFDA4AF) else tokens.brand
         } else {
@@ -841,16 +855,9 @@ internal fun CatalogResultCard(
     // The Arabic column first, then the English one. A strength the checker does not recognise used
     // to end the search instead of moving to the next candidate, so a row whose Arabic strength is
     // Arabic text lost its chip on the Arabic card while the English card kept it.
-    val rawStrength = (if (isArabicView) {
-        listOfNotNull(item.sAr?.takeIf { hasArabicLetters(it) }, item.sEn)
-    } else {
-        listOfNotNull(item.sEn)
-    })
-        .map { it.trim() }
-        .firstOrNull { it.isNotEmpty() && !isPlaceholderStrength(it) && isRealStrength(it) }
-    val strength = rawStrength
-        ?.let { totalStrength(it) ?: it }
-        ?.let { if (isArabicView) localizeDose(it) else it }
+    // One definition of the card's strength, shared with the strength chips, so the badge and the
+    // chip that filters it can never name two different things.
+    val strength = cardStrength(item, isArabicView)
 
     val form = DosageForms.display(item.shortFormEn, item.shortFormAr, isArabicView)
     val company = (if (isArabicView) item.companyAr?.takeIf { hasArabicLetters(it) } ?: item.companyEn else item.companyEn)
@@ -962,7 +969,18 @@ internal fun CatalogResultCard(
     // company goes first and the pack next while the form and the route always survive.
     val localizedPack = pack?.let { if (isArabicView) formatArabicPackUnits(it) else it }
     val availStatusKey = item.availStatus?.trim()?.lowercase()
-    val availText = if (!availStatusKey.isNullOrBlank()) availabilityLabel(availStatusKey, isArabicView) else null
+    // The status and the recorded percentage, both from the prices pack: "Available 85%". The figure
+    // is the pack's own ratio, printed as a percentage and never invented; a product with no
+    // recorded percentage keeps the status alone rather than a made-up number.
+    val availPctText = item.availPct?.let { raw ->
+        val pct = if (raw <= 1.0) raw * 100.0 else raw
+        val rounded = pct.roundToInt().coerceIn(0, 100)
+        if (isArabicView) isolateNumbers("$rounded%") else "$rounded%"
+    }
+    val availText = if (!availStatusKey.isNullOrBlank()) {
+        val base = availabilityLabel(availStatusKey, isArabicView)
+        if (availPctText != null && availabilityKnown(availStatusKey)) "$base $availPctText" else base
+    } else null
     // Compact pipe-separated metadata line: ١٥ جم | كريم | الشركة المصنعة
     // His word on 22 Dec 2026: no multi-company card at all. Every company's product is its own
     // result row with its own company, form, pack and price, so the card never groups or labels.

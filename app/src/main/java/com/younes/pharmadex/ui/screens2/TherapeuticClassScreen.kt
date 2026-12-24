@@ -77,7 +77,10 @@ internal fun TherapeuticClassScreen(
             }
         }
         unreadable = got == null
-        rows = got ?: emptyList()
+        // The class list is read straight off the search index, which has no availability column;
+        // the prices pack is asked once for the whole list so the card here carries the same status
+        // and percentage the search card carries for the same product.
+        rows = got?.let { enrichAvailability(ctx.applicationContext, it) } ?: emptyList()
     }
 
     val title = (if (arabic) titleAr else titleEn).trim().ifEmpty { if (arabic) titleAr else titleEn }
@@ -94,6 +97,14 @@ internal fun TherapeuticClassScreen(
         }
     }
     val list = rows
+    var filter by remember(seed) { mutableStateOf(CatalogFilterState()) }
+    var filterSheet by remember(seed) { mutableStateOf(false) }
+    // What the class offers to filter by, read off the class itself: the strengths it holds, the
+    // pack's availability statuses, and the range of the prices on these rows.
+    val facets = remember(list, arabic) { facetsOf(list ?: emptyList(), arabic) }
+    val visible = remember(list, filter, arabic) {
+        applyCatalogFilters(list ?: emptyList(), filter, arabic)
+    }
 
     Box(
         Modifier
@@ -167,7 +178,7 @@ internal fun TherapeuticClassScreen(
                             text = when {
                                 list == null -> "…"
                                 unreadable -> if (arabic) "تعذر العد" else "Count unavailable"
-                                else -> if (arabic) isolateNumbers("${list.size} صنف") else "${list.size} products"
+                                else -> if (arabic) isolateNumbers("${visible.size} صنف") else "${visible.size} products"
                             },
                             style = ddSt(11.5f, FontWeight.ExtraBold, Color(0xFF38BDF8)),
                             maxLines = 1,
@@ -252,26 +263,83 @@ internal fun TherapeuticClassScreen(
                 }
 
                 else -> {
-                    LazyColumn(
-                        modifier = Modifier
+                    Column(
+                        Modifier
                             .weight(1f)
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp),
-                        contentPadding = PaddingValues(top = 12.dp, bottom = 104.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                            .fillMaxWidth(),
                     ) {
-                        itemsIndexed(
-                            list,
-                            key = { idx, r -> "cls-${r.productId ?: r.rowNo}-$idx" },
-                        ) { idx, row ->
-                            CatalogResultCard(
-                                item = row,
-                                isArabicView = arabic,
-                                showCategory = false,
-                                first = idx == 0,
-                                onClick = { onOpenRow(row) },
-                            )
+                        CatalogFilterChips(
+                            tokens = tokens,
+                            arabic = arabic,
+                            facets = facets,
+                            state = filter,
+                            onToggleStrength = { filter = filter.toggleStrength(it) },
+                            onToggleAvailability = { filter = filter.toggleAvailability(it) },
+                            onOpenSheet = { filterSheet = true },
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                        )
+                        CatalogFilterSummary(
+                            tokens = tokens,
+                            arabic = arabic,
+                            facets = facets,
+                            resultCount = visible.size,
+                            state = filter,
+                            onOpenSheet = { filterSheet = true },
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                        )
+                        if (visible.isEmpty()) {
+                            // A filter that hides everything says so and offers the way back; it is
+                            // not the same screen as a class with no products in it.
+                            Box(
+                                Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth()
+                                    .padding(16.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                PdHonestStateCard(
+                                    title = if (arabic) "مفيش أصناف بالفلاتر دي" else "No products match these filters",
+                                    message = if (arabic) "المجموعة فيها ${isolateNumbers("${list.size}")} صنف، لكن الفلاتر المختارة مش مخليّة حاجة."
+                                    else "This class holds ${list.size} products, but the chosen filters leave none.",
+                                    arabic = arabic,
+                                    actionLabel = if (arabic) "مسح الفلاتر" else "Clear filters",
+                                    onAction = { filter = filter.cleared() },
+                                )
+                            }
+                        } else {
+                            LazyColumn(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp),
+                                contentPadding = PaddingValues(top = 8.dp, bottom = 104.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                itemsIndexed(
+                                    visible,
+                                    key = { idx, r -> "cls-${r.productId ?: r.rowNo}-$idx" },
+                                ) { idx, row ->
+                                    CatalogResultCard(
+                                        item = row,
+                                        isArabicView = arabic,
+                                        showCategory = false,
+                                        first = idx == 0,
+                                        onClick = { onOpenRow(row) },
+                                    )
+                                }
+                            }
                         }
+                    }
+                    if (filterSheet) {
+                        CatalogFilterSheet(
+                            tokens = tokens,
+                            arabic = arabic,
+                            facets = facets,
+                            state = filter,
+                            resultCount = visible.size,
+                            onDismiss = { filterSheet = false },
+                            onChange = { filter = it },
+                        )
                     }
                 }
             }

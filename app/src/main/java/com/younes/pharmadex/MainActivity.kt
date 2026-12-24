@@ -1314,7 +1314,7 @@ private fun AppNavHost(
                         seed = seed,
                         titleAr = entry.arguments?.getString("ar").orEmpty(),
                         titleEn = entry.arguments?.getString("en").orEmpty(),
-                        onBack = { nav.popBackStack() },
+                        onBack = { if (!nav.popBackStack()) nav.navigate("home") { launchSingleTop = true } },
                         onOpenRow = { row ->
                             com.younes.pharmadex.ui.screens2.openCatalogResult(row, seed) { c, rn, src, pid ->
                                 val p = pid?.let { "&productId=" + Uri.encode(it) }.orEmpty()
@@ -1348,7 +1348,7 @@ private fun AppNavHost(
                         seed = key,
                         titleAr = name,
                         titleEn = name,
-                        onBack = { nav.popBackStack() },
+                        onBack = { if (!nav.popBackStack()) nav.navigate("home") { launchSingleTop = true } },
                         onOpenRow = { row ->
                             com.younes.pharmadex.ui.screens2.openCatalogResult(row, name) { c, rn, src, pid ->
                                 val p = pid?.let { "&productId=" + Uri.encode(it) }.orEmpty()
@@ -1457,7 +1457,17 @@ private fun AppNavHost(
                     exitArmed = false
                 }
             }
-            androidx.activity.compose.BackHandler(enabled = true) {
+            // Only a tab root claims the system back here. This callback is composed after the
+            // NavHost, so while it stayed enabled everywhere it took the press before the page's own
+            // handler and before the NavController: on the therapeutic class page the press went
+            // nowhere at all (QA round on 1.0.124, 24 Dec 2026). Inner pages are the NavController's
+            // to pop now, and a page that wants its own behaviour registers its own handler.
+            val backEntry by nav.currentBackStackEntryAsState()
+            val currentRoute = backEntry?.destination?.route
+            val rootRoutes = remember {
+                setOf("home", "search", "notifications", "community", "tools", "more", "settings")
+            }
+            androidx.activity.compose.BackHandler(enabled = currentRoute == null || currentRoute in rootRoutes) {
                 if (!nav.popBackStack()) {
                     if (exitArmed) {
                         exitArmed = false

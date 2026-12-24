@@ -118,18 +118,19 @@ private fun HomeUpgradedToolCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                // His call, 24 Dec 2026: no badge, no circle, no border around the artwork - the
-                // 3D icon sits straight on the card and larger. A tool with no artwork of its own
-                // still draws its drawn glyph in the accent colour.
+                // His call, 24 Dec 2026: no badge, no circle, no border around the artwork - and
+                // then, an hour later, the icon itself back to the size it had inside that badge.
+                // The artwork is 26dp again and the drawn glyph 16dp, exactly what the badge held;
+                // only the frame around them is gone.
                 if (tool.artRes != null) {
                     androidx.compose.foundation.Image(
                         painter = androidx.compose.ui.res.painterResource(tool.artRes),
                         contentDescription = null,
-                        modifier = Modifier.size(40.dp),
+                        modifier = Modifier.size(26.dp),
                     )
                 } else {
-                    Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) {
-                        PdIcon(tool.icon, null, tool.accent, size = 20.dp)
+                    Box(Modifier.size(26.dp), contentAlignment = Alignment.Center) {
+                        PdIcon(tool.icon, null, tool.accent, size = 16.dp)
                     }
                 }
                 Text(
@@ -290,13 +291,16 @@ internal data class HomeCompanyItem(
     val searchQuery: String,
 )
 
+// The last field is the company's canonical key (data/CompanyKey): the tile's number and the page
+// behind it both read it, so they cannot disagree. "glaxo" became "gsk": the catalogue spells the
+// company GSK, and a key the catalogue never uses would have counted nothing.
 private val HOME_COMPANIES = listOf(
     HomeCompanyItem("EVA", "إيفا فارما", "EVA Pharma", Color(0xFF0EA5E9), "eva"),
     HomeCompanyItem("AMN", "آمون", "Amoun", Color(0xFF10B981), "amoun"),
     HomeCompanyItem("PHC", "فاركو", "Pharco", Color(0xFF6366F1), "pharco"),
     HomeCompanyItem("MUP", "المهن الطبية", "MUP", Color(0xFFF59E0B), "mup"),
     HomeCompanyItem("SNF", "سانوفي", "Sanofi", Color(0xFF8B5CF6), "sanofi"),
-    HomeCompanyItem("GSK", "جلاكسو", "GSK", Color(0xFFE11D48), "glaxo"),
+    HomeCompanyItem("GSK", "جلاكسو", "GSK", Color(0xFFE11D48), "gsk"),
 )
 
 @Composable

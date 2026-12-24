@@ -151,7 +151,10 @@ fun HomeScreen(
     var panelOpen by remember { mutableStateOf(initialQuery.isNotBlank()) }
     var category by rememberSaveable { mutableStateOf<String?>(null) }
     var dosageFilter by rememberSaveable { mutableStateOf("all") }
-    var sortMode by rememberSaveable { mutableStateOf(CatalogSortMode.MATCH) }
+    // The order and the filters of the section's results, in one state: availability first by
+    // default (his decision, 24 Dec 2026), relevance still available in the sort list.
+    var filter by remember { mutableStateOf(CatalogFilterState()) }
+    var filterSheet by remember { mutableStateOf(false) }
     var refresh by remember { mutableIntStateOf(0) }
     val focus = LocalFocusManager.current
     var searchFocusSignal by remember { mutableIntStateOf(0) }
@@ -476,8 +479,8 @@ fun HomeScreen(
                         arabic = ar,
                         selectedDosageForm = dosageFilter,
                         onSelectDosageForm = { dosageFilter = it },
-                        sortMode = sortMode,
-                        onCycleSort = { sortMode = sortMode.next() },
+                        sortMode = filter.sort,
+                        onCycleSort = { filter = filter.copy(sort = filter.sort.next()) },
                         formFilters = dosageFiltersFor(category),
                     )
                 }
@@ -551,10 +554,34 @@ fun HomeScreen(
                             }
                             is Resource.Success -> {
                                 val rows = state.data
-                                val filtered = remember(rows, dosageFilter, sortMode) {
-                                    applyDosageAndSort(rows, dosageFilter, sortMode)
+                                val dosageFiltered = remember(rows, dosageFilter) {
+                                    applyDosageAndSort(rows, dosageFilter, CatalogSortMode.MATCH)
                                 }
-                                key(term, category, dosageFilter, sortMode) {
+                                val facets = remember(dosageFiltered, ar) { facetsOf(dosageFiltered, ar) }
+                                val filtered = remember(dosageFiltered, filter, ar) {
+                                    applyCatalogFilters(dosageFiltered, filter, ar)
+                                }
+                                key(term, category, dosageFilter, filter) {
+                                    Column(Modifier.fillMaxSize()) {
+                                    if (facets.total > 0) {
+                                        CatalogFilterChips(
+                                            tokens = tokens,
+                                            arabic = ar,
+                                            facets = facets,
+                                            state = filter,
+                                            onToggleStrength = { filter = filter.toggleStrength(it) },
+                                            onToggleAvailability = { filter = filter.toggleAvailability(it) },
+                                            onOpenSheet = { filterSheet = true },
+                                        )
+                                        CatalogFilterSummary(
+                                            tokens = tokens,
+                                            arabic = ar,
+                                            facets = facets,
+                                            resultCount = filtered.size,
+                                            state = filter,
+                                            onOpenSheet = { filterSheet = true },
+                                        )
+                                    }
                                     if (filtered.isEmpty()) {
                                         LazyColumn(
                                             modifier = Modifier.fillMaxSize(),
@@ -575,17 +602,30 @@ fun HomeScreen(
                                                         } else if (ar) "لا توجد نتائج" else "No results found",
                                                         message = if (term.isEmpty()) {
                                                             if (ar) "اكتب اسم الدواء أو المادة الفعالة." else "Enter the trade name or active ingredient."
+                                                        } else if (filter.activeCount > 0 && rows.isNotEmpty()) {
+                                                            if (ar) "مفيش نتائج بالفلاتر دي. جرّب تشيلها."
+                                                            else "No results with these filters. Try clearing them."
                                                         } else if (dosageFilter != "all" && rows.isNotEmpty()) {
                                                             if (ar) "لا توجد نتائج بهذا الشكل الدوائي. جرّب اختيار «كل الأشكال»."
                                                             else "No matches for this dosage form. Try selecting “All forms”."
                                                         } else if (ar) "جرّب اسماً آخر أو اختر قسماً آخر." else "Try another name or department.",
                                                         arabic = ar,
-                                                        actionLabel = if (dosageFilter != "all" && rows.isNotEmpty()) {
-                                                            if (ar) "عرض كل الأشكال" else "Show all forms"
-                                                        } else null,
-                                                        onAction = if (dosageFilter != "all" && rows.isNotEmpty()) {
-                                                            { dosageFilter = "all" }
-                                                        } else null,
+                                                        actionLabel = when {
+                                                            filter.activeCount > 0 && rows.isNotEmpty() ->
+                                                                if (ar) "مسح الفلاتر" else "Clear filters"
+                                                            dosageFilter != "all" && rows.isNotEmpty() ->
+                                                                if (ar) "عرض كل الأشكال" else "Show all forms"
+                                                            else -> null
+                                                        },
+                                                        onAction = when {
+                                                            filter.activeCount > 0 && rows.isNotEmpty() -> {
+                                                                { filter = filter.cleared() }
+                                                            }
+                                                            dosageFilter != "all" && rows.isNotEmpty() -> {
+                                                                { dosageFilter = "all" }
+                                                            }
+                                                            else -> null
+                                                        },
                                                     )
                                                 }
                                             }
@@ -593,7 +633,7 @@ fun HomeScreen(
                                     } else {
                                         CatalogResultsList(
                                             rows = filtered,
-                                            sortMode = sortMode,
+                                            sortMode = filter.sort,
                                             selectedCategory = category,
                                             arabic = ar,
                                             tokens = tokens,
@@ -601,7 +641,7 @@ fun HomeScreen(
                                             // The dock sits over the end of this list, so the last
                                             // row was cut off behind it; while the keyboard is up
                                             // the dock is gone and the list takes the whole page.
-                                            modifier = Modifier.padding(bottom = if (imeOpen) 0.dp else 92.dp),
+                                            modifier = Modifier.weight(1f).padding(bottom = if (imeOpen) 0.dp else 92.dp),
                                             onItemClick = { row ->
                                                 Perf.begin("result-to-detail")
                                                 panelOpen = false
@@ -609,6 +649,18 @@ fun HomeScreen(
                                                 openCatalogResult(row, term, onOpenDetail)
                                             },
                                         )
+                                    }
+                                    if (filterSheet) {
+                                        CatalogFilterSheet(
+                                            tokens = tokens,
+                                            arabic = ar,
+                                            facets = facets,
+                                            state = filter,
+                                            resultCount = filtered.size,
+                                            onDismiss = { filterSheet = false },
+                                            onChange = { filter = it },
+                                        )
+                                    }
                                     }
                                 }
                             }

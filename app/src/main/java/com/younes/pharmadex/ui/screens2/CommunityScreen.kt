@@ -104,6 +104,22 @@ fun CommunityScreen(
     var tags by remember { mutableStateOf<List<String>>(emptyList()) }
     val effScope = if (drugFilter != null) "drug" else feedScope
     val effDrug = drugFilter?.first ?: ""
+    // His decision of 24 Dec 2026: the feed says it is showing saved content while the phone is
+    // offline, and reloads itself the moment the connection comes back.
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val online = rememberOnlineState()
+    var wasOnline by remember { mutableStateOf(online) }
+    fun offlineNote() {
+        android.widget.Toast.makeText(
+            ctx,
+            if (arabic) "أوفلاين — الكتابة محتاجة نت" else "Offline - this needs a connection",
+            android.widget.Toast.LENGTH_SHORT,
+        ).show()
+    }
+    LaunchedEffect(online) {
+        if (online && !wasOnline) reload++
+        wasOnline = online
+    }
     val accountScope = com.younes.pharmadex.data.AuthStore.signedInId ?: "guest"
     val cacheKey = "$accountScope|${if (arabic) "ar" else "en"}|" +
         (if (drugFilter != null) "drug:" + effDrug else feedScope) +
@@ -461,7 +477,7 @@ fun CommunityScreen(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)
                     .clip(RoundedCornerShape(16.dp)).background(theme.bgSurface)
                     .border(1.dp, theme.borderCard, RoundedCornerShape(16.dp))
-                    .clickable { composeOpen = true }.padding(12.dp),
+                    .clickable { if (online) composeOpen = true else offlineNote() }.padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -553,6 +569,30 @@ fun CommunityScreen(
                 ) {
                     // Fake sample post hidden: the live community feed is not wired in the app yet.
                     val feed = live.filter { !HiddenPosts.isHidden(it.id) }
+                    // Offline, and above the posts: what is on screen was saved, not fetched now.
+                    if (!online) item(key = "offline-banner") {
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(theme.textMuted.copy(alpha = 0.14f))
+                                .padding(horizontal = 12.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                if (arabic) "أوفلاين — بتشوف محتوى محفوظ" else "Offline - you are seeing saved content",
+                                color = theme.textMain,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                if (arabic) "هيتحدّث لوحده" else "Reloads itself",
+                                color = theme.textMuted,
+                                fontSize = 11.sp,
+                            )
+                        }
+                    }
                     if (feed.isEmpty() && loading) items(4) { SkeletonCard() }
                     else if (feed.isEmpty()) item {
                         val df = drugFilter
@@ -636,14 +676,31 @@ fun CommunityScreen(
                                 }
                             },
                             myVote = post.myVote, saved = post.saved,
-                            onVote = { v -> scope.launch { if (com.younes.pharmadex.data.CommunityApi.vote("post", post.id, if (v == 0) null else v).ok) reload++ } },
-                            onSave = { want -> scope.launch { if (com.younes.pharmadex.data.CommunityApi.save(post.id, want).ok) reload++ } },
-                            onComment = { commentFor = post },
+                            online = online,
+                            onVote = { v ->
+                                if (!online) offlineNote() else scope.launch {
+                                    if (com.younes.pharmadex.data.CommunityApi.vote("post", post.id, if (v == 0) null else v).ok) reload++
+                                }
+                            },
+                            onSave = { want ->
+                                if (!online) offlineNote() else scope.launch {
+                                    if (com.younes.pharmadex.data.CommunityApi.save(post.id, want).ok) reload++
+                                }
+                            },
+                            onComment = { if (!online) offlineNote() else commentFor = post },
                             onDelete = { deleteFor = post },
                             onHide = { HiddenPosts.hide(post.id) },
                             onEdit = { editFor = post },
-                            onPollVote = { idx -> scope.launch { if (com.younes.pharmadex.data.CommunityApi.pollVote(post.id, idx).ok) reload++ } },
-                            onRepost = { scope.launch { if (com.younes.pharmadex.data.CommunityApi.repost(post.id, !post.myRepost).ok) reload++ } },
+                            onPollVote = { idx ->
+                                if (!online) offlineNote() else scope.launch {
+                                    if (com.younes.pharmadex.data.CommunityApi.pollVote(post.id, idx).ok) reload++
+                                }
+                            },
+                            onRepost = {
+                                if (!online) offlineNote() else scope.launch {
+                                    if (com.younes.pharmadex.data.CommunityApi.repost(post.id, !post.myRepost).ok) reload++
+                                }
+                            },
                             mine = post.mine,
                             onReport = { reportFor = post },
                             onOpenAuthor = onOpenAuthor
@@ -734,7 +791,9 @@ fun CommunityPostCard(
     saved: Boolean = false,
     onOpenAuthor: (String) -> Unit = {},
     onPollVote: (Int) -> Unit = {},
-    onRepost: () -> Unit = {}
+    onRepost: () -> Unit = {},
+    /** False while the phone is offline: the two writes this card makes itself are refused. */
+    online: Boolean = true
 ) {
     val theme = LocalAppTheme.current
     val cardScope = rememberCoroutineScope()
@@ -966,6 +1025,10 @@ fun CommunityPostCard(
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 fun castVote(v: Int) {
                                     if (tc.id.isBlank()) return
+                                    if (!online) {
+                                        replyErr = if (arabic) "أوفلاين — محتاج نت" else "Offline - needs a connection"
+                                        return
+                                    }
                                     val newV = if (tc.myVote == v) 0 else v
                                     val before = threadComments
                                     threadComments = threadComments.map { x -> if (x.id == tc.id) x.copy(score = x.score - x.myVote + newV, myVote = newV) else x }
@@ -990,6 +1053,10 @@ fun CommunityPostCard(
                     Button(onClick = {
                         val t = replyText.trim()
                         if (t.isEmpty()) return@Button
+                        if (!online) {
+                            replyErr = if (arabic) "أوفلاين — التعليق محتاج نت" else "Offline - commenting needs a connection"
+                            return@Button
+                        }
                         cardScope.launch {
                             val r = com.younes.pharmadex.data.CommunityApi.comment(post.id, t)
                             if (r.ok) { replyText = ""; replyErr = null; extraComments += 1; loadThread() }

@@ -99,7 +99,11 @@ fun SearchScreen(
     var isArabicView by remember(arabic) { mutableStateOf(arabic) }
     var text by rememberSaveable { mutableStateOf(initialQuery) }
     var selectedFilter by rememberSaveable { mutableStateOf("all") }
-    var sortMode by rememberSaveable { mutableStateOf(CatalogSortMode.MATCH) }
+    // The order and the filters of a result list live in one state, so the chips, the counter and
+    // the list can never read two different answers. The default order is availability first (his
+    // decision, 24 Dec 2026), and relevance stays as a choice in the sort list.
+    var filter by remember { mutableStateOf(CatalogFilterState()) }
+    var filterSheet by remember { mutableStateOf(false) }
     var selectedCategory by rememberSaveable { mutableStateOf<String?>(initialCategory) }
 
     val restore = retention?.takeIf { it.key == Triple(text.trim(), selectedCategory, selectedFilter) }
@@ -233,8 +237,8 @@ fun SearchScreen(
                     arabic = ar,
                     selectedDosageForm = selectedFilter,
                     onSelectDosageForm = { selectedFilter = it },
-                    sortMode = sortMode,
-                    onCycleSort = { sortMode = sortMode.next() },
+                    sortMode = filter.sort,
+                    onCycleSort = { filter = filter.copy(sort = filter.sort.next()) },
                     formFilters = dosageFiltersFor(selectedCategory),
                 )
             }
@@ -337,8 +341,35 @@ fun SearchScreen(
                                 state.data
                             }
 
-                            val filtered = remember(baseHits, selectedFilter, sortMode) {
-                                applyDosageAndSort(baseHits, selectedFilter, sortMode)
+                            val dosageFiltered = remember(baseHits, selectedFilter) {
+                                applyDosageAndSort(baseHits, selectedFilter, CatalogSortMode.MATCH)
+                            }
+                            // The chips are built from what the results actually hold, before the
+                            // filters are applied, so a count never shrinks under the person's hand.
+                            val facets = remember(dosageFiltered, ar) { facetsOf(dosageFiltered, ar) }
+                            val filtered = remember(dosageFiltered, filter, ar) {
+                                applyCatalogFilters(dosageFiltered, filter, ar)
+                            }
+
+                            Column(Modifier.fillMaxSize()) {
+                            if (facets.total > 0) {
+                                CatalogFilterChips(
+                                    tokens = tokens,
+                                    arabic = ar,
+                                    facets = facets,
+                                    state = filter,
+                                    onToggleStrength = { filter = filter.toggleStrength(it) },
+                                    onToggleAvailability = { filter = filter.toggleAvailability(it) },
+                                    onOpenSheet = { filterSheet = true },
+                                )
+                                CatalogFilterSummary(
+                                    tokens = tokens,
+                                    arabic = ar,
+                                    facets = facets,
+                                    resultCount = filtered.size,
+                                    state = filter,
+                                    onOpenSheet = { filterSheet = true },
+                                )
                             }
 
                             if (filtered.isEmpty()) {
@@ -351,7 +382,7 @@ fun SearchScreen(
                                     hasUnfilteredHits = baseHits.isNotEmpty(),
                                     recents = recents,
                                     queries = queries,
-                                    onResetFilter = { selectedFilter = "all" },
+                                    onResetFilter = { selectedFilter = "all"; filter = filter.cleared() },
                                     onPickQuery = { text = it },
                                     onOpenHit = onOpenHit,
                                     onClearRecents = onClearRecents,
@@ -359,17 +390,30 @@ fun SearchScreen(
                             } else {
                                 CatalogResultsList(
                                     rows = filtered,
-                                    sortMode = sortMode,
+                                    sortMode = filter.sort,
                                     selectedCategory = selectedCategory,
                                     arabic = ar,
                                     tokens = tokens,
                                     query = text.trim(),
-                                    modifier = Modifier.testTag("search-results-list"),
+                                    modifier = Modifier.weight(1f).fillMaxWidth().testTag("search-results-list"),
                                     onItemClick = { row ->
                                         focusMgr.clearFocus()
                                         openCatalogResult(row, text.trim(), onOpenDetail)
                                     },
                                 )
+                            }
+
+                            if (filterSheet) {
+                                CatalogFilterSheet(
+                                    tokens = tokens,
+                                    arabic = ar,
+                                    facets = facets,
+                                    state = filter,
+                                    resultCount = filtered.size,
+                                    onDismiss = { filterSheet = false },
+                                    onChange = { filter = it },
+                                )
+                            }
                             }
                         }
                     }

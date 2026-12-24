@@ -41,9 +41,16 @@ internal object TherapeuticCounts {
     internal fun likeArg(seed: String): String =
         "%" + seed.trim().lowercase().replace(" ", "") + "%"
 
-    /** The same measure for a company: the company key carries the seed. */
+    /**
+     * The SQL prefilter for a company: a substring of the company's canonical key.
+     *
+     * It is only a prefilter - it narrows the scan to a superset - because the decision itself is
+     * [CompanyKey], applied to the rows it returns. The old predicate used this LIKE as the answer,
+     * which is what put a company's products on another company's page (his defect, 24 Dec 2026).
+     * No department filter: a company page lists everything the company makes.
+     */
     internal const val COMPANY_MATCH =
-        "dept IN $DEPTS AND replace(lower(co_key), ' ', '') LIKE ?"
+        "replace(lower(co_key), ' ', '') LIKE ?"
 
     /**
      * How many products each company holds, by the same rule the company page lists them with.
@@ -53,19 +60,24 @@ internal object TherapeuticCounts {
     fun companyCounts(ctx: Context, keys: List<String>): Map<String, Int> {
         if (keys.isEmpty()) return emptyMap()
         val db = DeviceDb.openSearchIndex(ctx) ?: return emptyMap()
-        val needles = keys.map { it.trim().lowercase().replace(" ", "") }
-        val hits = Array(needles.size) { HashSet<String>() }
+        val wanted = keys.map { CompanyKey.canonical(it) }
+        val hits = Array(wanted.size) { HashSet<String>() }
         return try {
             db.rawQuery(
-                "SELECT pd_med, replace(lower(co_key), ' ', '') FROM search_row WHERE dept IN $DEPTS",
+                "SELECT pd_med, co_key, co_en, co_ar FROM search_row",
                 null,
             ).use { c ->
                 while (c.moveToNext()) {
                     val product = c.getString(0) ?: continue
-                    val key = c.getString(1) ?: continue
+                    // The name as the catalogue spells it, not the squashed key: the key is only the
+                    // fallback for a row whose name columns are empty.
+                    val raw = (if (c.isNull(2)) null else c.getString(2))?.takeIf { it.isNotBlank() }
+                        ?: (if (c.isNull(3)) null else c.getString(3))?.takeIf { it.isNotBlank() }
+                        ?: (if (c.isNull(1)) null else c.getString(1))
+                    val key = CompanyKey.canonical(raw)
                     if (key.isEmpty()) continue
-                    for (i in needles.indices) {
-                        if (needles[i].isNotEmpty() && key.contains(needles[i])) hits[i].add(product)
+                    for (i in wanted.indices) {
+                        if (CompanyKey.keyMatches(key, wanted[i])) hits[i].add(product)
                     }
                 }
             }

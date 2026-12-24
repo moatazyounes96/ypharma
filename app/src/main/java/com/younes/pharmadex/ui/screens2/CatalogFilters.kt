@@ -1,0 +1,773 @@
+package com.younes.pharmadex.ui.screens2
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.younes.pharmadex.data.SearchIdxRow
+import com.younes.pharmadex.data.StaticCatalog
+import com.younes.pharmadex.hasArabicLetters
+import com.younes.pharmadex.isolateNumbers
+import kotlin.math.abs
+
+/**
+ * The filters a catalogue list carries, and the only place that decides what a filter means.
+ *
+ * His decisions of 24 Dec 2026, in one place:
+ *   - the default order is the recorded availability first, then the lowest price, and a product
+ *     with no availability row last (it is not "available", it is unrecorded);
+ *   - the strength chips are the strengths the results actually hold, with how many hold each, and
+ *     the availability chips are the pack's own three statuses plus a separate "no data" bucket;
+ *   - the price range is worked out from the prices the results hold, and "no price" is its own
+ *     chip rather than a zero;
+ *   - the counter counts what is on screen after the filters, and says how many products carry
+ *     availability data and how many do not.
+ *
+ * Nothing here invents a value: every chip, count and bound is read off the rows it is given.
+ */
+
+internal const val AVAIL_AVAILABLE = "available"
+internal const val AVAIL_SCARCE = "scarce"
+internal const val AVAIL_UNAVAILABLE = "unavailable"
+internal const val AVAIL_NODATA = "nodata"
+
+/** The strength the card prints, so a chip and the badge it filters can never disagree. */
+internal fun cardStrength(row: SearchIdxRow, arabic: Boolean): String? =
+    (if (arabic) {
+        listOfNotNull(row.sAr?.takeIf { hasArabicLetters(it) }, row.sEn)
+    } else {
+        listOfNotNull(row.sEn)
+    })
+        .map { it.trim() }
+        .firstOrNull { it.isNotEmpty() && !isPlaceholderStrength(it) && isRealStrength(it) }
+        ?.let { totalStrength(it) ?: it }
+        ?.let { if (arabic) localizeDose(it) else it }
+
+/** The pack's own status for this row, or the separate "no data" bucket when it has none. */
+internal fun availabilityBucket(row: SearchIdxRow): String =
+    when (row.availStatus?.trim()?.lowercase()) {
+        "available" -> AVAIL_AVAILABLE
+        "scarce" -> AVAIL_SCARCE
+        "unavailable" -> AVAIL_UNAVAILABLE
+        else -> AVAIL_NODATA
+    }
+
+/** Sorting rank: available, then scarce, then not found, then the products with no record at all. */
+internal fun availabilityRank(row: SearchIdxRow): Int = when (availabilityBucket(row)) {
+    AVAIL_AVAILABLE -> 0
+    AVAIL_SCARCE -> 1
+    AVAIL_UNAVAILABLE -> 2
+    else -> 3
+}
+
+/**
+ * Fills each row's availability from the prices pack, without reordering it.
+ *
+ * The class and company lists are read straight off the search index, which carries no availability
+ * column; the search path already fills it in. Without this the class page could not show the
+ * percentage the search card shows, and the two surfaces would disagree about the same product.
+ */
+internal fun enrichAvailability(
+    ctx: android.content.Context,
+    rows: List<SearchIdxRow>,
+): List<SearchIdxRow> {
+    if (rows.isEmpty()) return rows
+    val info = StaticCatalog.availabilityBatch(ctx, rows.mapNotNull { it.productId })
+    if (info.isEmpty()) return rows
+    return rows.map { r ->
+        val a = info[r.productId] ?: return@map r
+        r.copy(availStatus = a.status, availPct = a.pct)
+    }
+}
+
+/** What the current rows offer to filter by. Counts are of the unfiltered set, so they stay put. */
+internal data class CatalogFacets(
+    val strengths: List<Pair<String, Int>> = emptyList(),
+    val availability: Map<String, Int> = emptyMap(),
+    val priceMin: Double = 0.0,
+    val priceMax: Double = 0.0,
+    val pricedCount: Int = 0,
+    val noPriceCount: Int = 0,
+    val total: Int = 0,
+    val withAvailData: Int = 0,
+) {
+    val hasPriceRange: Boolean get() = pricedCount > 0 && priceMax > priceMin
+    val noDataCount: Int get() = availability[AVAIL_NODATA] ?: 0
+}
+
+/** A strength's size, so the chips read smallest first instead of in the order rows happened to come. */
+private fun strengthMagnitude(label: String): Double {
+    val number = Regex("""\d+(?:[.,]\d+)?""").find(label)?.value?.replace(',', '.')?.toDoubleOrNull() ?: return Double.MAX_VALUE
+    val l = label.lowercase()
+    val factor = when {
+        l.contains("mcg") || l.contains("µg") || l.contains("μg") -> 0.001
+        Regex("""\bmg\b""").containsMatchIn(l) -> 1.0
+        Regex("""\bgm?\b""").containsMatchIn(l) || Regex("""\d\s*g\b""").containsMatchIn(l) -> 1000.0
+        l.contains("%") || l.contains("٪") -> 0.01
+        else -> 1.0
+    }
+    return number * factor
+}
+
+internal fun facetsOf(rows: List<SearchIdxRow>, arabic: Boolean): CatalogFacets {
+    if (rows.isEmpty()) return CatalogFacets()
+    val strengths = LinkedHashMap<String, Int>()
+    val avail = HashMap<String, Int>()
+    var lo = Double.MAX_VALUE
+    var hi = 0.0
+    var priced = 0
+    var noPrice = 0
+    var withData = 0
+    for (r in rows) {
+        cardStrength(r, arabic)?.let { s -> strengths[s] = (strengths[s] ?: 0) + 1 }
+        val b = availabilityBucket(r)
+        avail[b] = (avail[b] ?: 0) + 1
+        if (b != AVAIL_NODATA) withData++
+        val p = numericPriceOf(r)
+        if (p != null) {
+            priced++
+            if (p < lo) lo = p
+            if (p > hi) hi = p
+        } else {
+            noPrice++
+        }
+    }
+    val ordered = strengths.entries
+        .sortedWith(compareBy({ strengthMagnitude(it.key) }, { it.key }))
+        .map { it.key to it.value }
+    return CatalogFacets(
+        strengths = ordered,
+        availability = avail,
+        priceMin = if (priced > 0) lo else 0.0,
+        priceMax = if (priced > 0) hi else 0.0,
+        pricedCount = priced,
+        noPriceCount = noPrice,
+        total = rows.size,
+        withAvailData = withData,
+    )
+}
+
+/** What the person has chosen. Every field is "unset" by default, so the first view is unfiltered. */
+internal data class CatalogFilterState(
+    val strengths: Set<String> = emptySet(),
+    val availability: Set<String> = emptySet(),
+    val priceLo: Double? = null,
+    val priceHi: Double? = null,
+    val includeNoPrice: Boolean = true,
+    val sort: CatalogSortMode = CatalogSortMode.AVAILABILITY,
+) {
+    val activeCount: Int
+        get() = strengths.size + availability.size +
+            (if (priceLo != null || priceHi != null) 1 else 0) +
+            (if (includeNoPrice) 0 else 1)
+
+    /** Clears the filters and keeps the chosen order: "Clear all" is not a sort reset. */
+    fun cleared(): CatalogFilterState = CatalogFilterState(sort = sort)
+
+    fun toggleStrength(label: String): CatalogFilterState =
+        copy(strengths = if (strengths.contains(label)) strengths - label else strengths + label)
+
+    fun toggleAvailability(bucket: String): CatalogFilterState =
+        copy(availability = if (availability.contains(bucket)) availability - bucket else availability + bucket)
+}
+
+private fun pricePasses(row: SearchIdxRow, state: CatalogFilterState): Boolean {
+    val p = numericPriceOf(row)
+    if (p == null) return state.includeNoPrice
+    val lo = state.priceLo
+    val hi = state.priceHi
+    if (lo == null && hi == null) return true
+    if (lo != null && p < lo - 0.005) return false
+    if (hi != null && p > hi + 0.005) return false
+    return true
+}
+
+internal fun applyCatalogFilters(
+    rows: List<SearchIdxRow>,
+    state: CatalogFilterState,
+    arabic: Boolean,
+): List<SearchIdxRow> {
+    if (rows.isEmpty()) return rows
+    val kept = rows.filter { r ->
+        (state.strengths.isEmpty() || state.strengths.contains(cardStrength(r, arabic))) &&
+            (state.availability.isEmpty() || state.availability.contains(availabilityBucket(r))) &&
+            pricePasses(r, state)
+    }
+    return when (state.sort) {
+        // Best match keeps the order the search produced, which is the relevance order.
+        CatalogSortMode.MATCH -> kept
+        CatalogSortMode.AVAILABILITY -> kept.sortedWith(
+            compareBy<SearchIdxRow> { availabilityRank(it) }
+                .thenByDescending { it.availPct ?: -1.0 }
+                .thenBy { numericPriceOf(it) ?: Double.MAX_VALUE }
+                .thenBy { it.tradeNameEn.lowercase() }
+        )
+        CatalogSortMode.PRICE_ASC -> kept.sortedWith(
+            compareBy<SearchIdxRow> { numericPriceOf(it) == null }
+                .thenBy { numericPriceOf(it) ?: Double.MAX_VALUE }
+        )
+        CatalogSortMode.PRICE_DESC -> kept.sortedWith(
+            compareBy<SearchIdxRow> { numericPriceOf(it) == null }
+                .thenByDescending { numericPriceOf(it) ?: Double.MIN_VALUE }
+        )
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Chips
+// ---------------------------------------------------------------------------------------------
+
+private fun availLabel(bucket: String, arabic: Boolean): String = when (bucket) {
+    AVAIL_AVAILABLE -> if (arabic) "متوفر" else "Available"
+    AVAIL_SCARCE -> if (arabic) "شحيح" else "Scarce"
+    AVAIL_UNAVAILABLE -> if (arabic) "غير متوفر" else "Not found"
+    else -> if (arabic) "مفيش بيانات" else "No data"
+}
+
+private fun availInk(bucket: String, dark: Boolean): Color = when (bucket) {
+    AVAIL_AVAILABLE -> if (dark) Color(0xFF34D399) else Color(0xFF047857)
+    AVAIL_SCARCE -> if (dark) Color(0xFFFBBF24) else Color(0xFFB45309)
+    AVAIL_UNAVAILABLE -> if (dark) Color(0xFFF87171) else Color(0xFFB91C1C)
+    else -> if (dark) Color(0xFF94A3B8) else Color(0xFF475569)
+}
+
+private fun availBg(bucket: String, dark: Boolean): Color = when (bucket) {
+    AVAIL_AVAILABLE -> if (dark) Color(0x2E10B981) else Color(0xFFD1FAE5)
+    AVAIL_SCARCE -> if (dark) Color(0x2EF59E0B) else Color(0xFFFEF3C7)
+    AVAIL_UNAVAILABLE -> if (dark) Color(0x2EEF4444) else Color(0xFFFEE2E2)
+    else -> if (dark) Color(0x1FFFFFFF) else Color(0xFFE2E8F0)
+}
+
+@Composable
+private fun FilterChip(
+    label: String,
+    count: Int?,
+    active: Boolean,
+    tokens: DdTokens,
+    ink: Color,
+    bg: Color,
+    onClick: () -> Unit,
+    tag: String,
+) {
+    val shape = RoundedCornerShape(999.dp)
+    Row(
+        Modifier
+            .clip(shape)
+            .background(if (active) bg else tokens.card)
+            .border(
+                1.dp,
+                if (active) ink.copy(alpha = 0.85f) else tokens.cardBorder,
+                shape,
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 11.dp, vertical = 6.dp)
+            .testTag(tag),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        Text(
+            text = label,
+            style = ddSt(11f, FontWeight.ExtraBold, if (active) ink else tokens.textSecondary),
+            maxLines = 1,
+        )
+        if (count != null) {
+            Text(
+                text = if (label.any { it in '\u0600'..'\u06FF' }) isolateNumbers("$count") else count.toString(),
+                style = ddSt(10f, FontWeight.Bold, (if (active) ink else tokens.textSecondary).copy(alpha = 0.75f)),
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+/**
+ * The chips row above a catalogue list: the strengths these results hold, the pack's availability
+ * statuses, and the door to the rest (price range and order) for a row that would not fit.
+ */
+@Composable
+internal fun CatalogFilterChips(
+    tokens: DdTokens,
+    arabic: Boolean,
+    facets: CatalogFacets,
+    state: CatalogFilterState,
+    onToggleStrength: (String) -> Unit,
+    onToggleAvailability: (String) -> Unit,
+    onOpenSheet: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (facets.total == 0) return
+    LazyRow(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp, bottom = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        contentPadding = PaddingValues(horizontal = 2.dp),
+    ) {
+        val strengthChips = facets.strengths.take(8)
+        items(strengthChips, key = { "s-" + it.first }) { (label, count) ->
+            FilterChip(
+                label = label,
+                count = count,
+                active = state.strengths.contains(label),
+                tokens = tokens,
+                ink = tokens.brand,
+                bg = tokens.brand.copy(alpha = if (tokens.isDark) 0.22f else 0.12f),
+                onClick = { onToggleStrength(label) },
+                tag = "strength-chip-$label",
+            )
+        }
+        items(
+            listOf(AVAIL_AVAILABLE, AVAIL_SCARCE, AVAIL_UNAVAILABLE, AVAIL_NODATA)
+                .filter { (facets.availability[it] ?: 0) > 0 },
+            key = { "a-$it" },
+        ) { bucket ->
+            FilterChip(
+                label = availLabel(bucket, arabic),
+                count = facets.availability[bucket],
+                active = state.availability.contains(bucket),
+                tokens = tokens,
+                ink = availInk(bucket, tokens.isDark),
+                bg = availBg(bucket, tokens.isDark),
+                onClick = { onToggleAvailability(bucket) },
+                tag = "avail-chip-$bucket",
+            )
+        }
+        item(key = "more") {
+            val label = if (arabic) {
+                if (state.activeCount > 0) "فلاتر (${isolateNumbers(state.activeCount.toString())})" else "فلاتر"
+            } else {
+                if (state.activeCount > 0) "Filters (${state.activeCount})" else "Filters"
+            }
+            FilterChip(
+                label = label,
+                count = null,
+                active = state.activeCount > 0,
+                tokens = tokens,
+                ink = tokens.brand,
+                bg = tokens.brand.copy(alpha = if (tokens.isDark) 0.22f else 0.12f),
+                onClick = onOpenSheet,
+                tag = "open-filters",
+            )
+        }
+    }
+}
+
+/** The counter over the list: what survived the filters, out of what the list holds. */
+@Composable
+internal fun CatalogFilterSummary(
+    tokens: DdTokens,
+    arabic: Boolean,
+    facets: CatalogFacets,
+    resultCount: Int,
+    state: CatalogFilterState,
+    onOpenSheet: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 2.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = if (arabic) {
+                    isolateNumbers("$resultCount من ${facets.total} صنف")
+                } else {
+                    "$resultCount of ${facets.total} products"
+                },
+                style = ddSt(12.5f, FontWeight.ExtraBold, tokens.textPrimary),
+                modifier = Modifier.weight(1f),
+                maxLines = 1,
+            )
+            Text(
+                text = if (arabic) {
+                    if (state.activeCount > 0) "الفلاتر (${isolateNumbers(state.activeCount.toString())})" else "الفلاتر"
+                } else {
+                    if (state.activeCount > 0) "Filters (${state.activeCount})" else "Filters"
+                },
+                style = ddSt(11.5f, FontWeight.ExtraBold, tokens.brand),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable(onClick = onOpenSheet)
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+            )
+        }
+        // How much of the list carries a recorded availability, and how much does not: the second
+        // figure is a bucket of its own and is never folded into "available".
+        Text(
+            text = if (arabic) {
+                isolateNumbers("${facets.withAvailData} عندها بيانات توافر · ${facets.noDataCount} بدون")
+            } else {
+                "${facets.withAvailData} have availability data - ${facets.noDataCount} do not"
+            },
+            style = ddSt(10.5f, FontWeight.SemiBold, tokens.textSecondary),
+            maxLines = 1,
+        )
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// The sheet: strength, availability, price range and order
+// ---------------------------------------------------------------------------------------------
+
+@Composable
+internal fun CatalogFilterSheet(
+    tokens: DdTokens,
+    arabic: Boolean,
+    facets: CatalogFacets,
+    state: CatalogFilterState,
+    resultCount: Int,
+    onDismiss: () -> Unit,
+    onChange: (CatalogFilterState) -> Unit,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = tokens.card.flatColor(tokens.canvas),
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp)
+                .padding(bottom = 18.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = if (arabic) "الفلاتر" else "Filters",
+                    style = ddSt(18f, FontWeight.ExtraBold, tokens.textPrimary),
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = if (arabic) "مسح الكل" else "Clear all",
+                    style = ddSt(12f, FontWeight.ExtraBold, tokens.brand),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { onChange(state.cleared()) }
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                )
+            }
+
+            if (facets.strengths.isNotEmpty()) {
+                SheetSectionTitle(if (arabic) "التركيز" else "Strength", tokens)
+                ChunkedChips(facets.strengths.map { it.first }, perRow = 3) { label ->
+                    FilterChip(
+                        label = label,
+                        count = facets.strengths.first { it.first == label }.second,
+                        active = state.strengths.contains(label),
+                        tokens = tokens,
+                        ink = tokens.brand,
+                        bg = tokens.brand.copy(alpha = if (tokens.isDark) 0.22f else 0.12f),
+                        onClick = { onChange(state.toggleStrength(label)) },
+                        tag = "sheet-strength-$label",
+                    )
+                }
+            }
+
+            SheetSectionTitle(
+                if (arabic) "التوافر" else "Availability",
+                tokens,
+                note = if (arabic) "من الباكدج، مفيش أرقام مخترعة" else "from the pack, nothing invented",
+            )
+            ChunkedChips(
+                listOf(AVAIL_AVAILABLE, AVAIL_SCARCE, AVAIL_UNAVAILABLE, AVAIL_NODATA)
+                    .filter { (facets.availability[it] ?: 0) > 0 },
+                perRow = 3,
+            ) { bucket ->
+                FilterChip(
+                    label = availLabel(bucket, arabic),
+                    count = facets.availability[bucket],
+                    active = state.availability.contains(bucket),
+                    tokens = tokens,
+                    ink = availInk(bucket, tokens.isDark),
+                    bg = availBg(bucket, tokens.isDark),
+                    onClick = { onChange(state.toggleAvailability(bucket)) },
+                    tag = "sheet-avail-$bucket",
+                )
+            }
+
+            if (facets.hasPriceRange) {
+                SheetSectionTitle(
+                    if (arabic) "السعر (ج.م)" else "Price (EGP)",
+                    tokens,
+                    note = if (arabic) {
+                        isolateNumbers("من ${facets.pricedCount} صنف مسعّر")
+                    } else {
+                        "from the ${facets.pricedCount} priced products"
+                    },
+                )
+                PriceRangeRow(
+                    tokens = tokens,
+                    arabic = arabic,
+                    facets = facets,
+                    state = state,
+                    onChange = onChange,
+                )
+            }
+            if (facets.noPriceCount > 0) {
+                Spacer(Modifier.height(8.dp))
+                FilterChip(
+                    label = if (arabic) "بدون سعر" else "No price",
+                    count = facets.noPriceCount,
+                    active = state.includeNoPrice,
+                    tokens = tokens,
+                    ink = tokens.textPrimary,
+                    bg = tokens.textSecondary.copy(alpha = if (tokens.isDark) 0.18f else 0.12f),
+                    onClick = { onChange(state.copy(includeNoPrice = !state.includeNoPrice)) },
+                    tag = "sheet-no-price",
+                )
+            }
+
+            SheetSectionTitle(if (arabic) "الترتيب" else "Sort", tokens)
+            CatalogSortMode.entries.forEach { mode ->
+                SortOptionRow(
+                    label = mode.label(arabic),
+                    hint = mode.hint(arabic),
+                    selected = state.sort == mode,
+                    tokens = tokens,
+                    onClick = { onChange(state.copy(sort = mode)) },
+                    tag = "sheet-sort-${mode.name}",
+                )
+            }
+
+            Spacer(Modifier.height(14.dp))
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(tokens.brand)
+                    .clickable(onClick = onDismiss)
+                    .padding(vertical = 13.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = if (arabic) {
+                        isolateNumbers("اعرض $resultCount نتيجة")
+                    } else {
+                        "Show $resultCount results"
+                    },
+                    style = ddSt(14f, FontWeight.ExtraBold, Color.White),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SheetSectionTitle(text: String, tokens: DdTokens, note: String? = null) {
+    Row(
+        Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = text.uppercase(),
+            style = ddSt(10.5f, FontWeight.ExtraBold, tokens.textSecondary),
+            modifier = Modifier.weight(1f),
+            maxLines = 1,
+        )
+        if (note != null) {
+            Text(
+                text = note,
+                style = ddSt(9.5f, FontWeight.SemiBold, tokens.textSecondary.copy(alpha = 0.8f)),
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+/** Lays chips out in rows of [perRow], so the sheet needs no experimental flow layout. */
+@Composable
+private fun ChunkedChips(
+    values: List<String>,
+    perRow: Int,
+    content: @Composable (String) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        values.chunked(perRow).forEach { line ->
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                line.forEach { v -> content(v) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SortOptionRow(
+    label: String,
+    hint: String,
+    selected: Boolean,
+    tokens: DdTokens,
+    onClick: () -> Unit,
+    tag: String,
+) {
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(bottom = 6.dp)
+            .clip(shape)
+            .background(if (selected) tokens.brand.copy(alpha = if (tokens.isDark) 0.18f else 0.08f) else tokens.card)
+            .border(1.dp, if (selected) tokens.brand.copy(alpha = 0.6f) else tokens.cardBorder, shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 9.dp)
+            .testTag(tag),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier
+                .size(16.dp)
+                .clip(RoundedCornerShape(999.dp))
+                .border(2.dp, if (selected) tokens.brand else tokens.cardBorder, RoundedCornerShape(999.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (selected) {
+                Box(Modifier.size(8.dp).clip(RoundedCornerShape(999.dp)).background(tokens.brand))
+            }
+        }
+        Spacer(Modifier.width(9.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = label,
+                style = ddSt(12.5f, FontWeight.ExtraBold, tokens.textPrimary),
+                maxLines = 1,
+            )
+            Text(
+                text = hint,
+                style = ddSt(10f, FontWeight.SemiBold, tokens.textSecondary),
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@Composable
+private fun PriceRangeRow(
+    tokens: DdTokens,
+    arabic: Boolean,
+    facets: CatalogFacets,
+    state: CatalogFilterState,
+    onChange: (CatalogFilterState) -> Unit,
+) {
+    val lo = state.priceLo ?: facets.priceMin
+    val hi = state.priceHi ?: facets.priceMax
+    fun money(v: Double): String {
+        val s = String.format(java.util.Locale.US, "%,.0f", v)
+        return if (arabic) isolateNumbers(s) else s
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(money(lo), style = ddSt(14f, FontWeight.ExtraBold, tokens.textPrimary))
+        Spacer(Modifier.weight(1f))
+        Text(money(hi), style = ddSt(14f, FontWeight.ExtraBold, tokens.textPrimary))
+    }
+    PriceRangeSlider(
+        tokens = tokens,
+        minValue = facets.priceMin.toFloat(),
+        maxValue = facets.priceMax.toFloat(),
+        lo = lo.toFloat(),
+        hi = hi.toFloat(),
+        onDrag = { newLo, newHi ->
+            onChange(
+                state.copy(
+                    priceLo = if (newLo <= facets.priceMin + 0.5f) null else newLo.toDouble(),
+                    priceHi = if (newHi >= facets.priceMax - 0.5f) null else newHi.toDouble(),
+                )
+            )
+        },
+    )
+}
+
+/** A two-handle range bar, drawn and dragged here so no slider API can move under the build. */
+@Composable
+private fun PriceRangeSlider(
+    tokens: DdTokens,
+    minValue: Float,
+    maxValue: Float,
+    lo: Float,
+    hi: Float,
+    onDrag: (Float, Float) -> Unit,
+) {
+    val span = (maxValue - minValue).coerceAtLeast(1f)
+    val current = rememberUpdatedState(lo to hi)
+    var draggingLow by remember { mutableStateOf(true) }
+    val trackColor = if (tokens.isDark) Color.White.copy(alpha = 0.16f) else Color(0xFF0F172A).copy(alpha = 0.12f)
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(40.dp)
+            .pointerInput(minValue, maxValue) {
+                detectDragGestures(
+                    onDragStart = { off ->
+                        val w = size.width.coerceAtLeast(1)
+                        val (l, h) = current.value
+                        val lx = ((l - minValue) / span) * w
+                        val hx = ((h - minValue) / span) * w
+                        draggingLow = abs(off.x - lx) <= abs(off.x - hx)
+                    },
+                    onDrag = { change, _ ->
+                        change.consume()
+                        val w = size.width.coerceAtLeast(1).toFloat()
+                        val v = minValue + (change.position.x / w).coerceIn(0f, 1f) * span
+                        val (l, h) = current.value
+                        if (draggingLow) onDrag(v.coerceAtMost(h - 1f), h)
+                        else onDrag(l, v.coerceAtLeast(l + 1f))
+                    },
+                )
+            },
+    ) {
+        Canvas(Modifier.fillMaxWidth().height(40.dp)) {
+            val y = size.height / 2f
+            val trackH = 5.dp.toPx()
+            val thumbR = 9.dp.toPx()
+            val w = size.width
+            drawRoundRect(
+                color = trackColor,
+                topLeft = Offset(0f, y - trackH / 2f),
+                size = Size(w, trackH),
+                cornerRadius = CornerRadius(trackH / 2f),
+            )
+            val x1 = ((lo - minValue) / span).coerceIn(0f, 1f) * w
+            val x2 = ((hi - minValue) / span).coerceIn(0f, 1f) * w
+            drawRoundRect(
+                color = tokens.brand,
+                topLeft = Offset(x1, y - trackH / 2f),
+                size = Size((x2 - x1).coerceAtLeast(0f), trackH),
+                cornerRadius = CornerRadius(trackH / 2f),
+            )
+            drawCircle(Color.White, radius = thumbR, center = Offset(x1, y))
+            drawCircle(tokens.brand, radius = thumbR * 0.62f, center = Offset(x1, y))
+            drawCircle(Color.White, radius = thumbR, center = Offset(x2, y))
+            drawCircle(tokens.brand, radius = thumbR * 0.62f, center = Offset(x2, y))
+        }
+    }
+}
