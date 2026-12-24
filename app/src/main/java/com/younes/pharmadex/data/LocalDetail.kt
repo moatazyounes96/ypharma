@@ -717,23 +717,47 @@ internal object LocalDetail {
      * and a real answer of none. Without it the third sentence claims a comparison that never
      * happened (main, 18 Dec 2026).
      */
-    fun hasAlternativeBasis(ctx: Context, productId: String): Boolean {
-        val db = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: return false
-        return try {
-            db.rawQuery(
-                "SELECT (SELECT atc_code FROM product WHERE pd_med = ? LIMIT 1), " +
-                    "(SELECT COUNT(*) FROM product_ingredient WHERE pd_med = ?)",
-                arrayOf(productId, productId),
-            ).use { c ->
-                if (!c.moveToFirst()) return false
-                val atc = if (c.isNull(0)) null else c.getString(0)
-                val ingredients = if (c.isNull(1)) 0 else c.getInt(1)
-                !atc.isNullOrBlank() || ingredients > 0
-            }
-        } catch (_: Exception) {
-            false
-        }
+    /**
+     * What the pack can compare this product on.
+     *
+     * [readable] is false when the question could not be answered at all (no pack open, a table the
+     * installed pack does not carry), and that is not the same answer as "the product has nothing
+     * recorded" (owner, 24 Dec 2026: the alternatives screen denied a basis while 24 alternatives
+     * were listed under it). The two reads are separate statements for the same reason: one missing
+     * table used to fail both, and the failure was reported as a fact about the product.
+     */
+    data class AltBasis(
+        val readable: Boolean,
+        val atcCode: String?,
+        val ingredientCount: Int,
+    ) {
+        val hasAtc: Boolean get() = !atcCode.isNullOrBlank()
+        val hasIngredient: Boolean get() = ingredientCount > 0
+        val hasAny: Boolean get() = hasAtc || hasIngredient
     }
+
+    fun alternativeBasis(ctx: Context, productId: String): AltBasis {
+        val db = DeviceDb.open(ctx, DeviceDb.Part.Medicines)
+            ?: return AltBasis(readable = false, atcCode = null, ingredientCount = 0)
+        val atc = try {
+            db.rawQuery("SELECT atc_code FROM product WHERE pd_med = ? LIMIT 1", arrayOf(productId))
+                .use { c -> if (c.moveToFirst() && !c.isNull(0)) c.getString(0) else null }
+        } catch (_: Exception) {
+            return AltBasis(readable = false, atcCode = null, ingredientCount = 0)
+        }
+        val ingredients = try {
+            db.rawQuery(
+                "SELECT COUNT(*) FROM product_ingredient WHERE pd_med = ?",
+                arrayOf(productId),
+            ).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
+        } catch (_: Exception) {
+            0
+        }
+        return AltBasis(readable = true, atcCode = atc, ingredientCount = ingredients)
+    }
+
+    fun hasAlternativeBasis(ctx: Context, productId: String): Boolean =
+        alternativeBasis(ctx, productId).hasAny
 
     /**
      * The ATC group this product belongs to and its peers in it, read from the phone. [prefixLen] 4

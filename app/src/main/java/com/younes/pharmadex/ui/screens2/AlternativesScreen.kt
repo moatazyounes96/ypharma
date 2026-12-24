@@ -80,6 +80,8 @@ fun AlternativesScreen(
     // True when this product carries neither an ATC code nor an ingredient: there is nothing to
     // compare it on, which is neither a failed read nor an answer of none.
     var peersNoBasis by remember { mutableStateOf(false) }
+    // What the pack can compare on, so the screen can name the missing piece instead of denying both.
+    var peerBasis by remember { mutableStateOf<com.younes.pharmadex.data.LocalDetail.AltBasis?>(null) }
     var peersLoading by remember { mutableStateOf(false) }
     var peersLoaded by remember { mutableStateOf(false) }
     var atc by remember { mutableStateOf<CloudCatalogRepository.AtcAlternatives?>(null) }
@@ -134,6 +136,7 @@ fun AlternativesScreen(
             }
             peersFailed = outcome.second
             peersNoBasis = outcome.third
+            peerBasis = pid?.let { com.younes.pharmadex.data.LocalDetail.alternativeBasis(ctx, it) }
             peers = outcome.first ?: emptyList()
             peersLoading = false; peersLoaded = true
         }
@@ -304,14 +307,23 @@ fun AlternativesScreen(
                     )
                 }
             }
-            if (peersLoaded && !peersFailed && peersNoBasis) {
-                // Nothing was compared, so nothing may be claimed: this is not "no alternatives".
+            // Never a denial next to a result (owner, 24 Dec 2026): the card exists only when the list
+            // is empty, and then it names the piece that is actually missing.
+            if (peersLoaded && !peersFailed && peersNoBasis && peers.isEmpty()) {
+                val b = peerBasis
+                val message = when {
+                    b == null || !b.readable ->
+                        if (arabic) "مش قادر أقرا بيانات هذا المنتج الآن، فمفيش أساس للمقارنة."
+                        else "This product's data could not be read just now, so there is nothing to compare it on."
+                    !b.hasAtc && b.hasIngredient ->
+                        if (arabic) "مفيش كود تصنيف علاجي مسجّل لهذا المنتج، ومفيش بدائل بالمادة الفعالة نفسها في الكتالوج."
+                        else "No classification code is recorded for this product, and the catalog holds no alternatives on the same active ingredient."
+                    else ->
+                        if (arabic) "مفيش مادة فعالة ولا كود تصنيف مسجّل لهذا المنتج، فمفيش أساس للمقارنة."
+                        else "This product has neither an active ingredient nor a classification code recorded, so there is nothing to compare it on."
+                }
                 DdCard(tokens = tokens, radius = 24.dp) {
-                    Text(
-                        if (arabic) "هذا المنتج ليس مسجلًا له مادة فعالة ولا كود تصنيف، فلا يوجد أساس للمقارنة أو للحكم بغياب البدائل."
-                        else "This product has no active ingredient or classification code recorded, so there is nothing to compare it on and no basis for saying there are no alternatives.",
-                        style = ddSt(13f, FontWeight.Bold, tokens.textPrimary),
-                    )
+                    Text(message, style = ddSt(13f, FontWeight.Bold, tokens.textPrimary))
                 }
             }
             if (peersLoaded && peers.isEmpty() && !peersFailed && !peersNoBasis) {
