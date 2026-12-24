@@ -1463,6 +1463,21 @@ internal fun engRangeText(range: EngineRange?, arabic: Boolean, showAge: Boolean
     return parts.joinToString(" · ")
 }
 
+/**
+ * Whether a value the user is typing may go into the field at all.
+ *
+ * The band is the pack's own (`eff_age_min_m`/`eff_age_max_m`/`eff_weight_min_kg`/`eff_weight_max_kg`
+ * read into [EngineRange]); a bound the pack does not state does not restrict. An empty field is not
+ * a wrong value, and a value exactly on a bound is inside it (owner, 24 Dec 2026: an age or weight
+ * outside the recorded range must not be enterable, rather than refused after the fact).
+ */
+internal fun engWithinBand(value: Double?, min: Double?, max: Double?): Boolean {
+    if (value == null) return true
+    if (min != null && value < min - 0.01) return false
+    if (max != null && value > max + 0.01) return false
+    return true
+}
+
 internal fun engOutOfRange(range: EngineRange?, ageMonths: Double?, weightKg: Double?): Boolean {
     if (range == null) return false
     if (ageMonths != null) {
@@ -1494,7 +1509,18 @@ internal fun EngineRangeHint(
     showAge: Boolean = true,
     showWeight: Boolean = true,
 ) {
-    val text = engRangeText(range, arabic, showAge = showAge, showWeight = showWeight) ?: return
+    val text = engRangeText(range, arabic, showAge = showAge, showWeight = showWeight)
+    if (text == null) {
+        // No band at all is said out loud, never left as a blank slot the screen can calculate from
+        // (owner, 24 Dec 2026).
+        Spacer(Modifier.height(8.dp))
+        Text(
+            if (arabic) "مفيش بيانات كافية لحساب الجرعة"
+            else "Not enough data to calculate a dose",
+            style = ddSt(9.5f, FontWeight.Bold, tokens.textSecondary, lh = 13f),
+        )
+        return
+    }
     val out = engOutOfRange(
         range,
         ageMonths = if (showAge) ageMonths else null,

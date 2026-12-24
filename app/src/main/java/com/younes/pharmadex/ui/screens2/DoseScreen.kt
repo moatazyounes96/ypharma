@@ -1290,20 +1290,35 @@ fun DoseScreen(
                             tokens = tokens,
                             accent = brand,
                             weightText = weightText,
-                            onWeightChange = { weightText = it; engineEdge = null },
+                            // The pack's own band is the gate, not a message after the fact (owner,
+                            // 24 Dec 2026): a weight outside what this medicine is recorded for is
+                            // refused as it is typed, so a dose is never calculated from a number the
+                            // file does not cover.
+                            onWeightChange = { t ->
+                                if (engWithinBand(normalizeDigits(t.trim()).replace('٫', '.').replace('،', '.').replace(',', '.').toDoubleOrNull(), engineRange?.weightMinKg, engineRange?.weightMaxKg)) {
+                                    weightText = t
+                                    engineEdge = null
+                                }
+                            },
                             ageYearsText = ageYearsText,
                             ageMonthsText = ageMonthsText,
                             onAgeYearsChange = { t ->
-                                ageYearsText = t
-                                // One age, one box: the other one empties instead of showing the same
-                                // age converted, which is what put 300 months beside 25 years.
-                                ageMonthsText = ""
-                                engineEdge = null
+                                // A year is twelve months, so the age band is checked in months.
+                                val months = (normalizeDigits(t.trim()).replace('٫', '.').replace('،', '.').replace(',', '.').toDoubleOrNull())?.times(12.0)
+                                if (engWithinBand(months, engineRange?.ageMinMonths, engineRange?.ageMaxMonths)) {
+                                    ageYearsText = t
+                                    // One age, one box: the other one empties instead of showing the same
+                                    // age converted, which is what put 300 months beside 25 years.
+                                    ageMonthsText = ""
+                                    engineEdge = null
+                                }
                             },
                             onAgeMonthsChange = { t ->
-                                ageMonthsText = t
-                                ageYearsText = ""
-                                engineEdge = null
+                                if (engWithinBand(normalizeDigits(t.trim()).replace('٫', '.').replace('،', '.').replace(',', '.').toDoubleOrNull(), engineRange?.ageMinMonths, engineRange?.ageMaxMonths)) {
+                                    ageMonthsText = t
+                                    ageYearsText = ""
+                                    engineEdge = null
+                                }
                             },
                             heightCmText = heightCmText,
                             onHeightChange = { heightCmText = it; engineEdge = null },
