@@ -69,13 +69,19 @@ internal var AlternativesAtcOverride: CloudCatalogRepository.AtcAlternatives? = 
 @Composable
 fun AlternativesScreen(
     arabic: Boolean = false,
+    // Opened from a medicine's own page: the product arrives with the route, so the page starts on
+    // it instead of asking for a name the person just tapped (owner, 24 Dec 2026).
+    initialRowNo: Long = 0L,
+    initialCategory: String = "drugs",
+    initialProductId: String? = null,
+    initialName: String? = null,
     onBack: () -> Unit = {},
     onSelectTab: (String) -> Unit = {},
     onOpenDetail: (Long, String) -> Unit = { _, _ -> },
     onOpenDetailWithId: ((Long, String, String?) -> Unit)? = null
 ) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    var query by remember { mutableStateOf("") }
+    var query by remember { mutableStateOf(initialName.orEmpty()) }
     var hits by remember { mutableStateOf<List<SearchIdxRow>>(emptyList()) }
     var hitsFailed by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
@@ -113,6 +119,12 @@ fun AlternativesScreen(
         val r = loadCatalogResults(query.trim(), null, localContext = ctx)
         hitsFailed = r !is Resource.Success
         hits = if (r is Resource.Success) r.data.take(20) else emptyList()
+        // The tapped product is the answer, not the first row that happens to share its name.
+        if (picked == null && !initialName.isNullOrBlank() && hits.isNotEmpty()) {
+            picked = hits.firstOrNull { !initialProductId.isNullOrBlank() && it.productId == initialProductId }
+                ?: hits.firstOrNull { initialRowNo != 0L && it.rowNo == initialRowNo }
+                ?: hits.firstOrNull()
+        }
         loading = false
     }
     LaunchedEffect(picked, altClass, altSort) {

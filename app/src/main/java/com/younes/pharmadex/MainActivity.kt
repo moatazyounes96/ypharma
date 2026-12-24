@@ -1287,9 +1287,22 @@ private fun AppNavHost(
                     )
                 }
 
-                composable("alternatives") {
+                composable(
+                    "alternatives?rn={rn}&cat={cat}&pid={pid}&name={name}",
+                    arguments = listOf(
+                        navArgument("rn") { type = NavType.LongType; defaultValue = 0L },
+                        navArgument("cat") { type = NavType.StringType; defaultValue = "drugs" },
+                        navArgument("pid") { type = NavType.StringType; defaultValue = "" },
+                        navArgument("name") { type = NavType.StringType; defaultValue = "" },
+                    ),
+                ) { entry ->
+                    val a = entry.arguments
                     AlternativesScreen2(
                         arabic = lang == AppLanguage.ARABIC,
+                        initialRowNo = a?.getLong("rn") ?: 0L,
+                        initialCategory = a?.getString("cat") ?: "drugs",
+                        initialProductId = a?.getString("pid")?.takeIf { it.isNotBlank() },
+                        initialName = a?.getString("name")?.takeIf { it.isNotBlank() },
                         onBack = { nav.popBackStack() },
                         onOpenDetail = { rn, cat -> nav.navigate("detail/${Uri.encode(cat.ifBlank { "drugs" })}/$rn") },
                         onOpenDetailWithId = { rn, cat, pid ->
@@ -1426,7 +1439,11 @@ private fun AppNavHost(
                         onSignIn = { nav.navigate("login") },
                         onOpenSettings = { nav.navigate("more") { launchSingleTop = true } },
                         onOpenUpdates = { nav.navigate("updates") { launchSingleTop = true } },
-                        onAlternatives = { nav.navigate("alternatives") },
+                        onAlternatives = { rn, cat, pid, nm ->
+                            val c = Uri.encode(cat.ifBlank { "drugs" })
+                            val q = "rn=$rn&cat=$c&pid=${Uri.encode(pid ?: "")}&name=${Uri.encode(nm ?: "")}"
+                            nav.navigate("alternatives?$q")
+                        },
                         onInteractions = { id, name ->
                             nav.navigate("interactions?productId=$id&productName=${Uri.encode(name)}")
                         },

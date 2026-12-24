@@ -537,7 +537,9 @@ fun DetailScreen(
     onBack: () -> Unit = {},
     onToggleSaved: () -> Unit = {},
     onRemindMe: (List<Long>?, String) -> Unit = { _, _ -> },
-    onAlternatives: () -> Unit = {},
+    // The Alternatives tile opens the one alternatives page, with this product already picked, so
+    // the detail page and the page itself no longer show two different lists (owner, 24 Dec 2026).
+    onAlternatives: (Long, String, String?, String?) -> Unit = { _, _, _, _ -> },
     // The interactions tile opens the existing interactions screen with this product already added,
     // through the same productInteractions(productId) lookup the manual checker uses.
     onInteractions: (Long, String) -> Unit = { _, _ -> },
@@ -812,7 +814,6 @@ fun DetailScreen(
                     // another) while firing the legacy RPCs with rowNo 0.
                     val stateKey: Any = productId ?: "$category:$rowNo"
                     // Both departments use the same hero, with different facts.
-                    var sheet by remember(stateKey) { mutableStateOf(0) }
                     var ddConcSel by remember(stateKey) { mutableStateOf(0) }
                     var pharm by remember(stateKey) { mutableStateOf<List<CloudCatalogRepository.PharmacyPrice>?>(null) }
                     // Market status is recorded offline, independently of pharmacy counts (hoisted for header).
@@ -1078,7 +1079,7 @@ fun DetailScreen(
                             } ?: (if (ar) "من نفس المادة الفعالة" else "Same active ingredient"),
                             accent = dd.accentAlternatives,
                             icon = DdArrowLeftRightIcon,
-                        ) { sheet = 1 })
+                        ) { onAlternatives(rowNo, p.category, productId, p.tradeNameEn) })
                         // Availability is drawn only when the prices pack records a status for this
                         // product: "No data recorded" was a tile with nothing behind it (QA round
                         // on 1.0.119, 24 Dec 2026).
@@ -1109,9 +1110,6 @@ fun DetailScreen(
                     Box(Modifier.padding(start = PdSpace.ScreenPadding, end = PdSpace.ScreenPadding, top = 16.dp)) {
                         DdToolsGrid(ddTools, dd)
                     }
-                    if (sheet == 1) AlternativesSheet(alts ?: emptyList(), ar, { sheet = 0 }, { rn, cat, pid -> onOpenItemWithId?.invoke(rn, cat, pid) ?: onOpenItem(rn, cat) }, p.category, unlisted = !(isCos || p.category.equals("drugs", true) || p.category.equals("drug", true)), same = altsSame, failed = altsFailed,
-                        pricesOnPhone = com.younes.pharmadex.data.DeviceDb.hasDatabase(localCtx, com.younes.pharmadex.data.DeviceDb.Part.Prices),
-                        pricesChosen = com.younes.pharmadex.data.PackPrefs.isChosen(localCtx, com.younes.pharmadex.data.DeviceDb.Part.Prices))
 
                     // ===== 2-TAB SEGMENTED SWITCHER: Leaflet (N) | Manufacturer & Info (no quick-jump chips) =====
                     val sections = remember(p, ar) {
@@ -1949,86 +1947,6 @@ private fun PackPricesCard(productId: String?, ar: Boolean, productName: String?
                     )
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun AlternativesSheet(items: List<CloudCatalogRepository.AltRow>, ar: Boolean, onClose: () -> Unit, onOpen: (Long, String, String?) -> Unit, category: String, unlisted: Boolean = false,
-                              same: List<CloudCatalogRepository.AltRow> = emptyList(), failed: Boolean = false,
-                              pricesOnPhone: Boolean = true, pricesChosen: Boolean = true) {
-    SheetFrame(if (ar) "البدائل" else "Alternatives", ar, onClose) {
-        // A price the phone does not hold is not "no price": the prices pack carries a row for every
-        // Panadol product and for its peers (checked in the served pack, 21 Dec 2026), so a dash
-        // here used to accuse the catalogue of a hole that is not there.
-        if (!pricesOnPhone) {
-            Text(
-                if (!pricesChosen) (if (ar) "حزمة الأسعار مقفولة باختيارك" else "The prices pack is off by your choice")
-                else (if (ar) "حزمة الأسعار غير محمّلة، فالأسماء بدون أسعار." else "The prices pack is not downloaded, so these rows carry no prices."),
-                style = st(11f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(bottom = 6.dp))
-        }
-        Text(if (unlisted) (if (ar) "الكتالوج لا يحتفظ ببيانات مشابهات لهذا القسم بعد" else "The catalog does not hold same-ingredient data for this category yet")
-            else (if (ar) "نفس المادة الفعالة ونفس التركيز، نفس الشكل أولاً ثم الأرخص" else "Same active ingredient and strength, same form first, then cheapest"),
-            style = st(12f, FontWeight.Normal, DC.Muted))
-        if (items.isEmpty() && same.isEmpty() && failed) {
-            // The request never answered. Saying "no other products" here would be a clinical claim
-            // about the catalogue that nothing established.
-            Text(if (ar) "لم نتمكن من التحقق من البدائل الآن. هذا لا يعني \"لا توجد بدائل\"، بل إن الرد لم يصل."
-                 else "Couldn't check alternatives just now. That is not \"no alternatives\": the reply never arrived.",
-                style = st(12f, FontWeight.Normal, DC.Muted))
-        } else if (items.isEmpty() && same.isEmpty()) {
-            Text(if (unlisted) (if (ar) "لم نبحث عن مشابهات لهذا القسم بعد، فلا نعرض نتيجة فارغة كأنها جواب." else "Alternatives have not been looked up for this category yet, so this is not an answer of \"none\".")
-                else (if (ar) "لا توجد منتجات أخرى بنفس المادة الفعالة والتركيز." else "No other products with the same active ingredient and strength."),
-                style = st(14f, FontWeight.SemiBold, DC.Ink), modifier = Modifier.padding(vertical = 24.dp))
-        }
-        // The sheet's own sentence says "same form first, then cheapest", and nothing sorted the
-        // rows: they arrived in the repository's order and read 42, 24, 60, 60 (his QA, 21 Dec 2026).
-        // A row with no price is not a cheap row, so it goes last instead of leading the list.
-        val ordered = items.sortedWith(
-            compareByDescending<CloudCatalogRepository.AltRow> { it.sameForm }
-                .thenBy { it.price ?: Double.MAX_VALUE }
-                .thenBy { it.nameEn ?: it.nameAr ?: "" }
-        )
-        if (items.isEmpty() && same.isNotEmpty()) {
-            // No exact strength match, but the ingredient is in the catalog. Show the products and their
-            // own strength: what to substitute is the pharmacist's call, not a label this screen invents.
-            Text(if (ar) "نفس المادة الفعالة بتركيز مختلف" else "Same active ingredient, different strength",
-                style = st(12f, FontWeight.Bold, DC.GoldText), modifier = Modifier.padding(top = 12.dp, bottom = 2.dp))
-            same.forEach { a ->
-                Row(Modifier.fillMaxWidth().clickable { onClose(); onOpen(a.rowNo, category, a.productId) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text((if (ar) a.nameAr ?: a.nameEn else a.nameEn ?: a.nameAr) ?: "—", style = st(14f, FontWeight.Bold, DC.Ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(listOfNotNull(totalStrength(if (ar) a.strengthAr ?: a.strengthEn else a.strengthEn ?: a.strengthAr), if (ar) a.formAr ?: a.formEn else a.formEn ?: a.formAr).filter { it.isNotBlank() }.joinToString(" · "),
-                            style = st(12f, FontWeight.Normal, DC.Muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    Text(egp(a.price, ar), style = st(13f, FontWeight.SemiBold, DC.Ink))
-                }
-            }
-            Text(if (ar) "نفس المادة فقط، والتكافؤ يرجع للصيدلي." else "Same ingredient only; equivalence is the pharmacist's call.",
-                style = st(11f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(top = 10.dp))
-        }
-        var shownOther = false
-        ordered.forEach { a ->
-            if (!a.sameForm && !shownOther) {
-                shownOther = true
-                Text(if (ar) "أشكال أخرى" else "Other forms", style = st(12f, FontWeight.Bold, DC.GoldText), modifier = Modifier.padding(top = 12.dp, bottom = 2.dp))
-            }
-            Row(Modifier.fillMaxWidth().clickable { onClose(); onOpen(a.rowNo, category, a.productId) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text((if (ar) a.nameAr ?: a.nameEn else a.nameEn ?: a.nameAr) ?: "—", style = st(14f, FontWeight.Bold, DC.Ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text((if (ar) a.formAr ?: a.formEn else a.formEn ?: a.formAr) ?: "", style = st(12f, FontWeight.Normal, DC.Muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                if (pricesOnPhone) Column(horizontalAlignment = Alignment.End) {
-                    Text(egp(a.price, ar), style = st(15f, FontWeight.ExtraBold, DC.MintDark))
-                    val (t, c) = when (a.availability) {
-                        "available" -> (if (ar) "متوفر" else "Available") to DC.Green
-                        null -> (if (ar) "التوفر غير معروف" else "Availability unknown") to DC.Muted
-                        else -> (if (ar) "غير متوفر" else "Not available") to (if (com.younes.pharmadex.ui.theme.LocalAppTheme.current.isDark) Color(0xFFF87171) else Color(0xFFB91C1C))
-                    }
-                    Text(t, style = st(11f, FontWeight.Bold, c))
-                }
-            }
-            Box(Modifier.fillMaxWidth().height(1.dp).background(DC.Border))
         }
     }
 }
