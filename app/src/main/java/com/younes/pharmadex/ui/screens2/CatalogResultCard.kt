@@ -661,7 +661,7 @@ internal fun SearchFilterStrip(
                 style = ddSt(10.5f, FontWeight.ExtraBold, tokens.textSecondary),
                 modifier = Modifier
                     .clip(RoundedCornerShape(999.dp))
-                    .background(tokens.SurfaceSubtle)
+                    .background(tokens.recessed)
                     .padding(horizontal = 8.dp, vertical = 6.dp)
                     .testTag("search-count"),
                 maxLines = 1,

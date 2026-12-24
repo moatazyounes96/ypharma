@@ -404,7 +404,7 @@ internal fun CatalogFilterSummary(
             style = ddSt(10.5f, FontWeight.ExtraBold, tokens.textSecondary),
             modifier = Modifier
                 .clip(RoundedCornerShape(999.dp))
-                .background(tokens.SurfaceSubtle)
+                .background(tokens.recessed)
                 .padding(horizontal = 9.dp, vertical = 5.dp),
             maxLines = 1,
         )
