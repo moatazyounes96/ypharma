@@ -511,13 +511,23 @@ internal fun SearchFilterStrip(
     sortMode: CatalogSortMode,
     onCycleSort: () -> Unit,
     modifier: Modifier = Modifier,
+    // Everything the search screen filters by lives in this one row now: the forms, the strengths,
+    // the availability buckets, then the sort and the Filters button pinned at the trailing edge with
+    // the count (owner's design, approved through main 24 Dec 2026). Four stacked rows of controls
+    // cost ~280 px before the first medicine; one row costs 44.
+    facets: CatalogFacets? = null,
+    filterState: CatalogFilterState? = null,
+    resultCount: Int = 0,
+    onToggleStrength: (String) -> Unit = {},
+    onToggleAvailability: (String) -> Unit = {},
+    onOpenSheet: () -> Unit = {},
     // The section decides which forms are worth offering: a cosmetics result is never a syrup.
     formFilters: List<CatalogDosageFilter> = CATALOG_DOSAGE_FILTERS,
 ) {
     Row(
         modifier
             .fillMaxWidth()
-            .padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 6.dp),
+            .padding(start = horizontalPadding, end = horizontalPadding, top = 8.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -569,6 +579,39 @@ internal fun SearchFilterStrip(
                     )
                 }
             }
+            // The strengths and the availability buckets join the same row, so the search has one
+            // strip of controls instead of four stacked ones.
+            val fx = facets
+            if (fx != null) {
+                items(fx.strengths.take(8), key = { "s-" + it.first }) { (label, count) ->
+                    FilterChip(
+                        label = label,
+                        count = count,
+                        active = filterState?.strengths?.contains(label) == true,
+                        tokens = tokens,
+                        ink = tokens.brand,
+                        bg = tokens.brand.copy(alpha = if (tokens.isDark) 0.22f else 0.12f),
+                        onClick = { onToggleStrength(label) },
+                        tag = "strength-chip-$label",
+                    )
+                }
+                items(
+                    listOf(AVAIL_AVAILABLE, AVAIL_SCARCE, AVAIL_UNAVAILABLE, AVAIL_NODATA)
+                        .filter { (fx.availability[it] ?: 0) > 0 },
+                    key = { "a-$it" },
+                ) { bucket ->
+                    FilterChip(
+                        label = availLabel(bucket, arabic),
+                        count = fx.availability[bucket],
+                        active = filterState?.availability?.contains(bucket) == true,
+                        tokens = tokens,
+                        ink = availInk(bucket, tokens.isDark),
+                        bg = availBg(bucket, tokens.isDark),
+                        onClick = { onToggleAvailability(bucket) },
+                        tag = "avail-chip-$bucket",
+                    )
+                }
+            }
         }
         }
 
@@ -604,6 +647,35 @@ internal fun SearchFilterStrip(
             Text(
                 text = sortMode.label(arabic),
                 style = ddSt(11f, FontWeight.Bold, sortInk),
+                maxLines = 1,
+            )
+        }
+        // Pinned, not scrolled: the count and the Filters button stay at the trailing edge while the
+        // chips move under them.
+        if (facets != null) {
+            Text(
+                text = if (arabic) isolateNumbers("$resultCount / ${facets.total}") else "$resultCount of ${facets.total}",
+                style = ddSt(10.5f, FontWeight.ExtraBold, tokens.textSecondary),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(tokens.SurfaceSubtle)
+                    .padding(horizontal = 8.dp, vertical = 6.dp)
+                    .testTag("search-count"),
+                maxLines = 1,
+            )
+            val activeN = filterState?.activeCount ?: 0
+            Text(
+                text = if (arabic) {
+                    if (activeN > 0) "فلتر ${isolateNumbers(activeN.toString())}" else "فلتر"
+                } else {
+                    if (activeN > 0) "Filters ($activeN)" else "Filters"
+                },
+                style = ddSt(11f, FontWeight.ExtraBold, tokens.brand),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .clickable(onClick = onOpenSheet)
+                    .padding(horizontal = 8.dp, vertical = 6.dp)
+                    .testTag("search-filters"),
                 maxLines = 1,
             )
         }

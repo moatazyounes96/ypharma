@@ -232,15 +232,6 @@ fun SearchScreen(
             if (text.isNotBlank() || selectedCategory != null) {
                 // The same rule as home: a form from one section does not carry into the next.
                 LaunchedEffect(selectedCategory) { selectedFilter = "all" }
-                SearchFilterStrip(
-                    tokens = tokens,
-                    arabic = ar,
-                    selectedDosageForm = selectedFilter,
-                    onSelectDosageForm = { selectedFilter = it },
-                    sortMode = filter.sort,
-                    onCycleSort = { filter = filter.copy(sort = filter.sort.next()) },
-                    formFilters = dosageFiltersFor(selectedCategory),
-                )
             }
 
             Box(
@@ -353,22 +344,24 @@ fun SearchScreen(
 
                             Column(Modifier.fillMaxSize()) {
                             if (facets.total > 0) {
-                                CatalogFilterChips(
+                                // One row for every control: the forms, the strengths, the availability
+                                // buckets, then the sort and the Filters button pinned at the trailing
+                                // edge with the count (owner's design, approved through main 24 Dec 2026).
+                                SearchFilterStrip(
                                     tokens = tokens,
                                     arabic = ar,
+                                    selectedDosageForm = selectedFilter,
+                                    onSelectDosageForm = { selectedFilter = it },
+                                    sortMode = filter.sort,
+                                    onCycleSort = { filter = filter.copy(sort = filter.sort.next()) },
+                                    formFilters = dosageFiltersFor(selectedCategory),
                                     facets = facets,
-                                    state = filter,
+                                    filterState = filter,
+                                    resultCount = filtered.size,
                                     onToggleStrength = { filter = filter.toggleStrength(it) },
                                     onToggleAvailability = { filter = filter.toggleAvailability(it) },
                                     onOpenSheet = { filterSheet = true },
-                                )
-                                CatalogFilterSummary(
-                                    tokens = tokens,
-                                    arabic = ar,
-                                    facets = facets,
-                                    resultCount = filtered.size,
-                                    state = filter,
-                                    onOpenSheet = { filterSheet = true },
+                                    horizontalPadding = 0.dp,
                                 )
                             }
 
