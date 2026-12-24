@@ -405,6 +405,27 @@ jobs:
             sed -n 's/.*message="\([^"]*\)".*/\1/p' "$xml" 2>/dev/null | head -10 | while read -r line; do echo "::error::$line"; done
             echo "::error::the updates rules test did not pass"; exit 1; }
 
+      # The companies screen drew "0 شركة" on 1.0.162 because its threshold was bound as text and
+      # SQLite orders every integer below every text value. One step holds the rows the screen reads;
+      # the other holds the migrations that ride in the search pack (applied once, no-op on a second
+      # run, whole migration rolled back on a failure). Pure JVM, no device, no network.
+      - name: Companies list and pack migrations
+        timeout-minutes: 8
+        run: |
+          set -o pipefail
+          ./gradlew :app:testDebugUnitTest \
+            --tests "com.younes.pharmadex.CompanyDirectorySqlTest" \
+            --tests "com.younes.pharmadex.PackMigrationsTest" --stacktrace 2>&1 | tee pack-migrations-test.log
+          ok=1
+          for cls in CompanyDirectorySqlTest PackMigrationsTest; do
+            xml="app/build/test-results/testDebugUnitTest/TEST-com.younes.pharmadex.$cls.xml"
+            if [ -f "$xml" ]; then head -40 "$xml" >> pack-migrations-test.log; else ok=0; echo "::error::$cls produced no result file"; continue; fi
+            grep -q 'failures="0"' "$xml" && grep -q 'errors="0"' "$xml" || {
+              sed -n 's/.*message="\([^"]*\)".*/\1/p' "$xml" 2>/dev/null | head -10 | while read -r line; do echo "::error::$line"; done
+              echo "::error::$cls did not pass"; ok=0; }
+          done
+          [ "$ok" = "1" ] || exit 1
+
       # The step above fails as one red line with nothing to read: the test's own log and its result
       # XML live inside the runner and are gone with it. Two builds in a row (#558, #559) failed there
       # with the published file proven healthy from outside, and there was no way to tell which

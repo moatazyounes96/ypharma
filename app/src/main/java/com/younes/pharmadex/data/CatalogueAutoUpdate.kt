@@ -165,6 +165,10 @@ object CatalogueAutoUpdate {
         val app = ctx.applicationContext
         // A phone with no catalogue is in the first-run flow, which owns its own download.
         if (!DeviceDb.isCoreDatabaseReady(app)) return@withContext
+        // A pack can carry data fixes as migrations: the search pack brings the statements, the
+        // medicines pack takes them. They are applied before anything reads the catalogue, and the
+        // call is idempotent - an applied migration is recorded on the phone and skipped.
+        runCatching { PackMigrations.run(app) }
         val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (skipWhile()) return@withContext
         if (!force && now - prefs.getLong(K_LAST_CHECK, 0L) < MIN_CHECK_INTERVAL_MS) return@withContext
@@ -222,5 +226,8 @@ object CatalogueAutoUpdate {
             )
             prefs.edit().putLong(K_NOTIFIED, next.newest).apply()
         }
+        // A pack that landed during this check may carry migrations of its own; apply them now so a
+        // fix is not left waiting for the next start.
+        runCatching { PackMigrations.run(app) }
     }
 }

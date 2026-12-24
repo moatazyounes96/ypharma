@@ -2022,6 +2022,41 @@ object DeviceDb {
         opened
     }
 
+    /**
+     * A read-write handle on one pack, for the one job that writes into a pack: a migration that
+     * travels inside the search pack (25 Dec 2026). Every other caller reads.
+     *
+     * The cached read handle for the part is closed first, because the migration rewrites rows the
+     * screens read and a connection left open would keep serving the pages from before it. The
+     * handle is not cached: the caller owns it and closes it when the transaction is done.
+     */
+    fun openWritable(ctx: Context, part: Part): DbHandle? = synchronized(dbLock) {
+        openDbs.remove(part)?.let { runCatching { it.close() } }
+        attachedParts.clear()
+        val f = File(ctx.filesDir, part.dbName)
+        if (!f.exists()) return null
+        if (!isSqlCipherAvailable() || isPlainSqliteHeader(f)) {
+            return runCatching {
+                DbHandle.wrap(SQLiteDatabase.openDatabase(f.path, null, SQLiteDatabase.OPEN_READWRITE))
+            }.getOrNull()
+        }
+        for (candidate in openKeyCandidates(ctx)) {
+            val handle = runCatching {
+                DbHandle.wrap(
+                    net.zetetic.database.sqlcipher.SQLiteDatabase.openDatabase(
+                        f.path,
+                        candidate,
+                        null,
+                        net.zetetic.database.sqlcipher.SQLiteDatabase.OPEN_READWRITE,
+                        null,
+                    )
+                )
+            }.getOrNull()
+            if (handle != null) return handle
+        }
+        null
+    }
+
     /** The static file's handle: what the search screen reads. */
     fun open(ctx: Context): DbHandle? = open(ctx, Part.Medicines)
 
