@@ -533,10 +533,15 @@ fun NotificationsScreen(
             }
         }
 
+        // The dock floats over the inbox, and the list keeps the full page height: the content
+        // scrolls under the bar and its last row clears it by the bar's height plus the inset
+        // (owner, 24 Dec 2026).
+        val dockInset = com.younes.pharmadex.ui.components.rememberDockInset()
+        Box(Modifier.weight(1f)) {
         PdPullRefresh(
             refreshing = refreshing,
             onRefresh = { refreshing = true; reload++ },
-            modifier = Modifier.weight(1f).fillMaxSize(),
+            modifier = Modifier.fillMaxSize(),
         ) {
             Box(Modifier.fillMaxSize()) {
                 when {
@@ -570,7 +575,7 @@ fun NotificationsScreen(
                         val rest = if (hero != null) visible.drop(1) else visible
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+                            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp + dockInset),
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             if (hero != null) {
@@ -636,7 +641,10 @@ fun NotificationsScreen(
             }
         }
 
-        PdBottomNav(activeId = "notifications", arabic = arabic, onSelect = onSelectTab)
+            Box(Modifier.align(Alignment.BottomCenter)) {
+                PdBottomNav(activeId = "notifications", arabic = arabic, onSelect = onSelectTab)
+            }
+        }
     }
 
     confirmOne?.let { n ->

@@ -506,13 +506,24 @@ fun HomeScreen(
                 // results list uses the same names - but nothing drops out of the search field.
                 @Suppress("UNUSED_EXPRESSION")
                 suggestions
+                // The dock floats over the content instead of sitting below it (owner, 24 Dec 2026:
+                // "خليها ممتدة بطول الشاشة حتى تحت الشريط"): the page keeps its full height and the
+                // list scrolls under a bar that is its own layer. This is the room the last row needs
+                // so it can still be read in full - the bar's own height plus the system inset.
+                val imeOpen = com.younes.pharmadex.ui.components.rememberImeVisible()
+                val navBottom = with(androidx.compose.ui.platform.LocalDensity.current) {
+                    WindowInsets.navigationBars.getBottom(this).toDp()
+                }
+                val dockInset =
+                    if (imeOpen) 0.dp else com.younes.pharmadex.ui.components.PdDockHeight + navBottom
+                Box(Modifier.weight(1f)) {
                 if (showResults) {
                     // imePadding: with the keyboard up, this area stops where the keyboard starts
                     // instead of being covered by it. The no-database card's button sat under the
                     // keyboard on the emulator (device frame en-03-search-results) - the screen
                     // explained the problem and hid the way to act on it.
                     Box(
-                        Modifier.weight(1f).padding(horizontal = 14.dp)
+                        Modifier.fillMaxSize().padding(horizontal = 14.dp)
                             .imePadding()
                             .testTag("home-catalog-results")
                     ) {
@@ -597,7 +608,7 @@ fun HomeScreen(
                                     if (filtered.isEmpty()) {
                                         LazyColumn(
                                             modifier = Modifier.fillMaxSize(),
-                                            contentPadding = PaddingValues(top = 6.dp, bottom = 14.dp),
+                                            contentPadding = PaddingValues(top = 6.dp, bottom = dockInset + 8.dp),
                                             verticalArrangement = Arrangement.spacedBy(8.dp),
                                         ) {
                                             item {
@@ -655,7 +666,8 @@ fun HomeScreen(
                                             // the last card (owner's device, 24 Dec 2026). The list now
                                             // ends exactly on the dock's top edge, and the last row is
                                             // fully visible above it.
-                                            modifier = Modifier.weight(1f),
+                                            modifier = Modifier.fillMaxSize(),
+                                            bottomInset = dockInset + 8.dp,
                                             onItemClick = { row ->
                                                 Perf.begin("result-to-detail")
                                                 panelOpen = false
@@ -683,7 +695,7 @@ fun HomeScreen(
                 } else {
                     Column(
                         Modifier
-                            .weight(1f)
+                            .fillMaxSize()
                             .verticalScroll(rememberScrollState())
                             .testTag("home-scroll"),
                     ) {
@@ -774,7 +786,7 @@ fun HomeScreen(
                             // The bottom nav sits over the end of this list, so the last row of
                             // recent searches was cut off behind it (his design notes, 20 Dec 2026).
                             // Clear the nav's height plus a margin instead of a token 24dp.
-                            Spacer(Modifier.height(96.dp))
+                            Spacer(Modifier.height(dockInset + 16.dp))
                         }
                     }
                 }
@@ -783,6 +795,7 @@ fun HomeScreen(
                     tokens = tokens,
                     ar = ar,
                     activeId = "search",
+                    modifier = Modifier.align(Alignment.BottomCenter),
                     onSelect = { tab ->
                         if (tab == "search" && showResults) {
                             query = ""
@@ -795,6 +808,7 @@ fun HomeScreen(
                         }
                     },
                 )
+                }
             }
 
 

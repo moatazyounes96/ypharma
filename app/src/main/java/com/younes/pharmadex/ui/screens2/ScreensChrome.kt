@@ -3,6 +3,8 @@ package com.younes.pharmadex.ui.screens2
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.WindowInsets
+import com.younes.pharmadex.ui.components.rememberDockInset
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -193,15 +195,23 @@ internal fun DdScreenFrame(
             .ddGlassLights(tokens)
     ) {
         header()
-        Column(
-            Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(spacing),
-            content = content,
-        )
-        bottomBar?.invoke()
+        // The bar floats over the page instead of owning a row at the bottom of it (owner, 24 Dec
+        // 2026): the page keeps the full height, the content scrolls under the bar, and the last card
+        // clears it because the page pads its end by the bar's height plus the system inset.
+        val dockInset = rememberDockInset()
+        Box(Modifier.weight(1f)) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 18.dp + dockInset),
+                verticalArrangement = Arrangement.spacedBy(spacing),
+                content = content,
+            )
+            bottomBar?.let { bar ->
+                Box(Modifier.align(Alignment.BottomCenter)) { bar() }
+            }
+        }
     }
 }
 

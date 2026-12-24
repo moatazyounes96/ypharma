@@ -383,7 +383,9 @@ fun CommunityScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .background(theme.bgPage)
-                .padding(padding)
+                // The bar floats over the feed, so the page keeps its full height and only the top
+                // inset stays; the lists already end with room for the bar (owner, 24 Dec 2026).
+                .padding(top = padding.calculateTopPadding())
         ) {
             // TOP BAR
             com.younes.pharmadex.ui.theme.HeaderStatusBarColor(theme.bgSurface)

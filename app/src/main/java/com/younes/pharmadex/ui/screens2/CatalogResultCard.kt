@@ -769,6 +769,8 @@ internal fun CatalogResultsList(
     modifier: Modifier = Modifier,
     /** What was typed, so the list can tell an exact hit from a spelling suggestion itself. */
     query: String = "",
+    /** Room at the end for a bar that floats over the list, so the last card is readable in full. */
+    bottomInset: Dp = 14.dp,
 ) {
     // His ask of 22 Dec 2026: human and biological products come first, ahead of the other
     // departments (cosmetics and the rest stay in the list, below). A stable sort, so the relevance
@@ -788,7 +790,7 @@ internal fun CatalogResultsList(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = 6.dp, bottom = 14.dp),
+        contentPadding = PaddingValues(top = 6.dp, bottom = bottomInset),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (sortMode == CatalogSortMode.MATCH) {

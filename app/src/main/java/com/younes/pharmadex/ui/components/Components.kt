@@ -337,6 +337,29 @@ fun VerifiedBadge(size: Dp = 14.dp) {
  * included. The slide is short on purpose: the bar must be gone before the keyboard covers it.
  */
 @Composable
+/**
+ * The dock's own height: the 66dp bar plus the 10dp padding above and below it. A list that scrolls
+ * under the dock pads its end by this plus the system inset, so the last row is never cut in half
+ * (owner, 24 Dec 2026).
+ */
+val PdDockHeight = 86.dp
+
+/**
+ * The room a scrolling page needs at its end when the dock floats over it: the bar's own height plus
+ * the system's bottom inset, and nothing while the keyboard is up (the dock is gone then).
+ *
+ * The dock is an overlay now, not a row that owns layout height, so every long list ends with this
+ * padding and its content really does pass under the bar (owner, 24 Dec 2026).
+ */
+@Composable
+fun rememberDockInset(): Dp {
+    val imeOpen = rememberImeVisible()
+    val navBottom = with(LocalDensity.current) {
+        WindowInsets.navigationBars.getBottom(this).toDp()
+    }
+    return if (imeOpen) 0.dp else PdDockHeight + navBottom
+}
+
 fun PdBottomNav(
     activeId: String,
     arabic: Boolean,
