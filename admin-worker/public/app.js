@@ -43,10 +43,30 @@ async function boot() {
   try {
     state.me = await api('/api/me');
     await load();
+    return;
   } catch (e) {
-    state.token = '';
-    sessionStorage.removeItem('pd_admin_token');
-    showLogin('انتهت الجلسة، سجّل الدخول تاني');
+    // No /api here (the copy served from the CDN): the session is proved with Supabase itself and
+    // the tables are read directly, so the sections still work. Nothing is invented to fill the gap.
+    try {
+      const u = await fetch(SB + '/auth/v1/user', { headers: { apikey: KEY, authorization: 'Bearer ' + state.token } })
+        .then((r) => (r.ok ? r.json() : null));
+      if (!u || !u.email) throw new Error('session');
+      state.me = { email: u.email };
+      const versions = await sbRest('app_versions?select=*&order=version_code.desc&limit=12');
+      state.data = { me: state.me, versions, active: versions.find((v) => v.is_active) || null, packs: [], prices: null, catalog: null };
+      $('login').hidden = true;
+      $('app').hidden = false;
+      $('who').textContent = state.me.email;
+      const a = state.data.active;
+      $('sync-pill').textContent = 'متزامن مع التطبيق · ' + (a ? a.version_name : '—');
+      const want = (location.hash || '').replace('#', '');
+      if (SECTIONS[want] || VIEWS.includes(want)) state.view = want;
+      render();
+    } catch (e2) {
+      state.token = '';
+      sessionStorage.removeItem('pd_admin_token');
+      showLogin('انتهت الجلسة، سجّل الدخول تاني');
+    }
   }
 }
 
@@ -80,15 +100,178 @@ function render() {
   const d = state.data;
   if (!d) return;
   const main = $('main');
+  if (!d.catalog && state.view !== 'versions') {
+    // The copy served from the CDN has no /api/summary, so the catalogue views have nothing to read.
+    // Say that, rather than drawing an empty frame that looks like zeros.
+    if (SECTIONS[state.view]) { renderSection(state.view); return; }
+    main.innerHTML = '<div class="section-head"><h2>' + esc((SECTIONS[state.view] || {}).title || 'القسم') + '</h2></div>' +
+      '<div class="empty-state"><b>مفيش بيانات</b><div class="muted small">القسم ده بيقرأ من /api/summary على admin.pharmadex.workers.dev. النسخة المعروضة هنا من الـCDN مفيهاش الـAPI، فمفيش رقم يتعرض.</div></div>';
+    return;
+  }
   if (state.view === 'overview') main.innerHTML = viewOverview(d);
   else if (state.view === 'versions') main.innerHTML = viewVersions(d);
   else if (state.view === 'packs') main.innerHTML = viewPacks(d);
   else if (state.view === 'prices') main.innerHTML = viewPrices(d);
   else if (state.view === 'directory') main.innerHTML = viewDirectory(d);
+  else if (SECTIONS[state.view]) { renderSection(state.view); return; }
   else main.innerHTML = viewCategories(d);
   labelTables(main);
   wire();
 }
+
+/* --------------------------------------------------------------------------------------------
+ * The sections that came over from the old panel (owner, 24 Dec 2026). Each one reads the app's own
+ * tables through the admin RPCs the old panel used, with the signed-in session's token. A section
+ * that cannot read says why and shows no numbers at all: an empty screen is better than an invented
+ * one, and every writing action stays disabled until a checked endpoint exists.
+ * ------------------------------------------------------------------------------------------ */
+const SECTIONS = {
+  users: { title: 'المستخدمون', rpc: 'admin_users', args: [{ p_limit: 50, p_offset: 0 }, { p_limit: 50 }, {}],
+    sub: 'الحساب ودوره وحالة توثيقه وآخر دخول، من نفس جدول المستخدمين اللي التطبيق بيقرأ منه.',
+    cols: [['full_name', 'الاسم'], ['email', 'البريد'], ['role', 'الدور'], ['verified', 'التوثيق'], ['last_seen', 'آخر دخول'], ['created_at', 'التسجيل']] },
+  verification: { title: 'التوثيق', rpc: 'admin_verifications', args: [{ p_limit: 50, p_offset: 0 }, {}],
+    sub: 'طلبات التوثيق المنتظرة والمستندات المرفوعة معها.',
+    cols: [['full_name', 'المستخدم'], ['email', 'البريد'], ['status', 'الحالة'], ['created_at', 'تاريخ الطلب'], ['note', 'ملاحظة']] },
+  community: { title: 'Talk والمجتمع', rpc: 'admin_community_list', args: [{ p_limit: 50, p_offset: 0 }, {}],
+    sub: 'منشورات Talk اللي عليها بلاغات أو تحتاج قرار إشراف.',
+    cols: [['author_name', 'الكاتب'], ['body', 'المنشور'], ['reports', 'البلاغات'], ['state', 'الحالة'], ['created_at', 'التاريخ']] },
+  ratings: { title: 'التقييمات', rpc: 'admin_ratings', args: [{ p_limit: 50, p_offset: 0 }, {}],
+    sub: 'تقييمات المنتجات وتعليقاتها كما كتبها المستخدمون.',
+    cols: [['drug_name', 'المنتج'], ['user_name', 'المستخدم'], ['stars', 'النجوم'], ['comment', 'التعليق'], ['created_at', 'التاريخ']] },
+  moderators: { title: 'المشرفون', rpc: 'admin_grants', args: [{}, { p_limit: 50 }],
+    sub: 'صلاحيات الإشراف الممنوحة ومن منحها ومتى.',
+    cols: [['email', 'المشرف'], ['scope', 'الصلاحية'], ['granted_by', 'مُنحت بواسطة'], ['created_at', 'التاريخ']] },
+  notifications: { title: 'الإشعارات', rpc: 'admin_notif_plans', args: [{}, { p_limit: 50 }],
+    sub: 'الإشعارات المجدولة والمرسلة، وحالتها.',
+    cols: [['title', 'العنوان'], ['audience', 'الجمهور'], ['state', 'الحالة'], ['scheduled_at', 'الموعد'], ['sent_at', 'أُرسل']] },
+  errors: { title: 'بلاغات الأخطاء', rpc: 'admin_error_reports', args: [{ p_limit: 50 }, {}],
+    sub: 'الأخطاء اللي وصلت من التطبيق، بالشاشة والرسالة.',
+    cols: [['created_at', 'الوقت'], ['screen', 'الشاشة'], ['message', 'الرسالة'], ['app_version', 'الإصدار'], ['device', 'الجهاز']] },
+  audit: { title: 'سجل التغييرات', rpc: 'admin_audit_list', args: [{ p_limit: 50 }, {}],
+    sub: 'كل تغيير اتعمل من المنصة: مين، إيه، وإمتى.',
+    cols: [['created_at', 'الوقت'], ['actor', 'مَن'], ['action', 'الإجراء'], ['target', 'الهدف'], ['detail', 'التفاصيل']] },
+  codes: { title: 'أكواد الدعوة', rpc: 'admin_codes_list', args: [{}, { p_limit: 50 }],
+    sub: 'أكواد الدعوة وحالة استخدامها.',
+    cols: [['code', 'الكود'], ['uses', 'الاستخدام'], ['max_uses', 'الحد'], ['active', 'مفعّل'], ['created_at', 'التاريخ']] },
+  slides: { title: 'سلايدات الرئيسية', table: 'home_slides', order: 'id',
+    sub: 'سلايدات الصفحة الرئيسية في التطبيق، من نفس الجدول اللي التطبيق بيقرأ منه.',
+    cols: [['id', '#'], ['title_ar', 'العنوان (عربي)'], ['title_en', 'العنوان (إنجليزي)'], ['active', 'ظاهر'], ['sort', 'الترتيب']] },
+  pulse: { title: 'نبض السوق', table: 'product_price_summary', order: 'product_id',
+    note: 'بيانات الأسعار والتوافر موجودة في باكدج الأدوية (SQLite) مش في Supabase، فالقسم ده بيقرأ من الـAPI على admin.pharmadex.workers.dev.',
+    sub: 'ملخص الأسعار والتوافر من باكدج الأدوية: كام منتج ليه سعر، وكام ليه توافر معروف.',
+    cols: [['product_id', 'المنتج'], ['price', 'السعر'], ['availability_status', 'التوافر'], ['availability_pct', 'النسبة']] },
+};
+
+const sectionCache = {};
+
+/** The app's own REST endpoint, called with the signed-in session's token. */
+async function sbRest(path) {
+  const r = await fetch(SB + '/rest/v1/' + path, {
+    headers: { apikey: KEY, authorization: 'Bearer ' + (state.token || KEY) },
+  });
+  const body = await r.json().catch(() => null);
+  if (!r.ok) throw new Error((body && (body.message || body.hint)) || 'http ' + r.status);
+  return body;
+}
+
+async function sbRpc(name, params) {
+  const r = await fetch(SB + '/rest/v1/rpc/' + name, {
+    method: 'POST',
+    headers: { apikey: KEY, authorization: 'Bearer ' + (state.token || KEY), 'content-type': 'application/json' },
+    body: JSON.stringify(params || {}),
+  });
+  const body = await r.json().catch(() => null);
+  if (!r.ok) throw new Error((body && (body.message || body.hint)) || 'http ' + r.status);
+  return body;
+}
+
+/** Rows out of whatever shape the RPC answers with: an array, or an object holding one. */
+function rowsOf(body) {
+  if (Array.isArray(body)) return body;
+  if (body && typeof body === 'object') {
+    for (const k of ['rows', 'items', 'data', 'list', 'result']) if (Array.isArray(body[k])) return body[k];
+  }
+  return null;
+}
+
+async function loadSection(view) {
+  const def = SECTIONS[view];
+  if (!def) return null;
+  if (sectionCache[view]) return sectionCache[view];
+  let out;
+  if (def.table) {
+    out = { rows: await sbRest(def.table + '?select=*&limit=50&order=' + (def.order || 'id')) };
+  } else {
+    let last = null;
+    out = null;
+    for (const args of def.args || [{}]) {
+      try {
+        const body = await sbRpc(def.rpc, args);
+        out = { rows: rowsOf(body) };
+        break;
+      } catch (e) { last = e; }
+    }
+    if (!out) throw last || new Error('unavailable');
+  }
+  sectionCache[view] = out;
+  return out;
+}
+
+function cellText(v) {
+  if (v === null || v === undefined || v === '') return '—';
+  if (typeof v === 'boolean') return v ? 'نعم' : 'لا';
+  if (typeof v === 'object') return JSON.stringify(v).slice(0, 80);
+  const s = String(v);
+  if (/^\d{4}-\d{2}-\d{2}T/.test(s)) return s.slice(0, 16).replace('T', ' ');
+  return s;
+}
+
+function renderSection(view) {
+  const def = SECTIONS[view];
+  const main = $('main');
+  const cached = sectionCache[view];
+  main.innerHTML = '<div class="section-head"><h2>' + esc(def.title) + '</h2>' +
+    (cached && cached.rows ? '<span class="pill pill-muted">' + fmt(cached.rows.length) + ' صف</span>' : '') +
+    '<span class="pill pill-muted">قراءة فقط</span></div>' +
+    '<p class="muted small">' + esc(def.sub) + '</p>' +
+    '<div id="section-body" class="muted small" style="margin-top:14px">جارٍ التحميل…</div>';
+  const body = $('section-body');
+  if (cached) { paintSection(view, cached); return; }
+  loadSection(view)
+    .then((out) => paintSection(view, out))
+    .catch((e) => {
+      body.innerHTML = '<div class="empty-state"><b>مفيش بيانات</b><div class="muted small">' +
+        esc(String(e && e.message ? e.message : e)) + '</div>' +
+        '<div class="muted small">' + esc(def.note || 'القسم بيقرأ من جداول التطبيق مباشرة؛ القراءة محتاجة جلسة إدارة متحققة.') +
+        ' مفيش أي رقم معروض هنا لأن مفيش رقم مقروء.</div></div>';
+    });
+}
+
+function paintSection(view, out) {
+  const def = SECTIONS[view];
+  const body = $('section-body');
+  if (!body) return;
+  const rows = out && out.rows;
+  if (!rows) { body.textContent = 'مفيش بيانات'; return; }
+  if (!rows.length) {
+    body.innerHTML = '<div class="empty-state"><b>مفيش بيانات</b><div class="muted small">الجدول موجود وفاضي — مفيش صف واحد لحد الآن.</div></div>';
+    return;
+  }
+  // Only the columns this table actually carries: a column the pack does not have would print a row
+  // of dashes that reads like missing data rather than a missing column.
+  const cols = (def.cols || Object.keys(rows[0]).slice(0, 6).map((k) => [k, k]))
+    .filter((c) => Object.prototype.hasOwnProperty.call(rows[0], c[0]));
+  // An id column is a key, not information: on a phone it would eat the whole width and push the
+  // column that matters off screen, so it is marked and hidden there.
+  const cls = (key) => (/^id$|_id$/.test(key) ? ' class="col-id"' : '');
+  const head = cols.map((c) => '<th' + cls(c[0]) + '>' + esc(c[1]) + '</th>').join('');
+  const trs = rows.slice(0, 200).map((r) =>
+    '<tr>' + cols.map((c) => '<td' + cls(c[0]) + '>' + esc(cellText(r[c[0]])) + '</td>').join('') + '</tr>').join('');
+  body.innerHTML = '<div class="table-wrap"><table><thead><tr>' + head + '</tr></thead><tbody>' + trs + '</tbody></table></div>';
+  labelTables(body);
+  applyFilter();
+}
+
 
 /** The header row of every table is a plain <tr> of <th>. On a phone the table becomes cards, so the
  *  header row has to leave the flow (it rendered as an empty card, 24 Dec 2026) and each cell needs its
@@ -295,6 +478,8 @@ const scrim = $('scrim');
 const closeDrawer = () => document.body.classList.remove('drawer-open');
 if (burger) burger.onclick = () => document.body.classList.toggle('drawer-open');
 if (scrim) scrim.onclick = closeDrawer;
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDrawer(); });
+document.querySelectorAll('.nav').forEach((b) => b.addEventListener('click', closeDrawer));
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDrawer(); });
 window.addEventListener('resize', () => { if (window.innerWidth > 760) closeDrawer(); });
 
