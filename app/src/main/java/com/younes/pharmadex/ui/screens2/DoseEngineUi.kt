@@ -79,10 +79,10 @@ private fun EngSliderRow(
             Text(valueText, style = ddSt(14f, FontWeight.ExtraBold, accent), maxLines = 1)
         }
         Slider(
-            value = (value ?: lo).coerceIn(lo, hi),
+            value = engSliderValue(value, lo, hi),
             onValueChange = { v ->
                 val snapped = if (step > 0f) (Math.round(v / step) * step) else v
-                onChange(snapped.coerceIn(lo, hi))
+                onChange(engSliderValue(snapped, lo, hi))
             },
             valueRange = lo..hi,
             colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent),
@@ -1471,6 +1471,13 @@ internal fun engRangeText(range: EngineRange?, arabic: Boolean, showAge: Boolean
  * a wrong value, and a value exactly on a bound is inside it (owner, 24 Dec 2026: an age or weight
  * outside the recorded range must not be enterable, rather than refused after the fact).
  */
+/**
+ * The slider never draws or sends a value outside the pack's band: the thumb stops at the maximum the
+ * medicine is recorded for, so a drag cannot produce a number the screen would then refuse
+ * (owner, 24 Dec 2026).
+ */
+internal fun engSliderValue(value: Float?, lo: Float, hi: Float): Float = (value ?: lo).coerceIn(lo, hi)
+
 internal fun engWithinBand(value: Double?, min: Double?, max: Double?): Boolean {
     if (value == null) return true
     if (min != null && value < min - 0.01) return false
@@ -1493,6 +1500,41 @@ internal fun engOutOfRange(range: EngineRange?, ageMonths: Double?, weightKg: Do
         if (hi != null && weightKg > hi + 0.01) return true
     }
     return false
+}
+
+
+/**
+ * The refusal line, in the owner's words (24 Dec 2026): the field that is wrong is named, and the
+ * band it must fall inside is printed beside it. Null when the value is inside the band, so the
+ * screen draws nothing rather than an empty red line.
+ */
+internal fun engRefusalText(
+    range: EngineRange?,
+    ageMonths: Double?,
+    weightKg: Double?,
+    arabic: Boolean,
+    showAge: Boolean = true,
+    showWeight: Boolean = true,
+): String? {
+    if (range == null) return null
+    val band = { lo: Double?, hi: Double? -> engFmt(lo ?: 0.0) + "–" + engFmt(hi ?: 0.0) }
+    val wLo = range.weightMinKg
+    val wHi = range.weightMaxKg
+    if (showWeight && weightKg != null &&
+        ((wLo != null && weightKg < wLo - 0.01) || (wHi != null && weightKg > wHi + 0.01))
+    ) {
+        return (if (arabic) "الوزن بره المدى المسجّل " else "Weight is outside the recorded range ") +
+            band(wLo, wHi) + (if (arabic) " كجم" else " kg")
+    }
+    val aLo = range.ageMinMonths
+    val aHi = range.ageMaxMonths
+    if (showAge && ageMonths != null &&
+        ((aLo != null && ageMonths < aLo - 0.01) || (aHi != null && ageMonths > aHi + 0.01))
+    ) {
+        return (if (arabic) "السن بره المدى المسجّل " else "Age is outside the recorded range ") +
+            band(aLo, aHi) + (if (arabic) " شهر" else " months")
+    }
+    return null
 }
 
 /**
@@ -1533,9 +1575,9 @@ internal fun EngineRangeHint(
     )
     if (out) {
         Text(
-            if (arabic) "الرقم الذي كتبته خارج المدى المسموح لهذا الدواء."
-            else "What you typed is outside the range this medicine allows.",
+            engRefusalText(range, ageMonths, weightKg, arabic, showAge, showWeight) ?: "",
             style = ddSt(10f, FontWeight.Bold, tokens.accentDanger, lh = 14f),
+            modifier = Modifier.testTag("range-refusal"),
         )
     }
 }
