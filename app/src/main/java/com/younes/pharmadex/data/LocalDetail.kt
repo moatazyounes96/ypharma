@@ -723,6 +723,34 @@ internal object LocalDetail {
             "mcg", "ug" -> v / 1000.0
             else -> null
         }
+        // A combination is one strength: "1100 microgram + 99 mg + 25 mg" is 1124.1 mg of active
+        // substance, and "400 mg + 57 mg / 5 ml" is 91.4 mg per ml. Before this, every "+" row came
+        // back unreadable, so a combination could only ever match its own exact text (main, 24 Dec
+        // 2026). The unit words are spelled out as the pack writes them as well as abbreviated.
+        if (t.contains('+')) {
+            val part = Regex("^([0-9.]+)\\s*(mg|mcg|ug|µg|g|milligrams?|micrograms?|grams?)\\s*(?:/\\s*([0-9.]+)\\s*(?:ml|l))?$")
+            var total = 0.0
+            var per: Double? = null
+            var readAll = true
+            for (chunk in t.split('+')) {
+                val piece = chunk.trim()
+                if (piece.isEmpty()) continue
+                val m = part.find(piece)
+                if (m == null) { readAll = false; break }
+                val v = m.groupValues[1].toDoubleOrNull() ?: run { readAll = false; 0.0 }
+                val u = m.groupValues[2].lowercase().let {
+                    when {
+                        it.startsWith("micro") || it == "mcg" || it == "ug" || it == "µg" -> "mcg"
+                        it.startsWith("milli") -> "mg"
+                        it.startsWith("gram") -> "g"
+                        else -> it
+                    }
+                }
+                total += mg(v, u) ?: run { readAll = false; 0.0 }
+                m.groupValues[3].toDoubleOrNull()?.let { if (it > 0.0) per = it }
+            }
+            if (readAll) return if (per != null) "liquid" to total / per!! else "solid" to total
+        }
         Regex("^([0-9.]+) ?(mg|g|mcg|ug)$").find(t)?.let { m ->
             val v = m.groupValues[1].toDoubleOrNull() ?: return null
             return mg(v, m.groupValues[2])?.let { "solid" to it }

@@ -377,6 +377,20 @@ jobs:
           fi
           exit 1
 
+      # The strength the alternatives list compares on: equivalent written forms must land on one
+      # number, and two different strengths must never match. Pure JVM, no device, no network, so a
+      # red step here is the function and never the runner (main, 24 Dec 2026).
+      - name: Strength normalisation rules
+        timeout-minutes: 6
+        run: |
+          set -o pipefail
+          ./gradlew :app:testDebugUnitTest --tests "com.younes.pharmadex.StrengthNormalisationTest" --stacktrace 2>&1 | tee strength-test.log
+          xml=app/build/test-results/testDebugUnitTest/TEST-com.younes.pharmadex.StrengthNormalisationTest.xml
+          if [ -f "$xml" ]; then head -60 "$xml" >> strength-test.log; fi
+          grep -q 'failures="0"' "$xml" || {
+            sed -n 's/.*message="\([^"]*\)".*/\1/p' "$xml" 2>/dev/null | head -10 | while read -r line; do echo "::error::$line"; done
+            echo "::error::the strength normalisation test did not pass"; exit 1; }
+
       - name: Updates page and settings banner rules
         timeout-minutes: 6
         run: |
