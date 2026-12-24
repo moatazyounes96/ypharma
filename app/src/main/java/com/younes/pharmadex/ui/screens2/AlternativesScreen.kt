@@ -93,6 +93,7 @@ fun AlternativesScreen(
     var altSort by remember { mutableStateOf(com.younes.pharmadex.data.LocalDetail.AltSort.CLOSEST) }
     var altCounts by remember { mutableStateOf<Map<com.younes.pharmadex.data.LocalDetail.AltClass, Int>>(emptyMap()) }
     var refStrength by remember { mutableStateOf<String?>(null) }
+    var atcNames by remember { mutableStateOf<Map<com.younes.pharmadex.data.LocalDetail.AltClass, Pair<String?, String?>>>(emptyMap()) }
     var peersLoading by remember { mutableStateOf(false) }
     var peersLoaded by remember { mutableStateOf(false) }
     var atc by remember { mutableStateOf<CloudCatalogRepository.AtcAlternatives?>(null) }
@@ -152,6 +153,7 @@ fun AlternativesScreen(
             }
             altCounts = page2?.counts ?: emptyMap()
             refStrength = page2?.referenceStrength
+            atcNames = page2?.atcNames ?: emptyMap()
             peersFailed = outcome.second
             peersNoBasis = outcome.third
             peerBasis = pid?.let { com.younes.pharmadex.data.LocalDetail.alternativeBasis(ctx, it) }
@@ -184,7 +186,7 @@ fun AlternativesScreen(
                 // The header names the medicine and the strength it is being compared on, on one
                 // line (owner, 24 Dec 2026); the line under it says what the list is grouped by.
                 title = pickedName?.takeIf { it.isNotBlank() }?.let { n ->
-                    val st = refStrength?.takeIf { it.isNotBlank() }
+                    val st = localizedStrength(refStrength, arabic)?.takeIf { it.isNotBlank() }
                     if (st == null) n else n + " " + "\u2066" + st + "\u2069"
                 } ?: (if (arabic) "البدائل" else "Alternatives"),
                 artRes = com.younes.pharmadex.R.drawable.ic_alt_3d,
@@ -361,7 +363,7 @@ fun AlternativesScreen(
             if (peersLoaded && !peersFailed) {
                 // The reference card already names the medicine; the strength it is compared on is
                 // said here, because the order below is built from it (owner, 24 Dec 2026).
-                refStrength?.takeIf { it.isNotBlank() }?.let { st ->
+                localizedStrength(refStrength, arabic)?.takeIf { it.isNotBlank() }?.let { st ->
                     Text(
                         (if (arabic) "مقارنة بتركيز " else "Compared on strength ") + "\u2066" + st + "\u2069",
                         style = ddSt(10f, FontWeight.Bold, tokens.textSecondary),
@@ -369,12 +371,25 @@ fun AlternativesScreen(
                     )
                     Spacer(Modifier.height(6.dp))
                 }
+                // The pack's own name for this level, with the code level in brackets, exactly as the
+                // approved mockup read. A level the pack does not name is "level N" alone: three
+                // identical "therapeutic group" lines told the reader nothing (owner, 24 Dec 2026).
+                fun atcLabel(level: Int): String {
+                    val clsKey = when (level) {
+                        5 -> com.younes.pharmadex.data.LocalDetail.AltClass.ATC5
+                        4 -> com.younes.pharmadex.data.LocalDetail.AltClass.ATC4
+                        else -> com.younes.pharmadex.data.LocalDetail.AltClass.ATC3
+                    }
+                    val pair = atcNames[clsKey]
+                    val name = (if (arabic) pair?.second ?: pair?.first else pair?.first)?.trim()?.takeIf { it.isNotBlank() }
+                    return if (name == null) (if (arabic) "مستوى $level" else "Level $level") else "$name (ATC $level)"
+                }
                 val classOptions = listOf(
                     Triple(com.younes.pharmadex.data.LocalDetail.AltClass.COMBINATION, if (arabic) "نفس التركيبة" else "Same combination", altCounts[com.younes.pharmadex.data.LocalDetail.AltClass.COMBINATION]),
                     Triple(com.younes.pharmadex.data.LocalDetail.AltClass.SUBSTANCE, if (arabic) "نفس المادة الفعالة" else "Same active substance", altCounts[com.younes.pharmadex.data.LocalDetail.AltClass.SUBSTANCE]),
-                    Triple(com.younes.pharmadex.data.LocalDetail.AltClass.ATC5, if (arabic) "المجموعة الدوائية · مستوى 5" else "Therapeutic group · level 5", altCounts[com.younes.pharmadex.data.LocalDetail.AltClass.ATC5]),
-                    Triple(com.younes.pharmadex.data.LocalDetail.AltClass.ATC4, if (arabic) "المجموعة الدوائية · مستوى 4" else "Therapeutic group · level 4", altCounts[com.younes.pharmadex.data.LocalDetail.AltClass.ATC4]),
-                    Triple(com.younes.pharmadex.data.LocalDetail.AltClass.ATC3, if (arabic) "المجموعة الدوائية · مستوى 3" else "Therapeutic group · level 3", altCounts[com.younes.pharmadex.data.LocalDetail.AltClass.ATC3]),
+                    Triple(com.younes.pharmadex.data.LocalDetail.AltClass.ATC5, atcLabel(5), altCounts[com.younes.pharmadex.data.LocalDetail.AltClass.ATC5]),
+                    Triple(com.younes.pharmadex.data.LocalDetail.AltClass.ATC4, atcLabel(4), altCounts[com.younes.pharmadex.data.LocalDetail.AltClass.ATC4]),
+                    Triple(com.younes.pharmadex.data.LocalDetail.AltClass.ATC3, atcLabel(3), altCounts[com.younes.pharmadex.data.LocalDetail.AltClass.ATC3]),
                     Triple(com.younes.pharmadex.data.LocalDetail.AltClass.FORM, if (arabic) "نفس الشكل الدوائي" else "Same dosage form", altCounts[com.younes.pharmadex.data.LocalDetail.AltClass.FORM]),
                     Triple(com.younes.pharmadex.data.LocalDetail.AltClass.ROUTE, if (arabic) "نفس طريق الإعطاء" else "Same route", altCounts[com.younes.pharmadex.data.LocalDetail.AltClass.ROUTE]),
                     Triple(com.younes.pharmadex.data.LocalDetail.AltClass.STRENGTH, if (arabic) "نفس التركيز" else "Same strength", altCounts[com.younes.pharmadex.data.LocalDetail.AltClass.STRENGTH]),
@@ -420,6 +435,14 @@ fun AlternativesScreen(
     }
 }
 
+/** A strength in the screen's own language: the pack writes "457 mg/5 ml" whatever the screen says,
+ *  and the owner's rule is Western numerals with the unit in the screen's language, so the Arabic
+ *  screen says "457 مجم/5 مل" (owner, 24 Dec 2026). */
+private fun localizedStrength(raw: String?, arabic: Boolean): String? {
+    if (raw.isNullOrBlank()) return null
+    return if (arabic) com.younes.pharmadex.data.StrengthStandard.canonical(raw) else raw
+}
+
 /** One row of either list: name, strength and form, price, and how much cheaper than the reference. */
 @Composable
 private fun AltPeerCard(a: CloudCatalogRepository.AltRow, refPrice: Double?, tokens: DdTokens, arabic: Boolean, onClick: (() -> Unit)? = null) {
@@ -438,7 +461,7 @@ private fun AltPeerCard(a: CloudCatalogRepository.AltRow, refPrice: Double?, tok
                     overflow = TextOverflow.Ellipsis,
                 )
                 val line = listOfNotNull(
-                    totalStrength(if (arabic) a.strengthAr ?: a.strengthEn else a.strengthEn ?: a.strengthAr),
+                    localizedStrength(totalStrength(if (arabic) a.strengthAr ?: a.strengthEn else a.strengthEn ?: a.strengthAr), arabic),
                     if (arabic) a.formAr ?: a.formEn else a.formEn ?: a.formAr,
                 ).filter { it.isNotBlank() }.joinToString(" · ")
                 if (line.isNotBlank()) {
@@ -542,7 +565,7 @@ private fun AltDropdownField(
                                 name,
                                 style = ddSt(12f, FontWeight.Bold, tokens.textPrimary),
                                 modifier = Modifier.weight(1f),
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
                             count?.let {

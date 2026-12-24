@@ -698,6 +698,13 @@ internal object LocalDetail {
         val counts: Map<AltClass, Int>,
         val rows: List<CloudCatalogRepository.AltRow>,
         val referenceStrength: String?,
+        /**
+         * The name the pack gives each therapeutic level for this product's own code, English and
+         * Arabic, so the field reads "Penicillins (ATC 3)" instead of "level 3" three times over
+         * (owner, 24 Dec 2026). A level the pack does not name stays absent, and the screen says
+         * "level N" alone rather than repeating one name for three different groupings.
+         */
+        val atcNames: Map<AltClass, Pair<String?, String?>> = emptyMap(),
     )
 
     /**
@@ -920,7 +927,31 @@ internal object LocalDetail {
             }
             AltSort.ALPHA -> rows.sortedBy { (it.nameEn ?: it.nameAr ?: "").lowercase() }
         }
-        return AltPage(counts = counts, rows = sorted, referenceStrength = strength)
+        // The pack names a group only on the row that carries that code, so a level's own name is
+        // read from a product whose code is exactly that level's code; many levels have no such row
+        // and stay unnamed on purpose.
+        fun groupOf(code: String?): Pair<String?, String?> {
+            if (code.isNullOrBlank()) return null to null
+            return try {
+                db.rawQuery(
+                    "SELECT atc_group_en, atc_group_ar FROM product WHERE atc_code = ? LIMIT 1",
+                    arrayOf(code),
+                ).use { c ->
+                    if (c.moveToFirst()) {
+                        (if (c.isNull(0)) null else c.getString(0)) to
+                            (if (c.isNull(1)) null else c.getString(1))
+                    } else null to null
+                }
+            } catch (_: Exception) {
+                null to null
+            }
+        }
+        val atcNames = LinkedHashMap<AltClass, Pair<String?, String?>>()
+        if (atc.length >= 7) atcNames[AltClass.ATC5] = groupOf(atc)
+        if (atc.length >= 5) atcNames[AltClass.ATC4] = groupOf(atc.take(5))
+        if (atc.length >= 4) atcNames[AltClass.ATC3] = groupOf(atc.take(4))
+
+        return AltPage(counts = counts, rows = sorted, referenceStrength = strength, atcNames = atcNames)
     }
 
     /**
