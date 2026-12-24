@@ -977,9 +977,10 @@ internal fun CatalogResultCard(
     // The status and the recorded percentage, both from the prices pack: "Available 85%". The figure
     // is the pack's own ratio, printed as a percentage and never invented; a product with no
     // recorded percentage keeps the status alone rather than a made-up number.
+    // The pack stores the ratio as a percentage already (0.143 to 100 in prices.v1.db), so it is
+    // printed as it is - rounding a 0.143 down to 0% is honest, multiplying it to 14% would not be.
     val availPctText = item.availPct?.let { raw ->
-        val pct = if (raw <= 1.0) raw * 100.0 else raw
-        val rounded = pct.roundToInt().coerceIn(0, 100)
+        val rounded = raw.roundToInt().coerceIn(0, 100)
         if (isArabicView) isolateNumbers("$rounded%") else "$rounded%"
     }
     val availText = if (!availStatusKey.isNullOrBlank()) {
