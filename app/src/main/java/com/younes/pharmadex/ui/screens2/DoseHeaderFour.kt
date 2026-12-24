@@ -74,33 +74,18 @@ internal fun DoseHeaderFour(
             .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
             .background(tokens.header),
     ) {
-        // Tilted (-12°) subtle precision-card watermark at 11% white: never a medical cross (+).
-        Canvas(
-            Modifier
-                .size(100.dp)
+        // The owner's calculator artwork as this header's watermark (his note, 24 Dec 2026): faint
+        // and tilted, the same shape the quick-tools card carries.
+        androidx.compose.foundation.Image(
+            painter = androidx.compose.ui.res.painterResource(com.younes.pharmadex.R.drawable.ic_calc_3d),
+            contentDescription = null,
+            alpha = 0.16f,
+            modifier = Modifier
+                .size(104.dp)
                 .align(Alignment.TopEnd)
                 .offset(x = (-10).dp, y = 6.dp)
                 .rotate(-12f),
-        ) {
-            val s = size.width / 100f
-            val ink = Color.White.copy(alpha = 0.11f)
-            val fillInk = Color.White.copy(alpha = 0.032f)
-            drawRoundRect(
-                color = ink,
-                topLeft = Offset(18f * s, 14f * s),
-                size = androidx.compose.ui.geometry.Size(64f * s, 72f * s),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(16f * s, 16f * s),
-                style = Stroke(width = 4.5f * s),
-            )
-            drawRoundRect(
-                color = fillInk,
-                topLeft = Offset(30f * s, 26f * s),
-                size = androidx.compose.ui.geometry.Size(40f * s, 14f * s),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(6f * s, 6f * s),
-            )
-            drawLine(ink, Offset(32f * s, 54f * s), Offset(68f * s, 54f * s), strokeWidth = 4.5f * s, cap = StrokeCap.Round)
-            drawLine(ink, Offset(32f * s, 69f * s), Offset(54f * s, 69f * s), strokeWidth = 4.5f * s, cap = StrokeCap.Round)
-        }
+        )
         Column(
             Modifier
                 .fillMaxWidth()
@@ -143,12 +128,20 @@ internal fun DoseHeaderFour(
                     .fillMaxWidth()
                     .padding(top = 8.dp),
             ) {
-                Text(
-                    title,
-                    style = fourStyle(ar, 16.5f, FontWeight.ExtraBold, Color.White),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    androidx.compose.foundation.Image(
+                        painter = androidx.compose.ui.res.painterResource(com.younes.pharmadex.R.drawable.ic_calc_3d),
+                        contentDescription = null,
+                        modifier = Modifier.size(30.dp),
+                    )
+                    Text(
+                        title,
+                        style = fourStyle(ar, 16.5f, FontWeight.ExtraBold, Color.White),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
                 if (!subtitle.isNullOrBlank()) {
                     Spacer(Modifier.height(2.dp))
                     Text(

@@ -479,12 +479,15 @@ internal fun homeQuickTools(
     ),
     // The same card the Tools tab draws for the same destination: one name, one route (main's
     // decision on 20 Dec 2026 - the Tools tab is the source of truth for what a tool is called).
+    // His call, 24 Dec 2026: the prescription card takes this slot. Notifications are one tap away
+    // in the dock, and a calculator that totals a prescription is the thing this grid was missing.
     DdTool(
-        title = if (ar) "الإشعارات" else "Notifications",
-        sub = if (ar) "تحديثات وإشعارات" else "Alerts and updates",
+        title = if (ar) "حساب روشتة" else "Prescription",
+        sub = if (ar) "اجمع الإجمالي" else "Add items, total up",
         accent = tokens.accentAlerts,
-        icon = PdIcons.Bell,
-        onClick = { onAlerts() },
+        icon = PdIcons.Pill,
+        artRes = com.younes.pharmadex.R.drawable.ic_rx_3d,
+        onClick = { onTool("rx") },
         minHeight = 86.dp,
     ),
 )

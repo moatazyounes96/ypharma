@@ -744,6 +744,7 @@ private fun AppNavHost(
                                 "alternatives" -> nav.navigate("alternatives")
                                 "storage" -> nav.navigate("storage")
                                 "lasa" -> nav.navigate("lasa")
+                                "rx" -> nav.navigate("prescription") { launchSingleTop = true }
                                 else -> nav.navigate("dose_calc")
                             }
                         },
@@ -1236,6 +1237,22 @@ private fun AppNavHost(
                             }
                             nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
                         }
+                    )
+                }
+
+                composable("prescription") {
+                    com.younes.pharmadex.ui.screens2.PrescriptionScreen(
+                        arabic = lang == AppLanguage.ARABIC,
+                        tokens = com.younes.pharmadex.ui.screens2.ddTokens(),
+                        onBack = { nav.popBackStack() },
+                        onSelectTab = { id ->
+                            val r = when (id) {
+                                "interact" -> "interactions"
+                                "search" -> "home"
+                                else -> id
+                            }
+                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+                        },
                     )
                 }
 

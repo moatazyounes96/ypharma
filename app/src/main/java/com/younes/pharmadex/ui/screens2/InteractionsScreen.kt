@@ -413,29 +413,18 @@ private fun InteractionsHeader(
     HeaderStatusBarColor(tokens.header, tokens.headerTop)
     val shape = RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)
     Box(Modifier.fillMaxWidth().clip(shape).background(tokens.header)) {
-        // Tilted (-12°) interlocking nodes watermark at 11% white: never a medical cross (+).
-        Canvas(
-            Modifier
-                .size(108.dp)
+        // The owner's artwork as the header's watermark (his note, 24 Dec 2026): the same shape the
+        // card carries, faint and tilted, instead of the drawn nodes this header used before.
+        androidx.compose.foundation.Image(
+            painter = androidx.compose.ui.res.painterResource(com.younes.pharmadex.R.drawable.ic_inter_3d),
+            contentDescription = null,
+            alpha = 0.16f,
+            modifier = Modifier
+                .size(112.dp)
                 .align(Alignment.TopEnd)
-                .offset(x = (-10).dp, y = 10.dp)
+                .offset(x = (-10).dp, y = 6.dp)
                 .rotate(-12f),
-        ) {
-            val s = size.width / 120f
-            val strokeInk = Color.White.copy(alpha = 0.11f)
-            val fillInk = Color.White.copy(alpha = 0.032f)
-            drawCircle(strokeInk, 18f * s, Offset(38f * s, 40f * s), style = Stroke(width = 5f * s))
-            drawCircle(strokeInk, 18f * s, Offset(82f * s, 80f * s), style = Stroke(width = 5f * s))
-            drawLine(
-                color = strokeInk,
-                start = Offset(51f * s, 53f * s),
-                end = Offset(69f * s, 67f * s),
-                strokeWidth = 5f * s,
-                cap = StrokeCap.Round,
-            )
-            drawCircle(fillInk, 9f * s, Offset(84f * s, 36f * s))
-            drawCircle(fillInk, 9f * s, Offset(36f * s, 84f * s))
-        }
+        )
         Column(
             Modifier.padding(
                 start = 16.dp,
@@ -491,13 +480,20 @@ private fun InteractionsHeader(
             }
             Spacer(Modifier.height(8.dp))
             if (step == 1 || chosen == null) {
-                Text(
-                    if (arabic) "فاحص التداخلات" else "Drug Interactions",
-                    style = ddSt(16.5f, FontWeight.ExtraBold, Color.White),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    androidx.compose.foundation.Image(
+                        painter = androidx.compose.ui.res.painterResource(com.younes.pharmadex.R.drawable.ic_inter_3d),
+                        contentDescription = null,
+                        modifier = Modifier.size(30.dp),
+                    )
+                    Text(
+                        if (arabic) "فاحص التداخلات" else "Drug Interactions",
+                        style = ddSt(16.5f, FontWeight.ExtraBold, Color.White),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
                 Spacer(Modifier.height(2.dp))
                 Text(
                     if (arabic) "ابحث بالاسم التجاري أو المادة الفعالة، ثم اقرأ ما يسجّله الملف عن تداخلاته."

@@ -172,6 +172,7 @@ fun LasaPageScreen(arabic: Boolean, onBack: () -> Unit, onSelectTab: (String) ->
                 tokens = tokens,
                 ar = arabic,
                 title = if (arabic) "تنبيه التشابه" else "Look-alike names",
+                artRes = com.younes.pharmadex.R.drawable.ic_lasa_3d,
                 subtitle = if (arabic) "فحص تشابه الأسماء لتجنب أخطاء الصرف"
                 else "A name-similarity check against dispensing mistakes",
                 onBack = onBack,

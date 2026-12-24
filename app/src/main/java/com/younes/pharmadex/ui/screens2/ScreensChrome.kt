@@ -78,6 +78,11 @@ internal fun DdCurvedHeader(
     subtitle: String? = null,
     onBack: (() -> Unit)? = null,
     topEndAction: (@Composable () -> Unit)? = null,
+    /**
+     * The owner's 3D artwork for the tool this page is, drawn as-is beside the title and never
+     * tinted (his instruction, 24 Dec 2026). Null draws nothing, which is every other page.
+     */
+    artRes: Int? = null,
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
     com.younes.pharmadex.ui.theme.HeaderStatusBarColor(tokens.header, tokens.headerTop)
@@ -131,6 +136,13 @@ internal fun DdCurvedHeader(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                if (artRes != null) {
+                    androidx.compose.foundation.Image(
+                        painter = androidx.compose.ui.res.painterResource(artRes),
+                        contentDescription = null,
+                        modifier = Modifier.size(34.dp),
+                    )
+                }
                 Column(Modifier.weight(1f)) {
                     Text(
                         text = title,

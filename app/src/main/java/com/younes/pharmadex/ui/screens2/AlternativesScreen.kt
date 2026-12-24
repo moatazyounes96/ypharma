@@ -161,6 +161,7 @@ fun AlternativesScreen(
                 tokens = tokens,
                 ar = arabic,
                 title = if (arabic) "البدائل" else "Alternatives",
+                artRes = com.younes.pharmadex.R.drawable.ic_alt_3d,
                 subtitle = if (arabic) "نفس المجموعة العلاجية (ATC مستوى 3)، وليس نفس الجزيء"
                            else "Same therapeutic group (ATC level 3), not the same molecule",
                 onBack = {

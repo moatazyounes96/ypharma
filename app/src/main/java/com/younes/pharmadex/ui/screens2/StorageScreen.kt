@@ -76,6 +76,7 @@ fun StorageScreen(arabic: Boolean, onBack: () -> Unit, onSelectTab: (String) -> 
             tokens = ddTokens(),
             ar = arabic,
             title = if (arabic) "التخزين" else "Storage",
+            artRes = com.younes.pharmadex.R.drawable.ic_store_3d,
             onBack = onBack,
         )
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = PdSpace.ScreenPadding)) {
