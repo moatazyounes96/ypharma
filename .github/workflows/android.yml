@@ -311,6 +311,15 @@ jobs:
             exit 1
           fi
 
+      # Compiling is its own step, before anything touches the network. A Kotlin error used to surface
+      # inside the network step's gradle run and read as "the published file failed", which sent two
+      # builds chasing a network ghost (24 Dec 2026). A compile failure now says so in its own name.
+      - name: Compile
+        timeout-minutes: 12
+        run: |
+          set -o pipefail
+          ./gradlew :app:compileDebugKotlin :app:compileDebugUnitTestKotlin --stacktrace 2>&1 | tee -a compile.log
+
       - name: Real published file (network)
         timeout-minutes: 8
         run: |
