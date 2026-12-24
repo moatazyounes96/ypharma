@@ -1,5 +1,7 @@
 package com.younes.pharmadex.ui.screens2
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -174,6 +176,11 @@ internal fun EnginePatientSection(
     onHepaticStatusChange: (Boolean?) -> Unit,
     /** The pack's own bounds for this method, drawn beside its fields (main, 19 Dec 2026). */
     range: EngineRange? = null,
+    /** The groups the rules for this method name, youngest first (owner, 24 Dec 2026). */
+    populations: List<EnginePopulation> = emptyList(),
+    /** The group picked on screen, or null while the rules name only one. */
+    chosenPopulation: String? = null,
+    onChoosePopulation: (String) -> Unit = {},
 ) {
     val ageM = engNum(ageMonthsText) ?: engNum(ageYearsText)?.times(12.0)
     val wKg = engNum(weightText)
@@ -189,6 +196,15 @@ internal fun EnginePatientSection(
             else -> if (arabic) "اختر دواعي الاستعمال (التشخيص)" else "Select indication"
         }
         DdCardTitle(sectionTitle, tokens)
+        EnginePopulationBlock(
+            populations = populations,
+            chosen = chosenPopulation,
+            onChoose = onChoosePopulation,
+            range = range,
+            arabic = arabic,
+            tokens = tokens,
+            method = method,
+        )
         EngineRangeHint(
             range = range,
             ageMonths = if (method == "age") ageM else null,
@@ -1405,14 +1421,25 @@ internal data class EngineRange(
     val ageMaxMonths: Double?,
     val weightMinKg: Double?,
     val weightMaxKg: Double?,
+    /**
+     * Whether the rules behind this range state a weight band at all. When they do not, the screen
+     * says so in neutral grey and validates nothing: it never invents a limit, and it never shows
+     * the placeholder 0-300 as if it were one (owner, 24 Dec 2026).
+     */
+    val weightStated: Boolean = true,
 )
 
 internal fun engineRangeFor(
     bands: List<DoseEngine.MethodBand>,
     method: String,
     ageMonths: Double?,
+    population: String? = null,
 ): EngineRange? {
-    val mine = bands.filter { it.method == method }
+    val byMethod = bands.filter { it.method == method }
+    // A group narrows the band to its own rules: a child's weight limit is not the adult's.
+    val mine = if (population == null) byMethod else {
+        byMethod.filter { it.population.equals(population, ignoreCase = true) }.ifEmpty { byMethod }
+    }
     if (mine.isEmpty()) return null
     val ages = mine.mapNotNull { b ->
         val lo = b.ageMinMonths
@@ -1428,11 +1455,15 @@ internal fun engineRangeFor(
             (lo == null || ageMonths >= lo - 0.01) && (hi == null || ageMonths <= hi + 0.01)
         }.ifEmpty { mine }
     }
+    // Only a rule that states a weight band can set one. A row with no explicit weight carries the
+    // pack's placeholder 0-300, and that number must never reach a field as a limit.
+    val stated = applicable.filter { it.hasExplicitWeight }
     return EngineRange(
         ageMinMonths = ages.minOfOrNull { it.first },
         ageMaxMonths = ages.maxOfOrNull { it.second },
-        weightMinKg = applicable.mapNotNull { it.weightMinKg }.minOrNull(),
-        weightMaxKg = applicable.mapNotNull { it.weightMaxKg }.maxOrNull(),
+        weightMinKg = stated.mapNotNull { it.weightMinKg }.minOrNull(),
+        weightMaxKg = stated.mapNotNull { it.weightMaxKg }.maxOrNull(),
+        weightStated = stated.any { it.weightMinKg != null || it.weightMaxKg != null },
     )
 }
 
@@ -1473,6 +1504,53 @@ internal fun engRangeText(range: EngineRange?, arabic: Boolean, showAge: Boolean
     }
     if (parts.isEmpty()) return null
     return parts.joinToString(" · ")
+}
+
+/** One group the rules name, with the word the screen shows for it. */
+internal data class EnginePopulation(val key: String, val arabicLabel: String, val englishLabel: String)
+
+/**
+ * The groups the rules for this method name, in the order a person should meet them: the youngest
+ * first, and "unspecified" last. The pack's own `population` column is the source; nothing here
+ * guesses a group from an age (owner, 24 Dec 2026).
+ */
+internal fun enginePopulations(bands: List<DoseEngine.MethodBand>, method: String): List<EnginePopulation> {
+    val keys = bands.filter { it.method == method }
+        .map { it.population?.trim()?.lowercase()?.takeIf { p -> p.isNotEmpty() } ?: "unspecified" }
+        .distinct()
+    return keys.sortedBy { enginePopulationRank(it) }.map { k ->
+        val ar = bands.firstOrNull { it.population?.trim()?.lowercase() == k }?.populationAr
+        EnginePopulation(k, enginePopulationLabel(k, true, ar), enginePopulationLabel(k, false, ar))
+    }
+}
+
+private fun enginePopulationRank(key: String): Int = when (key) {
+    "neonate", "neonatal" -> 0
+    "infant" -> 1
+    "child", "pediatric" -> 2
+    "adolescent" -> 3
+    "adult" -> 4
+    "elderly", "geriatric" -> 5
+    "mixed" -> 6
+    "renal" -> 7
+    else -> 8
+}
+
+/** The group's name on screen: the pack's Arabic when it has one, otherwise the app's own word. */
+internal fun enginePopulationLabel(key: String?, arabic: Boolean, packArabic: String? = null): String {
+    val k = key?.trim()?.lowercase() ?: "unspecified"
+    if (arabic && !packArabic.isNullOrBlank() && k != "unspecified") return packArabic.trim()
+    return when (k) {
+        "neonate", "neonatal" -> if (arabic) "حديثي ولادة" else "Newborn"
+        "infant" -> if (arabic) "رضع" else "Infants"
+        "child", "pediatric" -> if (arabic) "أطفال" else "Children"
+        "adolescent" -> if (arabic) "مراهقين" else "Adolescents"
+        "adult" -> if (arabic) "بالغين" else "Adults"
+        "elderly", "geriatric" -> if (arabic) "كبار سن" else "Older adults"
+        "mixed" -> if (arabic) "بالغين وأطفال" else "Adults and children"
+        "renal" -> if (arabic) "تعديل حسب الكلى" else "Renal adjustment"
+        else -> if (arabic) "غير محددة في البيانات" else "Not stated in the data"
+    }
 }
 
 /**
@@ -1550,6 +1628,82 @@ internal fun engRefusalText(
             band(aLo, aHi) + (if (arabic) " شهر" else " months")
     }
     return null
+}
+
+/**
+ * Who the rules for this method are written for, said out loud before any number is typed.
+ *
+ * The pack's own `population` column answers it; a drug whose rules cover two groups gets a picker
+ * and the band follows the pick, and a rule that names no group says so instead of being guessed
+ * from the age (owner, 24 Dec 2026). A group with no stated weight band gets a neutral line, never
+ * the placeholder 0-300.
+ */
+@Composable
+internal fun EnginePopulationBlock(
+    populations: List<EnginePopulation>,
+    chosen: String?,
+    onChoose: (String) -> Unit,
+    range: EngineRange?,
+    arabic: Boolean,
+    tokens: DdTokens,
+    method: String,
+) {
+    if (populations.isEmpty()) return
+    val active = chosen ?: populations.first().key
+    val activeLabel = populations.firstOrNull { it.key == active }
+        ?.let { if (arabic) it.arabicLabel else it.englishLabel }
+        ?: enginePopulationLabel(active, arabic)
+    Column(Modifier.fillMaxWidth()) {
+        Text(
+            if (arabic) "الفئة المستهدفة" else "Target population",
+            style = ddSt(9.5f, FontWeight.ExtraBold, tokens.textSecondary),
+        )
+        if (populations.size > 1) {
+            Spacer(Modifier.height(5.dp))
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                populations.forEach { p ->
+                    val on = p.key == active
+                    Text(
+                        if (arabic) p.arabicLabel else p.englishLabel,
+                        style = ddSt(11f, FontWeight.ExtraBold, if (on) Color.White else tokens.textPrimary),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(if (on) tokens.brand else tokens.recessed)
+                            .clickable { onChoose(p.key) }
+                            .padding(horizontal = 11.dp, vertical = 6.dp)
+                            .testTag("population:" + p.key),
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(5.dp))
+        Text(
+            activeLabel + enginePopulationAgeSuffix(range, arabic),
+            style = ddSt(12.5f, FontWeight.ExtraBold, tokens.textPrimary),
+        )
+        if (method != "age" && range != null && !range.weightStated) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                if (arabic) "المدى مش محدد في البيانات — راجع النشرة"
+                else "No stated range in the data - check the leaflet",
+                style = ddSt(9.5f, FontWeight.Bold, tokens.textSecondary),
+                modifier = Modifier.testTag("weight-band-unstated"),
+            )
+        }
+    }
+}
+
+/** " — 3 months to 12 years", from the pack's own age band, or nothing when it states none. */
+private fun enginePopulationAgeSuffix(range: EngineRange?, arabic: Boolean): String {
+    val lo = range?.ageMinMonths
+    val hi = range?.ageMaxMonths
+    if (lo == null || hi == null) return ""
+    return (if (arabic) " — من " else " - ") + engAgeBoundText(lo, arabic) +
+        (if (arabic) " لـ " else " to ") + engAgeBoundText(hi, arabic)
 }
 
 /**

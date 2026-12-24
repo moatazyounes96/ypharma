@@ -317,6 +317,9 @@ fun DoseScreen(
     // The method the person picked at stage 2. Null means nothing is chosen yet, and then no
     // patient fields are drawn: the methods are a choice first and inputs second (owner, 18 Dec 2026).
     var chosenMethod by remember { mutableStateOf(DosePreviewOverride?.method) }
+    // The group the rules name, once it is picked: the band and the wording follow it (owner,
+    // 24 Dec 2026). Null while the rules name only one, and cleared with the medicine.
+    var chosenPopulation by remember { mutableStateOf<String?>(null) }
     var chosenSourceDose by remember { mutableStateOf<GenericDoseRule?>(null) }
     var methodKeys by remember {
         mutableStateOf<Map<Long, List<String>>>(DosePreviewOverride?.methodKeys ?: emptyMap())
@@ -483,6 +486,7 @@ fun DoseScreen(
             return@LaunchedEffect
         }
         chosenMethod = null
+        chosenPopulation = null
         chosenSourceDose = null
         engineCoverage = null
         engineMethodCounts = emptyMap()
@@ -726,7 +730,9 @@ fun DoseScreen(
     val selectedBands = engineMethodBands.filter { it.method == selectedMethod }
     val selectedBandMin = selectedBands.mapNotNull { it.ageMinMonths }.minOrNull()
     val selectedBandMax = selectedBands.mapNotNull { it.ageMaxMonths }.maxOrNull()
-    val engineRange = engineRangeFor(engineMethodBands, enginePrimaryMethod, ageMonths)
+    val enginePopulationsForMethod = enginePopulations(engineMethodBands, enginePrimaryMethod)
+    val activePopulation = chosenPopulation?.takeIf { p -> enginePopulationsForMethod.any { it.key == p } }
+    val engineRange = engineRangeFor(engineMethodBands, enginePrimaryMethod, ageMonths, activePopulation)
     LaunchedEffect(engineCoverage, selectedMethod, ageMonths) {
         val cov = engineCoverage ?: return@LaunchedEffect
         val m = selectedMethod ?: return@LaunchedEffect
@@ -1335,6 +1341,14 @@ fun DoseScreen(
                             hepaticStatus = hepaticStatus,
                             onHepaticStatusChange = { hepaticStatus = it },
                             range = engineRange,
+                            populations = enginePopulationsForMethod,
+                            chosenPopulation = activePopulation,
+                            onChoosePopulation = { p ->
+                                chosenPopulation = p
+                                // A group change is a new band: the refusal that belonged to the old
+                                // one must not stay on screen (owner, 24 Dec 2026).
+                                engineEdge = null
+                            },
                         )
                         if (engineEdge == "missing_height" || engineEdge == "missing_scr") {
                             Spacer(Modifier.height(8.dp))

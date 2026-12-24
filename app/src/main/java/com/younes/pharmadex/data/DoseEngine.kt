@@ -273,6 +273,16 @@ internal object DoseEngine {
         val ageMaxMonths: Double?,
         val weightMinKg: Double?,
         val weightMaxKg: Double?,
+        /** The group the rule was written for: child, adult, infant, ... as the pack spells it. */
+        val population: String? = null,
+        /** The same group in Arabic, when the pack carries it. */
+        val populationAr: String? = null,
+        /**
+         * Whether the rule states a weight band at all. 38,670 of the 41,417 rules do not, and their
+         * 0-300 is a placeholder rather than a limit (owner, 24 Dec 2026): a screen that shows it as
+         * a range tells a parent that a 45 kg child is fine on a dose written for 40.
+         */
+        val hasExplicitWeight: Boolean = false,
     )
 
     fun methodBands(ctx: Context, cov: DoseCoverageProfile): List<MethodBand> {
@@ -282,7 +292,8 @@ internal object DoseEngine {
             doses.rawQuery(
                 """
                 SELECT calc_method_slot, eff_age_min_m, eff_age_max_m,
-                       eff_weight_min_kg, eff_weight_max_kg
+                       eff_weight_min_kg, eff_weight_max_kg,
+                       population, population_ar, has_explicit_weight
                 FROM dose_rule_engine
                 WHERE key_code = ? AND route_norm = ? AND release_type = ?
                   AND calc_method_slot IN ('weight', 'age', 'bsa', 'renal', 'fixed')
@@ -299,6 +310,9 @@ internal object DoseEngine {
                                 ageMaxMonths = if (c.isNull(2)) null else c.getDouble(2),
                                 weightMinKg = if (c.isNull(3)) null else c.getDouble(3),
                                 weightMaxKg = if (c.isNull(4)) null else c.getDouble(4),
+                                population = if (c.isNull(5)) null else c.getString(5),
+                                populationAr = if (c.isNull(6)) null else c.getString(6),
+                                hasExplicitWeight = !c.isNull(7) && c.getInt(7) == 1,
                             )
                         )
                     }
