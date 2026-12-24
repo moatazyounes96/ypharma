@@ -391,6 +391,8 @@ fun AlternativesScreen(
                         label = if (arabic) "التصنيف" else "Classification",
                         value = classOptions.firstOrNull { it.first == altClass }?.second
                             ?: classOptions.firstOrNull()?.second ?: "",
+                        valueCount = classOptions.firstOrNull { it.first == altClass }?.third
+                            ?: classOptions.firstOrNull()?.third,
                         options = classOptions.map { (k, name, n) -> name to n },
                         onPick = { idx -> classOptions.getOrNull(idx)?.let { altClass = it.first } },
                         tokens = tokens,
@@ -413,69 +415,6 @@ fun AlternativesScreen(
                 val refPrice = picked?.price?.toDoubleOrNull()
                 val cat = picked?.category?.ifBlank { "drugs" } ?: "drugs"
                 peers.forEach { a -> AltPeerCard(a, refPrice, tokens, arabic, onClick = if (a.rowNo > 0L || !a.productId.isNullOrBlank()) ({ onOpenDetailWithId?.invoke(a.rowNo, cat, a.productId) ?: onOpenDetail(a.rowNo, cat) }) else null) }
-            }
-
-            // البدائل العلاجية: the same ATC group, which is a different molecule with the same
-            // therapeutic effect. Nothing here is called interchangeable; the group is what the
-            // catalogue can prove, so the group is what the list says.
-            Spacer(Modifier.height(14.dp))
-            if (atcLoading) {
-                DdCard(tokens = tokens, radius = 24.dp) {
-                    Box(Modifier.fillMaxWidth().padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(modifier = Modifier.size(24.dp), color = accent, strokeWidth = 2.5.dp)
-                    }
-                }
-            }
-            if (atcLoaded && atcFailed) {
-                DdCard(tokens = tokens, radius = 24.dp) {
-                    Text(
-                        if (arabic) "ملف الفهرس غير منزَّل على هذا الهاتف بعد، فلا يمكن قراءة مجموعة ATC. نزّله من الإعدادات ثم التحديثات."
-                        else "The catalogue file is not on this phone yet, so the ATC group cannot be read. Download it from Settings, then Updates.",
-                        style = ddSt(13f, FontWeight.Bold, tokens.textPrimary),
-                    )
-                }
-            }
-            val a = atc
-            if (atcLoaded && !atcFailed && a != null && a.atcCode == null) {
-                // No code is not an error and not an empty list: 62,727 products have no
-                // classification code, and the app says so in plain words instead of guessing one.
-                DdCard(tokens = tokens, radius = 24.dp) {
-                    Text(
-                        if (arabic) "هذا المنتج ليس له كود تصنيف علاجي بعد، فلا توجد بدائل علاجية يمكن عرضها."
-                        else "This product has no therapeutic classification code yet, so there are no therapeutic alternatives to show.",
-                        style = ddSt(13f, FontWeight.Bold, tokens.textPrimary),
-                    )
-                }
-            }
-            if (atcLoaded && !atcFailed && a != null && a.atcCode != null) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            (if (arabic) "البدائل العلاجية" else "Therapeutic alternatives") + " (" + ArNum.digits("${a.peers.size}", arabic) + ")",
-                            style = ddSt(11f, FontWeight.ExtraBold, tokens.textSecondary),
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            (if (arabic) "نفس المجموعة العلاجية " else "Same therapeutic group ") + (a.prefix ?: a.atcCode),
-                            style = ddSt(10f, FontWeight.Bold, tokens.emerald),
-                            modifier = Modifier.testTag("alt-atc-code"),
-                        )
-                    }
-                }
-                Spacer(Modifier.height(6.dp))
-                if (a.peers.isEmpty()) {
-                    DdCard(tokens = tokens, radius = 24.dp) {
-                        Text(
-                            if (arabic) "لا توجد منتجات أخرى في المجموعة العلاجية نفسها في الكتالوج."
-                            else "No other products in the same therapeutic group in the catalog.",
-                            style = ddSt(13f, FontWeight.Bold, tokens.textPrimary),
-                        )
-                    }
-                }
-                val refPrice = picked?.price?.toDoubleOrNull()
-                // No saving badge here: a cheaper different molecule is not a discount on this one.
-                val cat = picked?.category?.ifBlank { "drugs" } ?: "drugs"
-                a.peers.forEach { peer -> AltPeerCard(peer, null, tokens, arabic, onClick = if (peer.rowNo > 0L || !peer.productId.isNullOrBlank()) ({ onOpenDetailWithId?.invoke(peer.rowNo, cat, peer.productId) ?: onOpenDetail(peer.rowNo, cat) }) else null) }
             }
         }
     }
@@ -555,6 +494,7 @@ internal fun priceLabel(value: Double, arabic: Boolean): String {
 private fun AltDropdownField(
     label: String,
     value: String,
+    valueCount: Int? = null,
     options: List<Pair<String, Int?>>,
     onPick: (Int) -> Unit,
     tokens: DdTokens,
@@ -583,6 +523,13 @@ private fun AltDropdownField(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
+                valueCount?.let { n ->
+                    Text(
+                        ArNum.digits("$n", LocalLayoutDirection.current == LayoutDirection.Rtl),
+                        style = ddSt(9.5f, FontWeight.ExtraBold, tokens.emerald),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                }
                 Text(if (open) "▴" else "▾", style = ddSt(10f, FontWeight.Bold, tokens.textSecondary))
             }
         }
