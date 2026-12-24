@@ -10,9 +10,10 @@ import org.junit.Test
  *
  * His rule of 23 Dec 2026 was 80% of the card body's height, and that is what put the mark's own
  * lettering through the product name and the price on a real card. His word of 24 Dec 2026 (QA
- * round on 1.0.119) is that the mark must sit further behind the content or be smaller, so the
- * rule these numbers hold is: 45% of the body's height, never wider than a third of the card, and
- * the logo's own proportions kept.
+ * round on 1.0.119) brought it to 45% of the body and a third of the width. His next word, the
+ * same day, is that the company mark must be bigger and clearer on the card, and the size is what
+ * carries that rather than the alpha, so the rule these numbers hold is: 62% of the body's
+ * height, never wider than 42% of the card, and the logo's own proportions kept.
  *
  * Pure arithmetic, no rendering: a mark that grows past a third of the card is the bug these
  * numbers catch, and they are the numbers to quote when a card is looked at.
@@ -23,7 +24,8 @@ class CardWatermarkBoxTest {
     private val cardWidth = 358f * 3f
     private val cardHeight = 115f * 3f
     private val footerHeight = 44f * 3f
-    private val bodyShare = 0.45f
+    private val bodyShare = 0.62f
+    private val widthShare = 0.42f
 
     private fun box(aspect: Float) = watermarkBox(cardWidth, cardHeight, footerHeight, aspect)
 
@@ -34,22 +36,22 @@ class CardWatermarkBoxTest {
         val body = cardHeight - footerHeight
         assertEquals(body * bodyShare, h, 0.5f)
         assertEquals(h * 1.78f, w, 0.5f)
-        assertTrue("width $w must not pass a third of the card", w <= cardWidth / 3f + 0.5f)
+        assertTrue("width $w must not pass 42% of the card", w <= cardWidth * widthShare + 0.5f)
     }
 
     @Test
-    fun aWideLogoIsScaledIntoAThirdOfTheCard() {
+    fun aWideLogoIsScaledIntoTheWidthCap() {
         // Kahira's mark is 3.55:1: at this height it would be wider than the card.
         val (w, h) = box(3.55f)
-        assertEquals(cardWidth / 3f, w, 0.5f)
+        assertEquals(cardWidth * widthShare, w, 0.5f)
         assertEquals(w / 3.55f, h, 0.5f)
         assertTrue("a wide mark must give up height, not proportions", h < (cardHeight - footerHeight) * bodyShare)
     }
 
     @Test
-    fun aSquareLogoStaysInsideTheThirdToo() {
+    fun aSquareLogoStaysInsideTheCapToo() {
         val (w, h) = box(1.12f)
-        assertTrue(w <= cardWidth / 3f + 0.5f)
+        assertTrue(w <= cardWidth * widthShare + 0.5f)
         assertEquals(h * 1.12f, w, 0.5f)
     }
 

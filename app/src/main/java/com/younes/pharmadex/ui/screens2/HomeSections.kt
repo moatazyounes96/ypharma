@@ -118,29 +118,18 @@ private fun HomeUpgradedToolCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Box(
-                    Modifier
-                        .size(30.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(
-                            Brush.linearGradient(
-                                listOf(
-                                    tool.accent.copy(alpha = 0.18f),
-                                    tool.accent.copy(alpha = 0.06f),
-                                )
-                            )
-                        )
-                        .border(1.dp, tool.accent.copy(alpha = 0.25f), RoundedCornerShape(10.dp)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (tool.artRes != null) {
-                        androidx.compose.foundation.Image(
-                            painter = androidx.compose.ui.res.painterResource(tool.artRes),
-                            contentDescription = null,
-                            modifier = Modifier.size(26.dp),
-                        )
-                    } else {
-                        PdIcon(tool.icon, null, tool.accent, size = 16.dp)
+                // His call, 24 Dec 2026: no badge, no circle, no border around the artwork - the
+                // 3D icon sits straight on the card and larger. A tool with no artwork of its own
+                // still draws its drawn glyph in the accent colour.
+                if (tool.artRes != null) {
+                    androidx.compose.foundation.Image(
+                        painter = androidx.compose.ui.res.painterResource(tool.artRes),
+                        contentDescription = null,
+                        modifier = Modifier.size(40.dp),
+                    )
+                } else {
+                    Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) {
+                        PdIcon(tool.icon, null, tool.accent, size = 20.dp)
                     }
                 }
                 Text(
@@ -369,14 +358,9 @@ internal fun HomeCompaniesSection(
                             }.getOrNull()
                         }
                     }
-                    Box(
-                        Modifier
-                            .size(44.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(co.accent.copy(alpha = 0.12f))
-                            .border(1.5.dp, co.accent.copy(alpha = 0.28f), RoundedCornerShape(14.dp)),
-                        contentAlignment = Alignment.Center,
-                    ) {
+                    // His call, 24 Dec 2026: no frame or background behind the company mark, and
+                    // the mark itself bigger so it reads on the tile.
+                    Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) {
                         val bmp = logo
                         if (bmp != null) {
                             androidx.compose.foundation.Image(
@@ -386,12 +370,12 @@ internal fun HomeCompaniesSection(
                                     if (tokens.isDark) Color.White else Color(0xFF0F172A),
                                     androidx.compose.ui.graphics.BlendMode.SrcIn,
                                 ),
-                                modifier = Modifier.size(30.dp),
+                                modifier = Modifier.size(52.dp),
                             )
                         } else {
                             Text(
                                 text = co.code,
-                                style = ddSt(12.5f, FontWeight.Black, co.accent),
+                                style = ddSt(16f, FontWeight.Black, co.accent),
                                 maxLines = 1,
                             )
                         }

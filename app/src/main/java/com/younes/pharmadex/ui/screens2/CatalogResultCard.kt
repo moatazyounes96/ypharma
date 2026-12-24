@@ -305,9 +305,11 @@ internal fun watermarkBox(
 ): Pair<Float, Float> {
     val body = (cardHeight - footerHeight).coerceAtLeast(0f)
     val safeAspect = aspect.coerceAtLeast(0.01f)
-    var h = body * 0.45f
+    // His call, 24 Dec 2026: the company mark on the card is bigger and clearer. Size carries that,
+    // not alpha - 0.22/0.24 made the lettering read through the name and the price (QA 24 Dec 2026).
+    var h = body * 0.62f
     var w = h * safeAspect
-    val maxW = cardWidth / 3f
+    val maxW = cardWidth * 0.42f
     if (w > maxW) {
         w = maxW
         h = w / safeAspect
@@ -1091,7 +1093,7 @@ internal fun CatalogResultCard(
                                 // (23 Dec 2026). 0.22/0.24 made the mark's lettering read through the
                                 // product name and the price (QA round on 1.0.119, 24 Dec 2026), so it
                                 // is a mark behind the content again: still visible, never competing.
-                                alpha = if (tokens.isDark) 0.10f else 0.12f,
+                                alpha = if (tokens.isDark) 0.14f else 0.15f,
                                 colorFilter = ColorFilter.tint(logoInk, BlendMode.SrcIn),
                             )
                         }

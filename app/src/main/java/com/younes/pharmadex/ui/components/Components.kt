@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
@@ -370,11 +371,24 @@ fun PdBottomNav(
  * reports its height; reading it here means the dock leaves on the same frame the keyboard starts
  * to rise, not after it has landed.
  */
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun rememberImeVisible(): Boolean {
-    val density = LocalDensity.current
-    return WindowInsets.ime.getBottom(density) > 0
+    // Measured on the phone, 24 Dec 2026: with adjustResize the window is resized and the IME inset
+    // reads 0, so reading WindowInsets.ime said "closed" while the keyboard was up and the dock
+    // stayed on screen (device round on 1.0.123). The root window insets still report the IME's
+    // visibility flag, so the dock follows the keyboard's own state instead of a consumed inset.
+    val view = LocalView.current
+    var imeVisible by remember { mutableStateOf(false) }
+    DisposableEffect(view) {
+        val listener = android.view.ViewTreeObserver.OnGlobalLayoutListener {
+            val insets = androidx.core.view.ViewCompat.getRootWindowInsets(view)
+            val showing = insets?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) == true
+            if (showing != imeVisible) imeVisible = showing
+        }
+        view.viewTreeObserver.addOnGlobalLayoutListener(listener)
+        onDispose { view.viewTreeObserver.removeOnGlobalLayoutListener(listener) }
+    }
+    return imeVisible
 }
 
 @Composable

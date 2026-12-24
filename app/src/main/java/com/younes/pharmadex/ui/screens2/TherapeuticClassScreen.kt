@@ -182,7 +182,7 @@ internal fun TherapeuticClassScreen(
                                 logoInk,
                                 androidx.compose.ui.graphics.BlendMode.SrcIn,
                             ),
-                            modifier = Modifier.height(16.dp).widthIn(max = 84.dp),
+                            modifier = Modifier.height(30.dp).widthIn(max = 140.dp),
                         )
                     } else {
                         Text(
