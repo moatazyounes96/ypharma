@@ -320,6 +320,9 @@ fun DoseScreen(
     // The group the rules name, once it is picked: the band and the wording follow it (owner,
     // 24 Dec 2026). Null while the rules name only one, and cleared with the medicine.
     var chosenPopulation by remember { mutableStateOf<String?>(null) }
+    // The inputs live on their own page, opened from the method step (owner, 24 Dec 2026: "نفتح
+    // صفحة جديدة مستقلة ونشوف إيه بيعتمد على إيه"). Stage 2 stays the method and the group.
+    var inputsPage by remember { mutableStateOf(false) }
     var chosenSourceDose by remember { mutableStateOf<GenericDoseRule?>(null) }
     var methodKeys by remember {
         mutableStateOf<Map<Long, List<String>>>(DosePreviewOverride?.methodKeys ?: emptyMap())
@@ -487,6 +490,7 @@ fun DoseScreen(
         }
         chosenMethod = null
         chosenPopulation = null
+        inputsPage = false
         chosenSourceDose = null
         engineCoverage = null
         engineMethodCounts = emptyMap()
@@ -1170,7 +1174,7 @@ fun DoseScreen(
                 }
             }
 
-            if (stage == 2) {
+            if (stage == 2 && !inputsPage) {
                 // The mockup's stage 2 opens with the methods this medicine has, then the patient.
                 DoseMethodSection(
                     tokens = tokens,
@@ -1290,6 +1294,42 @@ fun DoseScreen(
                         },
                     )
                     else -> {
+                    if (!inputsPage) {
+                        DdCard(tokens = tokens, radius = 24.dp) {
+                            EnginePopulationBlock(
+                                populations = enginePopulationsForMethod,
+                                chosen = activePopulation,
+                                onChoose = { p -> chosenPopulation = p; engineEdge = null },
+                                range = engineRange,
+                                arabic = arabic,
+                                tokens = tokens,
+                                method = selectedMethod,
+                            )
+                            Spacer(Modifier.height(10.dp))
+                            Text(
+                                if (arabic) "العمر الأول، وبعده الوزن يتفتح على مدى الفئة."
+                                else "Age first; the weight then opens on the group's own range.",
+                                style = ddSt(10.5f, FontWeight.Bold, tokens.textSecondary),
+                            )
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        DdPrimaryButton(
+                            label = if (arabic) "كمّل المدخلات" else "Continue to inputs",
+                            tokens = tokens,
+                            onClick = { inputsPage = true },
+                            modifier = Modifier.fillMaxWidth().testTag("open-inputs"),
+                        )
+                    } else {
+                        Row(
+                            Modifier.fillMaxWidth().clickable { inputsPage = false },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                if (arabic) "← المدخلات" else "← Inputs",
+                                style = ddSt(12f, FontWeight.ExtraBold, brand),
+                            )
+                        }
+                        Spacer(Modifier.height(10.dp))
                         EnginePatientSection(
                             coverage = cov,
                             method = selectedMethod,
@@ -1416,6 +1456,7 @@ fun DoseScreen(
                             },
                             modifier = Modifier.fillMaxWidth(),
                         )
+                    }
                     }
                 }
             }

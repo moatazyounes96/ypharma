@@ -175,6 +175,9 @@ class DoseEngineInputShotTest {
         // Method first, then the inputs (main, 12:05).
         rule.onNodeWithTag("method:weight").performClick()
         rule.waitForIdle()
+        // The inputs have their own page now: the method step opens it (owner, 24 Dec 2026).
+        rule.onNodeWithTag("open-inputs").performClick()
+        rule.waitForIdle()
         // The age opens the weight: its band comes from the age slice (owner, 24 Dec 2026).
         typeInto("engine-input-age-years", "5")
         typeInto("engine-input-weight", "20")
@@ -187,6 +190,9 @@ class DoseEngineInputShotTest {
         installPack()
         open(augmentin, "أوجمنتين")
         rule.onNodeWithTag("method:weight").performClick()
+        rule.waitForIdle()
+        // The inputs have their own page now: the method step opens it (owner, 24 Dec 2026).
+        rule.onNodeWithTag("open-inputs").performClick()
         rule.waitForIdle()
         // The age opens the weight: its band comes from the age slice (owner, 24 Dec 2026).
         typeInto("engine-input-age-years", "5")
@@ -203,6 +209,9 @@ class DoseEngineInputShotTest {
         open(ageProduct, "فيتامين د")
         rule.onNodeWithTag("method:age").performClick()
         rule.waitForIdle()
+        // The inputs have their own page now: the method step opens it (owner, 24 Dec 2026).
+        rule.onNodeWithTag("open-inputs").performClick()
+        rule.waitForIdle()
         typeInto("engine-input-age-years", "5")
         rule.settleForShot()
         rule.onRoot().captureRoboImage("engine-03-age-5y.png")
@@ -213,6 +222,9 @@ class DoseEngineInputShotTest {
         installPack()
         open(augmentin, "أوجمنتين")
         rule.onNodeWithTag("method:weight").performClick()
+        rule.waitForIdle()
+        // The inputs have their own page now: the method step opens it (owner, 24 Dec 2026).
+        rule.onNodeWithTag("open-inputs").performClick()
         rule.waitForIdle()
         typeInto("engine-input-age-years", "5")
         typeInto("engine-input-weight", "60")
