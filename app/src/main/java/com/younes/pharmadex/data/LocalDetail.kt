@@ -252,9 +252,12 @@ internal object LocalDetail {
         val atc: String
         val strength: String?
         val form: String?
+        val selfName: String
+        val selfCompany: Int
         try {
             db.rawQuery(
-                "SELECT atc_code, strength_display, COALESCE(NULLIF(trim(dosage_form_std_en), ''), '') " +
+                "SELECT atc_code, strength_display, COALESCE(NULLIF(trim(dosage_form_std_en), ''), ''), " +
+                    "COALESCE(trade_name_en, ''), COALESCE(company_id, -1) " +
                     "FROM product WHERE pd_med = ? LIMIT 1",
                 arrayOf(productId),
             ).use { c ->
@@ -262,10 +265,16 @@ internal object LocalDetail {
                 atc = if (c.isNull(0)) "" else (c.getString(0) ?: "")
                 strength = if (c.isNull(1)) null else c.getString(1)
                 form = if (c.isNull(2)) null else c.getString(2)
+                selfName = if (c.isNull(3)) "" else c.getString(3)
+                selfCompany = if (c.isNull(4)) -1 else c.getInt(4)
             }
         } catch (_: Exception) {
             return emptyList()
         }
+        // The same medicine in another pack is not an alternative to itself (owner, 24 Dec 2026:
+        // "الدواء المرجعي بيظهر كأول بديل"): every stage skips the rows that carry the reference's own
+        // trade name at its own company, and the count the screen prints leaves them out too.
+        val selfClause = " AND NOT (COALESCE(trade_name_en, '') = ? AND COALESCE(company_id, -1) = ?) "
         // The order is the review's: the exact code first, then the level-3 group that code belongs
         // to, then the same active ingredient. Each stage fills only what the one before it left
         // empty, and the list stops at `limit`, so a product with many exact peers never pushes the
@@ -275,10 +284,10 @@ internal object LocalDetail {
         if (atc.isNotBlank()) {
             collectInto(
                 out, db,
-                "SELECT pd_med FROM product WHERE atc_code = ? AND pd_med <> ? " +
+                "SELECT pd_med FROM product WHERE atc_code = ? AND pd_med <> ?" + selfClause +
                     "ORDER BY (COALESCE(NULLIF(trim(dosage_form_std_en), ''), '') = ?) DESC, " +
                     "(strength_display IS ?) DESC, trade_name_en LIMIT ?",
-                arrayOf(atc, productId, form ?: "", strength ?: "", limit.toString()),
+                arrayOf(atc, productId, selfName, selfCompany.toString(), form ?: "", strength ?: "", limit.toString()),
                 limit,
             )
             val prefix = atc.take(4)
@@ -286,15 +295,15 @@ internal object LocalDetail {
             if (out.size < limit && upper != null) {
                 collectInto(
                     out, db,
-                    "SELECT pd_med FROM product WHERE atc_code >= ? AND atc_code < ? AND pd_med <> ? " +
+                    "SELECT pd_med FROM product WHERE atc_code >= ? AND atc_code < ? AND pd_med <> ?" + selfClause +
                         "ORDER BY (COALESCE(NULLIF(trim(dosage_form_std_en), ''), '') = ?) DESC, trade_name_en LIMIT ?",
-                    arrayOf(prefix, upper, productId, form ?: "", limit.toString()),
+                    arrayOf(prefix, upper, productId, selfName, selfCompany.toString(), form ?: "", limit.toString()),
                     limit,
                 )
             }
         }
         if (out.size < limit) {
-            sameIngredientIds(db, productId, strength, limit).forEach { id ->
+            sameIngredientIds(db, productId, strength, limit, selfName, selfCompany).forEach { id ->
                 if (out.size < limit) out.add(id)
             }
         }
@@ -348,6 +357,8 @@ internal object LocalDetail {
         productId: String,
         strength: String?,
         limit: Int,
+        selfName: String = "",
+        selfCompany: Int = -1,
     ): List<String> {
         val ingIds = try {
             db.rawQuery(
@@ -367,11 +378,14 @@ internal object LocalDetail {
                 "SELECT p.pd_med FROM product_ingredient pi " +
                     "JOIN product p ON p.pd_med = pi.pd_med " +
                     "WHERE pi.pd_med <> ? " +
+                    // The reference's own packs are not alternatives to it.
+                    "AND NOT (COALESCE(p.trade_name_en, '') = ? AND COALESCE(p.company_id, -1) = ?) " +
                     "GROUP BY p.pd_med " +
                     "HAVING COUNT(DISTINCT pi.pd_ing) = ? " +
                     "AND COUNT(DISTINCT CASE WHEN pi.pd_ing IN ($marks) THEN pi.pd_ing END) = ? " +
                     "ORDER BY (p.strength_display IS ?) DESC, p.trade_name_en LIMIT ?",
-                (listOf(productId, ingIds.size.toString()) + ingIds + listOf(ingIds.size.toString(), strength ?: "", limit.toString())).toTypedArray(),
+                (listOf(productId, selfName, selfCompany.toString(), ingIds.size.toString()) + ingIds +
+                    listOf(ingIds.size.toString(), strength ?: "", limit.toString())).toTypedArray(),
             ).use { c ->
                 buildList { while (c.moveToNext()) c.getString(0)?.let { add(it) } }
             }

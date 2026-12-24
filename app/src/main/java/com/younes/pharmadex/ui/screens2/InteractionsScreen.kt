@@ -258,6 +258,15 @@ fun InteractionsScreen(
             pairBusy = false
             return@LaunchedEffect
         }
+        // The same medicine is not a pair: say so instead of asking the file about a drug with
+        // itself (owner, 24 Dec 2026).
+        val same = (first.productId != null && first.productId == other.productId) ||
+            (first.productId == null && other.productId == null && first.rowNo == other.rowNo)
+        if (same) {
+            pairState = PairCheck.SameProduct
+            pairBusy = false
+            return@LaunchedEffect
+        }
         pairBusy = true
         pairState = ClinicalReference.pairCheck(
             first.rowNo, other.rowNo, ctx, first.productId, other.productId,
@@ -1108,6 +1117,12 @@ private fun PairCheckCard(
                 state is PairCheck.NoEntry -> Text(
                     if (arabic) "الملف لا يسجّل زوجًا بين هاتين المادتين. هذا ليس حكمًا بأن جمعهما آمن."
                     else "The file records no pair between these two substances. That is not a claim that combining them is safe.",
+                    style = ddSt(11.5f, FontWeight.SemiBold, tokens.textPrimary, lh = 17f),
+                )
+
+                state is PairCheck.SameProduct -> Text(
+                    if (arabic) "ده نفس الدواء، مش دواءين — فمفيش زوج تداخل تقرأه."
+                    else "This is the same medicine, not two, so there is no interaction pair to read.",
                     style = ddSt(11.5f, FontWeight.SemiBold, tokens.textPrimary, lh = 17f),
                 )
 

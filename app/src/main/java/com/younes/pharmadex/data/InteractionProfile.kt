@@ -146,6 +146,12 @@ sealed class PairCheck {
     /** One of the two products has no active ingredient linked in the file. */
     data object NoIngredient : PairCheck()
 
+    /**
+     * The second pick is the first one (owner, 24 Dec 2026): a medicine is not an interaction with
+     * itself, and reading a pair here would invent one.
+     */
+    data object SameProduct : PairCheck()
+
     data object NotInstalled : PairCheck()
 
     data class Failed(val message: String) : PairCheck()
