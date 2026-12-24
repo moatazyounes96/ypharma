@@ -474,15 +474,6 @@ fun HomeScreen(
                     // A form chosen in one section means nothing in the next: "Tablets" carried into
                     // Cosmetics hid every cream (addendum, 21 Dec 2026), so the section change clears it.
                     LaunchedEffect(category) { dosageFilter = "all" }
-                    SearchFilterStrip(
-                        tokens = tokens,
-                        arabic = ar,
-                        selectedDosageForm = dosageFilter,
-                        onSelectDosageForm = { dosageFilter = it },
-                        sortMode = filter.sort,
-                        onCycleSort = { filter = filter.copy(sort = filter.sort.next()) },
-                        formFilters = dosageFiltersFor(category),
-                    )
                 }
                 // At a large font scale the suggestion list and the results cannot both fit above the
                 // keyboard: the results were squeezed to nothing and the screen read as "no matches"
@@ -564,22 +555,24 @@ fun HomeScreen(
                                 key(term, category, dosageFilter, filter) {
                                     Column(Modifier.fillMaxSize()) {
                                     if (facets.total > 0) {
-                                        CatalogFilterChips(
+                                        // One row here too: the home search is where most people type,
+                                        // so the old four stacked rows cost the height where it hurt
+                                        // most (owner's design, approved through main 24 Dec 2026).
+                                        SearchFilterStrip(
                                             tokens = tokens,
                                             arabic = ar,
+                                            selectedDosageForm = dosageFilter,
+                                            onSelectDosageForm = { dosageFilter = it },
+                                            sortMode = filter.sort,
+                                            onCycleSort = { filter = filter.copy(sort = filter.sort.next()) },
+                                            formFilters = dosageFiltersFor(category),
                                             facets = facets,
-                                            state = filter,
+                                            filterState = filter,
+                                            resultCount = filtered.size,
                                             onToggleStrength = { filter = filter.toggleStrength(it) },
                                             onToggleAvailability = { filter = filter.toggleAvailability(it) },
                                             onOpenSheet = { filterSheet = true },
-                                        )
-                                        CatalogFilterSummary(
-                                            tokens = tokens,
-                                            arabic = ar,
-                                            facets = facets,
-                                            resultCount = filtered.size,
-                                            state = filter,
-                                            onOpenSheet = { filterSheet = true },
+                                            horizontalPadding = 0.dp,
                                         )
                                     }
                                     if (filtered.isEmpty()) {
