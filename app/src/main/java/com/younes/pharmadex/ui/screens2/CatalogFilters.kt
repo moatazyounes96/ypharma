@@ -367,23 +367,6 @@ internal fun CatalogFilterChips(
                 tag = "avail-chip-$bucket",
             )
         }
-        item(key = "more") {
-            val label = if (arabic) {
-                if (state.activeCount > 0) "فلاتر (${isolateNumbers(state.activeCount.toString())})" else "فلاتر"
-            } else {
-                if (state.activeCount > 0) "Filters (${state.activeCount})" else "Filters"
-            }
-            FilterChip(
-                label = label,
-                count = null,
-                active = state.activeCount > 0,
-                tokens = tokens,
-                ink = tokens.brand,
-                bg = tokens.brand.copy(alpha = if (tokens.isDark) 0.22f else 0.12f),
-                onClick = onOpenSheet,
-                tag = "open-filters",
-            )
-        }
     }
 }
 

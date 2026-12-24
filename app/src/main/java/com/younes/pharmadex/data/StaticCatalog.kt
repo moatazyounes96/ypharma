@@ -344,8 +344,10 @@ internal object StaticCatalog {
 
     fun availabilityBatch(ctx: Context, ids: List<String>): Map<String, Avail> {
         if (ids.isEmpty()) return emptyMap()
-        val db = DeviceDb.open(ctx, DeviceDb.Part.Prices)
-            ?: DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: return emptyMap()
+        // One source only: the medicines pack carries product_price_summary itself (his decision of
+        // 24 Dec 2026 - the prices were merged into that pack, four packs, no fifth). Reading a
+        // second pack as a fallback would let two sources disagree about one product.
+        val db = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: return emptyMap()
         val out = HashMap<String, Avail>(ids.size * 2)
         for (chunk in ids.distinct().chunked(400)) {
             val marks = chunk.joinToString(",") { "?" }
@@ -374,7 +376,7 @@ internal object StaticCatalog {
     /** The recorded market status, keyed by the same pd_med code used by the detail screen. */
     fun availabilityFor(ctx: Context, productId: String): String? {
         if (productId.isBlank()) return null
-        val db = DeviceDb.open(ctx, DeviceDb.Part.Prices) ?: return null
+        val db = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: return null
         return try {
             db.rawQuery(
                 "SELECT availability_status FROM product_price_summary WHERE pd_med = ? LIMIT 1",

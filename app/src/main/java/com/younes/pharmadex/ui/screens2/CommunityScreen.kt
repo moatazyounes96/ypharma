@@ -108,6 +108,11 @@ fun CommunityScreen(
     // offline, and reloads itself the moment the connection comes back.
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val online = rememberOnlineState()
+    // The system's own answer is the first word, not the only one: a Wi-Fi that is connected but
+    // dead still reports a validated network. A load that never arrived is the other half of the
+    // truth, so the feed is offline while either says so.
+    var serverReachable by remember { mutableStateOf(true) }
+    val offline = !online || !serverReachable
     var wasOnline by remember { mutableStateOf(online) }
     fun offlineNote() {
         android.widget.Toast.makeText(
@@ -153,6 +158,7 @@ fun CommunityScreen(
         val cached = FeedCache[cacheKey]
         if (cached != null) { live = cached.first; cursor = cached.second; loading = false } else { live = emptyList(); loading = true }
         val r = com.younes.pharmadex.data.CommunityApi.feed2(effScope, tagFilter ?: "", "", effDrug)
+        serverReachable = r.ok
         if (!r.ok) {
             if (cached == null) live = emptyList()
             // A refused or expired session is not a broken section: it asks for sign-in, which is a
@@ -477,7 +483,7 @@ fun CommunityScreen(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)
                     .clip(RoundedCornerShape(16.dp)).background(theme.bgSurface)
                     .border(1.dp, theme.borderCard, RoundedCornerShape(16.dp))
-                    .clickable { if (online) composeOpen = true else offlineNote() }.padding(12.dp),
+                    .clickable { if (!offline) composeOpen = true else offlineNote() }.padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -570,7 +576,7 @@ fun CommunityScreen(
                     // Fake sample post hidden: the live community feed is not wired in the app yet.
                     val feed = live.filter { !HiddenPosts.isHidden(it.id) }
                     // Offline, and above the posts: what is on screen was saved, not fetched now.
-                    if (!online) item(key = "offline-banner") {
+                    if (offline) item(key = "offline-banner") {
                         Row(
                             Modifier
                                 .fillMaxWidth()
@@ -676,28 +682,28 @@ fun CommunityScreen(
                                 }
                             },
                             myVote = post.myVote, saved = post.saved,
-                            online = online,
+                            online = !offline,
                             onVote = { v ->
-                                if (!online) offlineNote() else scope.launch {
+                                if (offline) offlineNote() else scope.launch {
                                     if (com.younes.pharmadex.data.CommunityApi.vote("post", post.id, if (v == 0) null else v).ok) reload++
                                 }
                             },
                             onSave = { want ->
-                                if (!online) offlineNote() else scope.launch {
+                                if (offline) offlineNote() else scope.launch {
                                     if (com.younes.pharmadex.data.CommunityApi.save(post.id, want).ok) reload++
                                 }
                             },
-                            onComment = { if (!online) offlineNote() else commentFor = post },
+                            onComment = { if (offline) offlineNote() else commentFor = post },
                             onDelete = { deleteFor = post },
                             onHide = { HiddenPosts.hide(post.id) },
                             onEdit = { editFor = post },
                             onPollVote = { idx ->
-                                if (!online) offlineNote() else scope.launch {
+                                if (offline) offlineNote() else scope.launch {
                                     if (com.younes.pharmadex.data.CommunityApi.pollVote(post.id, idx).ok) reload++
                                 }
                             },
                             onRepost = {
-                                if (!online) offlineNote() else scope.launch {
+                                if (offline) offlineNote() else scope.launch {
                                     if (com.younes.pharmadex.data.CommunityApi.repost(post.id, !post.myRepost).ok) reload++
                                 }
                             },
