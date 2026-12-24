@@ -199,7 +199,7 @@ fun AlternativesScreen(
                 // line (owner, 24 Dec 2026); the line under it says what the list is grouped by.
                 title = pickedName?.takeIf { it.isNotBlank() }?.let { n ->
                     val st = localizedStrength(refStrength, arabic)?.takeIf { it.isNotBlank() }
-                    if (st == null) n else n + " " + "\u2066" + st + "\u2069"
+                    if (st == null) n else if (arabic) n + " " + st else n + " " + "\u2066" + st + "\u2069"
                 } ?: (if (arabic) "البدائل" else "Alternatives"),
                 artRes = com.younes.pharmadex.R.drawable.ic_alt_3d,
                 subtitle = if (arabic) "نفس التركيبة، وليس نفس الجزيء بالضرورة"
@@ -377,7 +377,7 @@ fun AlternativesScreen(
                 // said here, because the order below is built from it (owner, 24 Dec 2026).
                 localizedStrength(refStrength, arabic)?.takeIf { it.isNotBlank() }?.let { st ->
                     Text(
-                        (if (arabic) "مقارنة بتركيز " else "Compared on strength ") + "\u2066" + st + "\u2069",
+                        (if (arabic) "مقارنة بتركيز " + st else "Compared on strength " + "\u2066" + st + "\u2069"),
                         style = ddSt(10f, FontWeight.Bold, tokens.textSecondary),
                         modifier = Modifier.testTag("alt-ref-strength"),
                     )
@@ -452,7 +452,22 @@ fun AlternativesScreen(
  *  screen says "457 مجم/5 مل" (owner, 24 Dec 2026). */
 private fun localizedStrength(raw: String?, arabic: Boolean): String? {
     if (raw.isNullOrBlank()) return null
-    return if (arabic) com.younes.pharmadex.data.StrengthStandard.canonical(raw) else raw
+    if (!arabic) return raw
+    // Unit by unit, here rather than through StrengthStandard: that table's replacement strings are
+    // Java-style "\1 \2", which Java reads as a literal "1 2", so it printed "451 2/1 2" where the
+    // strength was "457 مجم/5 مل" (device QA on 1.0.151, 24 Dec 2026). Longest unit first so "mcg"
+    // is not read as "g" and "ml" is not read as "l".
+    var t = raw.trim()
+    t = Regex("(?i)(?<![a-z])mcg(?![a-z])").replace(t, "ميكروجرام")
+    t = Regex("(?i)(?<![a-z])mg(?![a-z])").replace(t, "مجم")
+    t = Regex("(?i)(?<![a-z])gm(?![a-z])").replace(t, "جم")
+    t = Regex("(?i)(?<![a-z])ml(?![a-z])").replace(t, "مل")
+    t = Regex("(?i)(?<![a-z])kg(?![a-z])").replace(t, "كجم")
+    t = Regex("(?i)(?<![a-z])l(?![a-z])").replace(t, "لتر")
+    t = Regex("(?i)(?<![a-z])g(?![a-z])").replace(t, "جم")
+    t = Regex("\\s*/\\s*").replace(t, "/")
+    t = Regex("\\s+").replace(t, " ")
+    return t.trim()
 }
 
 /** One row of either list: name, strength and form, price, and how much cheaper than the reference. */
