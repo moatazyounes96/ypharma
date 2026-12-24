@@ -330,14 +330,6 @@ fun VerifiedBadge(size: Dp = 14.dp) {
 }
 
 /**
- * The keyboard rule (owner, 24 Dec 2026, through main): the dock belongs to the bottom of the page,
- * so while the keyboard is up it goes away instead of floating over the results, and it comes back
- * when the keyboard closes. One wrapper here rather than a rule per screen, because every screen
- * that writes into a field draws this same bar - search, the dose calculator, Talk and Settings
- * included. The slide is short on purpose: the bar must be gone before the keyboard covers it.
- */
-@Composable
-/**
  * The dock's own height: the 66dp bar plus the 10dp padding above and below it. A list that scrolls
  * under the dock pads its end by this plus the system inset, so the last row is never cut in half
  * (owner, 24 Dec 2026).
@@ -360,6 +352,14 @@ fun rememberDockInset(): Dp {
     return if (imeOpen) 0.dp else PdDockHeight + navBottom
 }
 
+/**
+ * The keyboard rule (owner, 24 Dec 2026, through main): the dock belongs to the bottom of the page,
+ * so while the keyboard is up it goes away instead of floating over the results, and it comes back
+ * when the keyboard closes. One wrapper here rather than a rule per screen, because every screen
+ * that writes into a field draws this same bar - search, the dose calculator, Talk and Settings
+ * included. The slide is short on purpose: the bar must be gone before the keyboard covers it.
+ */
+@Composable
 fun PdBottomNav(
     activeId: String,
     arabic: Boolean,
