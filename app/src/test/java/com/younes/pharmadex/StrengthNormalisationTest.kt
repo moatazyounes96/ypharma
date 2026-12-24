@@ -45,13 +45,15 @@ class StrengthNormalisationTest {
         assertEquals(625.0, value("500 mg + 125 mg")?.second ?: -1.0, 0.001)
         assertEquals(457.0, value("400 mg + 57 mg")?.second ?: -1.0, 0.001)
         // The owner's own example, spelled out in words: 1100 microgram + 99 mg + 25 mg.
-        assertEquals(1124.1, value("1100 microgram + 99 mg + 25 mg")?.second ?: -1.0, 0.001)
+        // 1100 microgram is 1.1 mg, so the pack is 125.1 mg of active substance.
+        assertEquals(125.1, value("1100 microgram + 99 mg + 25 mg")?.second ?: -1.0, 0.001)
         assertEquals("solid", value("1100 microgram + 99 mg + 25 mg")?.first)
-        // The same combination written per 5 ml is a liquid at 224.82 mg per ml.
-        assertEquals(224.82, value("1100 microgram + 99 mg + 25 mg / 5 ml")?.second ?: -1.0, 0.01)
+        // The same combination written per 5 ml is a liquid at 25.02 mg per ml.
+        assertEquals(25.02, value("1100 microgram + 99 mg + 25 mg / 5 ml")?.second ?: -1.0, 0.01)
         assertEquals("liquid", value("1100 microgram + 99 mg + 25 mg / 5 ml")?.first)
-        // A combination is not equal to one of its own parts.
-        assertNotEquals(value("400 mg + 57 mg"), value("457 mg"))
+        // A combination written two ways is one strength, and a different combination is not.
+        assertEquals(value("400 mg + 57 mg"), value("457 mg"))
+        assertNotEquals(value("400 mg + 57 mg"), value("400 mg + 50 mg"))
     }
 
     @Test
