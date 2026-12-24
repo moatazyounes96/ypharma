@@ -418,218 +418,17 @@ internal fun HomeCompaniesSection(
 // 4. Egypt Drug Market Pulse (4 tabs + Unified Sheet rows)
 // =================================================================================================
 
-private data class MarketPulseItem(
-    val ar: String,
-    val en: String,
-    val subAr: String,
-    val subEn: String,
-    val oldPrice: String? = null,
-    val newPriceAr: String? = null,
-    val newPriceEn: String? = null,
-    val badgeAr: String? = null,
-    val badgeEn: String? = null,
-    val barColor: Color,
-    val query: String,
-)
-
-private val MARKET_PULSE_DATA: Map<String, List<MarketPulseItem>> = mapOf(
-    "prices" to listOf(
-        MarketPulseItem("أوجمنتين 1 جم", "Augmentin 1g", "جلاكسو • أقراص", "GSK • Tablets", "128", "145 ج.م", "145 EGP", barColor = Color(0xFFE11D48), query = "augmentin"),
-        MarketPulseItem("بانادول إكسترا", "Panadol Extra", "جلاكسو • أقراص", "GSK • Tablets", "50", "58 ج.م", "58 EGP", barColor = Color(0xFFE11D48), query = "panadol extra"),
-        MarketPulseItem("كونكور 5 مجم", "Concor 5 mg", "فاركو • أقراص", "Pharco • Tablets", "64", "72 ج.م", "72 EGP", barColor = Color(0xFFE11D48), query = "concor"),
-    ),
-    "shortages" to listOf(
-        MarketPulseItem("إلتروكسين 50 مكجم", "Eltroxin 50 mcg", "جلاكسو • أقراص", "GSK • Tablets", badgeAr = "نقص متوسط", badgeEn = "Limited", barColor = Color(0xFFF59E0B), query = "eltroxin"),
-        MarketPulseItem("كليكسان 40 مجم", "Clexane 40 mg", "سانوفي • حقن", "Sanofi • Injection", badgeAr = "متوفر جزئيًا", badgeEn = "Partial", barColor = Color(0xFFF59E0B), query = "clexane"),
-    ),
-    "new" to listOf(
-        MarketPulseItem("إيفا فيت د3", "Eva Vit D3", "إيفا فارما • كبسولات", "EVA Pharma • Caps", badgeAr = "تسجيل جديد", badgeEn = "New", barColor = Color(0xFF10B981), query = "vitamin d"),
-        MarketPulseItem("كارديكس 10 مجم", "Cardex 10 mg", "آمون • أقراص", "Amoun • Tablets", badgeAr = "أضيف حديثًا", badgeEn = "Added", barColor = Color(0xFF10B981), query = "empagliflozin"),
-    ),
-    "recalls" to listOf(
-        MarketPulseItem("تنبيهات هيئة الدواء", "EDA Safety Alerts", "سحب تشغيلات ومنشورات دورية", "Batch recalls & circulars", badgeAr = "إنذار أمان", badgeEn = "Alert", barColor = Color(0xFFDC2626), query = "augmentin"),
-    ),
-)
-
 @Composable
 internal fun HomeMarketPulseSection(
     arabic: Boolean,
     tokens: DdTokens,
     onSelectDrug: (String) -> Unit,
 ) {
-    var activeTab by remember { mutableStateOf("prices") }
-    val tabs = listOf(
-        Triple("prices", if (arabic) "تغيّر الأسعار" else "Price Changes", Color(0xFFE11D48)),
-        Triple("shortages", if (arabic) "النواقص" else "Shortages", Color(0xFFF59E0B)),
-        Triple("new", if (arabic) "أصناف جديدة" else "New Items", Color(0xFF10B981)),
-        Triple("recalls", if (arabic) "إنذارات وسحب" else "Alerts & Recalls", Color(0xFFDC2626)),
-    )
-
-    Column(Modifier.fillMaxWidth()) {
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(
-                text = if (arabic) "نبض السوق الدوائي" else "Market Pulse",
-                style = ddSt(15f, FontWeight.Black, tokens.textPrimary),
-            )
-            Row(
-                Modifier
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(Color(0xFF10B981).copy(alpha = 0.13f))
-                    .border(1.dp, Color(0xFF10B981).copy(alpha = 0.25f), RoundedCornerShape(999.dp))
-                    .padding(horizontal = 9.dp, vertical = 2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-            ) {
-                Box(Modifier.size(6.dp).clip(CircleShape).background(Color(0xFF10B981)))
-                Text(
-                    text = if (arabic) "مصر" else "Egypt",
-                    style = ddSt(10.5f, FontWeight.ExtraBold, if (tokens.isDark) Color(0xFF34D399) else Color(0xFF059669)),
-                )
-            }
-        }
-
-        Spacer(Modifier.height(10.dp))
-
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(7.dp),
-        ) {
-            tabs.forEach { (id, label, dot) ->
-                val selected = activeTab == id
-                val shape = RoundedCornerShape(12.dp)
-                val bg: Brush = when {
-                    selected && tokens.isDark -> SolidColor(Color.White)
-                    selected -> SolidColor(Color(0xFF111318))
-                    else -> tokens.card
-                }
-                val fg = when {
-                    selected && tokens.isDark -> Color(0xFF111318)
-                    selected -> Color.White
-                    else -> tokens.textSecondary
-                }
-                Row(
-                    Modifier
-                        .clip(shape)
-                        .background(bg)
-                        .border(1.dp, if (selected) bg else SolidColor(tokens.cardBorder), shape)
-                        .clickable { activeTab = id }
-                        .padding(horizontal = 12.dp, vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                ) {
-                    Box(Modifier.size(6.dp).clip(CircleShape).background(dot))
-                    Text(label, style = ddSt(11.5f, FontWeight.ExtraBold, fg), maxLines = 1)
-                }
-            }
-        }
-
-        Spacer(Modifier.height(10.dp))
-
-        // Unified Sheet card for pulse rows
-        val items = MARKET_PULSE_DATA[activeTab].orEmpty()
-        val sheetShape = RoundedCornerShape(20.dp)
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .then(if (tokens.cardShadow > 0.dp) Modifier.shadow(tokens.cardShadow, sheetShape, clip = false) else Modifier)
-                .clip(sheetShape)
-                .background(tokens.card)
-                .border(1.dp, tokens.cardBorder, sheetShape),
-        ) {
-            items.forEachIndexed { idx, item ->
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clickable { onSelectDrug(item.query) }
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Row(
-                        Modifier.weight(1f),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Box(
-                            Modifier
-                                .width(3.5.dp)
-                                .height(34.dp)
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(item.barColor)
-                        )
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                text = if (arabic) item.ar else item.en,
-                                style = ddSt(13.5f, FontWeight.ExtraBold, tokens.textPrimary),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                text = if (arabic) item.subAr else item.subEn,
-                                style = ddSt(11f, FontWeight.SemiBold, tokens.textSecondary),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-
-                    if (item.oldPrice != null && item.newPriceAr != null) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Column(horizontalAlignment = Alignment.End) {
-                                Text(
-                                    text = item.oldPrice,
-                                    style = ddSt(10.5f, FontWeight.Bold, tokens.textSecondary)
-                                        .copy(textDecoration = TextDecoration.LineThrough),
-                                )
-                                Text(
-                                    text = if (arabic) item.newPriceAr else (item.newPriceEn ?: item.newPriceAr),
-                                    style = ddSt(13.5f, FontWeight.Black, tokens.textPrimary),
-                                )
-                            }
-                            Box(
-                                Modifier
-                                    .size(26.dp)
-                                    .clip(RoundedCornerShape(9.dp))
-                                    .background(Color(0xFFE11D48).copy(alpha = 0.12f)),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text("↑", style = ddSt(13f, FontWeight.Black, Color(0xFFE11D48)))
-                            }
-                        }
-                    } else if (item.badgeAr != null) {
-                        Box(
-                            Modifier
-                                .clip(RoundedCornerShape(9.dp))
-                                .background(item.barColor.copy(alpha = 0.13f))
-                                .padding(horizontal = 9.dp, vertical = 4.dp),
-                        ) {
-                            Text(
-                                text = if (arabic) item.badgeAr else (item.badgeEn ?: item.badgeAr),
-                                style = ddSt(10.5f, FontWeight.ExtraBold, item.barColor),
-                            )
-                        }
-                    }
-                }
-                if (idx < items.lastIndex) {
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .height(1.dp)
-                            .background(tokens.cardBorder)
-                    )
-                }
-            }
-        }
-    }
+    // Nothing is drawn until a real signal feeds it. What stood here was four lists typed into the
+    // source - names, badges and prices that no record in the app supports - and the owner's rule
+    // (through main, 24 Dec 2026) is that a market item exists only with its own source and date.
+    // The full screen will read the price log on R2 and the pack's own additions; until then the
+    // home section stays empty rather than plausible.
 }
 
 // =================================================================================================
@@ -644,12 +443,6 @@ private data class RecentSampleCard(
     val priceAr: String,
     val priceEn: String,
     val query: String,
-)
-
-private val DEFAULT_RECENT_SAMPLES = listOf(
-    RecentSampleCard("أوجمنتين 1 جم", "Augmentin 1g", "أقراص • جلاكسو", "Tablets • GSK", "145 ج.م", "145 EGP", "augmentin"),
-    RecentSampleCard("بانادول إكسترا", "Panadol Extra", "أقراص • جلاكسو", "Tablets • GSK", "58 ج.م", "58 EGP", "panadol extra"),
-    RecentSampleCard("كونجستال", "Congestal", "أقراص • إيفا فارما", "Tablets • EVA Pharma", "42 ج.م", "42 EGP", "congestal"),
 )
 
 @Composable
@@ -694,18 +487,11 @@ internal fun HomeRecentlyViewedRail(
                         onClick = { onOpenHit(hit) },
                     )
                 }
-            } else {
-                DEFAULT_RECENT_SAMPLES.forEach { sample ->
-                    RecentDrugTile(
-                        name = if (arabic) sample.ar else sample.en,
-                        meta = if (arabic) sample.metaAr else sample.metaEn,
-                        price = if (arabic) sample.priceAr else sample.priceEn,
-                        arabic = arabic,
-                        tokens = tokens,
-                        onClick = { onPickQuery(sample.query) },
-                    )
-                }
             }
+            // No samples when the log is empty: the three cards that used to stand in for a real
+            // history ("أوجمنتين 1 جم، بانادول إكسترا، كونجستال") were typed into the source and read
+            // as the person's own history (owner through main, 24 Dec 2026). An empty log draws an
+            // empty rail; the section hides when there is nothing to show.
         }
     }
 }

@@ -16,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawBehind
@@ -509,7 +510,26 @@ private fun PdBottomNavBar(
                     verticalArrangement = Arrangement.Center,
                 ) {
                     Box {
-                        if (isTalk) {
+                        // The owner's own 3D icons (24 Dec 2026): coloured artwork, so they are never
+                        // tinted. Selection is the pill behind them and full strength; an unselected
+                        // tab keeps the same drawing at 55% instead of turning into a flat glyph.
+                        val navArt = when (item.id) {
+                            "drugs" -> com.younes.pharmadex.R.drawable.ic_nav_drugs
+                            "notifications" -> com.younes.pharmadex.R.drawable.ic_nav_notifications
+                            "community" -> com.younes.pharmadex.R.drawable.ic_nav_talk
+                            "tools" -> com.younes.pharmadex.R.drawable.ic_nav_tools
+                            "settings" -> com.younes.pharmadex.R.drawable.ic_nav_settings
+                            else -> null
+                        }
+                        if (navArt != null) {
+                            androidx.compose.foundation.Image(
+                                painter = androidx.compose.ui.res.painterResource(navArt),
+                                contentDescription = null,
+                                modifier = Modifier
+                                    .size(26.dp)
+                                    .alpha(if (active) 1f else 0.55f),
+                            )
+                        } else if (isTalk) {
                             PdIcon(
                                 PdIcons.TalkBubbles,
                                 contentDescription = null,

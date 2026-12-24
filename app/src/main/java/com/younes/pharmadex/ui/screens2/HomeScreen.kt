@@ -754,21 +754,20 @@ fun HomeScreen(
                                 },
                             )
 
-                            Spacer(Modifier.height(20.dp))
-                            HomeMarketPulseSection(
-                                arabic = ar,
-                                tokens = tokens,
-                                onSelectDrug = { drugQuery -> pickQuery(drugQuery) },
-                            )
-
-                            Spacer(Modifier.height(20.dp))
-                            HomeRecentlyViewedRail(
-                                arabic = ar,
-                                tokens = tokens,
-                                recents = recents,
-                                onOpenHit = onOpenHit,
-                                onPickQuery = { pickQuery(it) },
-                            )
+                            // Both sections are drawn only when they hold something real: the
+                            // market list lost its typed-in items and the recents rail draws only the
+                            // device's own history (owner through main, 24 Dec 2026). An empty
+                            // heading with nothing under it was the "panel of no data" he rejected.
+                            if (!recents.isNullOrEmpty()) {
+                                Spacer(Modifier.height(20.dp))
+                                HomeRecentlyViewedRail(
+                                    arabic = ar,
+                                    tokens = tokens,
+                                    recents = recents,
+                                    onOpenHit = onOpenHit,
+                                    onPickQuery = { pickQuery(it) },
+                                )
+                            }
 
                             if (queries.isNotEmpty()) {
                                 Spacer(Modifier.height(16.dp))
