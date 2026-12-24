@@ -1771,32 +1771,22 @@ private fun ProductPhotoPreview(
                 val maxW = maxWidth
                 val maxH = maxHeight
                 val width = if (maxW / ratio <= maxH) maxW else maxH * ratio
-                // The glow is drawn here, outside the panel and before it, so nothing clips it: four
-                // expanding rounded rects with falling alpha read as one soft shadow on any screen.
-                Box(
-                    Modifier
-                        .align(Alignment.Center)
-                        .size(width = width + 48.dp, height = width / ratio + 48.dp)
-                        .drawBehind {
-                            val spread = 10.dp.toPx()
-                            repeat(4) { i ->
-                                val grow = spread * (i + 1)
-                                drawRoundRect(
-                                    color = animatedGlow.copy(alpha = 0.10f - i * 0.02f),
-                                    topLeft = Offset(grow, grow),
-                                    size = androidx.compose.ui.geometry.Size(
-                                        size.width - grow * 2,
-                                        size.height - grow * 2,
-                                    ),
-                                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(34.dp.toPx()),
-                                )
-                            }
-                        },
-                )
+                // One frame, one edge (his defect, 24 Dec 2026: "خطين أبيض على الحدود، وفريمين
+                // بيترسموا فوق بعض"). The glow used to be four nested rounded rects drawn behind a
+                // panel of a different size, so every ring showed as a hard line around the photo and
+                // the panel's own edge read as a second frame. A shadow carries the colour now: it
+                // has no edge to see, and nothing is drawn at a size other than the panel's.
                 Box(
                     Modifier
                         .align(Alignment.Center)
                         .size(width = width, height = width / ratio)
+                        .shadow(
+                            elevation = 26.dp,
+                            shape = panelShape,
+                            clip = false,
+                            ambientColor = animatedGlow.copy(alpha = 0.55f),
+                            spotColor = animatedGlow.copy(alpha = 0.55f),
+                        )
                         .graphicsLayer {
                             scaleX = scale
                             scaleY = scale
