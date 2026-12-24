@@ -14,6 +14,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,6 +27,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -82,6 +87,12 @@ fun AlternativesScreen(
     var peersNoBasis by remember { mutableStateOf(false) }
     // What the pack can compare on, so the screen can name the missing piece instead of denying both.
     var peerBasis by remember { mutableStateOf<com.younes.pharmadex.data.LocalDetail.AltBasis?>(null) }
+    // The two fields the owner approved (24 Dec 2026): what the list is grouped by, and how it is
+    // ordered. Both start on the answer that needs no choice: the same combination, closest first.
+    var altClass by remember { mutableStateOf(com.younes.pharmadex.data.LocalDetail.AltClass.COMBINATION) }
+    var altSort by remember { mutableStateOf(com.younes.pharmadex.data.LocalDetail.AltSort.CLOSEST) }
+    var altCounts by remember { mutableStateOf<Map<com.younes.pharmadex.data.LocalDetail.AltClass, Int>>(emptyMap()) }
+    var refStrength by remember { mutableStateOf<String?>(null) }
     var peersLoading by remember { mutableStateOf(false) }
     var peersLoaded by remember { mutableStateOf(false) }
     var atc by remember { mutableStateOf<CloudCatalogRepository.AtcAlternatives?>(null) }
@@ -103,7 +114,7 @@ fun AlternativesScreen(
         hits = if (r is Resource.Success) r.data.take(20) else emptyList()
         loading = false
     }
-    LaunchedEffect(picked) {
+    LaunchedEffect(picked, altClass, altSort) {
         val p = picked ?: return@LaunchedEffect
         val detail = PackageDetail(
             category = p.category,
@@ -130,10 +141,17 @@ fun AlternativesScreen(
                 if (pid == null) {
                     Triple(null, false, false)
                 } else {
-                    val rows = com.younes.pharmadex.data.LocalDetail.altRows(ctx, pid, detail.category)
-                    Triple(rows, rows == null, com.younes.pharmadex.data.LocalDetail.hasAlternativeBasis(ctx, pid))
+                    val page = com.younes.pharmadex.data.LocalDetail.altPage(
+                        ctx, pid, detail.category, altClass, altSort,
+                    )
+                    Triple(page?.rows, page == null, com.younes.pharmadex.data.LocalDetail.hasAlternativeBasis(ctx, pid))
                 }
             }
+            val page2 = pid?.let {
+                com.younes.pharmadex.data.LocalDetail.altPage(ctx, it, detail.category, altClass, altSort)
+            }
+            altCounts = page2?.counts ?: emptyMap()
+            refStrength = page2?.referenceStrength
             peersFailed = outcome.second
             peersNoBasis = outcome.third
             peerBasis = pid?.let { com.younes.pharmadex.data.LocalDetail.alternativeBasis(ctx, it) }
@@ -163,10 +181,15 @@ fun AlternativesScreen(
             DdCurvedHeader(
                 tokens = tokens,
                 ar = arabic,
-                title = if (arabic) "البدائل" else "Alternatives",
+                // The header names the medicine and the strength it is being compared on, on one
+                // line (owner, 24 Dec 2026); the line under it says what the list is grouped by.
+                title = pickedName?.takeIf { it.isNotBlank() }?.let { n ->
+                    val st = refStrength?.takeIf { it.isNotBlank() }
+                    if (st == null) n else n + " " + "\u2066" + st + "\u2069"
+                } ?: (if (arabic) "البدائل" else "Alternatives"),
                 artRes = com.younes.pharmadex.R.drawable.ic_alt_3d,
-                subtitle = if (arabic) "نفس المجموعة العلاجية (ATC مستوى 3)، وليس نفس الجزيء"
-                           else "Same therapeutic group (ATC level 3), not the same molecule",
+                subtitle = if (arabic) "نفس التركيبة، وليس نفس الجزيء بالضرورة"
+                           else "Same combination, not necessarily the same molecule",
                 onBack = {
                     // Back steps out of the picked medicine first, then out of the screen.
                     if (picked != null) { picked = null; peers = emptyList(); peersLoaded = false } else onBack()
@@ -335,19 +358,58 @@ fun AlternativesScreen(
                     )
                 }
             }
-            if (peers.isNotEmpty()) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (peersLoaded && !peersFailed) {
+                // The reference card already names the medicine; the strength it is compared on is
+                // said here, because the order below is built from it (owner, 24 Dec 2026).
+                refStrength?.takeIf { it.isNotBlank() }?.let { st ->
                     Text(
-                        (if (arabic) "المشابه للمنتج" else "Similar") + " (" + ArNum.digits("${peers.size}", arabic) + ")",
-                        style = ddSt(11f, FontWeight.ExtraBold, tokens.textSecondary),
-                        modifier = Modifier.weight(1f),
+                        (if (arabic) "مقارنة بتركيز " else "Compared on strength ") + "\u2066" + st + "\u2069",
+                        style = ddSt(10f, FontWeight.Bold, tokens.textSecondary),
+                        modifier = Modifier.testTag("alt-ref-strength"),
                     )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        if (arabic) "مرتبة بالسعر" else "Sorted by price",
-                        style = ddSt(10f, FontWeight.Bold, tokens.emerald),
+                    Spacer(Modifier.height(6.dp))
+                }
+                val classOptions = listOf(
+                    Triple(com.younes.pharmadex.data.LocalDetail.AltClass.COMBINATION, if (arabic) "نفس التركيبة" else "Same combination", altCounts[com.younes.pharmadex.data.LocalDetail.AltClass.COMBINATION]),
+                    Triple(com.younes.pharmadex.data.LocalDetail.AltClass.SUBSTANCE, if (arabic) "نفس المادة الفعالة" else "Same active substance", altCounts[com.younes.pharmadex.data.LocalDetail.AltClass.SUBSTANCE]),
+                    Triple(com.younes.pharmadex.data.LocalDetail.AltClass.ATC5, if (arabic) "المجموعة الدوائية · مستوى 5" else "Therapeutic group · level 5", altCounts[com.younes.pharmadex.data.LocalDetail.AltClass.ATC5]),
+                    Triple(com.younes.pharmadex.data.LocalDetail.AltClass.ATC4, if (arabic) "المجموعة الدوائية · مستوى 4" else "Therapeutic group · level 4", altCounts[com.younes.pharmadex.data.LocalDetail.AltClass.ATC4]),
+                    Triple(com.younes.pharmadex.data.LocalDetail.AltClass.ATC3, if (arabic) "المجموعة الدوائية · مستوى 3" else "Therapeutic group · level 3", altCounts[com.younes.pharmadex.data.LocalDetail.AltClass.ATC3]),
+                    Triple(com.younes.pharmadex.data.LocalDetail.AltClass.FORM, if (arabic) "نفس الشكل الدوائي" else "Same dosage form", altCounts[com.younes.pharmadex.data.LocalDetail.AltClass.FORM]),
+                    Triple(com.younes.pharmadex.data.LocalDetail.AltClass.ROUTE, if (arabic) "نفس طريق الإعطاء" else "Same route", altCounts[com.younes.pharmadex.data.LocalDetail.AltClass.ROUTE]),
+                    Triple(com.younes.pharmadex.data.LocalDetail.AltClass.STRENGTH, if (arabic) "نفس التركيز" else "Same strength", altCounts[com.younes.pharmadex.data.LocalDetail.AltClass.STRENGTH]),
+                ).filter { (it.third ?: 0) > 0 }
+                val sortOptions = listOf(
+                    com.younes.pharmadex.data.LocalDetail.AltSort.CLOSEST to (if (arabic) "الأقرب أولًا" else "Closest first"),
+                    com.younes.pharmadex.data.LocalDetail.AltSort.PRICE_ASC to (if (arabic) "السعر الأقل" else "Lowest price"),
+                    com.younes.pharmadex.data.LocalDetail.AltSort.PRICE_DESC to (if (arabic) "السعر الأعلى" else "Highest price"),
+                    com.younes.pharmadex.data.LocalDetail.AltSort.AVAILABILITY to (if (arabic) "الأكثر توافرًا" else "Most available"),
+                    com.younes.pharmadex.data.LocalDetail.AltSort.ALPHA to (if (arabic) "أبجديًا" else "Alphabetical"),
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AltDropdownField(
+                        label = if (arabic) "التصنيف" else "Classification",
+                        value = classOptions.firstOrNull { it.first == altClass }?.second
+                            ?: classOptions.firstOrNull()?.second ?: "",
+                        options = classOptions.map { (k, name, n) -> name to n },
+                        onPick = { idx -> classOptions.getOrNull(idx)?.let { altClass = it.first } },
+                        tokens = tokens,
+                        modifier = Modifier.weight(1f),
+                        tag = "alt-class-field",
+                    )
+                    AltDropdownField(
+                        label = if (arabic) "ترتيب" else "Sort",
+                        value = sortOptions.firstOrNull { it.first == altSort }?.second ?: "",
+                        options = sortOptions.map { it.second to null },
+                        onPick = { idx -> sortOptions.getOrNull(idx)?.let { altSort = it.first } },
+                        tokens = tokens,
+                        modifier = Modifier.weight(1f),
+                        tag = "alt-sort-field",
                     )
                 }
+                Spacer(Modifier.height(8.dp))
+            }
+            if (peers.isNotEmpty()) {
                 val refPrice = picked?.price?.toDoubleOrNull()
                 val cat = picked?.category?.ifBlank { "drugs" } ?: "drugs"
                 peers.forEach { a -> AltPeerCard(a, refPrice, tokens, arabic, onClick = if (a.rowNo > 0L || !a.productId.isNullOrBlank()) ({ onOpenDetailWithId?.invoke(a.rowNo, cat, a.productId) ?: onOpenDetail(a.rowNo, cat) }) else null) }
@@ -481,4 +543,73 @@ private fun AltPeerCard(a: CloudCatalogRepository.AltRow, refPrice: Double?, tok
 internal fun priceLabel(value: Double, arabic: Boolean): String {
     val number = ArNum.digits(String.format(Locale.US, "%.2f", value), arabic)
     return number + (if (arabic) " ج.م" else " EGP")
+
 }
+
+/**
+ * One field with a menu behind it: the classification and the order the owner asked for
+ * (24 Dec 2026). The count beside a choice is the number of rows it would show, and a choice with no
+ * rows is not offered at all.
+ */
+@Composable
+private fun AltDropdownField(
+    label: String,
+    value: String,
+    options: List<Pair<String, Int?>>,
+    onPick: (Int) -> Unit,
+    tokens: DdTokens,
+    modifier: Modifier = Modifier,
+    tag: String = "",
+) {
+    var open by remember { mutableStateOf(false) }
+    Box(modifier) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(tokens.card)
+                .border(1.dp, if (open) tokens.brand else tokens.cardBorder, RoundedCornerShape(12.dp))
+                .clickable { open = true }
+                .padding(horizontal = 10.dp, vertical = 7.dp)
+                .testTag(tag),
+        ) {
+            Text(label, style = ddSt(8.5f, FontWeight.ExtraBold, tokens.textSecondary))
+            Spacer(Modifier.height(2.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    value,
+                    style = ddSt(12f, FontWeight.ExtraBold, tokens.textPrimary),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(if (open) "▴" else "▾", style = ddSt(10f, FontWeight.Bold, tokens.textSecondary))
+            }
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            options.forEachIndexed { idx, (name, count) ->
+                DropdownMenuItem(
+                    text = {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                name,
+                                style = ddSt(12f, FontWeight.Bold, tokens.textPrimary),
+                                modifier = Modifier.weight(1f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            count?.let {
+                                Text(
+                                    ArNum.digits("$it", LocalLayoutDirection.current == LayoutDirection.Rtl),
+                                    style = ddSt(10f, FontWeight.ExtraBold, tokens.textSecondary),
+                                )
+                            }
+                        }
+                    },
+                    onClick = { open = false; onPick(idx) },
+                )
+            }
+        }
+    }
+}
+

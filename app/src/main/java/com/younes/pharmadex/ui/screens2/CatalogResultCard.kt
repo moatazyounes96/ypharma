@@ -926,8 +926,9 @@ internal fun CatalogResultCard(
     // One definition of the card's strength, shared with the strength chips, so the badge and the
     // chip that filters it can never name two different things. A strength the pack does not carry
     // is written out rather than left as an empty slot (owner, 24 Dec 2026).
-    val strength = cardStrength(item, isArabicView)
-        ?: if (isArabicView) "غير محدد" else "Not specified"
+    // No strength in the pack means no chip: a card that says "not specified" is noise on every
+    // second row, and the absence is already visible (owner, 24 Dec 2026).
+    val strength = cardStrength(item, isArabicView)?.takeIf { it.isNotBlank() }
 
     val form = DosageForms.display(item.shortFormEn, item.shortFormAr, isArabicView)
     val company = (if (isArabicView) item.companyAr?.takeIf { hasArabicLetters(it) } ?: item.companyEn else item.companyEn)
@@ -1249,10 +1250,11 @@ internal fun CatalogResultCard(
                             .padding(horizontal = 6.dp, vertical = 1.5.dp)
                     ) {
                         Text(
-                            text = "\u2066" + strength + "\u2069",
+                            text = "\u2066" + (strength ?: "") + "\u2069",
                             style = ddSt(10f, FontWeight.ExtraBold, tokens.textPrimary, lh = 14f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                            // Whole, never cut: a strength that needs two lines gets them.
+                            maxLines = 2,
+                            overflow = TextOverflow.Clip,
                         )
                     }
                 }
@@ -1261,7 +1263,8 @@ internal fun CatalogResultCard(
                     // the drawn dosage form only, exactly as it was before the photos existed.
                     NameAndBadge(
                         name = titleName,
-                        badge = strengthBadge,
+                        // No strength, no chip: the badge is drawn only when the pack carries one.
+                        badge = if (strength != null) strengthBadge else null,
                         forceOwnLine = bigRow,
                         tokens = tokens,
                     )
@@ -1507,24 +1510,42 @@ private fun NameAndBadge(
         val badgePlaceable = badge?.let { b ->
             subcompose("badge", b).first().measure(Constraints(maxWidth = maxW))
         }
-        val reserved = badgePlaceable?.let { it.width + gap } ?: 0
-        val nameMax = (maxW - reserved).coerceAtLeast(0)
-        val namePlaceable = subcompose("name") {
-            Text(
-                name,
-                style = nameStyle,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }.first().measure(Constraints(maxWidth = nameMax))
-        val h = maxOf(namePlaceable.height, badgePlaceable?.height ?: 0)
-        layout(maxW, h) {
-            if (rtl) {
-                namePlaceable.place(maxW - namePlaceable.width, 0)
-                badgePlaceable?.place(0, 0)
-            } else {
-                namePlaceable.place(0, 0)
-                badgePlaceable?.place(maxW - badgePlaceable.width, 0)
+        // Beside the name only when the two really fit on one line; otherwise the badge takes its
+        // own line under the name, whole (owner, 24 Dec 2026: a long strength like
+        // "1100 microgram + 99 mg + 25 mg" must never be cut).
+        val natural = subcompose("probe") {
+            Text(name, style = nameStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }.first().measure(Constraints(maxWidth = maxW))
+        val fitsBeside = badgePlaceable != null && natural.width + gap + badgePlaceable.width <= maxW
+        if (fitsBeside && badgePlaceable != null) {
+            val namePlaceable = subcompose("name") {
+                Text(name, style = nameStyle, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }.first().measure(Constraints(maxWidth = (maxW - gap - badgePlaceable.width).coerceAtLeast(0)))
+            val h = maxOf(namePlaceable.height, badgePlaceable.height)
+            layout(maxW, h) {
+                if (rtl) {
+                    val nameX = maxW - namePlaceable.width
+                    namePlaceable.place(nameX, 0)
+                    badgePlaceable.place(nameX - gap - badgePlaceable.width, 0)
+                } else {
+                    namePlaceable.place(0, 0)
+                    badgePlaceable.place(namePlaceable.width + gap, 0)
+                }
+            }
+        } else {
+            val namePlaceable = subcompose("name") {
+                Text(name, style = nameStyle, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }.first().measure(Constraints(maxWidth = maxW))
+            val gapY = if (badgePlaceable != null) 3.dp.roundToPx() else 0
+            val h = namePlaceable.height + (badgePlaceable?.let { gapY + it.height } ?: 0)
+            layout(maxW, h) {
+                if (rtl) {
+                    namePlaceable.place(maxW - namePlaceable.width, 0)
+                    badgePlaceable?.place(maxW - badgePlaceable.width, namePlaceable.height + gapY)
+                } else {
+                    namePlaceable.place(0, 0)
+                    badgePlaceable?.place(0, namePlaceable.height + gapY)
+                }
             }
         }
     }

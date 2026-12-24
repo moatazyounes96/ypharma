@@ -688,6 +688,241 @@ internal object LocalDetail {
         }
     }
 
+    /** The classifications the alternatives page can group by (owner, 24 Dec 2026). */
+    enum class AltClass { COMBINATION, SUBSTANCE, ATC5, ATC4, ATC3, FORM, ROUTE, STRENGTH }
+
+    /** The orders the list can be shown in. CLOSEST is the default the owner chose. */
+    enum class AltSort { CLOSEST, PRICE_ASC, PRICE_DESC, AVAILABILITY, ALPHA }
+
+    data class AltPage(
+        val counts: Map<AltClass, Int>,
+        val rows: List<CloudCatalogRepository.AltRow>,
+        val referenceStrength: String?,
+    )
+
+    /**
+     * A strength as one number, so "457 mg/5 ml", "91.4 mg/ml" and "0.0914 g/ml" are the same thing.
+     *
+     * The owner's rule of 24 Dec 2026: comparing the raw text matched 21 products where the real
+     * number is 28. Everything lands in milligrams: a solid is its total mg, a liquid its mg per ml,
+     * and a combination adds its parts (a salt's own mass is not in this file).
+     */
+    fun strengthValue(text: String?): Pair<String, Double>? {
+        val raw = text?.lowercase()?.replace('µ', 'u')?.replace('μ', 'u')?.replace(',', '.')?.trim() ?: return null
+        val t = raw.replace(Regex("\\s+"), " ")
+        fun mg(v: Double, u: String?): Double? = when ((u ?: "mg").trim()) {
+            "mg" -> v
+            "g" -> v * 1000.0
+            "mcg", "ug" -> v / 1000.0
+            else -> null
+        }
+        Regex("^([0-9.]+) ?(mg|g|mcg|ug)$").find(t)?.let { m ->
+            val v = m.groupValues[1].toDoubleOrNull() ?: return null
+            return mg(v, m.groupValues[2])?.let { "solid" to it }
+        }
+        Regex("^([0-9.]+) ?(mg|g|mcg|ug) ?/ ?([0-9.]*)? ?(ml|l)?$").find(t)?.let { m ->
+            val v = m.groupValues[1].toDoubleOrNull() ?: return null
+            val per = m.groupValues[3].toDoubleOrNull() ?: 1.0
+            if (per <= 0.0) return null
+            val total = mg(v, m.groupValues[2]) ?: return null
+            return "liquid" to total / per
+        }
+        Regex("^([0-9.]+) ?/ ?([0-9.]+) ?(mg|g|mcg|ug) ?(?:/ ?([0-9.]*)? ?(ml|l)?)?$").find(t)?.let { m ->
+            val a = m.groupValues[1].toDoubleOrNull() ?: return null
+            val b = m.groupValues[2].toDoubleOrNull() ?: return null
+            val sum = (mg(a, m.groupValues[3]) ?: return null) + (mg(b, m.groupValues[3]) ?: return null)
+            val per = m.groupValues[4].toDoubleOrNull()
+            return if (per != null && per > 0.0) "liquid" to sum / per else "solid" to sum
+        }
+        return null
+    }
+
+    private fun sameStrength(a: String?, b: String?): Boolean {
+        val x = strengthValue(a) ?: return false
+        val y = strengthValue(b) ?: return false
+        if (x.first != y.first) return false
+        val tol = maxOf(x.second * 0.02, 0.05)
+        return kotlin.math.abs(x.second - y.second) <= tol
+    }
+
+    /**
+     * One page of alternatives: the counts every classification would show, and the rows of the one
+     * the person picked, in the order they picked.
+     *
+     * Every classification skips the reference's own packs (same trade name at the same company) and
+     * a classification with no rows is left out of [counts] by the screen, never shown empty.
+     */
+    fun altPage(
+        ctx: Context,
+        productId: String,
+        category: String,
+        cls: AltClass,
+        sort: AltSort,
+        limit: Int = 60,
+    ): AltPage? {
+        val db = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: return null
+        val ref = try {
+            db.rawQuery(
+                "SELECT COALESCE(atc_code,''), COALESCE(strength_display,''), " +
+                    "COALESCE(NULLIF(trim(dosage_form_std_en),''),''), COALESCE(route_std_en,''), " +
+                    "COALESCE(trade_name_en,''), COALESCE(company_id,-1) FROM product WHERE pd_med = ? LIMIT 1",
+                arrayOf(productId),
+            ).use { c ->
+                if (!c.moveToFirst()) return null
+                listOf(c.getString(0), c.getString(1), c.getString(2), c.getString(3), c.getString(4), c.getInt(5).toString())
+            }
+        } catch (_: Exception) {
+            return null
+        }
+        val atc = ref[0].trim()
+        val strength = ref[1]
+        val form = ref[2]
+        val route = ref[3]
+        val selfName = ref[4]
+        val selfCompany = ref[5].toIntOrNull() ?: -1
+        val self = " AND NOT (COALESCE(p.trade_name_en,'') = ? AND COALESCE(p.company_id,-1) = ?) "
+        val selfArgs = arrayOf(selfName, selfCompany.toString())
+        fun prefixRange(prefix: String): Array<String>? {
+            val upper = prefixUpperBound(prefix) ?: return null
+            return arrayOf(prefix, upper)
+        }
+        val atc3 = if (atc.length >= 4) prefixRange(atc.take(4)) else null
+        val atc4 = if (atc.length >= 5) prefixRange(atc.take(5)) else null
+
+        fun ids(sql: String, args: Array<String>, limitN: Int = limit): List<String> = try {
+            db.rawQuery(sql, args + limitN.toString()).use { c ->
+                buildList { while (c.moveToNext()) c.getString(0)?.let { add(it) } }
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+        fun countOf(sql: String, args: Array<String>): Int = try {
+            db.rawQuery(sql, args).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
+        } catch (_: Exception) {
+            0
+        }
+
+        val combinationSql = "SELECT p.pd_med FROM product p WHERE p.pd_med IN (" +
+            "SELECT pi.pd_med FROM product_ingredient pi WHERE pi.pd_ing IN (" +
+            "SELECT pd_ing FROM product_ingredient WHERE pd_med = ?) GROUP BY pi.pd_med " +
+            "HAVING COUNT(DISTINCT pi.pd_ing) = (SELECT COUNT(DISTINCT pd_ing) FROM product_ingredient WHERE pd_med = ?)) " +
+            "AND p.pd_med <> ?" + self
+        val combinationArgs = arrayOf(productId, productId, productId, selfName, selfCompany.toString())
+
+        val substanceSql = "SELECT DISTINCT p.pd_med FROM product_ingredient pi JOIN product p ON p.pd_med = pi.pd_med " +
+            "WHERE pi.pd_ing IN (SELECT pd_ing FROM product_ingredient WHERE pd_med = ?) AND pi.pd_med <> ?" + self
+        val substanceArgs = arrayOf(productId, productId, selfName, selfCompany.toString())
+
+        val counts = LinkedHashMap<AltClass, Int>()
+        counts[AltClass.COMBINATION] = countOf(
+            "SELECT COUNT(*) FROM (" + combinationSql + ")", combinationArgs,
+        )
+        counts[AltClass.SUBSTANCE] = countOf("SELECT COUNT(*) FROM (" + substanceSql + ")", substanceArgs)
+        if (atc.isNotEmpty()) {
+            counts[AltClass.ATC5] = countOf("SELECT COUNT(*) FROM product p WHERE p.atc_code = ? AND p.pd_med <> ?" + self,
+                arrayOf(atc, productId, selfName, selfCompany.toString()))
+        }
+        atc4?.let {
+            counts[AltClass.ATC4] = countOf(
+                "SELECT COUNT(*) FROM product p WHERE p.atc_code >= ? AND p.atc_code < ? AND p.pd_med <> ?" + self,
+                arrayOf(it[0], it[1], productId, selfName, selfCompany.toString()),
+            )
+        }
+        atc3?.let {
+            counts[AltClass.ATC3] = countOf(
+                "SELECT COUNT(*) FROM product p WHERE p.atc_code >= ? AND p.atc_code < ? AND p.pd_med <> ?" + self,
+                arrayOf(it[0], it[1], productId, selfName, selfCompany.toString()),
+            )
+            if (form.isNotBlank()) counts[AltClass.FORM] = countOf(
+                "SELECT COUNT(*) FROM product p WHERE p.atc_code >= ? AND p.atc_code < ? AND p.pd_med <> ? AND p.dosage_form_std_en = ?" + self,
+                arrayOf(it[0], it[1], productId, form, selfName, selfCompany.toString()),
+            )
+            if (route.isNotBlank()) counts[AltClass.ROUTE] = countOf(
+                "SELECT COUNT(*) FROM product p WHERE p.atc_code >= ? AND p.atc_code < ? AND p.pd_med <> ? AND p.route_std_en = ?" + self,
+                arrayOf(it[0], it[1], productId, route, selfName, selfCompany.toString()),
+            )
+        }
+
+        // The strength class is decided here rather than in SQL: the pack stores the strength as text
+        // in a dozen shapes, and only the normaliser above can tell "457 mg/5 ml" from "91.4 mg/ml".
+        val strengthCandidates = if (atc3 != null) {
+            try {
+                db.rawQuery(
+                    "SELECT p.pd_med, p.strength_display FROM product p WHERE p.atc_code >= ? AND p.atc_code < ? AND p.pd_med <> ?" + self,
+                    arrayOf(atc3[0], atc3[1], productId, selfName, selfCompany.toString()),
+                ).use { c ->
+                    buildList { while (c.moveToNext()) add(c.getString(0) to c.getString(1)) }
+                }
+            } catch (_: Exception) {
+                emptyList()
+            }
+        } else emptyList()
+        val strengthIds = strengthCandidates.filter { sameStrength(it.second, strength) }.map { it.first }
+        if (strengthIds.isNotEmpty()) counts[AltClass.STRENGTH] = strengthIds.size
+
+        val chosenIds: List<String> = when (cls) {
+            AltClass.COMBINATION -> ids(combinationSql + " LIMIT ?", combinationArgs)
+            AltClass.SUBSTANCE -> ids(substanceSql + " LIMIT ?", substanceArgs)
+            AltClass.ATC5 -> if (atc.isEmpty()) emptyList() else ids(
+                "SELECT p.pd_med FROM product p WHERE p.atc_code = ? AND p.pd_med <> ?" + self + " LIMIT ?",
+                arrayOf(atc, productId, selfName, selfCompany.toString()),
+            )
+            AltClass.ATC4 -> if (atc4 == null) emptyList() else ids(
+                "SELECT p.pd_med FROM product p WHERE p.atc_code >= ? AND p.atc_code < ? AND p.pd_med <> ?" + self + " LIMIT ?",
+                arrayOf(atc4[0], atc4[1], productId, selfName, selfCompany.toString()),
+            )
+            AltClass.ATC3 -> if (atc3 == null) emptyList() else ids(
+                "SELECT p.pd_med FROM product p WHERE p.atc_code >= ? AND p.atc_code < ? AND p.pd_med <> ?" + self + " LIMIT ?",
+                arrayOf(atc3[0], atc3[1], productId, selfName, selfCompany.toString()),
+            )
+            AltClass.FORM -> if (atc3 == null || form.isBlank()) emptyList() else ids(
+                "SELECT p.pd_med FROM product p WHERE p.atc_code >= ? AND p.atc_code < ? AND p.pd_med <> ? AND p.dosage_form_std_en = ?" + self + " LIMIT ?",
+                arrayOf(atc3[0], atc3[1], productId, form, selfName, selfCompany.toString()),
+            )
+            AltClass.ROUTE -> if (atc3 == null || route.isBlank()) emptyList() else ids(
+                "SELECT p.pd_med FROM product p WHERE p.atc_code >= ? AND p.atc_code < ? AND p.pd_med <> ? AND p.route_std_en = ?" + self + " LIMIT ?",
+                arrayOf(atc3[0], atc3[1], productId, route, selfName, selfCompany.toString()),
+            )
+            AltClass.STRENGTH -> strengthIds.take(limit)
+        }
+
+        val rows = chosenIds.mapNotNull { id ->
+            val row = StaticCatalog.rowFor(ctx, id) ?: return@mapNotNull null
+            CloudCatalogRepository.AltRow(
+                rowNo = legacyRowFor(ctx, id) ?: 0L,
+                nameEn = row.nameEn,
+                nameAr = row.nameAr,
+                formEn = row.formEn,
+                formAr = row.formAr,
+                price = currentPrice(ctx, id)?.price ?: lowestPrice(ctx, id)?.priceEgp,
+                availability = StaticCatalog.availabilityFor(ctx, id),
+                sameForm = row.formEn != null && row.formEn.equals(form, true),
+                strengthEn = row.strength,
+                strengthAr = row.strength,
+                badge = false,
+                productId = id,
+            )
+        }
+        val sameStrengthOf = { r: CloudCatalogRepository.AltRow -> sameStrength(r.strengthEn, strength) }
+        val sorted = when (sort) {
+            AltSort.CLOSEST -> rows.sortedWith(
+                compareByDescending<CloudCatalogRepository.AltRow> { sameStrengthOf(it) }
+                    .thenByDescending { it.sameForm }
+                    .thenByDescending { (it.formEn ?: "").equals(form, true) }
+                    .thenBy { it.price ?: Double.MAX_VALUE },
+            )
+            AltSort.PRICE_ASC -> rows.sortedBy { it.price ?: Double.MAX_VALUE }
+            AltSort.PRICE_DESC -> rows.sortedByDescending { it.price ?: -1.0 }
+            // The pack records availability as a sentence ("Available 86%", "Not available"); the
+            // number inside it is what "most available" means.
+            AltSort.AVAILABILITY -> rows.sortedByDescending { r ->
+                Regex("[0-9]+").find(r.availability ?: "")?.value?.toIntOrNull() ?: -1
+            }
+            AltSort.ALPHA -> rows.sortedBy { (it.nameEn ?: it.nameAr ?: "").lowercase() }
+        }
+        return AltPage(counts = counts, rows = sorted, referenceStrength = strength)
+    }
+
     /**
      * The alternatives sheet, built from the file: same ATC code, same strength first, each with its
      * own cheapest local price. Empty when the product carries no code - the sheet says so rather
