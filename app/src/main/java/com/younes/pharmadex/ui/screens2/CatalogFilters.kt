@@ -252,21 +252,21 @@ internal fun applyCatalogFilters(
 // Chips
 // ---------------------------------------------------------------------------------------------
 
-private fun availLabel(bucket: String, arabic: Boolean): String = when (bucket) {
+internal fun availLabel(bucket: String, arabic: Boolean): String = when (bucket) {
     AVAIL_AVAILABLE -> if (arabic) "متوفر" else "Available"
     AVAIL_SCARCE -> if (arabic) "شحيح" else "Scarce"
     AVAIL_UNAVAILABLE -> if (arabic) "غير متوفر" else "Not found"
     else -> if (arabic) "مفيش بيانات" else "No data"
 }
 
-private fun availInk(bucket: String, dark: Boolean): Color = when (bucket) {
+internal fun availInk(bucket: String, dark: Boolean): Color = when (bucket) {
     AVAIL_AVAILABLE -> if (dark) Color(0xFF34D399) else Color(0xFF047857)
     AVAIL_SCARCE -> if (dark) Color(0xFFFBBF24) else Color(0xFFB45309)
     AVAIL_UNAVAILABLE -> if (dark) Color(0xFFF87171) else Color(0xFFB91C1C)
     else -> if (dark) Color(0xFF94A3B8) else Color(0xFF475569)
 }
 
-private fun availBg(bucket: String, dark: Boolean): Color = when (bucket) {
+internal fun availBg(bucket: String, dark: Boolean): Color = when (bucket) {
     AVAIL_AVAILABLE -> if (dark) Color(0x2E10B981) else Color(0xFFD1FAE5)
     AVAIL_SCARCE -> if (dark) Color(0x2EF59E0B) else Color(0xFFFEF3C7)
     AVAIL_UNAVAILABLE -> if (dark) Color(0x2EEF4444) else Color(0xFFFEE2E2)
@@ -274,7 +274,7 @@ private fun availBg(bucket: String, dark: Boolean): Color = when (bucket) {
 }
 
 @Composable
-private fun FilterChip(
+internal fun FilterChip(
     label: String,
     count: Int?,
     active: Boolean,
