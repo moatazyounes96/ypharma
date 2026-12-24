@@ -24,6 +24,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.younes.pharmadex.ltrRun
 import com.younes.pharmadex.data.DoseCoverageProfile
 import com.younes.pharmadex.data.DoseEngine
 import com.younes.pharmadex.data.SingleDoseResult
@@ -1444,20 +1445,31 @@ private fun engAgeBoundText(months: Double, arabic: Boolean): String {
     }
 }
 
+/**
+ * A bound written as a left-to-right run inside an Arabic line.
+ *
+ * An en dash between two numbers is a neutral character, so in a right-to-left paragraph the pair
+ * mirrored and the screen read "300–0" for a range of 0 to 300. The isolate pins the run; English is
+ * left exactly as it was, with no invisible characters in it (owner, 24 Dec 2026).
+ */
+internal fun engRangeRun(text: String, arabic: Boolean): String = if (arabic) ltrRun(text) else text
+
 internal fun engRangeText(range: EngineRange?, arabic: Boolean, showAge: Boolean = true, showWeight: Boolean = true): String? {
     if (range == null) return null
     val parts = ArrayList<String>()
     val wLo = range.weightMinKg
     val wHi = range.weightMaxKg
     if (showWeight && wLo != null && wHi != null && wHi > wLo) {
-        parts += (if (arabic) "الوزن " else "weight ") + engFmt(wLo) + "–" + engFmt(wHi) +
+        // The numbers and their dash are one left-to-right run: an en dash between two numbers is
+        // a neutral, so inside an Arabic line the pair mirrored to "300–0" (owner, 24 Dec 2026).
+        parts += (if (arabic) "الوزن " else "weight ") + engRangeRun(engFmt(wLo) + "–" + engFmt(wHi), arabic) +
             (if (arabic) " كجم" else " kg")
     }
     val aLo = range.ageMinMonths
     val aHi = range.ageMaxMonths
     if (showAge && aLo != null && aHi != null && aHi > aLo) {
-        parts += (if (arabic) "العمر من " else "age ") + engAgeBoundText(aLo, arabic) +
-            (if (arabic) " لـ " else " to ") + engAgeBoundText(aHi, arabic)
+        parts += (if (arabic) "العمر من " else "age ") + engRangeRun(engAgeBoundText(aLo, arabic), arabic) +
+            (if (arabic) " لـ " else " to ") + engRangeRun(engAgeBoundText(aHi, arabic), arabic)
     }
     if (parts.isEmpty()) return null
     return parts.joinToString(" · ")
@@ -1517,7 +1529,10 @@ internal fun engRefusalText(
     showWeight: Boolean = true,
 ): String? {
     if (range == null) return null
-    val band = { lo: Double?, hi: Double? -> engFmt(lo ?: 0.0) + "–" + engFmt(hi ?: 0.0) }
+    // Isolated, so the band keeps "0–300" and never mirrors to "300–0" in an Arabic line.
+    val band = { lo: Double?, hi: Double? ->
+        engRangeRun(engFmt(lo ?: 0.0) + "–" + engFmt(hi ?: 0.0), arabic)
+    }
     val wLo = range.weightMinKg
     val wHi = range.weightMaxKg
     if (showWeight && weightKg != null &&
@@ -1571,7 +1586,9 @@ internal fun EngineRangeHint(
     Spacer(Modifier.height(8.dp))
     Text(
         (if (arabic) "المدى المسموح · " else "Allowed range · ") + text,
-        style = ddSt(9.5f, FontWeight.Bold, if (out) tokens.accentDanger else tokens.textSecondary, lh = 13f),
+        // The range is information, not the error: it stays neutral even while the value is
+        // refused, so the red line under it is the only red on the field (owner, 24 Dec 2026).
+        style = ddSt(9.5f, FontWeight.Bold, tokens.textSecondary, lh = 13f),
     )
     if (out) {
         Text(
@@ -1601,7 +1618,7 @@ internal fun EngineRangeCard(
         Spacer(Modifier.height(6.dp))
         Text(
             (if (arabic) "المدى المسموح · " else "Allowed range · ") + text,
-            style = ddSt(11f, FontWeight.ExtraBold, tokens.accentDanger, lh = 16f),
+            style = ddSt(11f, FontWeight.ExtraBold, tokens.textSecondary, lh = 16f),
         )
     }
 }

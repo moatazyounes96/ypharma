@@ -33,6 +33,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.younes.pharmadex.ltrRun
 import com.younes.pharmadex.data.ClinicalReference
 import com.younes.pharmadex.data.CloudCatalogRepository
 import com.younes.pharmadex.data.DoseLookup
@@ -1441,9 +1442,11 @@ fun DoseScreen(
                         // Built from the parser's own bounds, so the promise and the check cannot
                         // drift apart again.
                         Text(
-                            if (arabic) "الوزن المدعوم في الحاسبة بين " + fmt(WEIGHT_MIN_KG) + " و " + fmt(WEIGHT_MAX_KG) + " كجم"
+                            if (arabic) "الوزن المدعوم في الحاسبة بين " + ltrRun(fmt(WEIGHT_MIN_KG)) + " و " + ltrRun(fmt(WEIGHT_MAX_KG)) + " كجم"
                             else "Supported weight range in calculator is " + fmt(WEIGHT_MIN_KG) + "–" + fmt(WEIGHT_MAX_KG) + " kg",
-                            style = ddSt(10.5f, FontWeight.SemiBold, tokens.accentDanger),
+                            // Neutral: this states the range, the red line above says what is wrong
+                            // (owner, 24 Dec 2026 - one red line per field, and it is the error).
+                            style = ddSt(10.5f, FontWeight.SemiBold, tokens.textSecondary),
                         )
                     }
                     // Two groups: the weight group ends here and the age group starts at group spacing.
