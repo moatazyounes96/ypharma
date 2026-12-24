@@ -514,12 +514,15 @@ private fun PdBottomNavBar(
                         // tinted. Selection is the pill behind them and full strength; an unselected
                         // tab keeps 90% of its colour and the selected one is full: the pill is the marker, and the
                         // difference between the two states is a tenth of the opacity, not a grey icon (owner, 25 Dec 2026).
+                        // The ids are the ones PdNavItems declares: the Medicines tab is "search" and
+                        // the Settings tab is "more". Keying on "drugs"/"settings" left those two on
+                        // their old glyphs while the other three changed (device round, 1.0.158).
                         val navArt = when (item.id) {
-                            "drugs" -> com.younes.pharmadex.R.drawable.ic_nav_drugs
+                            "search", "drugs" -> com.younes.pharmadex.R.drawable.ic_nav_drugs
                             "notifications" -> com.younes.pharmadex.R.drawable.ic_nav_notifications
                             "community" -> com.younes.pharmadex.R.drawable.ic_nav_talk
                             "tools" -> com.younes.pharmadex.R.drawable.ic_nav_tools
-                            "settings" -> com.younes.pharmadex.R.drawable.ic_nav_settings
+                            "more", "settings" -> com.younes.pharmadex.R.drawable.ic_nav_settings
                             else -> null
                         }
                         if (navArt != null) {
