@@ -861,8 +861,10 @@ internal fun CatalogResultCard(
     // to end the search instead of moving to the next candidate, so a row whose Arabic strength is
     // Arabic text lost its chip on the Arabic card while the English card kept it.
     // One definition of the card's strength, shared with the strength chips, so the badge and the
-    // chip that filters it can never name two different things.
+    // chip that filters it can never name two different things. A strength the pack does not carry
+    // is written out rather than left as an empty slot (owner, 24 Dec 2026).
     val strength = cardStrength(item, isArabicView)
+        ?: if (isArabicView) "غير محدد" else "Not specified"
 
     val form = DosageForms.display(item.shortFormEn, item.shortFormAr, isArabicView)
     val company = (if (isArabicView) item.companyAr?.takeIf { hasArabicLetters(it) } ?: item.companyEn else item.companyEn)
@@ -1169,21 +1171,19 @@ internal fun CatalogResultCard(
                 // the badge sits beside the name is decided by measuring them, not by their length.
                 val titleName = displayNameWithoutStrength(displayName)
                 val strengthBadge: @Composable () -> Unit = {
-                    if (strength != null) {
-                        val badgeBg = if (tokens.isDark) Color.White.copy(alpha = 0.09f) else Color(0xFF111318).copy(alpha = 0.07f)
-                        Box(
-                            Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(badgeBg)
-                                .padding(horizontal = 6.dp, vertical = 1.5.dp)
-                        ) {
-                            Text(
-                                text = "\u2066" + strength + "\u2069",
-                                style = ddSt(10f, FontWeight.ExtraBold, tokens.textPrimary, lh = 14f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
+                    val badgeBg = if (tokens.isDark) Color.White.copy(alpha = 0.09f) else Color(0xFF111318).copy(alpha = 0.07f)
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(badgeBg)
+                            .padding(horizontal = 6.dp, vertical = 1.5.dp)
+                    ) {
+                        Text(
+                            text = "\u2066" + strength + "\u2069",
+                            style = ddSt(10f, FontWeight.ExtraBold, tokens.textPrimary, lh = 14f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
                 Column(Modifier.weight(1f)) {
@@ -1191,7 +1191,7 @@ internal fun CatalogResultCard(
                     // the drawn dosage form only, exactly as it was before the photos existed.
                     NameAndBadge(
                         name = titleName,
-                        badge = if (strength != null) strengthBadge else null,
+                        badge = strengthBadge,
                         forceOwnLine = bigRow,
                         tokens = tokens,
                     )

@@ -273,7 +273,28 @@ internal fun totalStrength(raw: String?): String? {
         .trim()
     // A unit that follows a slash reads the same as one that follows a number.
     tidy = tidy.replace(Regex("(?i)/\\s*(\\d)\\s*(mg|mcg|gm|g|ml|iu|meq|mmol|unit|%)"), "/ $1 $2")
+    // At most three significant figures on a percentage, and never a figure rounded away (owner,
+    // 24 Dec 2026): "0.004%" · "0.03%" · "0.5%" · "5%" · "12.5%" read exactly as the pack holds
+    // them, and a long tail like "3.3333333%" prints "3.33%". A number small enough that three
+    // figures would be zero keeps its own digits, so a real value is never shown as nothing. Only
+    // percentages are touched: a dose in mg or ml is printed exactly as the pack wrote it, because
+    // rounding an amount would misstate the product.
+    tidy = Regex("""(\d+(?:\.\d+)?)(\s?%)""").replace(tidy) { m -> sigThree(m.groupValues[1]) + m.groupValues[2] }
     return tidy.takeIf { it.isNotBlank() && it.any { c -> c.isDigit() || c == '%' } }
+}
+
+/**
+ * The same percentage at three significant figures at most, and never rounded to zero.
+ *
+ * "0.004%" is already one figure and is returned untouched; "3.3333333%" becomes "3.33%"; a figure
+ * that would vanish keeps the digits the pack wrote. Only the written form changes, never the value.
+ */
+internal fun sigThree(token: String): String {
+    val num = token.toBigDecimalOrNull() ?: return token
+    if (num.signum() == 0 || num.precision() <= 3) return token
+    val rounded = num.round(java.math.MathContext(3, java.math.RoundingMode.HALF_UP)).stripTrailingZeros()
+    if (rounded.signum() == 0) return token
+    return rounded.toPlainString()
 }
 
 /** Price with two decimals, the way Moa's card shows it ("8.00"). */
