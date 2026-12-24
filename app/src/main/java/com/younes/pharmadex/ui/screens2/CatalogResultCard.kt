@@ -1289,7 +1289,11 @@ internal fun CatalogResultCard(
                     isArabicView = isArabicView,
                     tokens = tokens,
                     palette = cardPalette,
-                    modifier = Modifier.onSizeChanged { priceCellWidth = it.width.toFloat() },
+                    // A fixed width: a price that grew with its own digits pushed the name around and
+                    // made two cards of one list disagree about where the name ends (owner, 24 Dec 2026).
+                    modifier = Modifier
+                        .widthIn(min = 68.dp)
+                        .onSizeChanged { priceCellWidth = it.width.toFloat() },
                 )
             }
 
@@ -1492,47 +1496,35 @@ private fun NameAndBadge(
     // sits at the box's right edge (the edge nearest the icon) and the badge goes to its left.
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val nameStyle = ddSt(14f, FontWeight.ExtraBold, tokens.textPrimary, lh = 18f)
+    // One place for the badge, on every card (owner, 24 Dec 2026): the end of the name's own area,
+    // level with the first line. It used to jump between beside the name and under it depending on
+    // how long that name was, which made two cards of the same list look like two designs and moved
+    // the row's height about. The name keeps two lines inside the room that is left, and the badge
+    // never moves while it wraps.
     SubcomposeLayout(Modifier.fillMaxWidth()) { constraints ->
         val maxW = constraints.maxWidth
         val gap = 6.dp.roundToPx()
         val badgePlaceable = badge?.let { b ->
             subcompose("badge", b).first().measure(Constraints(maxWidth = maxW))
         }
-        val fitsBeside = !forceOwnLine && badgePlaceable != null && run {
-            val natural = subcompose("probe") {
-                Text(name, style = nameStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }.first().measure(Constraints(maxWidth = maxW))
-            natural.width + gap + badgePlaceable.width <= maxW
-        }
-        if (fitsBeside && badgePlaceable != null) {
-            val namePlaceable = subcompose("name") {
-                Text(name, style = nameStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }.first().measure(Constraints(maxWidth = (maxW - gap - badgePlaceable.width).coerceAtLeast(0)))
-            val h = maxOf(namePlaceable.height, badgePlaceable.height)
-            layout(maxW, h) {
-                if (rtl) {
-                    val nameX = maxW - namePlaceable.width
-                    namePlaceable.place(nameX, (h - namePlaceable.height) / 2)
-                    badgePlaceable.place(nameX - gap - badgePlaceable.width, (h - badgePlaceable.height) / 2)
-                } else {
-                    namePlaceable.place(0, (h - namePlaceable.height) / 2)
-                    badgePlaceable.place(namePlaceable.width + gap, (h - badgePlaceable.height) / 2)
-                }
-            }
-        } else {
-            val namePlaceable = subcompose("name") {
-                Text(name, style = nameStyle, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }.first().measure(Constraints(maxWidth = maxW))
-            val gapY = if (badgePlaceable != null) 3.dp.roundToPx() else 0
-            val h = namePlaceable.height + (badgePlaceable?.let { gapY + it.height } ?: 0)
-            layout(maxW, h) {
-                if (rtl) {
-                    namePlaceable.place(maxW - namePlaceable.width, 0)
-                    badgePlaceable?.place(maxW - badgePlaceable.width, namePlaceable.height + gapY)
-                } else {
-                    namePlaceable.place(0, 0)
-                    badgePlaceable?.place(0, namePlaceable.height + gapY)
-                }
+        val reserved = badgePlaceable?.let { it.width + gap } ?: 0
+        val nameMax = (maxW - reserved).coerceAtLeast(0)
+        val namePlaceable = subcompose("name") {
+            Text(
+                name,
+                style = nameStyle,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }.first().measure(Constraints(maxWidth = nameMax))
+        val h = maxOf(namePlaceable.height, badgePlaceable?.height ?: 0)
+        layout(maxW, h) {
+            if (rtl) {
+                namePlaceable.place(maxW - namePlaceable.width, 0)
+                badgePlaceable?.place(0, 0)
+            } else {
+                namePlaceable.place(0, 0)
+                badgePlaceable?.place(maxW - badgePlaceable.width, 0)
             }
         }
     }

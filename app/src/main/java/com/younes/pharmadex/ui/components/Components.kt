@@ -402,14 +402,28 @@ fun rememberImeVisible(): Boolean {
     // visibility flag, so the dock follows the keyboard's own state instead of a consumed inset.
     val view = LocalView.current
     var imeVisible by remember { mutableStateOf(false) }
+    // One reader for every path: the layout listener can miss a change when nothing re-lays out, and
+    // a flag that stayed true after the keyboard closed hid the dock on screens that never had a
+    // keyboard at all (owner's screenshots, 24 Dec 2026: the bar was simply gone). The poll below
+    // makes a stale value correct itself instead of outliving the keyboard.
+    fun readIme(): Boolean = runCatching {
+        val insets = androidx.core.view.ViewCompat.getRootWindowInsets(view)
+        insets?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) == true
+    }.getOrDefault(false)
     DisposableEffect(view) {
         val listener = android.view.ViewTreeObserver.OnGlobalLayoutListener {
-            val insets = androidx.core.view.ViewCompat.getRootWindowInsets(view)
-            val showing = insets?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) == true
+            val showing = readIme()
             if (showing != imeVisible) imeVisible = showing
         }
         view.viewTreeObserver.addOnGlobalLayoutListener(listener)
         onDispose { view.viewTreeObserver.removeOnGlobalLayoutListener(listener) }
+    }
+    LaunchedEffect(view) {
+        while (true) {
+            val showing = readIme()
+            if (showing != imeVisible) imeVisible = showing
+            kotlinx.coroutines.delay(400)
+        }
     }
     return imeVisible
 }
