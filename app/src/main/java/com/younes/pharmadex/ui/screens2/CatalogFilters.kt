@@ -389,40 +389,36 @@ internal fun CatalogFilterSummary(
     onOpenSheet: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 2.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = if (arabic) {
-                    isolateNumbers("$resultCount من ${facets.total} صنف")
-                } else {
-                    "$resultCount of ${facets.total} products"
-                },
-                style = ddSt(12.5f, FontWeight.ExtraBold, tokens.textPrimary),
-                modifier = Modifier.weight(1f),
-                maxLines = 1,
-            )
-            Text(
-                text = if (arabic) {
-                    if (state.activeCount > 0) "الفلاتر (${isolateNumbers(state.activeCount.toString())})" else "الفلاتر"
-                } else {
-                    if (state.activeCount > 0) "Filters (${state.activeCount})" else "Filters"
-                },
-                style = ddSt(11.5f, FontWeight.ExtraBold, tokens.brand),
-                modifier = Modifier
-                    .clip(RoundedCornerShape(10.dp))
-                    .clickable(onClick = onOpenSheet)
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-            )
-        }
-        // How much of the list carries a recorded availability, and how much does not: the second
-        // figure is a bucket of its own and is never folded into "available".
+    // One compact row, not two stacked lines: the count and the Filters button sit on the trailing
+    // edge of the filter row, and the availability split moved into the availability chips and the
+    // sheet (owner's design, approved through main 24 Dec 2026). The line that said "X have
+    // availability data - Y do not" was a whole row of height for two numbers already on screen.
+    Row(
+        modifier = modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Spacer(Modifier.weight(1f))
+        Text(
+            text = if (arabic) isolateNumbers("$resultCount / ${facets.total}") else "$resultCount of ${facets.total}",
+            style = ddSt(10.5f, FontWeight.ExtraBold, tokens.textSecondary),
+            modifier = Modifier
+                .clip(RoundedCornerShape(999.dp))
+                .background(tokens.SurfaceSubtle)
+                .padding(horizontal = 9.dp, vertical = 5.dp),
+            maxLines = 1,
+        )
         Text(
             text = if (arabic) {
-                isolateNumbers("${facets.withAvailData} عندها بيانات توافر · ${facets.noDataCount} بدون")
+                if (state.activeCount > 0) "فلتر ${isolateNumbers(state.activeCount.toString())}" else "فلتر"
             } else {
-                "${facets.withAvailData} have availability data - ${facets.noDataCount} do not"
+                if (state.activeCount > 0) "Filters (${state.activeCount})" else "Filters"
             },
-            style = ddSt(10.5f, FontWeight.SemiBold, tokens.textSecondary),
+            style = ddSt(11f, FontWeight.ExtraBold, tokens.brand),
+            modifier = Modifier
+                .clip(RoundedCornerShape(999.dp))
+                .clickable(onClick = onOpenSheet)
+                .padding(horizontal = 9.dp, vertical = 5.dp),
             maxLines = 1,
         )
     }
