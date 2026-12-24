@@ -1586,10 +1586,17 @@ internal fun DdObsidianDrugHero(
                 DdPriceLockup(
                     number = priceNumber,
                     currency = priceCurrency,
-                    // One price colour across the app: the search card's price and this one both come
-                    // from the theme's green, where the page used a hardcoded sky blue and the same
-                    // 92 EGP read as two different things (QA round on 1.0.119, 24 Dec 2026).
-                    priceColor = tokens.emerald,
+                    // One price colour in both places, and the card is the source of it (owner's
+                    // decision, 24 Dec 2026): the search card colours the price by the product's
+                    // form and category through DosageForm3dIcons.cardPalette, and this page drew a
+                    // fixed emerald instead, so Panadol Baby read amber in the list and green here.
+                    // Same call, same arguments, so the two can never drift again.
+                    priceColor = com.younes.pharmadex.ui.components.DosageForm3dIcons
+                        .cardPalette(
+                            com.younes.pharmadex.ui.components.DosageForms.kindOf(form),
+                            categoryTitle,
+                            tokens.isDark,
+                        ).priceSolid,
                     currencyColor = Color.White.copy(alpha = 0.80f),
                 )
             }

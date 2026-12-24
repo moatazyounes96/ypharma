@@ -31,7 +31,7 @@ internal object LocalDetail {
         return try {
             db.rawQuery(
                 "SELECT pk.pack_id, pk.pack_description_en, pk.pack_description_ar, pk.price_egp, pk.price_date " +
-                    "FROM product p JOIN " + com.younes.pharmadex.data.DeviceDb.pricePrefix(ctx) +
+                    "FROM product p JOIN " + com.younes.pharmadex.data.DeviceDb.prefixFor(ctx, "product_pack_price") +
                     "product_pack_price pk ON pk.pd_med = p.pd_med " +
                     // A "pack price" row with no price is not a pack in a price list: the shipped
                     // prices pack carries rows whose description is a whole leaflet scraped by

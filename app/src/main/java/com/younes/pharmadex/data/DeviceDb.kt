@@ -1589,6 +1589,20 @@ object DeviceDb {
     }
 
     /** One row, no scan: enough to say the table is there and readable. */
+    /**
+     * Where one prices table lives, asked of the file that would carry it.
+     *
+     * The merged medicines pack carries the price tables, so the plain name is right on a phone
+     * that has it. The answer used to come from hasMergedPrices, which also demanded rows in the
+     * logo table: a phone whose logo table was empty fell back to "prices." and every read of
+     * product_pack_price died on a table that is not there, which is how PACK PRICES disappeared
+     * from the detail page (owner's round, 24 Dec 2026). The table itself decides this now.
+     */
+    fun prefixFor(ctx: Context, table: String): String {
+        val merged = try { openSearch(ctx)?.let { hasAnyRow(it, table) } == true } catch (_: Exception) { false }
+        return if (merged) "" else "prices."
+    }
+
     private fun hasAnyRow(handle: DbHandle, table: String): Boolean = try {
         handle.rawQuery("SELECT 1 FROM $table LIMIT 1", null).use { it.moveToFirst() }
     } catch (_: Exception) {

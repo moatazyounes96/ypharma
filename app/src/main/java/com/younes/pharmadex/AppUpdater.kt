@@ -73,7 +73,7 @@ object AppUpdater {
                 setRequestProperty("Authorization", "Bearer " + BuildConfig.AUTH_PUBLISHABLE_KEY)
             }
             try {
-                if (conn.responseCode !in 200..299) return Check.Failed
+                if (conn.responseCode !in 200..299) return checkViaCdn(ctx)
                 val arr = JSONArray(conn.inputStream.bufferedReader().readText())
                 if (arr.length() == 0) return Check.UpToDate
                 val o: JSONObject = arr.getJSONObject(0)
@@ -90,8 +90,53 @@ object AppUpdater {
                 if (!isAllowedApkUrl(u.apkUrl)) return Check.Failed
                 if (u.versionCode > installedVersionCode(ctx)) Check.Available(u) else Check.UpToDate
             } finally { conn.disconnect() }
+        } catch (_: Exception) { checkViaCdn(ctx) }
+    }
+
+    /**
+     * The same published row, from the CDN instead of the database.
+     *
+     * A network that blocks the Supabase host used to end the check at "could not check", with no
+     * card and nothing to press (owner, 24 Dec 2026). The publisher now writes versions.json beside
+     * the packs, carrying the fields this check reads, so a blocked host still offers the build.
+     * Nothing here is trusted more than the row: the same allowlist, the same signature check on
+     * download, and a manifest that will not parse is still a failed check.
+     */
+    private fun checkViaCdn(ctx: Context): Check {
+        val url = DeviceDb.WORKER_BASE.trimEnd('/') + "/versions.json"
+        return try {
+            val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 8000; readTimeout = 8000
+                useCaches = false
+                setRequestProperty("Cache-Control", "no-cache, no-store")
+                setRequestProperty("Pragma", "no-cache")
+            }
+            try {
+                if (conn.responseCode !in 200..299) return Check.Failed
+                val text = conn.inputStream.bufferedReader().readText()
+                val arr = if (text.trimStart().startsWith("[")) JSONArray(text)
+                          else JSONObject(text).optJSONArray("versions") ?: JSONArray()
+                if (arr.length() == 0) return Check.Failed
+                val best = (0 until arr.length()).map { arr.getJSONObject(it) }
+                    .filter { it.optBoolean("is_active", true) }
+                    .maxByOrNull { it.optLong("version_code", 0L) } ?: return Check.Failed
+                val u = AppUpdate(
+                    versionCode = best.getLong("version_code"),
+                    versionName = best.optString("version_name"),
+                    apkUrl = resolveApkUrl(best.getString("apk_url")),
+                    sha256 = best.getString("sha256").lowercase(java.util.Locale.US),
+                    sizeBytes = best.optLong("size_bytes", 0L),
+                    notesEn = best.optString("notes_en").takeIf { it.isNotBlank() && it != "null" },
+                    notesAr = best.optString("notes_ar").takeIf { it.isNotBlank() && it != "null" }
+                )
+                if (!isAllowedApkUrl(u.apkUrl)) return Check.Failed
+                if (u.versionCode > installedVersionCode(ctx)) Check.Available(u) else Check.UpToDate
+            } finally { conn.disconnect() }
         } catch (_: Exception) { Check.Failed }
     }
+
+    /** The published manifest the fallback reads, as a link a person can open when all else fails. */
+    val CDN_MANIFEST_URL: String = DeviceDb.WORKER_BASE.trimEnd('/') + "/versions.json"
 
     /** One published version with its release notes, newest first. */
     data class ReleaseInfo(val versionName: String, val notesEn: String?, val notesAr: String?)
@@ -435,6 +480,19 @@ object AppUpdater {
         Build.VERSION.SDK_INT < 26 || ctx.packageManager.canRequestPackageInstalls()
 
     /** Opens the "allow installs from this app" screen (needed once). */
+    /**
+     * The published update page on the CDN, for a check that could not answer at all.
+     *
+     * A failed check used to leave one sentence and a button that re-ran the same failing call
+     * (owner, 24 Dec 2026). This page lists the published builds and downloads them, so the person
+     * has somewhere to go even when the database host is unreachable from their network.
+     */
+    fun openUpdatesPage(ctx: Context) {
+        val i = Intent(Intent.ACTION_VIEW, Uri.parse(DeviceDb.WORKER_BASE.trimEnd('/') + "/updates.html"))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try { ctx.startActivity(i) } catch (_: Exception) { }
+    }
+
     fun openInstallPermission(ctx: Context) {
         val i = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + ctx.packageName))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

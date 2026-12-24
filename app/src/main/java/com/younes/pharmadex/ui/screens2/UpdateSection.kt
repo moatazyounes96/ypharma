@@ -358,6 +358,23 @@ internal fun UpdateSectionCard(arabic: Boolean, tokens: DdTokens?, onOpenUpdates
                     Spacer(Modifier.width(8.dp))
                     Text(buttonLabel, style = ddSt(12f, FontWeight.ExtraBold, Color.White))
                 }
+                // A failed check is not a dead end (owner, 24 Dec 2026): the same tap used to re-run
+                // the call that had just failed. The published page on the CDN lists the builds and
+                // downloads them, so the person can still update when the check cannot answer.
+                if (stage == UpdStage.Failed) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        if (arabic) "تعذر الفحص. افتح صفحة التحديث وحمّل أحدث نسخة من هناك."
+                        else "Could not check. Open the updates page and download the newest build there.",
+                        style = ddSt(10.5f, FontWeight.Medium, tokens.textSecondary, lh = 15f),
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        if (arabic) "افتح صفحة التحديث" else "Open the updates page",
+                        style = ddSt(11f, FontWeight.ExtraBold, tokens.brandInk),
+                        modifier = Modifier.clickable { AppUpdater.openUpdatesPage(ctx) },
+                    )
+                }
                 // Said before the 30 MB is fetched, not after: on a fresh phone Android has not granted
                 // "install unknown apps" to Pharmadex, and the install screen is a dead end the person
                 // only discovers at the end (user crawl, 21 Dec 2026). One line, and the switch itself.
