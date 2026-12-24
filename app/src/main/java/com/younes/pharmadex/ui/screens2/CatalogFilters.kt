@@ -455,7 +455,7 @@ internal fun CatalogFilterSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = tokens.card.flatColor(tokens.canvas),
+        containerColor = tokens.card.flatColor(tokens.recessed),
     ) {
         Column(
             Modifier
