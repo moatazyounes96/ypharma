@@ -643,6 +643,12 @@ internal data class DdTool(
     val fullWidth: Boolean = false,
     val minHeight: Dp = 84.dp,
     val watermark: Dp = 56.dp,
+    /**
+     * The owner's own 3D artwork for this tool, drawn as-is and never tinted (his instruction,
+     * 24 Dec 2026: "من غير أي تلوين أو تغيير في الشكل"). Null keeps the vector glyph, which is what
+     * every other card still uses.
+     */
+    val artRes: Int? = null,
     /** A stable identity for the device sweep: a card a machine can name, not a word it must match.
      *  Before onClick on purpose: onClick stays last so the `DdTool(...) { }` call sites keep their
      *  trailing lambda (a tag after it made every one of them a type error). */

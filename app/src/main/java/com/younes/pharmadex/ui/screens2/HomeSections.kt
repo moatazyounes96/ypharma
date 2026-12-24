@@ -117,7 +117,15 @@ private fun HomeUpgradedToolCard(
                         .border(1.dp, tool.accent.copy(alpha = 0.25f), RoundedCornerShape(10.dp)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    PdIcon(tool.icon, null, tool.accent, size = 16.dp)
+                    if (tool.artRes != null) {
+                        androidx.compose.foundation.Image(
+                            painter = androidx.compose.ui.res.painterResource(tool.artRes),
+                            contentDescription = null,
+                            modifier = Modifier.size(26.dp),
+                        )
+                    } else {
+                        PdIcon(tool.icon, null, tool.accent, size = 16.dp)
+                    }
                 }
                 Text(
                     text = tool.title,
