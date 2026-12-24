@@ -41,7 +41,7 @@ import kotlinx.coroutines.withContext
  * anywhere, and nothing here is truncated: no LIMIT, no hidden cap, and no "load more" that quietly
  * stops. A class the pack cannot read says so instead of drawing an empty shelf.
  */
-internal enum class GroupKind { CLASS, COMPANY }
+internal enum class GroupKind { CLASS, COMPANY, FORM }
 
 @Composable
 internal fun TherapeuticClassScreen(
@@ -70,10 +70,12 @@ internal fun TherapeuticClassScreen(
         rows = null
         unreadable = false
         val got = withContext(Dispatchers.IO) {
-            if (kind == GroupKind.COMPANY) {
-                com.younes.pharmadex.data.OfflineBundle.productsByCompany(ctx, seed)
-            } else {
-                com.younes.pharmadex.data.OfflineBundle.productsByIngredient(ctx, seed)
+            when (kind) {
+                GroupKind.COMPANY -> com.younes.pharmadex.data.OfflineBundle.productsByCompany(ctx, seed)
+                // A dosage form is a column in the index, so its page is the same read as a class's:
+                // the row's number and the list it opens are one query (owner, 24 Dec 2026).
+                GroupKind.FORM -> com.younes.pharmadex.data.OfflineBundle.productsByForm(ctx, seed)
+                GroupKind.CLASS -> com.younes.pharmadex.data.OfflineBundle.productsByIngredient(ctx, seed)
             }
         }
         unreadable = got == null

@@ -1354,6 +1354,120 @@ private fun AppNavHost(
                     )
                 }
 
+                composable("companies") {
+                    com.younes.pharmadex.ui.screens2.CompanyListScreen(
+                        arabic = lang == AppLanguage.ARABIC,
+                        tokens = com.younes.pharmadex.ui.screens2.ddTokens(),
+                        onBack = { if (!nav.popBackStack()) nav.navigate("home") { launchSingleTop = true } },
+                        onOpenCompany = { key, name ->
+                            nav.navigate("company/${Uri.encode(key)}?name=${Uri.encode(name)}")
+                        },
+                        onSelectTab = { id ->
+                            val r = when (id) { "interact" -> "interactions"; "search" -> "home"; else -> id }
+                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+                        },
+                    )
+                }
+
+                composable("forms") {
+                    com.younes.pharmadex.ui.screens2.DosageFormListScreen(
+                        arabic = lang == AppLanguage.ARABIC,
+                        tokens = com.younes.pharmadex.ui.screens2.ddTokens(),
+                        onBack = { if (!nav.popBackStack()) nav.navigate("home") { launchSingleTop = true } },
+                        onOpenForm = { formEn, nameEn, _ ->
+                            nav.navigate("form/${Uri.encode(formEn)}?name=${Uri.encode(nameEn)}")
+                        },
+                        onSelectTab = { id ->
+                            val r = when (id) { "interact" -> "interactions"; "search" -> "home"; else -> id }
+                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+                        },
+                    )
+                }
+
+                composable(
+                    "form/{form}?name={name}",
+                    arguments = listOf(
+                        navArgument("form") { type = NavType.StringType },
+                        navArgument("name") { type = NavType.StringType; nullable = true; defaultValue = null },
+                    ),
+                ) { entry ->
+                    val form = entry.arguments?.getString("form").orEmpty()
+                    val name = entry.arguments?.getString("name").orEmpty()
+                    com.younes.pharmadex.ui.screens2.TherapeuticClassScreen(
+                        arabic = lang == AppLanguage.ARABIC,
+                        tokens = com.younes.pharmadex.ui.screens2.ddTokens(),
+                        seed = form,
+                        titleAr = name,
+                        titleEn = name,
+                        onBack = { if (!nav.popBackStack()) nav.navigate("home") { launchSingleTop = true } },
+                        onOpenRow = { row ->
+                            com.younes.pharmadex.ui.screens2.openCatalogResult(row, name) { c, rn, src, pid ->
+                                val p = pid?.let { "&productId=" + Uri.encode(it) }.orEmpty()
+                                nav.navigate("detail/${Uri.encode(c)}/$rn?sourceDb=${Uri.encode(src)}$p")
+                            }
+                        },
+                        onSelectTab = { id ->
+                            val r = when (id) { "interact" -> "interactions"; "search" -> "home"; else -> id }
+                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+                        },
+                        kind = com.younes.pharmadex.ui.screens2.GroupKind.FORM,
+                    )
+                }
+
+                composable("recent") {
+                    com.younes.pharmadex.ui.screens2.RecentlyViewedScreen(
+                        arabic = lang == AppLanguage.ARABIC,
+                        tokens = com.younes.pharmadex.ui.screens2.ddTokens(),
+                        onBack = { if (!nav.popBackStack()) nav.navigate("home") { launchSingleTop = true } },
+                        // The same route a home recents row uses: the row carries the product's own
+                        // key, so it reopens the medicine rather than a search for its name.
+                        onOpenHit = { hit -> nav.navigate(detailRoute(hit)) },
+                        onSelectTab = { id ->
+                            val r = when (id) { "interact" -> "interactions"; "search" -> "home"; else -> id }
+                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+                        },
+                    )
+                }
+
+                composable("market") {
+                    com.younes.pharmadex.ui.screens2.MarketPulseScreen(
+                        arabic = lang == AppLanguage.ARABIC,
+                        tokens = com.younes.pharmadex.ui.screens2.ddTokens(),
+                        onBack = { if (!nav.popBackStack()) nav.navigate("home") { launchSingleTop = true } },
+                        onSelectTab = { id ->
+                            val r = when (id) { "interact" -> "interactions"; "search" -> "home"; else -> id }
+                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+                        },
+                    )
+                }
+
+                composable("safety") {
+                    com.younes.pharmadex.ui.screens2.PatientSafetyScreen(
+                        arabic = lang == AppLanguage.ARABIC,
+                        tokens = com.younes.pharmadex.ui.screens2.ddTokens(),
+                        onBack = { if (!nav.popBackStack()) nav.navigate("home") { launchSingleTop = true } },
+                        onSelectTab = { id ->
+                            val r = when (id) { "interact" -> "interactions"; "search" -> "home"; else -> id }
+                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+                        },
+                    )
+                }
+
+                composable("therapeutic") {
+                    com.younes.pharmadex.ui.screens2.TherapeuticDirectoryScreen(
+                        arabic = lang == AppLanguage.ARABIC,
+                        tokens = com.younes.pharmadex.ui.screens2.ddTokens(),
+                        onBack = { if (!nav.popBackStack()) nav.navigate("home") { launchSingleTop = true } },
+                        onSelectClass = { item ->
+                            nav.navigate("class/${Uri.encode(item.searchQuery)}?ar=${Uri.encode(item.ar)}&en=${Uri.encode(item.en)}")
+                        },
+                        onSelectTab = { id ->
+                            val r = when (id) { "interact" -> "interactions"; "search" -> "home"; else -> id }
+                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+                        },
+                    )
+                }
+
                 composable(
                     "company/{key}?name={name}&logo={logo}",
                     arguments = listOf(
