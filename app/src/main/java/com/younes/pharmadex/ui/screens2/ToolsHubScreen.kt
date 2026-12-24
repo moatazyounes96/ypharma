@@ -388,25 +388,29 @@ private fun ToolTile(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    // The badge shrinks before it pushes the count chip: on a card that carries both
-                    // (Reminders is the one he named), an unconstrained badge row ran past the card's
-                    // right edge and out of the screen (his design notes, 20 Dec 2026).
-                    Box(
-                        Modifier
-                            .weight(1f, fill = false)
-                            .clip(CircleShape)
-                            .background(card.accent.copy(alpha = card.badgeAlpha))
-                            .padding(horizontal = 8.dp, vertical = 3.dp)
-                    ) {
-                        Text(
-                            if (arabic) card.badgeAr else card.badgeEn,
-                            style = fourStyle(arabic, 10f, FontWeight.ExtraBold, accent, lineHeight = 13f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+                    // One badge per card (his note, 25 Dec 2026): a card that carries a measured
+                    // number shows the number and nothing else, so "9 groups" beside "48 groups"
+                    // can never happen again. The fixed word badge is what a card with nothing to
+                    // count falls back to.
                     val count = card.count
-                    if (count != null && count > 0) CountChip(card, count, accent, tokens, arabic)
+                    if (count != null && count > 0) {
+                        CountChip(card, count, accent, tokens, arabic)
+                    } else {
+                        Box(
+                            Modifier
+                                .weight(1f, fill = false)
+                                .clip(CircleShape)
+                                .background(card.accent.copy(alpha = card.badgeAlpha))
+                                .padding(horizontal = 8.dp, vertical = 3.dp)
+                        ) {
+                            Text(
+                                if (arabic) card.badgeAr else card.badgeEn,
+                                style = fourStyle(arabic, 10f, FontWeight.ExtraBold, accent, lineHeight = 13f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
                 }
                 Column {
                     Text(

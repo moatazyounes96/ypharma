@@ -30,6 +30,25 @@ internal object CompanyDirectory {
     const val MIN_PRODUCTS = 5
 
     /**
+     * The one statement both the screen and the clean-up sheet read, with the threshold written into
+     * the SQL rather than bound as a string argument.
+     *
+     * Why it is written in (25 Dec 2026): the pack handle takes `Array<String>` selection args, so
+     * `HAVING COUNT(p.pd_med) >= ?` was bound as the text `"5"`. SQLite orders every integer below
+     * every text value, so the comparison was false for every company and the screen drew "0 شركة"
+     * with the empty state while the pack held 12,352 companies - the count was never the data's.
+     * The threshold is a compile-time [Int] from this file, so writing it in is both correct and
+     * injection-free.
+     */
+    internal fun listSql(minProducts: Int = MIN_PRODUCTS): String {
+        val floor = minProducts.coerceAtLeast(0)
+        return "SELECT c.company_id, COALESCE(c.name_en,''), COALESCE(c.name_ar,''), COUNT(p.pd_med) " +
+            "FROM company c JOIN product p ON p.company_id = c.company_id " +
+            "GROUP BY c.company_id HAVING COUNT(p.pd_med) >= $floor " +
+            "ORDER BY COUNT(p.pd_med) DESC, COALESCE(c.name_en,'') ASC"
+    }
+
+    /**
      * A pack row that is not a company name: a sentence lifted from a leaflet, or a bare number.
      *
      * The owner's rule (24 Dec 2026) was three shapes: a name over 60 characters, a name carrying a
@@ -62,13 +81,7 @@ internal object CompanyDirectory {
     fun rows(ctx: Context, minProducts: Int = MIN_PRODUCTS): List<Row> {
         val db = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: return emptyList()
         return try {
-            db.rawQuery(
-                "SELECT c.company_id, COALESCE(c.name_en,''), COALESCE(c.name_ar,''), COUNT(p.pd_med) " +
-                    "FROM company c JOIN product p ON p.company_id = c.company_id " +
-                    "GROUP BY c.company_id HAVING COUNT(p.pd_med) >= ? " +
-                    "ORDER BY COUNT(p.pd_med) DESC, COALESCE(c.name_en,'') ASC",
-                arrayOf(minProducts.toString()),
-            ).use { c ->
+            db.rawQuery(listSql(minProducts), null).use { c ->
                 buildList {
                     while (c.moveToNext()) {
                         val nameEn = c.getString(1).orEmpty()
@@ -100,13 +113,7 @@ internal object CompanyDirectory {
     fun rejectedRows(ctx: Context, minProducts: Int = MIN_PRODUCTS): List<Row> {
         val db = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: return emptyList()
         return try {
-            db.rawQuery(
-                "SELECT c.company_id, COALESCE(c.name_en,''), COALESCE(c.name_ar,''), COUNT(p.pd_med) " +
-                    "FROM company c JOIN product p ON p.company_id = c.company_id " +
-                    "GROUP BY c.company_id HAVING COUNT(p.pd_med) >= ? " +
-                    "ORDER BY COUNT(p.pd_med) DESC",
-                arrayOf(minProducts.toString()),
-            ).use { c ->
+            db.rawQuery(listSql(minProducts), null).use { c ->
                 buildList {
                     while (c.moveToNext()) {
                         val nameEn = c.getString(1).orEmpty()
