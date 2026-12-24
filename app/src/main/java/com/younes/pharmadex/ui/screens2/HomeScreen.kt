@@ -404,6 +404,29 @@ fun HomeScreen(
                 // No gap of our own under the band. Moa (12 Dec 2026): the header ends on the last
                 // pixel of the grey, and the first row of the page sits flush against it. The 14dp that
                 // used to live here was a white strip between the band and the page.
+                // A newer pack found when the app opened: a slim line that says so and opens the
+                // Updates screen. Nothing is downloaded without a tap (24 Dec 2026).
+                val packCtx = androidx.compose.ui.platform.LocalContext.current
+                if (com.younes.pharmadex.data.PackUpdateCheck.newerPending(packCtx)) {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(start = 14.dp, end = 14.dp, top = 8.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(tokens.brand.copy(alpha = 0.10f))
+                            .border(1.dp, tokens.brand.copy(alpha = 0.30f), RoundedCornerShape(12.dp))
+                            .clickable(onClick = onOpenUpdates)
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = if (ar) "فيه نسخة جديدة من بيانات الأدوية — اضغط للتحديث"
+                            else "Newer medicine data is available - tap to update",
+                            style = ddSt(11.5f, FontWeight.Bold, tokens.brand),
+                            maxLines = 2,
+                        )
+                    }
+                }
                 if (missingCoreDb.isNotEmpty() && DbRun.stage == DbStage.Idle) {
                     Row(
                         Modifier

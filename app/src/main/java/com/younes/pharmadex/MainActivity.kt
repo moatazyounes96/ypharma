@@ -125,6 +125,15 @@ class MainActivity : ComponentActivity() {
                         "crashed ${e::class.java.simpleName}: ${e.message}",
                     )
                 }
+            // A newer data pack is looked for on every open (throttled inside to once per six hours).
+            // It only asks the version files; the download stays the person's tap (24 Dec 2026).
+            runCatching { com.younes.pharmadex.data.PackUpdateCheck.run(applicationContext) }
+                .onFailure { e ->
+                    com.younes.pharmadex.data.PdTrace.note(
+                        "packupdate",
+                        "check failed ${e::class.java.simpleName}: ${e.message}",
+                    )
+                }
         }
         HomeSlideDebug.apply(intent)
         AppSettings.init(this)

@@ -711,22 +711,8 @@ internal fun SearchGroupHeader(
                 maxLines = 1,
             )
         }
-        Box(
-            Modifier
-                .clip(RoundedCornerShape(999.dp))
-                .background(tokens.recessed)
-                .border(1.dp, tokens.recessedBorder, RoundedCornerShape(999.dp))
-                .padding(horizontal = 8.dp, vertical = 2.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                Text(
-                    text = count.toString(),
-                    style = ddSt(10.5f, FontWeight.ExtraBold, tokens.textSecondary),
-                    maxLines = 1,
-                )
-            }
-        }
+        // The count that used to sit here is the strip's own "16 of 16" chip now; leaving a second
+        // number under the row read as a stray badge (owner, 24 Dec 2026).
     }
 }
 
