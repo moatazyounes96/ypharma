@@ -619,47 +619,66 @@ private fun PartRows(
         val total = sizes[p] ?: 0L
         val got = done[p] ?: 0L
         val pct = if (total > 0L && got > 0L) (got * 100 / total).toInt() else null
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                if (arabic) p.labelAr else p.labelEn,
-                style = ddSt(12.5f, FontWeight.Bold, tokens.textPrimary),
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                when {
-                    pct != null && pct > 0 -> "$pct%"
-                    total > 0L -> "${mb(total)} م.ب".let { if (arabic) it else "${mb(total)} MB" }
-                    else -> if (arabic) "في الانتظار" else "Waiting"
-                },
-                style = ddSt(12f, FontWeight.Medium, tokens.textSecondary),
-            )
-            // The switch the owner asked for: every pack can be kept or dropped before the download
-            // starts, and the answer is kept on the phone. Medicines and the logos are required, so
-            // they say so instead of offering a switch that would break search.
-            if (onToggle != null) {
-                Spacer(Modifier.size(10.dp))
-                if (PackPrefs.required(p)) {
-                    Text(
-                        if (arabic) "مطلوب" else "Required",
-                        style = ddSt(10.5f, FontWeight.Bold, tokens.textSecondary),
-                    )
-                } else {
-                    Switch(
-                        checked = chosen[p] ?: false,
-                        onCheckedChange = { onToggle(p) },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = androidx.compose.ui.graphics.Color.White,
-                            checkedTrackColor = tokens.brand,
-                            uncheckedTrackColor = tokens.recessedBorder,
-                        ),
-                        modifier = Modifier.testTag("firstrun-toggle-${p.name.lowercase()}"),
-                    )
+        val required = PackPrefs.required(p)
+        val on = chosen[p] ?: false
+        Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    if (arabic) p.labelAr else p.labelEn,
+                    style = ddSt(12.5f, FontWeight.Bold, tokens.textPrimary),
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    when {
+                        pct != null && pct > 0 -> "$pct%"
+                        total > 0L -> "${mb(total)} م.ب".let { if (arabic) it else "${mb(total)} MB" }
+                        else -> if (arabic) "في الانتظار" else "Waiting"
+                    },
+                    style = ddSt(12f, FontWeight.Medium, tokens.textSecondary),
+                )
+                // The switch the owner asked for: every pack can be kept or dropped before the download
+                // starts, and the answer is kept on the phone. Medicines and the logos are required, so
+                // they say so instead of offering a switch that would break search.
+                if (onToggle != null) {
+                    Spacer(Modifier.size(10.dp))
+                    if (required) {
+                        Text(
+                            if (arabic) "مطلوب" else "Required",
+                            style = ddSt(10.5f, FontWeight.Bold, tokens.textSecondary),
+                        )
+                    } else {
+                        // An optional pack that is off is not a broken switch: the row says so, and
+                        // the switch keeps a visible off state instead of the pale track that read as
+                        // disabled (QA round on 1.0.119, 24 Dec 2026).
+                        Text(
+                            if (arabic) "اختياري" else "Optional",
+                            style = ddSt(10.5f, FontWeight.Bold, tokens.textSecondary),
+                            modifier = Modifier.padding(end = 6.dp),
+                        )
+                        Switch(
+                            checked = on,
+                            onCheckedChange = { onToggle(p) },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = androidx.compose.ui.graphics.Color.White,
+                                checkedTrackColor = tokens.brand,
+                                uncheckedThumbColor = tokens.textSecondary.copy(alpha = 0.85f),
+                                uncheckedTrackColor = tokens.textSecondary.copy(alpha = 0.30f),
+                                uncheckedBorderColor = tokens.textSecondary.copy(alpha = 0.45f),
+                            ),
+                            modifier = Modifier.testTag("firstrun-toggle-${p.name.lowercase()}"),
+                        )
+                    }
                 }
+            }
+            if (onToggle != null && !required && !on) {
+                Text(
+                    if (arabic) "اختياري: غير محسوب في الحجم الإجمالي، وتقدر تشغّله في أي وقت."
+                    else "Optional: not counted in the total, and you can turn it on any time.",
+                    style = ddSt(10.5f, FontWeight.Normal, tokens.textSecondary),
+                )
             }
         }
     }

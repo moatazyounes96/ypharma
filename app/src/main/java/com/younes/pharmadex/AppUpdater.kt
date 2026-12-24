@@ -56,16 +56,19 @@ object AppUpdater {
         // Busted, like every version read: a cached answer here is an update card that never offers
         // the build that was just published, which is the shape of the report that came in on
         // 23 Dec 2026 (the version files answered three publishes old without a query).
-        val url = com.younes.pharmadex.data.bustUrl(
+        // No cache-busting query parameter here: this is a PostgREST endpoint, and PostgREST reads
+        // every unknown query parameter as a column filter, so "&v=<ts>" made the request a 400 and
+        // the section always answered "Could not check for updates" (QA round on 1.0.119,
+        // 24 Dec 2026). The no-cache headers below are what keep the answer fresh.
+        val url =
             BuildConfig.AUTH_URL.trimEnd('/') +
-                "/rest/v1/app_versions?select=*&is_active=eq.true&order=version_code.desc&limit=1",
-            System.currentTimeMillis().toString(),
-        )
+                "/rest/v1/app_versions?select=*&is_active=eq.true&order=version_code.desc&limit=1"
         return try {
             val conn = (URL(url).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 8000; readTimeout = 8000
                 useCaches = false
-                setRequestProperty("Cache-Control", "no-cache")
+                setRequestProperty("Cache-Control", "no-cache, no-store")
+                setRequestProperty("Pragma", "no-cache")
                 setRequestProperty("apikey", BuildConfig.AUTH_PUBLISHABLE_KEY)
                 setRequestProperty("Authorization", "Bearer " + BuildConfig.AUTH_PUBLISHABLE_KEY)
             }
@@ -95,16 +98,16 @@ object AppUpdater {
 
     /** Blocking. Call off the main thread. Empty list when offline or the server refuses. */
     fun changelog(ctx: Context, limit: Int = 12): List<ReleaseInfo> {
-        val url = com.younes.pharmadex.data.bustUrl(
+        // Same rule as [check]: no query-parameter cache bust on a PostgREST URL.
+        val url =
             BuildConfig.AUTH_URL.trimEnd('/') +
-                "/rest/v1/app_versions?select=version_name,notes_en,notes_ar&is_active=eq.true&order=version_code.desc&limit=" + limit,
-            System.currentTimeMillis().toString(),
-        )
+                "/rest/v1/app_versions?select=version_name,notes_en,notes_ar&is_active=eq.true&order=version_code.desc&limit=" + limit
         return try {
             val conn = (URL(url).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 8000; readTimeout = 8000
                 useCaches = false
-                setRequestProperty("Cache-Control", "no-cache")
+                setRequestProperty("Cache-Control", "no-cache, no-store")
+                setRequestProperty("Pragma", "no-cache")
                 setRequestProperty("apikey", BuildConfig.AUTH_PUBLISHABLE_KEY)
                 setRequestProperty("Authorization", "Bearer " + BuildConfig.AUTH_PUBLISHABLE_KEY)
             }

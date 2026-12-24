@@ -1586,7 +1586,10 @@ internal fun DdObsidianDrugHero(
                 DdPriceLockup(
                     number = priceNumber,
                     currency = priceCurrency,
-                    priceColor = Color(0xFF38BDF8),
+                    // One price colour across the app: the search card's price and this one both come
+                    // from the theme's green, where the page used a hardcoded sky blue and the same
+                    // 92 EGP read as two different things (QA round on 1.0.119, 24 Dec 2026).
+                    priceColor = tokens.emerald,
                     currencyColor = Color.White.copy(alpha = 0.80f),
                 )
             }

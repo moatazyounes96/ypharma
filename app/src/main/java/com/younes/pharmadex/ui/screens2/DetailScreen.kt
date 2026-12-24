@@ -1038,7 +1038,12 @@ fun DetailScreen(
                     val interactionsOffByChoice = interactionsMissing &&
                         !com.younes.pharmadex.data.PackPrefs.isChosen(localCtx, com.younes.pharmadex.data.DeviceDb.Part.Interactions)
                     val ddTools = buildList {
-                        add(DdTool(
+                        // A cosmetics product with no same-brand rows has nothing to open behind the
+                        // tile: it read "No same-brand results" and led to an empty sheet, which is
+                        // the panel of "no data" he does not want drawn (QA round on 1.0.119,
+                        // 24 Dec 2026).
+                        val hasAlternatives = !alts.isNullOrEmpty() || altsSame.isNotEmpty()
+                        if (!isCos || hasAlternatives) add(DdTool(
                             title = if (isCos) (if (ar) "من نفس الماركة" else "Same brand") else (if (ar) "البدائل" else "Alternatives"),
                             sub = alts?.let { a ->
                                 when {
@@ -1053,7 +1058,10 @@ fun DetailScreen(
                             accent = dd.accentAlternatives,
                             icon = DdArrowLeftRightIcon,
                         ) { sheet = 1 })
-                        add(DdTool(
+                        // Availability is drawn only when the prices pack records a status for this
+                        // product: "No data recorded" was a tile with nothing behind it (QA round
+                        // on 1.0.119, 24 Dec 2026).
+                        if (availabilityKnown(availabilityStatus)) add(DdTool(
                             title = if (ar) "التوفر" else "Availability",
                             sub = availLabel,
                             accent = dd.accentAvailability,
@@ -1093,17 +1101,22 @@ fun DetailScreen(
                         }
                     }
                     var detailTab by remember(stateKey) { mutableStateOf(0) }
-                    Box(Modifier.padding(start = PdSpace.ScreenPadding, end = PdSpace.ScreenPadding, top = 14.dp)) {
-                        DdDetailTabSwitcher(
-                            tokens = dd,
-                            selectedTab = detailTab,
-                            firstLabel = if (ar) "النشرة الدوائية (${sections.size})" else "Leaflet (${sections.size})",
-                            secondLabel = if (ar) "المصنع والبيانات" else "Manufacturer & Info",
-                            onSelect = { detailTab = it },
-                        )
+                    // A product with no leaflet sections has no first tab: the switcher drew
+                    // "Leaflet (0)" over an empty panel (QA round on 1.0.119, 24 Dec 2026), so it
+                    // is not drawn and the page shows the manufacturer card on its own.
+                    if (sections.isNotEmpty()) {
+                        Box(Modifier.padding(start = PdSpace.ScreenPadding, end = PdSpace.ScreenPadding, top = 14.dp)) {
+                            DdDetailTabSwitcher(
+                                tokens = dd,
+                                selectedTab = detailTab,
+                                firstLabel = if (ar) "النشرة الدوائية (${sections.size})" else "Leaflet (${sections.size})",
+                                secondLabel = if (ar) "المصنع والبيانات" else "Manufacturer & Info",
+                                onSelect = { detailTab = it },
+                            )
+                        }
                     }
 
-                    if (detailTab == 0) {
+                    if (detailTab == 0 && sections.isNotEmpty()) {
                         if (sections.isNotEmpty()) {
                             Column(
                                 Modifier.padding(horizontal = PdSpace.ScreenPadding, vertical = 12.dp),
@@ -1255,7 +1268,7 @@ fun DetailScreen(
                             }
                         }
                     }
-                    PackPricesCard(p.productId, ar)
+                    PackPricesCard(p.productId, ar, if (ar) p.tradeNameAr else p.tradeNameEn)
                     // TEMPORARY: the community host is keyed by "DR" + (1000000 + the old row number), so a
                     // product with no old id has no key there and the card is hidden rather than shown
                     // under a guessed one. The community is being rebuilt fresh on Vercel with accounts,
@@ -1408,13 +1421,17 @@ private fun DrugCommunitySection(rowNo: Long, ar: Boolean, onSignIn: () -> Unit 
         Modifier.fillMaxWidth().padding(horizontal = PdSpace.ScreenPadding, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        DdReviewsHeader(
-            ar = ar,
-            countLabel = if (ratingsFailed) (if (ar) "لم نتمكن من تحميل التقييمات" else "Couldn't load ratings")
-                         else if (count == 0) (if (ar) "لا توجد تقييمات بعد" else "No ratings yet")
-                         else (if (ar) "$count تقييم" else "$count ratings"),
-            tokens = dd,
-        )
+        // "No ratings yet" is the header's whole content when nothing is rated, so the header is
+        // not drawn in that case; the card under it (rate this, or the guest prompt) still is
+        // (QA round on 1.0.119, 24 Dec 2026).
+        if (count > 0 || ratingsFailed) {
+            DdReviewsHeader(
+                ar = ar,
+                countLabel = if (ratingsFailed) (if (ar) "لم نتمكن من تحميل التقييمات" else "Couldn't load ratings")
+                             else (if (ar) "$count تقييم" else "$count ratings"),
+                tokens = dd,
+            )
+        }
         if (!signedIn) {
             DdReviewsGuest(ar, dd, onSignIn)
         } else {
@@ -1820,8 +1837,39 @@ private fun similarCount(n: Int, sameStrength: Boolean, ar: Boolean): String =
  * smaller. A pack whose size the description does not state keeps its price and sorts after the ones
  * that can be compared, because an unknown unit cannot be ranked against a known one.
  */
+/**
+ * True when a price-sheet pack description names a *different* product than the one on the page.
+ *
+ * The sheet attaches pack 19999 to Panadol and describes it "Panadol Advance 500 Mg 24 Tab", so the
+ * page printed another product's pack as its own (QA round on 1.0.119, 24 Dec 2026). The test is
+ * the name as a word prefix: when the description continues past the product's own name with
+ * another word that is neither a size nor a dosage form, it is naming a different product.
+ */
+internal fun namesAnotherProduct(productName: String?, description: String?): Boolean {
+    val nt = packTokens(productName)
+    val dt = packTokens(description)
+    if (nt.isEmpty() || dt.size < nt.size) return false
+    for (i in nt.indices) if (dt[i] != nt[i]) return false
+    val next = dt.getOrNull(nt.size) ?: return false
+    return next.first().isLetter() && next !in packFormWords
+}
+
+private fun packTokens(s: String?): List<String> =
+    (s ?: "").lowercase(java.util.Locale.US)
+        .split(Regex("[^\\p{L}\\p{N}]+"))
+        .filter { it.isNotBlank() }
+
+/** Sizes and dosage forms: a word after the name that is one of these is still this product. */
+private val packFormWords = setOf(
+    "tab", "tabs", "tablet", "tablets", "fctab", "fctabs", "fc", "cap", "caps", "capsule",
+    "capsules", "syrup", "susp", "suspension", "sachet", "sachets", "supp", "suppository",
+    "suppositories", "cream", "gel", "drops", "drop", "ml", "mg", "g", "gm", "iu", "vial",
+    "amp", "ampoule", "pen", "inhaler", "spray", "solution", "emulsion", "emul", "powder",
+    "granules", "eff", "effervescent", "x",
+)
+
 @Composable
-private fun PackPricesCard(productId: String?, ar: Boolean) {
+private fun PackPricesCard(productId: String?, ar: Boolean, productName: String? = null) {
     if (productId.isNullOrBlank()) return
     val ctx = androidx.compose.ui.platform.LocalContext.current
     var rows by remember(productId) { mutableStateOf<List<com.younes.pharmadex.data.LocalDetail.Pack>>(emptyList()) }
@@ -1834,7 +1882,14 @@ private fun PackPricesCard(productId: String?, ar: Boolean) {
     // price, not only the summary range, and the block used to vanish below two rows exactly when
     // it was most useful (main, 21 Dec 2026). Only priced rows reach here.
     if (rows.isEmpty()) return
-    val ordered = rows.map { pk ->
+    // The owner's price sheet carries at least one row whose description names a different product
+    // of the same family (pack 19999 is attached to Panadol but describes "Panadol Advance 24 Tab"),
+    // and the block printed it as this product's own pack (QA round on 1.0.119, 24 Dec 2026). A
+    // description that continues past this product's name with another word - not a size or a form -
+    // names another product, so it is not shown here.
+    val named = rows.filterNot { pk -> namesAnotherProduct(productName, pk.descriptionEn ?: pk.descriptionAr) }
+    if (named.isEmpty()) return
+    val ordered = named.map { pk ->
         val size = com.younes.pharmadex.data.PackSize.of(pk.descriptionEn ?: pk.descriptionAr, null)
         val n = size?.substringBefore(' ')?.replace(',', '.')?.toDoubleOrNull()
         val price = pk.priceEgp

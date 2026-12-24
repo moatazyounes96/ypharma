@@ -697,6 +697,16 @@ internal fun EngineNeedInputCard(
     medicineName: String?,
     arabic: Boolean,
     tokens: DdTokens,
+    /**
+     * The age is asked for on this card, not only described by it: the card used to replace the
+     * patient form, so the message "Enter the age" sat on a screen with no age field and the only
+     * way out was back (QA round on 1.0.119, 24 Dec 2026). Typing here fills the age and the full
+     * form comes back with it.
+     */
+    ageYearsText: String = "",
+    ageMonthsText: String = "",
+    onAgeYearsChange: ((String) -> Unit)? = null,
+    onAgeMonthsChange: ((String) -> Unit)? = null,
 ) {
     val title = when {
         ageMissing -> if (arabic) "أدخل العمر" else "Enter the age"
@@ -727,6 +737,29 @@ internal fun EngineNeedInputCard(
         if (!medicineName.isNullOrBlank()) {
             Spacer(Modifier.height(8.dp))
             Text(medicineName, style = ddSt(11f, FontWeight.Bold, tokens.textSecondary))
+        }
+        if (ageMissing && onAgeYearsChange != null && onAgeMonthsChange != null) {
+            Spacer(Modifier.height(10.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                EngInputField(
+                    label = if (arabic) "العمر (سنوات)" else "Age (yrs)",
+                    value = ageYearsText,
+                    onValue = onAgeYearsChange,
+                    unitSuffix = if (arabic) "سنة" else "yr",
+                    tokens = tokens,
+                    modifier = Modifier.weight(1f),
+                    tag = "need-age-years",
+                )
+                EngInputField(
+                    label = if (arabic) "أو العمر بالشهور" else "Or age in months",
+                    value = ageMonthsText,
+                    onValue = onAgeMonthsChange,
+                    unitSuffix = if (arabic) "شهر" else "mo",
+                    tokens = tokens,
+                    modifier = Modifier.weight(1f),
+                    tag = "need-age-months",
+                )
+            }
         }
     }
 }
@@ -977,9 +1010,11 @@ internal fun EngineDoseResultSection(
                 chip = if (result.capped) (if (arabic) "مقيّدة بالسقف الآمن" else "Capped")
                     else (if (arabic) "قاعدة مطابقة" else "Matched rule"),
                 chipInk = if (result.capped) Color(0xFFFCD34D) else Color(0xFF6EE7B7),
-                cells = listOf(
+                // A cell with no value is not drawn at all: an empty "Max daily" tile beside a
+                // filled "Daily total" read as a broken result (QA round on 1.0.119, 24 Dec 2026).
+                cells = listOfNotNull(
                     (if (arabic) "التكرار" else "Frequency") to freqCell,
-                    (if (arabic) "الأقصى يومياً" else "Max daily") to maxCell,
+                    maxCell?.takeIf { it.isNotBlank() }?.let { (if (arabic) "الأقصى يومياً" else "Max daily") to it },
                     (if (arabic) "الإجمالي" else "Daily total") to dailyCell,
                 ),
                 modifier = Modifier.testTag("engine-dose-hero"),

@@ -54,6 +54,15 @@ internal fun DoseHeaderFour(
     steps: Int = 4,
     /** The calculation methods this product's own rules offer, in the order they should read. */
     methods: List<String> = emptyList(),
+    /**
+     * The method key behind each label in [methods], so a chip can switch the method.
+     *
+     * The chips looked like tabs and did nothing when tapped: on 1.0.119 the only way to change the
+     * method was the card below, and the header read as broken (QA round, 24 Dec 2026).
+     */
+    methodKeys: List<String> = emptyList(),
+    selectedMethodKey: String? = null,
+    onMethodClick: ((String) -> Unit)? = null,
     onBack: (() -> Unit)? = null,
     /** Retained for source compatibility; handled by in-page [DoseStepper]. */
     onStepClick: ((Int) -> Unit)? = null,
@@ -155,13 +164,20 @@ internal fun DoseHeaderFour(
                     Modifier.fillMaxWidth().padding(top = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    methods.forEach { m ->
+                    methods.forEachIndexed { idx, m ->
+                        val key = methodKeys.getOrNull(idx)
+                        val active = key != null && key == selectedMethodKey
                         Text(
                             m,
-                            style = fourStyle(ar, 10f, FontWeight.Bold, Color.White),
+                            style = fourStyle(ar, 10f, FontWeight.Bold, if (active) tokens.header else Color.White),
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
-                                .background(Color.White.copy(alpha = 0.12f))
+                                .background(if (active) Color.White else Color.White.copy(alpha = 0.12f))
+                                .then(
+                                    if (key != null && onMethodClick != null) {
+                                        Modifier.clickable { onMethodClick(key) }
+                                    } else Modifier
+                                )
                                 .padding(horizontal = 9.dp, vertical = 3.dp),
                         )
                     }

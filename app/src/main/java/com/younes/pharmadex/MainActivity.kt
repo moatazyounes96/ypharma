@@ -1289,6 +1289,27 @@ private fun AppNavHost(
                     if (BuildConfig.DEBUG) {
                         android.util.Log.i("PdIdentity", "open detail rowNo=$rowNo by product_id=${pid ?: "none"}")
                     }
+                    // The bottom nav belongs to the page on every inner screen. On 1.0.119 the bar was
+                    // drawn over the detail page and taps on it did nothing, so it is part of this
+                    // route's own layout now and the page is inset above it (QA round, 24 Dec 2026).
+                    androidx.compose.material3.Scaffold(
+                        containerColor = androidx.compose.ui.graphics.Color.Transparent,
+                        bottomBar = {
+                            com.younes.pharmadex.ui.components.PdBottomNav(
+                                activeId = "search",
+                                arabic = lang == AppLanguage.ARABIC,
+                                onSelect = { id ->
+                                    val r = when (id) {
+                                        "interact" -> "interactions"
+                                        "search" -> "home"
+                                        else -> id
+                                    }
+                                    nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+                                },
+                            )
+                        },
+                    ) { navPad ->
+                    androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.padding(navPad)) {
                     DetailScreen2(
                         category = cat,
                         rowNo = rowNo,
@@ -1319,6 +1340,8 @@ private fun AppNavHost(
                             nav.navigate("add_reminder?ingredientIds=$ids&drugName=${Uri.encode(drugName)}")
                         }
                     )
+                    }
+                    }
                 }
             }
         }

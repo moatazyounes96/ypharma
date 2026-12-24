@@ -689,6 +689,8 @@ fun DoseScreen(
     // card counted the engine's coverage, so a product the engine covers read "0 calculation
     // methods" above a card that listed three (reported from the phone, 19 Dec 2026).
     val methodLabels = if (engineActive) methodChoices.mapNotNull { methodLabel(it, arabic) } else legacyMethodLabels
+    // The keys behind those labels, in the same order, so a header chip can switch the method.
+    val methodLabelKeys = if (engineActive) methodChoices.filter { methodLabel(it, arabic) != null } else emptyList()
     val selectedMethod = chosenMethod?.takeIf { it in methodCounts }
     // The bounds the pack states for what is on screen: the chosen method's own bands, or, before a
     // method is chosen, the bands of the method the chosen input leads to.
@@ -810,6 +812,16 @@ fun DoseScreen(
                 step = if (sourceSteps) stage - 1 else stage,
                 steps = if (sourceSteps) 3 else 4,
                 methods = methodLabels,
+                methodKeys = methodLabelKeys,
+                selectedMethodKey = selectedMethod,
+                onMethodClick = { k ->
+                    // The header chips switch the method, like the cards below them do.
+                    chosenMethod = k
+                    chosenSourceDose = null
+                    engineEdge = null
+                    engineInputMode = if (k == "age") "age" else "weight"
+                    if (stage < 2) stage = 2
+                },
                 onBack = if (stage > 1) ({ stage -= 1 }) else onBack,
                 onStepClick = { target ->
                     val destination = if (sourceSteps) target + 1 else target
@@ -1217,6 +1229,18 @@ fun DoseScreen(
                         medicineName = selectedName,
                         arabic = arabic,
                         tokens = tokens,
+                        ageYearsText = ageYearsText,
+                        ageMonthsText = ageMonthsText,
+                        onAgeYearsChange = { t ->
+                            ageYearsText = t
+                            ageMonthsText = ""
+                            engineEdge = null
+                        },
+                        onAgeMonthsChange = { t ->
+                            ageMonthsText = t
+                            ageYearsText = ""
+                            engineEdge = null
+                        },
                     )
                     "missing_weight" -> EngineMissingWeightCard(
                         coverage = cov,

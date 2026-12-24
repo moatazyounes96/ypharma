@@ -1057,11 +1057,17 @@ private fun PairCheckCard(
                         style = ddSt(10.5f, FontWeight.Medium, tokens.textSecondary, lh = 15f),
                     )
                     // The grade exactly as the file wrote it, whenever that is not already the word on
-                    // the pill. The pill is the screen's own vocabulary; this line is the source's.
+                    // the pill. The pill is the screen's own vocabulary; this line is the source's -
+                    // read in the screen's own language, so an English page never prints the Arabic
+                    // word the row happens to carry (QA round on 1.0.119, 24 Dec 2026).
                     if (!partner.severity.equals(level.title(arabic), ignoreCase = true)) {
+                        val sourceGrade = if (arabic) partner.severity else {
+                            val mapped = InteractionLevel.of(partner.severity)
+                            if (mapped == InteractionLevel.UNKNOWN) partner.severity else mapped.title(false)
+                        }
                         Spacer(Modifier.height(3.dp))
                         Text(
-                            (if (arabic) "الدرجة كما يسجّلها الملف: " else "Grade as the file records it: ") + partner.severity,
+                            (if (arabic) "الدرجة كما يسجّلها الملف: " else "Grade as the file records it: ") + sourceGrade,
                             style = ddSt(10f, FontWeight.Medium, tokens.textSecondary),
                         )
                     }
@@ -1214,7 +1220,10 @@ private fun HeroCard(
         tokens = tokens,
         radius = 24.dp,
         padding = 16.dp,
-        modifier = Modifier.offset(y = (-28).dp),
+        // Tucked under the curved header, never over the step line above it: at -28dp the card
+        // covered "Step 2 of 3 · Interactions" and the label was cut in half (QA round on 1.0.119,
+        // 24 Dec 2026). The step row keeps a 10dp gap, so the card may rise at most that far.
+        modifier = Modifier.offset(y = (-6).dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             DonutRing(counts = counts, total = total, tokens = tokens, arabic = arabic)

@@ -289,12 +289,13 @@ internal fun numericPriceOf(row: SearchIdxRow): Double? {
 }
 
 /**
- * The watermark's box on a card, in pixels: 80% of the card body's height (the card down to the
+ * The watermark's box on a card, in pixels: 45% of the card body's height (the card down to the
  * divider over the ingredient row), never wider than a third of the card, with the logo's own
  * proportions kept - a wider mark is scaled down to fit that third, never stretched.
  *
- * His final word of 23 Dec 2026. Pulled out of the draw block so the rule can be read and tested
- * without rendering a card.
+ * 80% of the body put the mark's own lettering straight through the product name and the price on a
+ * real card, so the name and the number were both harder to read (QA round on 1.0.119, 24 Dec 2026:
+ * the mark must sit further behind the content or be smaller). It is smaller and lighter now.
  */
 internal fun watermarkBox(
     cardWidth: Float,
@@ -304,7 +305,7 @@ internal fun watermarkBox(
 ): Pair<Float, Float> {
     val body = (cardHeight - footerHeight).coerceAtLeast(0f)
     val safeAspect = aspect.coerceAtLeast(0.01f)
-    var h = body * 0.8f
+    var h = body * 0.45f
     var w = h * safeAspect
     val maxW = cardWidth / 3f
     if (w > maxW) {
@@ -643,6 +644,33 @@ internal fun categoryGroup(category: String?): Int = when (category?.trim()?.low
     else -> 2
 }
 
+/**
+ * True when the query is literally in the name: equal to it, a prefix of it, or the start of one of
+ * its words. The list uses this to decide what it may call an exact match, so a misspelling can
+ * never be shown under "Exact matches" whatever tier the search engine answered it from (QA round
+ * on 1.0.119: "panadl" listed 32 rows as exact, 24 Dec 2026).
+ */
+internal fun literalNameMatch(query: String, row: SearchIdxRow): Boolean {
+    val q = com.younes.pharmadex.data.OfflineBundle.normalizeAr(query).trim()
+    if (q.isEmpty()) return true
+    val qs = q.replace(" ", "")
+    fun hit(name: String?): Boolean {
+        val n = com.younes.pharmadex.data.OfflineBundle.normalizeAr(name ?: "").trim()
+        if (n.isEmpty()) return false
+        if (n == q || n.replace(" ", "") == qs) return true
+        if (n.startsWith(q)) return true
+        var i = 0
+        while (i < n.length) {
+            val c = n[i]
+            val boundary = i == 0 || !(c.isLetterOrDigit())
+            if (boundary && n.startsWith(q, i)) return true
+            i++
+        }
+        return false
+    }
+    return hit(row.tradeNameEn) || hit(row.tradeNameAr)
+}
+
 @Composable
 internal fun CatalogResultsList(
     rows: List<SearchIdxRow>,
@@ -652,17 +680,23 @@ internal fun CatalogResultsList(
     tokens: DdTokens,
     onItemClick: (SearchIdxRow) -> Unit,
     modifier: Modifier = Modifier,
+    /** What was typed, so the list can tell an exact hit from a spelling suggestion itself. */
+    query: String = "",
 ) {
     // His ask of 22 Dec 2026: human and biological products come first, ahead of the other
     // departments (cosmetics and the rest stay in the list, below). A stable sort, so the relevance
     // order inside each group is exactly the order the search produced - this groups the list, it
     // does not re-rank it.
     val orderedRows = remember(rows) { rows.sortedBy { categoryGroup(it.category) } }
-    val exactRows = remember(orderedRows, sortMode) {
-        if (sortMode == CatalogSortMode.MATCH) orderedRows.filter { !it.nearMatch } else emptyList()
+    val exactRows = remember(orderedRows, sortMode, query) {
+        if (sortMode == CatalogSortMode.MATCH) {
+            orderedRows.filter { !it.nearMatch && literalNameMatch(query, it) }
+        } else emptyList()
     }
-    val nearRows = remember(orderedRows, sortMode) {
-        if (sortMode == CatalogSortMode.MATCH) orderedRows.filter { it.nearMatch } else emptyList()
+    val nearRows = remember(orderedRows, sortMode, query) {
+        if (sortMode == CatalogSortMode.MATCH) {
+            orderedRows.filter { it.nearMatch || !literalNameMatch(query, it) }
+        } else emptyList()
     }
 
     LazyColumn(
@@ -1054,8 +1088,10 @@ internal fun CatalogResultCard(
                                 // that is actually there.
                                 // 0.13 was measured against the test stand-in, a solid grey disc; a real
                                 // mono logo is thin strokes and vanished at that alpha on the phone
-                                // (23 Dec 2026). Still a watermark, now actually visible.
-                                alpha = if (tokens.isDark) 0.22f else 0.24f,
+                                // (23 Dec 2026). 0.22/0.24 made the mark's lettering read through the
+                                // product name and the price (QA round on 1.0.119, 24 Dec 2026), so it
+                                // is a mark behind the content again: still visible, never competing.
+                                alpha = if (tokens.isDark) 0.10f else 0.12f,
                                 colorFilter = ColorFilter.tint(logoInk, BlendMode.SrcIn),
                             )
                         }
