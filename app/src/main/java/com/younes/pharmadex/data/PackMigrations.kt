@@ -42,17 +42,22 @@ internal object PackMigrations {
     /** The plans the search pack carries, in the order the pack lists them. */
     fun plans(search: DeviceDb.DbHandle?): List<Plan> {
         if (search == null) return emptyList()
-        val rows = try {
+        val rows: List<Pair<String, String>> = try {
             search.rawQuery("SELECT id, sql FROM $SOURCE ORDER BY id, ord", null).use { c ->
-                buildList {
-                    while (c.moveToNext()) add(c.getString(0).orEmpty() to c.getString(1).orEmpty())
+                val out = ArrayList<Pair<String, String>>()
+                while (c.moveToNext()) {
+                    val id = c.getString(0).orEmpty()
+                    val sql = c.getString(1).orEmpty()
+                    out.add(Pair(id, sql))
                 }
+                out
             }
         } catch (_: Exception) {
             // A pack built before migrations existed has no such table: nothing to do, not an error.
             return emptyList()
         }
-        return rows.groupBy({ it.first }, { it.second }).map { (id, sql) -> Plan(id, sql) }
+        return rows.groupBy { it.first }
+            .map { entry -> Plan(entry.key, entry.value.map { it.second }) }
     }
 
     /** The ids already applied on this phone. */
