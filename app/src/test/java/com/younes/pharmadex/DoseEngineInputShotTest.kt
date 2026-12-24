@@ -175,8 +175,9 @@ class DoseEngineInputShotTest {
         // Method first, then the inputs (main, 12:05).
         rule.onNodeWithTag("method:weight").performClick()
         rule.waitForIdle()
-        typeInto("engine-input-weight", "20")
+        // The age opens the weight: its band comes from the age slice (owner, 24 Dec 2026).
         typeInto("engine-input-age-years", "5")
+        typeInto("engine-input-weight", "20")
         rule.settleForShot()
         rule.onRoot().captureRoboImage("engine-01-weight-20kg-5y.png")
     }
@@ -187,8 +188,9 @@ class DoseEngineInputShotTest {
         open(augmentin, "أوجمنتين")
         rule.onNodeWithTag("method:weight").performClick()
         rule.waitForIdle()
-        typeInto("engine-input-weight", "20")
+        // The age opens the weight: its band comes from the age slice (owner, 24 Dec 2026).
         typeInto("engine-input-age-years", "5")
+        typeInto("engine-input-weight", "20")
         rule.onAllNodes(hasText("مراجعة قبل الحساب", substring = true)).onFirst().performClick()
         rule.waitForIdle()
         rule.settleForShot()
@@ -212,8 +214,8 @@ class DoseEngineInputShotTest {
         open(augmentin, "أوجمنتين")
         rule.onNodeWithTag("method:weight").performClick()
         rule.waitForIdle()
-        typeInto("engine-input-weight", "60")
         typeInto("engine-input-age-years", "5")
+        typeInto("engine-input-weight", "60")
         rule.settleForShot()
         rule.onRoot().captureRoboImage("engine-04-out-of-range-60kg.png")
     }

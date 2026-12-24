@@ -114,6 +114,8 @@ private fun EngInputField(
     tokens: DdTokens,
     modifier: Modifier = Modifier,
     tag: String = "",
+    /** False greys the field and refuses input: the value it needs has not been given yet. */
+    enabled: Boolean = true,
 ) {
     Column(modifier) {
         Text(label, style = ddSt(10.5f, FontWeight.Bold, tokens.textSecondary))
@@ -129,9 +131,10 @@ private fun EngInputField(
         ) {
             BasicTextField(
                 value = value,
-                onValueChange = onValue,
+                onValueChange = { if (enabled) onValue(it) },
+                enabled = enabled,
                 singleLine = true,
-                textStyle = ddSt(14f, FontWeight.ExtraBold, tokens.textPrimary),
+                textStyle = ddSt(14f, FontWeight.ExtraBold, if (enabled) tokens.textPrimary else tokens.textSecondary),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
                 cursorBrush = SolidColor(tokens.brand),
                 modifier = Modifier
@@ -218,18 +221,14 @@ internal fun EnginePatientSection(
 
         when (method) {
             "weight" -> {
+                // The age comes first, and the weight opens on the band that age slice states
+                // (owner, 24 Dec 2026: "الوزن مقفول لحد ما نختار العمر"). The order on screen is the
+                // order of the dependency, not a layout preference.
+                val ageMissing = ageM == null
+                val weightLocked = ageMissing && range?.weightStated == true
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     EngInputField(
-                        label = if (arabic) "الوزن *" else "Weight *",
-                        value = weightText,
-                        onValue = onWeightChange,
-                        unitSuffix = if (arabic) "كجم" else "kg",
-                        tokens = tokens,
-                        modifier = Modifier.weight(1f),
-                        tag = "weight",
-                    )
-                    EngInputField(
-                        label = if (arabic) "العمر (سنوات)" else "Age (yrs)",
+                        label = if (arabic) "العمر (سنوات) *" else "Age (yrs) *",
                         value = ageYearsText,
                         onValue = onAgeYearsChange,
                         unitSuffix = if (arabic) "سنة" else "yr",
@@ -237,40 +236,62 @@ internal fun EnginePatientSection(
                         modifier = Modifier.weight(1f),
                         tag = "age-years",
                     )
+                    EngInputField(
+                        label = if (arabic) "أو بالشهور (للرضع)" else "Or months (infants)",
+                        value = ageMonthsText,
+                        onValue = onAgeMonthsChange,
+                        unitSuffix = if (arabic) "شهر" else "mo",
+                        tokens = tokens,
+                        modifier = Modifier.weight(1f),
+                        tag = "age-months",
+                    )
                 }
                 Spacer(Modifier.height(8.dp))
                 EngInputField(
-                    label = if (arabic) "أو العمر بالشهور (للرضع)" else "Or age in months (infants)",
-                    value = ageMonthsText,
-                    onValue = onAgeMonthsChange,
-                    unitSuffix = if (arabic) "شهر" else "mo",
+                    label = if (arabic) "الوزن *" else "Weight *",
+                    value = weightText,
+                    onValue = onWeightChange,
+                    unitSuffix = if (arabic) "كجم" else "kg",
                     tokens = tokens,
                     modifier = Modifier.fillMaxWidth(),
-                    tag = "age-months",
+                    tag = "weight",
+                    enabled = !weightLocked,
                 )
+                if (weightLocked) {
+                    Spacer(Modifier.height(5.dp))
+                    Text(
+                        if (arabic) "الوزن بيفتح بعد العمر: مداه من شريحة العمر اللي في البيانات"
+                        else "Weight opens after the age: its band comes from the age slice in the data",
+                        style = ddSt(9.5f, FontWeight.Bold, tokens.textSecondary),
+                        modifier = Modifier.testTag("weight-locked"),
+                    )
+                }
                 // The number is the primary way in, and the slider is the shortcut: a parent who
                 // knows the age types it, and the thumb is there for the one who would rather
                 // drag. The bounds come from the pack's own rule for this product (his round of
-                // 20 Dec 2026).
-                Text(
-                    if (arabic) "أو استخدم المؤشر" else "Or use the slider",
-                    style = ddSt(10.5f, FontWeight.Bold, tokens.textSecondary),
-                )
-                Spacer(Modifier.height(6.dp))
-                val wLo = (range?.weightMinKg ?: 0.0).toFloat()
-                val wHi = (range?.weightMaxKg ?: 150.0).toFloat()
-                EngSliderRow(
-                    label = if (arabic) "الوزن (كجم)" else "Weight (kg)",
-                    valueText = if (arabic) (weightText.ifBlank { "—" } + " كجم") else (weightText.ifBlank { "—" } + " kg"),
-                    value = wKg?.toFloat(),
-                    lo = wLo,
-                    hi = wHi,
-                    step = 0.5f,
-                    tokens = tokens,
-                    accent = accent,
-                    tag = "weight",
-                    onChange = { onWeightChange(engFmt(it.toDouble())) },
-                )
+                // 20 Dec 2026). A locked weight has no slider either: a thumb that could set the
+                // value would be the lock with a hole in it.
+                if (!weightLocked) {
+                    Text(
+                        if (arabic) "أو استخدم المؤشر" else "Or use the slider",
+                        style = ddSt(10.5f, FontWeight.Bold, tokens.textSecondary),
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    val wLo = (range?.weightMinKg ?: 0.0).toFloat()
+                    val wHi = (range?.weightMaxKg ?: 150.0).toFloat()
+                    EngSliderRow(
+                        label = if (arabic) "الوزن (كجم)" else "Weight (kg)",
+                        valueText = if (arabic) (weightText.ifBlank { "—" } + " كجم") else (weightText.ifBlank { "—" } + " kg"),
+                        value = wKg?.toFloat(),
+                        lo = wLo,
+                        hi = wHi,
+                        step = 0.5f,
+                        tokens = tokens,
+                        accent = accent,
+                        tag = "weight",
+                        onChange = { onWeightChange(engFmt(it.toDouble())) },
+                    )
+                }
                 val aLo = (range?.ageMinMonths ?: 1.0).toFloat()
                 val aHi = (range?.ageMaxMonths ?: 216.0).toFloat()
                 Spacer(Modifier.height(6.dp))
