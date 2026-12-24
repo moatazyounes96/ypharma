@@ -143,10 +143,6 @@ fun HomeScreen(
         }
     }
     val tokens = ddTokens()
-    // The dock goes away while the keyboard is up (PdBottomNav), and the list gets the room back:
-    // with the dock hidden the results run to the bottom of the resized page instead of stopping
-    // 92dp short of it (owner, 24 Dec 2026).
-    val imeOpen = com.younes.pharmadex.ui.components.rememberImeVisible()
     var query by rememberSaveable { mutableStateOf(initialQuery) }
     var panelOpen by remember { mutableStateOf(initialQuery.isNotBlank()) }
     var category by rememberSaveable { mutableStateOf<String?>(null) }
@@ -654,10 +650,12 @@ fun HomeScreen(
                                             arabic = ar,
                                             tokens = tokens,
                                             query = term,
-                                            // The dock sits over the end of this list, so the last
-                                            // row was cut off behind it; while the keyboard is up
-                                            // the dock is gone and the list takes the whole page.
-                                            modifier = Modifier.weight(1f).padding(bottom = if (imeOpen) 0.dp else 92.dp),
+                                            // The dock is a sibling below this list, not an overlay:
+                                            // reserving its height here left a dead white band under
+                                            // the last card (owner's device, 24 Dec 2026). The list now
+                                            // ends exactly on the dock's top edge, and the last row is
+                                            // fully visible above it.
+                                            modifier = Modifier.weight(1f),
                                             onItemClick = { row ->
                                                 Perf.begin("result-to-detail")
                                                 panelOpen = false

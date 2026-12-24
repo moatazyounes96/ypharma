@@ -864,14 +864,9 @@ internal fun CatalogResultsList(
                 }
             }
         } else {
-            item(key = "hdr-sorted") {
-                SearchGroupHeader(
-                    label = sortMode.label(arabic),
-                    count = orderedRows.size,
-                    dotColor = sectionDotColor(selectedCategory),
-                    tokens = tokens,
-                )
-            }
+            // No header over a sorted list: the order is already named in the strip above, and the
+            // line repeated it with a dot that meant nothing (owner's device, 24 Dec 2026). The count
+            // lives in the strip too, so nothing is lost.
             itemsIndexed(
                 orderedRows,
                 key = { idx, r -> "sorted-${r.productId ?: r.rowNo}-$idx" },
