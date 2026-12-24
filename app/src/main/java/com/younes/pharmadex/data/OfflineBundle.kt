@@ -804,24 +804,25 @@ internal object OfflineBundle {
     fun productsByCompany(ctx: Context, key: String): List<SearchIdxRow>? {
         if (key.trim().isEmpty()) return null
         val db = DeviceDb.openSearchIndex(ctx) ?: return null
-        val wanted = CompanyKey.canonical(key)
-        if (wanted.isEmpty()) return null
+        val aliases = CompanyKey.splitRouteKey(key).ifEmpty { listOf(key) }
+        val needle = aliases.map { CompanyKey.canonical(it) }.filter { it.length >= 3 }.minByOrNull { it.length }
+            ?: return emptyList()
         return try {
             val out = ArrayList<Row>(1024)
-            // The SQL narrows the scan (a superset of the company's rows); CompanyKey decides, so a
-            // company whose key merely contains these letters is not swept in, and the two spellings
-            // of one company land on the same page. Every department is included: this page is the
-            // company's whole catalogue, not its medicines only.
+            // The SQL narrows the scan to a superset - a substring of the company's own key - and
+            // CompanyKey decides: a company whose key merely contains these letters is not swept in,
+            // and every spelling of one company lands on the same page. Every department is
+            // included, because this page is the company's whole catalogue, not its medicines only.
             db.rawQuery(
                 "SELECT * FROM search_row WHERE " + TherapeuticCounts.COMPANY_MATCH + " ORDER BY name_key, name_en",
-                arrayOf("%" + wanted.take(4) + "%"),
+                arrayOf("%" + needle.take(4) + "%"),
             ).use { c ->
                 while (c.moveToNext()) {
                     val r = rowFromIndex(c)
                     val raw = r.companyEn?.takeIf { it.isNotBlank() }
                         ?: r.companyAr?.takeIf { it.isNotBlank() }
                         ?: r.companyId
-                    if (CompanyKey.matches(raw, key)) out.add(r)
+                    if (CompanyKey.matches(raw, aliases)) out.add(r)
                 }
             }
             out.map { toSearchIdxRow(it) }

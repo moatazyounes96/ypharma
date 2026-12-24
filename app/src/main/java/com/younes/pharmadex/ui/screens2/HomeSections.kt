@@ -289,18 +289,21 @@ internal data class HomeCompanyItem(
     val en: String,
     val accent: Color,
     val searchQuery: String,
+    /** Every spelling this company is written under, for the count and the page it opens. */
+    val aliases: List<String> = listOf(searchQuery),
 )
 
 // The last field is the company's canonical key (data/CompanyKey): the tile's number and the page
 // behind it both read it, so they cannot disagree. "glaxo" became "gsk": the catalogue spells the
 // company GSK, and a key the catalogue never uses would have counted nothing.
 private val HOME_COMPANIES = listOf(
-    HomeCompanyItem("EVA", "إيفا فارما", "EVA Pharma", Color(0xFF0EA5E9), "eva"),
-    HomeCompanyItem("AMN", "آمون", "Amoun", Color(0xFF10B981), "amoun"),
-    HomeCompanyItem("PHC", "فاركو", "Pharco", Color(0xFF6366F1), "pharco"),
-    HomeCompanyItem("MUP", "المهن الطبية", "MUP", Color(0xFFF59E0B), "mup"),
-    HomeCompanyItem("SNF", "سانوفي", "Sanofi", Color(0xFF8B5CF6), "sanofi"),
-    HomeCompanyItem("GSK", "جلاكسو", "GSK", Color(0xFFE11D48), "gsk"),
+    HomeCompanyItem("EVA", "إيفا فارما", "EVA Pharma", Color(0xFF0EA5E9), "eva", listOf("eva")),
+    HomeCompanyItem("AMN", "آمون", "Amoun", Color(0xFF10B981), "amoun", listOf("amoun")),
+    HomeCompanyItem("PHC", "فاركو", "Pharco", Color(0xFF6366F1), "pharco", listOf("pharco")),
+    HomeCompanyItem("MUP", "المهن الطبية", "MUP", Color(0xFFF59E0B), "mup", listOf("mup", "medical union pharmaceuticals")),
+    HomeCompanyItem("SNF", "سانوفي", "Sanofi", Color(0xFF8B5CF6), "sanofi", listOf("sanofi")),
+    // The catalogue writes this company both ways: GSK on most rows, GlaxoSmithKline on the rest.
+    HomeCompanyItem("GSK", "جلاكسو", "GSK", Color(0xFFE11D48), "gsk", listOf("gsk", "glaxo")),
 )
 
 @Composable
@@ -317,7 +320,7 @@ internal fun HomeCompaniesSection(
     LaunchedEffect(Unit) {
         counts = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             com.younes.pharmadex.data.TherapeuticCounts.companyCounts(
-                ctx, HOME_COMPANIES.map { it.searchQuery },
+                ctx, HOME_COMPANIES.map { it.aliases },
             )
         }
         countsLoaded = true
@@ -395,9 +398,10 @@ internal fun HomeCompaniesSection(
                     Text(
                         text = when {
                             !countsLoaded -> "…"
-                            (counts[co.searchQuery] ?: -1) < 0 -> if (arabic) "لا بيانات" else "No data"
+                            (counts[com.younes.pharmadex.data.CompanyKey.routeKey(co.aliases)] ?: -1) < 0 ->
+                                if (arabic) "لا بيانات" else "No data"
                             else -> {
-                                val n = counts[co.searchQuery] ?: 0
+                                val n = counts[com.younes.pharmadex.data.CompanyKey.routeKey(co.aliases)] ?: 0
                                 if (arabic) com.younes.pharmadex.isolateNumbers("$n صنف") else "$n products"
                             }
                         },

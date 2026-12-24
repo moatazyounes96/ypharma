@@ -57,16 +57,19 @@ internal object TherapeuticCounts {
      * One pass, like [counts]: the home section asks for six companies at once and must not run six
      * scans of the index to draw six tiles.
      */
-    fun companyCounts(ctx: Context, keys: List<String>): Map<String, Int> {
-        if (keys.isEmpty()) return emptyMap()
+    /**
+     * How many products each company holds, by the same rule the company page lists them with.
+     *
+     * [aliases] is one entry per company, holding the spellings that company is written under; the
+     * answer is keyed by [CompanyKey.routeKey] of those spellings, which is also the key the page is
+     * opened with. One pass over the index, because the home rail asks for six companies at once.
+     */
+    fun companyCounts(ctx: Context, aliases: List<List<String>>): Map<String, Int> {
+        if (aliases.isEmpty()) return emptyMap()
         val db = DeviceDb.openSearchIndex(ctx) ?: return emptyMap()
-        val wanted = keys.map { CompanyKey.canonical(it) }
-        val hits = Array(wanted.size) { HashSet<String>() }
+        val hits = Array(aliases.size) { HashSet<String>() }
         return try {
-            db.rawQuery(
-                "SELECT pd_med, co_key, co_en, co_ar FROM search_row",
-                null,
-            ).use { c ->
+            db.rawQuery("SELECT pd_med, co_key, co_en, co_ar FROM search_row", null).use { c ->
                 while (c.moveToNext()) {
                     val product = c.getString(0) ?: continue
                     // The name as the catalogue spells it, not the squashed key: the key is only the
@@ -74,16 +77,14 @@ internal object TherapeuticCounts {
                     val raw = (if (c.isNull(2)) null else c.getString(2))?.takeIf { it.isNotBlank() }
                         ?: (if (c.isNull(3)) null else c.getString(3))?.takeIf { it.isNotBlank() }
                         ?: (if (c.isNull(1)) null else c.getString(1))
-                    val key = CompanyKey.canonical(raw)
-                    if (key.isEmpty()) continue
-                    for (i in wanted.indices) {
-                        if (CompanyKey.keyMatches(key, wanted[i])) hits[i].add(product)
+                    for (i in aliases.indices) {
+                        if (CompanyKey.matches(raw, aliases[i])) hits[i].add(product)
                     }
                 }
             }
-            keys.mapIndexed { i, k -> k to hits[i].size }.toMap()
+            aliases.mapIndexed { i, a -> CompanyKey.routeKey(a) to hits[i].size }.toMap()
         } catch (_: Exception) {
-            keys.associateWith { -1 }
+            aliases.associate { CompanyKey.routeKey(it) to -1 }
         }
     }
 

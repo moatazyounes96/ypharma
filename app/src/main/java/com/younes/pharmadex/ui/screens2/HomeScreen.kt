@@ -717,7 +717,15 @@ fun HomeScreen(
                                 // company word answered with a handful of rows that carried the word
                                 // in their trade name, so the section never filtered by company (his
                                 // defect, 24 Dec 2026).
-                                onSelectCompany = { co -> onOpenCompany(co.searchQuery, co.en, co.en) },
+                                onSelectCompany = { co ->
+                                    // The page opens on every spelling the tile counted, so its
+                                    // header number and its list are the same set of products.
+                                    onOpenCompany(
+                                        com.younes.pharmadex.data.CompanyKey.routeKey(co.aliases),
+                                        co.en,
+                                        co.en,
+                                    )
+                                },
                             )
 
                             Spacer(Modifier.height(20.dp))

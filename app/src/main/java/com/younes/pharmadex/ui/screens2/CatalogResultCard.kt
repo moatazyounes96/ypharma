@@ -81,6 +81,7 @@ import com.younes.pharmadex.isolateNumbers
 import com.younes.pharmadex.ltrRun
 import com.younes.pharmadex.ui.components.*
 import com.younes.pharmadex.ui.theme.*
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -338,6 +339,10 @@ internal fun applyDosageAndSort(
 ): List<SearchIdxRow> {
     val filtered = if (dosageFilter == "all") rows else rows.filter { matchesDosageFilter(it, dosageFilter) }
     return when (sortMode) {
+        // The availability order needs the pack's status on every row, which only the enricher puts
+        // there; a caller that asks for it here gets the list as it came and the screens apply the
+        // full order through applyCatalogFilters instead.
+        CatalogSortMode.AVAILABILITY -> filtered
         CatalogSortMode.MATCH -> filtered
         CatalogSortMode.PRICE_ASC -> filtered.sortedWith(
             compareBy<SearchIdxRow> { numericPriceOf(it) == null }

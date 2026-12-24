@@ -288,7 +288,7 @@ private fun FilterChip(
     Row(
         Modifier
             .clip(shape)
-            .background(if (active) bg else tokens.card)
+            .background(if (active) bg else tokens.card.flatColor(tokens.recessed))
             .border(
                 1.dp,
                 if (active) ink.copy(alpha = 0.85f) else tokens.cardBorder,
@@ -637,7 +637,7 @@ private fun SortOptionRow(
             .fillMaxWidth()
             .padding(bottom = 6.dp)
             .clip(shape)
-            .background(if (selected) tokens.brand.copy(alpha = if (tokens.isDark) 0.18f else 0.08f) else tokens.card)
+            .background(if (selected) tokens.brand.copy(alpha = if (tokens.isDark) 0.18f else 0.08f) else tokens.card.flatColor(tokens.recessed))
             .border(1.dp, if (selected) tokens.brand.copy(alpha = 0.6f) else tokens.cardBorder, shape)
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 9.dp)
