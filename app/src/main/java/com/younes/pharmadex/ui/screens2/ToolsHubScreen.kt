@@ -25,7 +25,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.younes.pharmadex.R
 import com.younes.pharmadex.Recents
 import com.younes.pharmadex.ui.components.NotifBadge
 import com.younes.pharmadex.ui.components.PdIcon
@@ -48,8 +47,7 @@ import kotlinx.coroutines.flow.first
  */
 private data class ToolCard(
     val key: String,
-    /** The owner's own artwork for this tool (24 Dec 2026), a PNG in drawable-nodpi. */
-    val iconRes: Int,
+    val icon: ImageVector,
     val titleAr: String,
     val titleEn: String,
     val subAr: String,
@@ -71,93 +69,70 @@ private data class ToolCard(
     val countDot: Boolean = false,
 )
 
-private fun toolCards(
-    arabic: Boolean,
-    dosesToday: Int?,
-    savedCount: Int?,
-    newAlerts: Int?,
-    companiesCount: Int? = null,
-    formsCount: Int? = null,
-    groupsCount: Int? = null,
-    recentsCount: Int? = null,
-) = listOf(
-    // Group 1: the clinical tools, exactly the owner's mockup (24 Dec 2026).
-    ToolCard("interactions", R.drawable.ic_tool_interactions,
+private fun toolCards(arabic: Boolean, dosesToday: Int?, savedCount: Int?, newAlerts: Int?) = listOf(
+    ToolCard(
+        "interactions", PdIcons.ShieldAlert,
         "التداخلات الدوائية", "Drug interactions",
-        "فحص تعارض الأدوية والنشرات", "Checks drug and label conflicts",
-        "أمان دوائي", "Safety check", Color(0xFFE11D48), Color(0xFFFB7185)),
-    ToolCard("dose_calc", R.drawable.ic_tool_dose_calc,
-        "حاسبة الجرعات", "Dose calculator",
-        "احسب الجرعة بدقة وسرعة", "Work the dose out precisely",
-        "بالوزن والعمر", "By weight and age", Color(0xFF23B3BE), Color(0xFF15A1F8)),
-    ToolCard("prescription", R.drawable.ic_tool_rx_calc,
-        "حساب روشتة", "Prescription total",
-        "تجميع السعر ومثيل أرخص", "Adds up the price and finds a cheaper match",
-        "توفير وسعر", "Cost & saving", Color(0xFF0EA5E9), Color(0xFF38BDF8)),
-    ToolCard("lasa", R.drawable.ic_tool_lasa_alert,
+        "ما تسجله النشرات الرسمية", "What the official labels record",
+        "أمان دوائي", "Safety check",
+        Color(0xFFE11D48), Color(0xFFFB7185),
+    ),
+    ToolCard(
+        "dose_calc", PdIcons.Calculator,
+        "حساب الجرعة", "Dose calculator",
+        "احسب الجرعة بدقة", "Work the dose out precisely",
+        "بالوزن أو السن", "By weight or age",
+        Color(0xFF23B3BE), Color(0xFF15A1F8),
+    ),
+    ToolCard(
+        "alternatives", PdIcons.SwapArrows,
+        "البدائل", "Alternatives",
+        "نفس المادة الفعالة من شركات أخرى", "Same active ingredient, other companies",
+        "بدائل متطابقة", "Matching alternatives",
+        Color(0xFF0EA5E9), Color(0xFF38BDF8),
+    ),
+    // The two the home grid already offered and this hub did not. Main's decision on 20 Dec 2026:
+    // the Tools tab is the one list of tools, so a working function on the home grid belongs here
+    // under the same name and the same route instead of living only on the home screen.
+    ToolCard(
+        "lasa", PdIcons.WarningTriangle,
         "تنبيه التشابه", "Look-alike names",
-        "أدوية متشابهة الأسماء والعبوات", "Medicines with similar names and packs",
-        "أسماء متشابهة", "Similar names", Color(0xFFF97316), Color(0xFFFDBA74)),
-    ToolCard("alternatives", R.drawable.ic_tool_alternatives,
-        "المثائل والبدائل", "Equivalents & alternatives",
-        "مقارنة المثائل بنفس المادة الفعالة أو البدائل العلاجية", "Same active substance, or the same therapeutic group",
-        "نفس المادة / المجموعة", "Same substance / group", Color(0xFF6366F1), Color(0xFFA5B4FC)),
-    // Group 2: the app's sections and guides.
-    ToolCard("safety", R.drawable.ic_sec_patient_safety,
-        "أمان المريض", "Patient safety",
-        "الحمل، الرضاعة، الأطفال، الكلى والكبد، كبار السن", "Pregnancy, breast-feeding, children, kidney and liver, the elderly",
-        "مرجع سريع", "Quick reference", Color(0xFFE11D48), Color(0xFFFB7185)),
-    ToolCard("therapeutic", R.drawable.ic_sec_therapeutic,
-        "التصنيفات العلاجية", "Therapeutic classes",
-        "مضادات حيوية، مسكنات، قلب وضغط والمزيد", "Antibiotics, analgesics, heart and blood pressure, and more",
-        "9 مجموعات", "9 groups", Color(0xFF0EA5E9), Color(0xFF38BDF8),
-        count = groupsCount, countUnitAr = "مجموعة", countUnitEn = "groups"),
-    ToolCard("companies", R.drawable.ic_sec_companies,
-        "شركات الأدوية", "Pharma companies",
-        "إيفا فارما، آمون، فاركو، المهن الطبية", "EVA Pharma, Amoun, Pharco, Medical Professions",
-        "شركات", "Companies", Color(0xFF14B8A6), Color(0xFF5EEAD4),
-        count = companiesCount, countUnitAr = "شركة", countUnitEn = "companies"),
-    ToolCard("forms", R.drawable.ic_sec_dosage_forms,
-        "الأشكال الصيدلانية", "Dosage forms",
-        "أقراص، كبسولات، شراب، أمبولات، كريمات", "Tablets, capsules, syrup, ampoules, creams",
-        "أشكال", "Forms", Color(0xFF8B5CF6), Color(0xFFC4B5FD),
-        count = formsCount, countUnitAr = "شكل", countUnitEn = "forms"),
-    ToolCard("market", R.drawable.ic_sec_market_pulse,
-        "نبض السوق الدوائي", "Market pulse",
-        "تغيّر الأسعار، النواقص، أصناف جديدة وسحب", "Price changes, shortages, new items and recalls",
-        "مصر • مباشر", "Egypt • live", Color(0xFF10B981), Color(0xFF6EE7B7)),
-    ToolCard("recent", R.drawable.ic_sec_recent,
-        "شوهد مؤخرًا", "Recently viewed",
-        "آخر الأصناف التي فتحتها", "The items you opened last",
-        "آخر الأصناف", "Latest items", Color(0xFF64748B), Color(0xFF94A3B8),
-        count = recentsCount, countUnitAr = "صنف", countUnitEn = "items"),
-    // Group 3: the person's own tools.
-    ToolCard("storage", R.drawable.ic_tool_storage,
-        "التخزين", "Storage",
-        "درجات الحرارة وسلسلة التبريد", "Temperature and the cold chain",
-        "شروط الحفظ", "Storage conditions", Color(0xFF14B8A6), Color(0xFF5EEAD4)),
-    ToolCard("notifications", R.drawable.ic_tool_notifications,
-        "الإشعارات", "Notifications",
-        "تحديثات الأسعار والتنبيهات", "Price updates and alerts",
-        "تنبيهات", "Alerts", Color(0xFFF59E0B), Color(0xFFFBBF24), badgeAlpha = 0.15f,
-        count = newAlerts, countUnitAr = "جديدة", countUnitEn = "new", countDot = true),
-    ToolCard("reminders", R.drawable.ic_tool_reminders,
+        "أدوية متشابهة الأسماء", "LASA alerts",
+        "أسماء متشابهة", "Similar names",
+        Color(0xFFF97316), Color(0xFFFDBA74),
+    ),
+    ToolCard(
+        "reminders", PdIcons.Schedule,
         "التذكيرات", "Reminders",
-        "مواعيد وجرعاتك اليومية", "Your daily times and doses",
-        "مواعيد", "Doses", Color(0xFF6366F1), Color(0xFFA5B4FC),
-        count = dosesToday, countUnitAr = "اليوم", countUnitEn = "today"),
-    ToolCard("saved", R.drawable.ic_tool_saved,
+        "جرعاتك اليومية", "Your daily doses",
+        "مواعيد يومية", "Daily doses",
+        Color(0xFF6366F1), Color(0xFFA5B4FC),
+        count = dosesToday, countUnitAr = "اليوم", countUnitEn = "today",
+    ),
+    ToolCard(
+        "saved", PdIcons.Bookmark,
         "المحفوظات", "Saved",
-        "الأدوية والمواد التي حفظتها", "Medicines and items you saved",
-        "محفوظ", "Saved", Color(0xFFE11D48), Color(0xFFFB7185),
-        count = savedCount, countUnitAr = "محفوظ", countUnitEn = "saved"),
-)
-
-/** The mockup's three groups, in its order and with its own names. */
-private fun toolGroups(cards: List<ToolCard>, arabic: Boolean): List<Pair<String, List<ToolCard>>> = listOf(
-    (if (arabic) "الأدوات السريرية والأساسية" else "Clinical and core tools") to cards.take(5),
-    (if (arabic) "أقسام التطبيق والدليل" else "App sections and guides") to cards.drop(5).take(6),
-    (if (arabic) "أدواتك والمتابعة" else "Your tools and follow-up") to cards.drop(11),
+        "الأدوية التي حفظتها", "Medicines you saved",
+        "أدويتك المحفوظة", "Saved medicines",
+        Color(0xFFE11D48), Color(0xFFFB7185),
+        count = savedCount, countUnitAr = "محفوظة", countUnitEn = "saved",
+    ),
+    ToolCard(
+        "notifications", PdIcons.NotificationsActive,
+        "الإشعارات", "Notifications",
+        "تحديثات وإشعارات", "Alerts and updates",
+        "تنبيهات جديدة", "New alerts",
+        Color(0xFFF59E0B), Color(0xFFFBBF24), badgeAlpha = 0.15f,
+        count = newAlerts, countUnitAr = "جديدة", countUnitEn = "new", countDot = true,
+    ),
+    // Moved here from the home grid: it is a clinical tool, so it sits with them (main, 20 Dec 2026).
+    ToolCard(
+        "storage", PdIcons.Thermometer,
+        "التخزين", "Storage",
+        "درجات الحرارة وشروط الحفظ", "Temperature & stability conditions",
+        "شروط الحفظ", "Storage conditions",
+        Color(0xFF14B8A6), Color(0xFF5EEAD4),
+    ),
 )
 
 @Composable
@@ -195,23 +170,11 @@ fun ToolsHubContent(
     savedCount: Int?,
     /** Unread alerts, or null when the unread read never answered. */
     newAlerts: Int?,
-    /** Companies the pack holds, or null when the pack is not on the phone. */
-    companiesCount: Int? = null,
-    /** Dosage forms the pack holds, or null. */
-    formsCount: Int? = null,
-    /** Therapeutic groups the directory lists, or null. */
-    groupsCount: Int? = null,
-    /** Items in the local recents log, or null when it could not be read. */
-    recentsCount: Int? = null,
     modifier: Modifier = Modifier,
     onSelectTab: (String) -> Unit = {},
     onOpen: (String) -> Unit = {},
 ) {
-    val cards = toolCards(
-        arabic, dosesToday, savedCount, newAlerts,
-        companiesCount = companiesCount, formsCount = formsCount, groupsCount = groupsCount,
-        recentsCount = recentsCount,
-    )
+    val cards = toolCards(arabic, dosesToday, savedCount, newAlerts)
     FourCanvas(tokens, modifier) {
         Column(Modifier.fillMaxSize()) {
             ToolsHeader(tokens, arabic, cards.size)
@@ -222,22 +185,13 @@ fun ToolsHubContent(
                     .padding(horizontal = 16.dp)
             ) {
                 Spacer(Modifier.height(16.dp))
-                toolGroups(cards, arabic).forEachIndexed { i, (title, group) ->
-                    if (i > 0) Spacer(Modifier.height(18.dp))
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        FourSectionLabel(title, tokens, arabic)
-                        Text(
-                            if (arabic) "${group.size} أدوات" else "${group.size} tools",
-                            style = fourStyle(arabic, 10.5f, FontWeight.ExtraBold, tokens.textSecondary),
-                        )
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    ToolGrid(group, tokens, arabic, onOpen)
-                }
+                FourSectionLabel(if (arabic) "الأدوات السريرية" else "Clinical tools", tokens, arabic)
+                Spacer(Modifier.height(8.dp))
+                ToolGrid(cards.take(4), tokens, arabic, onOpen)
+                Spacer(Modifier.height(18.dp))
+                FourSectionLabel(if (arabic) "أدواتك والمتابعة" else "Yours and following up", tokens, arabic)
+                Spacer(Modifier.height(8.dp))
+                ToolGrid(cards.drop(4), tokens, arabic, onOpen)
                 Spacer(Modifier.height(16.dp))
             }
             FourBottomNav(tokens, arabic, "tools", onSelectTab, newAlerts)
@@ -279,8 +233,8 @@ private fun ToolsHeader(tokens: FourTokens, arabic: Boolean, toolCount: Int) {
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        if (arabic) "كل الأدوات والأقسام في مكان واحد"
-                        else "Every tool and section in one place",
+                        if (arabic) "كل ما تحتاجه في الاستخدام اليومي، في مكان واحد"
+                        else "Everything you use day to day, in one place",
                         style = fourStyle(arabic, 11.5f, FontWeight.Medium, tokens.onHeaderMuted, lineHeight = 16f),
                     )
                 }
@@ -293,7 +247,7 @@ private fun ToolsHeader(tokens: FourTokens, arabic: Boolean, toolCount: Int) {
                         .padding(horizontal = 10.dp, vertical = 5.dp)
                 ) {
                     Text(
-                        if (arabic) "$toolCount أداة وقسم" else "$toolCount tools & sections",
+                        if (arabic) "$toolCount أدوات" else "$toolCount tools",
                         style = fourStyle(arabic, 11f, FontWeight.ExtraBold, Color.White, lineHeight = 14f),
                     )
                 }
@@ -347,15 +301,13 @@ private fun ToolTile(
         Box(Modifier.fillMaxSize().clickable(onClick = onClick)) {
             // The card's own glyph, faint and tilted behind the text. The card clips, so the part
             // that hangs past the corner is cut rather than drawn over the next card.
-            // The owner's own artwork, in full colour: no tint, and no faint watermark copy behind
-            // the text, because a coloured 3D icon cannot be reduced to a wash without turning grey.
-            androidx.compose.foundation.Image(
-                painter = androidx.compose.ui.res.painterResource(card.iconRes),
-                contentDescription = null,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = 12.dp, end = 12.dp)
-                    .size(38.dp),
+            Watermark(
+                icon = card.icon,
+                tint = accent.copy(alpha = if (tokens.isDark) 0.17f else 0.15f),
+                size = 64.dp,
+                alignment = Alignment.BottomEnd,
+                offsetX = 0.dp,
+                offsetY = 0.dp,
             )
             Column(
                 Modifier.fillMaxSize().padding(16.dp),
