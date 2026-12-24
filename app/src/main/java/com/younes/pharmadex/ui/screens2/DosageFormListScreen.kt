@@ -1,0 +1,190 @@
+package com.younes.pharmadex.ui.screens2
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.younes.pharmadex.data.DosageFormDirectory
+import com.younes.pharmadex.ui.components.PdBottomNav
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/**
+ * The dosage forms as the app classifies them, with the number of products in each.
+ *
+ * [DosageFormDirectory] groups the pack's raw form spellings by the app's own [FormKind], keeps the
+ * categories that carry enough products to be a row of their own, and folds the rest into "أخرى".
+ * A tap opens that form's own list, which is the same set the number was counted from.
+ */
+@Composable
+internal fun DosageFormListScreen(
+    arabic: Boolean,
+    tokens: DdTokens,
+    onBack: () -> Unit = {},
+    onOpenForm: (formEn: String, nameEn: String, nameAr: String) -> Unit = { _, _, _ -> },
+    onSelectTab: (String) -> Unit = {},
+    onCount: (Int) -> Unit = {},
+) {
+    BackHandler(onBack = onBack)
+    val ctx = LocalContext.current
+    var rows by remember { mutableStateOf<List<DosageFormDirectory.Row>?>(null) }
+    var query by remember { mutableStateOf("") }
+
+    LaunchedEffect(Unit) {
+        val got = withContext(Dispatchers.IO) { DosageFormDirectory.rows(ctx.applicationContext) }
+        rows = got
+        onCount(got.size)
+    }
+
+    val all = rows
+    val shown = remember(all, query) {
+        val q = query.trim().lowercase()
+        if (q.isEmpty()) all.orEmpty() else all.orEmpty().filter {
+            it.nameEn.lowercase().contains(q) || it.nameAr.lowercase().contains(q)
+        }
+    }
+
+    Box(Modifier.fillMaxSize().background(tokens.canvas)) {
+        Column(Modifier.fillMaxSize()) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
+                    .background(Brush.verticalGradient(listOf(Color(0xFF12151D), Color(0xFF111318))))
+                    .statusBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+            ) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Box(
+                        Modifier
+                            .size(38.dp)
+                            .clip(RoundedCornerShape(13.dp))
+                            .background(Color.White.copy(alpha = 0.08f))
+                            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(13.dp))
+                            .clickable(onClick = onBack),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(if (arabic) "→" else "←", color = Color.White, style = ddSt(16f, FontWeight.Bold, Color.White))
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            if (arabic) "الأشكال الصيدلانية" else "Dosage forms",
+                            style = ddSt(16f, FontWeight.ExtraBold, Color.White),
+                        )
+                        Text(
+                            // The number is the list's own size, and it is absent until the pack answers.
+                            if (all == null) (if (arabic) "جارٍ قراءة الباكدج" else "Reading the pack")
+                            else if (arabic) "${all.size} شكل" else "${all.size} forms",
+                            style = ddSt(11f, FontWeight.Medium, Color.White.copy(alpha = 0.66f)),
+                        )
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color.White.copy(alpha = 0.08f))
+                        .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(14.dp))
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                ) {
+                    if (query.isEmpty()) {
+                        Text(
+                            if (arabic) "ابحث باسم الشكل" else "Search a form",
+                            style = ddSt(12f, FontWeight.Medium, Color.White.copy(alpha = 0.45f)),
+                        )
+                    }
+                    BasicTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        singleLine = true,
+                        textStyle = ddSt(12f, FontWeight.Bold, Color.White),
+                        cursorBrush = SolidColor(Color(0xFF38BDF8)),
+                        modifier = Modifier.fillMaxWidth().testTag("form-search"),
+                    )
+                }
+            }
+
+            if (all == null) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(
+                        if (arabic) "جارٍ قراءة الأشكال…" else "Reading the forms…",
+                        style = ddSt(12f, FontWeight.Medium, tokens.textSecondary),
+                    )
+                }
+            } else if (all.isEmpty()) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(
+                        // An empty pack is not "no companies": it is a pack that is not on the phone.
+                        if (arabic) "بيانات الأدوية غير موجودة على الجهاز. نزّلها الأول عشان نقدر نجمّع الأشكال."
+                        else "The medicines data is not on this phone. Download it so the forms can be grouped.",
+                        style = ddSt(12f, FontWeight.Medium, tokens.textSecondary),
+                        modifier = Modifier.padding(24.dp),
+                    )
+                }
+            } else {
+                LazyColumn(
+                    Modifier.fillMaxSize().padding(horizontal = 12.dp),
+                    contentPadding = PaddingValues(top = 10.dp, bottom = 96.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(shown, key = { it.nameEn }) { row ->
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(tokens.card)
+                                .border(1.dp, tokens.cardBorder, RoundedCornerShape(16.dp))
+                                .clickable { onOpenForm(row.nameEn, row.nameEn, row.nameAr ?: "") }
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    if (arabic) (row.nameAr.takeIf { it.isNotBlank() } ?: row.nameEn) else row.nameEn,
+                                    style = ddSt(13f, FontWeight.Bold, tokens.textPrimary),
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    if (arabic) row.nameEn else row.nameAr,
+                                    style = ddSt(10.5f, FontWeight.Medium, tokens.textSecondary),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                ArNum.digits("${row.products}", arabic),
+                                style = ddSt(12f, FontWeight.ExtraBold, tokens.textPrimary),
+                            )
+                        }
+                    }
+                }
+            }
+            PdBottomNav(activeId = "tools", arabic = arabic, onSelect = onSelectTab)
+        }
+    }
+}

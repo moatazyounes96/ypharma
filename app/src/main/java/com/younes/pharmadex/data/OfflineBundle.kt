@@ -801,6 +801,31 @@ internal object OfflineBundle {
      * tap opens are one predicate (the company key), so the two cannot disagree on screen (his
      * defect, 24 Dec 2026: the section did not filter by company at all).
      */
+    /**
+     * Every product of one dosage form, whole.
+     *
+     * The forms screen groups by the app's own FormKind and each row opens this list. The index
+     * carries the pack's standard form in `form_en`, which is the column the grouping counted, so the
+     * number on the row and the list behind it are one query - the same rule the class and company
+     * pages follow.
+     */
+    fun productsByForm(ctx: Context, formEn: String): List<SearchIdxRow>? {
+        if (formEn.trim().isEmpty()) return null
+        val db = DeviceDb.openSearchIndex(ctx) ?: return null
+        return try {
+            val out = ArrayList<Row>(512)
+            db.rawQuery(
+                "SELECT * FROM search_row WHERE TRIM(form_en) = ? ORDER BY name_key, name_en",
+                arrayOf(formEn.trim()),
+            ).use { c ->
+                while (c.moveToNext()) out.add(rowFromIndex(c))
+            }
+            out.map { toSearchIdxRow(it) }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     fun productsByCompany(ctx: Context, key: String): List<SearchIdxRow>? {
         if (key.trim().isEmpty()) return null
         val db = DeviceDb.openSearchIndex(ctx) ?: return null
