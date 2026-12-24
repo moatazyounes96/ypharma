@@ -546,9 +546,17 @@ private fun AltDropdownField(
                                 overflow = TextOverflow.Ellipsis,
                             )
                             count?.let {
+                                // The menu is as wide as its widest row, so the widest label had no
+                                // slack left and its count sat against the last word ("level 5197",
+                                // device QA on 1.0.148, 24 Dec 2026). A fixed gap and a reserved width
+                                // keep the counts in a column whatever the label length.
                                 Text(
                                     ArNum.digits("$it", LocalLayoutDirection.current == LayoutDirection.Rtl),
                                     style = ddSt(10f, FontWeight.ExtraBold, tokens.textSecondary),
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                                    modifier = Modifier
+                                        .padding(start = 14.dp)
+                                        .widthIn(min = 34.dp),
                                 )
                             }
                         }
