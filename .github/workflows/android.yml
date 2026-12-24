@@ -318,7 +318,17 @@ jobs:
         timeout-minutes: 12
         run: |
           set -o pipefail
+          set +e
           ./gradlew :app:compileDebugKotlin :app:compileDebugUnitTestKotlin --stacktrace 2>&1 | tee -a compile.log
+          status=${PIPESTATUS[0]}
+          # The compiler's own lines become annotations, so the failure is readable from the run's
+          # checks API without opening a log that only renders its tail (24 Dec 2026).
+          if [ "$status" -ne 0 ]; then
+            grep -E "^e: " compile.log | head -20 | while IFS= read -r line; do
+              echo "::error title=Kotlin::${line}"
+            done
+            exit "$status"
+          fi
 
       - name: Real published file (network)
         timeout-minutes: 8
