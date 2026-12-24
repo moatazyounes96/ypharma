@@ -80,17 +80,33 @@ private fun HomeUpgradedToolCard(
             .then(if (tool.tag.isNotEmpty()) Modifier.testTag(tool.tag) else Modifier)
             .clickable(onClick = tool.onClick),
     ) {
-        // Soft corner watermark positioned away from text
-        PdIcon(
-            tool.icon,
-            contentDescription = null,
-            tint = tool.accent.copy(alpha = if (tokens.isDark) 0.14f else 0.11f),
-            size = 48.dp,
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .offset(x = 6.dp, y = 8.dp)
-                .graphicsLayer { rotationZ = -10f },
-        )
+        // Soft corner watermark positioned away from text. A tool with the owner's artwork uses that
+        // same artwork faint and turned, not the old glyph beside it (his note, 24 Dec 2026), so a
+        // card shows one icon twice: the sharp one in the badge and the same shape as its watermark.
+        val art = tool.artRes
+        if (art != null) {
+            androidx.compose.foundation.Image(
+                painter = androidx.compose.ui.res.painterResource(art),
+                contentDescription = null,
+                alpha = if (tokens.isDark) 0.16f else 0.12f,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .size(58.dp)
+                    .offset(x = 8.dp, y = 10.dp)
+                    .graphicsLayer { rotationZ = -10f },
+            )
+        } else {
+            PdIcon(
+                tool.icon,
+                contentDescription = null,
+                tint = tool.accent.copy(alpha = if (tokens.isDark) 0.14f else 0.11f),
+                size = 48.dp,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .offset(x = 6.dp, y = 8.dp)
+                    .graphicsLayer { rotationZ = -10f },
+            )
+        }
 
         Column(
             Modifier
