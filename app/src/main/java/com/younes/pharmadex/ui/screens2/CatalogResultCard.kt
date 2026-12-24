@@ -158,10 +158,15 @@ internal fun orderByAvailability(
     ctx: android.content.Context,
     rows: List<SearchIdxRow>,
 ): List<SearchIdxRow> {
-    if (rows.size < 2) return rows
+    if (rows.isEmpty()) return rows
     // One enricher for every surface: the card, the class page and the search all read the same
     // status and percentage, so two screens cannot disagree about one product.
-    return enrichAvailability(ctx, rows).sortedWith(
+    // The enrichment runs even for a single row: a one-result search used to return before it, so
+    // the card said "no availability" and the facet line counted 0 with data while the pack held
+    // the status all along (found on 1.0.130, 24 Dec 2026).
+    val enriched = enrichAvailability(ctx, rows)
+    if (enriched.size < 2) return enriched
+    return enriched.sortedWith(
         compareBy<SearchIdxRow> { availabilityRank(it) }
             .thenByDescending { it.availPct ?: -1.0 }
     )
