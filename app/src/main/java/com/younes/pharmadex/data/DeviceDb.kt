@@ -996,6 +996,10 @@ object DeviceDb {
         }
         close(part)
         PdTrace.note("db.verify", "${part.key} installed v${meta.version} ${target.length()}B")
+        // A pack just landed, so the "newer data available" line the open-time check raised has done
+        // its job: clear it, or the home screen keeps offering an update that was already taken
+        // (seen on 1.0.135 right after the first download, 24 Dec 2026).
+        runCatching { PackUpdateCheck.clear(ctx) }
         if (part == Part.Static) OfflineBundle.reset()
         // A pack that just landed must be the one the screens read from now on: the classification
         // store keeps its own map for the life of the process, so the install is what clears it. The
