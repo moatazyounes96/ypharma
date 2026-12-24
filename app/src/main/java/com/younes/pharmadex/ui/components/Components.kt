@@ -512,7 +512,8 @@ private fun PdBottomNavBar(
                     Box {
                         // The owner's own 3D icons (24 Dec 2026): coloured artwork, so they are never
                         // tinted. Selection is the pill behind them and full strength; an unselected
-                        // tab is the same drawing at full colour: no dimming at all, the pill is the only marker (owner, 25 Dec 2026).
+                        // tab keeps 90% of its colour and the selected one is full: the pill is the marker, and the
+                        // difference between the two states is a tenth of the opacity, not a grey icon (owner, 25 Dec 2026).
                         val navArt = when (item.id) {
                             "drugs" -> com.younes.pharmadex.R.drawable.ic_nav_drugs
                             "notifications" -> com.younes.pharmadex.R.drawable.ic_nav_notifications
@@ -527,7 +528,7 @@ private fun PdBottomNavBar(
                                 contentDescription = null,
                                 modifier = Modifier
                                     .size(26.dp)
-                                    .alpha(1f),
+                                    .alpha(if (active) 1f else 0.90f),
                             )
                         } else if (isTalk) {
                             PdIcon(
