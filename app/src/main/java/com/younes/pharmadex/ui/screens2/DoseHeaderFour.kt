@@ -169,7 +169,7 @@ internal fun DoseHeaderFour(
                         val active = key != null && key == selectedMethodKey
                         Text(
                             m,
-                            style = fourStyle(ar, 10f, FontWeight.Bold, if (active) tokens.header else Color.White),
+                            style = fourStyle(ar, 10f, FontWeight.Bold, if (active) Color(0xFF0B1220) else Color.White),
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
                                 .background(if (active) Color.White else Color.White.copy(alpha = 0.12f))
