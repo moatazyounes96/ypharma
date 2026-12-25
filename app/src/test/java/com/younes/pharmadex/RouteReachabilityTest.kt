@@ -56,12 +56,30 @@ class RouteReachabilityTest {
             .map { it.groupValues[1] }
             .toSet()
 
+        // The tools hub opens its pages by key, not by a literal route: it calls onOpen(card.key)
+        // and MainActivity turns that into nav.navigate(dest). A literal-string search cannot see
+        // that, so read the hub's keys and accept them only while the hub is still wired that way.
+        // If the hub stops passing its keys to nav.navigate, this set empties and those routes fail
+        // again - a page that loses its entry point is still caught.
+        val hubScreen = File(main, "ui/screens2/ToolsHubScreen.kt")
+        val hubKeys = if (hubScreen.exists()) {
+            Regex("""ToolCard\(\s*"([a-z_]+)"""")
+                .findAll(hubScreen.readText())
+                .map { it.groupValues[1] }
+                .toSet()
+        } else {
+            emptySet()
+        }
+        val hubNavigates = Regex("""onOpen\s*=\s*\{\s*dest\s*->\s*nav\.navigate\(dest\)""")
+            .containsMatchIn(activityText)
+
         val unreachable = routes.filter { route ->
             val base = route.substringBefore('/').substringBefore('?')
             if (base == startDestination) return@filter false
             if (base in allowed) return@filter false
             if (base in navItemIds) return@filter false
-            val navigated = Regex("""navigate\(\s*"${Regex.escape(base)}(?:[/?")])""")
+            if (hubNavigates && base in hubKeys) return@filter false
+            val navigated = Regex("""navigate\(\s*"${Regex.escape(base)}(?:[/?"])""")
                 .containsMatchIn(moduleText)
             !navigated
         }

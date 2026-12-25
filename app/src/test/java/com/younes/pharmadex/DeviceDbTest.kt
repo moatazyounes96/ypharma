@@ -376,6 +376,13 @@ class DeviceDbTest {
         )
     }
 
+    /**
+     * Two refusals that must not read the same to him (main's decision, 25 Dec 2026):
+     * a body that is not a container at all is a server/CDN fault and is retryable (Failed);
+     * a body that is a database but not ours is NotOurFile, and retrying would fetch the same
+     * wrong file. This test covers the first; the "a gzip that is not our database" case below
+     * covers the second.
+     */
     @Test
     fun `a body that is not gzip at all keeps the database the phone already had`() = runBlocking {
         val before = ourDatabase()

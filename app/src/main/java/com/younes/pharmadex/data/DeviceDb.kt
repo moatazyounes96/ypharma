@@ -885,6 +885,17 @@ object DeviceDb {
             return@withContext Download.HashMismatch
         }
         PdTrace.note("db.verify", "${part.key} db sha ok ${gotDbSha.take(12)}")
+        // What arrived decides the verdict the user sees. A body that is not a container at all - an
+        // HTML error page, a JSON error from the Worker, plain text - is a server or CDN fault, and
+        // the right response is to try again, so it is Failed (retryable). A body that IS a database
+        // but not ours is NotOurFile: retrying will fetch the same wrong file. Before 25 Dec 2026
+        // both came back as NotOurFile, which told him "not our file" during a CDN outage.
+        if (!isPlainSqliteHeader(plain)) {
+            plain.delete()
+            partFile.delete()
+            PdTrace.note("db.verify", "${part.key} body is not a container")
+            return@withContext Download.Failed
+        }
         if (!provePlainIsOurDatabase(plain, part)) {
             plain.delete()
             partFile.delete()
