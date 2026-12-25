@@ -1,8 +1,8 @@
 test log
-run: 51775524376
-commit: f3de6f0
+run: 51781487379
+commit: 8097fcf
 branch: test/dose-suite
-when: 2026-12-25T11:20:22Z
+when: 2026-12-25T12:06:39Z
 
 result source: gradle console line: 697 tests completed, 23 failed
 classes: 0  tests: 697  failures: 23  errors: 0  skipped: 0
