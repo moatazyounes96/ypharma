@@ -1,19 +1,19 @@
 gradle output
-run: 51783660329
-commit: 96cfc2b
+run: 51785531370
+commit: bd10f23
 branch: test/dose-suite
-when: 2026-12-25T12:25:45Z
+when: 2026-12-25T12:37:40Z
 
-215:com.younes.pharmadex.CompanyLogoPickTest > theCompanyTheCardPassesReachesTheKeyThePackHolds FAILED
-337:com.younes.pharmadex.DeviceDbTest > a body that is not gzip at all keeps the database the phone already had FAILED
-370:com.younes.pharmadex.DeviceDbTest > valid database is ready and recovers version from build_info when sidecar files are missing FAILED
-834:com.younes.pharmadex.NotifInboxOpenTest > aTalkBodySplitsIntoTheActorAndTheAction FAILED
-1010:com.younes.pharmadex.RouteReachabilityTest > everyRouteHasAnEntryPoint FAILED
-1494:> Task :app:testDebugUnitTest FAILED
-1500:* What went wrong:
-1501:Execution failed for task ':app:testDebugUnitTest'.
-1508:org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:testDebugUnitTest'.
-1678:BUILD FAILED in 4m 17s
+217:com.younes.pharmadex.CompanyLogoPickTest > theCompanyTheCardPassesReachesTheKeyThePackHolds FAILED
+339:com.younes.pharmadex.DeviceDbTest > a body that is not gzip at all keeps the database the phone already had FAILED
+372:com.younes.pharmadex.DeviceDbTest > valid database is ready and recovers version from build_info when sidecar files are missing FAILED
+836:com.younes.pharmadex.NotifInboxOpenTest > aTalkBodySplitsIntoTheActorAndTheAction FAILED
+1012:com.younes.pharmadex.RouteReachabilityTest > everyRouteHasAnEntryPoint FAILED
+1496:> Task :app:testDebugUnitTest FAILED
+1502:* What went wrong:
+1503:Execution failed for task ':app:testDebugUnitTest'.
+1510:org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:testDebugUnitTest'.
+1680:BUILD FAILED in 2m 30s
 
 --- each failing test with its own message ---
 com.younes.pharmadex.CompanyLogoPickTest > theCompanyTheCardPassesReachesTheKeyThePackHolds FAILED
@@ -32,7 +32,7 @@ com.younes.pharmadex.CompanyLogoPickTest > theLongestPrefixWins STARTED
 
 com.younes.pharmadex.CosmeticHeroFieldsTest > shownPriceAndDescriptionComeFromSelectedPackNotName STARTED
 com.younes.pharmadex.DeviceDbTest > a body that is not gzip at all keeps the database the phone already had FAILED
-    java.lang.AssertionError: expected:<com.younes.pharmadex.data.DeviceDb$Download$Failed@7ca08c65> but was:<com.younes.pharmadex.data.DeviceDb$Download$NotOurFile@7341a03c>
+    java.lang.AssertionError: expected:<com.younes.pharmadex.data.DeviceDb$Download$Failed@2feafc63> but was:<com.younes.pharmadex.data.DeviceDb$Download$NotOurFile@52c52ffa>
         at org.junit.Assert.fail(Assert.java:89)
         at org.junit.Assert.failNotEquals(Assert.java:835)
         at org.junit.Assert.assertEquals(Assert.java:120)
@@ -215,5 +215,5 @@ no report pages were kept for this run; see the gradle output below
 	at org.gradle.internal.concurrent.AbstractManagedExecutor$1.run(AbstractManagedExecutor.java:47)
 
 
-BUILD FAILED in 4m 17s
+BUILD FAILED in 2m 30s
 30 actionable tasks: 30 executed
