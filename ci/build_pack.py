@@ -63,6 +63,7 @@ def sha256_file(path):
 
 
 def bump_meta(db_path, version):
+    """Date the pack and keep its own row counter honest, whatever that pack calls it."""
     import sqlite3
 
     db = sqlite3.connect(db_path)
@@ -70,13 +71,20 @@ def bump_meta(db_path, version):
     if "db_meta" not in tables:
         print("no db_meta table; the app cannot date this pack", file=sys.stderr)
         return
-    row_count = 0
-    for table in ("product", "search_row", "product_image"):
-        if table in tables:
-            row_count = db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+    columns = {r[1] for r in db.execute("PRAGMA table_info(db_meta)")}
+    data_version = "%s.%s.%s.%02d" % (
+        str(version)[:4], str(version)[4:6], str(version)[6:8],
+        int(str(version)[8:]) if len(str(version)) > 8 else 1,
+    )
+    sets = ["data_version = ?", "built_at = datetime('now')"]
+    args = [data_version]
+    for counter, table in (("row_count", "product"), ("row_count", "search_row"),
+                           ("row_count", "product_image"), ("rule_count", "dose_rule_engine")):
+        if counter in columns and table in tables:
+            sets.append("%s = ?" % counter)
+            args.append(db.execute("SELECT COUNT(*) FROM %s" % table).fetchone()[0])
             break
-    data_version = "%s.%s.%s.%02d" % (str(version)[:4], str(version)[4:6], str(version)[6:8], int(str(version)[8:]) if len(str(version)) > 8 else 1)
-    db.execute("UPDATE db_meta SET data_version=?, built_at=datetime('now'), row_count=?", (data_version, row_count))
+    db.execute("UPDATE db_meta SET %s" % ", ".join(sets), args)
     db.commit()
     print("db_meta:", db.execute("SELECT * FROM db_meta").fetchall())
     db.close()
@@ -176,11 +184,16 @@ def main():
     s3.upload_file(str(version_file), BUCKET, version_name, ExtraArgs={"ContentType": "application/json"})
 
     # Read it back the way the app does. A publish that cannot be verified is a failure.
-    served_version = json.loads(urllib.request.urlopen("%s/%s" % (CDN, version_name), timeout=60).read())
+    def fetch(url, timeout=60):
+        # The Worker refuses urllib's default agent (403), so name the tool the way curl does.
+        req = urllib.request.Request(url, headers={"User-Agent": "pharmadex-pack-build/1.0"})
+        return urllib.request.urlopen(req, timeout=timeout)
+
+    served_version = json.loads(fetch("%s/%s" % (CDN, version_name)).read())
     if served_version["sha256"] != values["sha256"] or served_version["version"] != values["version"]:
         sys.exit("the served version file does not match what was signed")
     with tempfile.NamedTemporaryFile(suffix=".pdenc") as tmp:
-        with urllib.request.urlopen("%s/%s" % (CDN, object_name), timeout=600) as r:
+        with fetch("%s/%s" % (CDN, object_name), timeout=600) as r:
             tmp.write(r.read())
         tmp.flush()
         if sha256_file(tmp.name) != values["sha256"]:
