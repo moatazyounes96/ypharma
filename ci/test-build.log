@@ -1,96 +1,32 @@
 gradle output
-run: 51785531370
-commit: bd10f23
+run: 51788352932
+commit: 233c214
 branch: test/dose-suite
-when: 2026-12-25T12:37:40Z
+when: 2026-12-25T13:07:13Z
 
-217:com.younes.pharmadex.CompanyLogoPickTest > theCompanyTheCardPassesReachesTheKeyThePackHolds FAILED
-339:com.younes.pharmadex.DeviceDbTest > a body that is not gzip at all keeps the database the phone already had FAILED
-372:com.younes.pharmadex.DeviceDbTest > valid database is ready and recovers version from build_info when sidecar files are missing FAILED
-836:com.younes.pharmadex.NotifInboxOpenTest > aTalkBodySplitsIntoTheActorAndTheAction FAILED
-1012:com.younes.pharmadex.RouteReachabilityTest > everyRouteHasAnEntryPoint FAILED
-1496:> Task :app:testDebugUnitTest FAILED
-1502:* What went wrong:
-1503:Execution failed for task ':app:testDebugUnitTest'.
-1510:org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:testDebugUnitTest'.
-1680:BUILD FAILED in 2m 30s
+206:com.younes.pharmadex.CompanyLogoPickTest > aKeyShorterThanFourCharactersIsNeverAPrefix FAILED
+1458:> Task :app:testDebugUnitTest FAILED
+1464:* What went wrong:
+1465:Execution failed for task ':app:testDebugUnitTest'.
+1472:org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:testDebugUnitTest'.
+1642:BUILD FAILED in 4m 11s
 
 --- each failing test with its own message ---
-com.younes.pharmadex.CompanyLogoPickTest > theCompanyTheCardPassesReachesTheKeyThePackHolds FAILED
-    java.lang.AssertionError: expected:<gsk> but was:<null>
+com.younes.pharmadex.CompanyLogoPickTest > aKeyShorterThanFourCharactersIsNeverAPrefix FAILED
+    java.lang.AssertionError: expected null, but was:<abc>
         at org.junit.Assert.fail(Assert.java:89)
-        at org.junit.Assert.failNotEquals(Assert.java:835)
-        at org.junit.Assert.assertEquals(Assert.java:120)
-        at org.junit.Assert.assertEquals(Assert.java:146)
-        at com.younes.pharmadex.CompanyLogoPickTest.theCompanyTheCardPassesReachesTheKeyThePackHolds(CompanyLogoPickTest.kt:98)
+        at org.junit.Assert.failNotNull(Assert.java:756)
+        at org.junit.Assert.assertNull(Assert.java:738)
+        at org.junit.Assert.assertNull(Assert.java:748)
+        at com.younes.pharmadex.CompanyLogoPickTest.aKeyShorterThanFourCharactersIsNeverAPrefix(CompanyLogoPickTest.kt:63)
 
-com.younes.pharmadex.CompanyLogoPickTest > blankNameFindsNothing STARTED
+com.younes.pharmadex.CompanyLogoPickTest > thePackRowIsWhatTheCardDraws STARTED
 
-com.younes.pharmadex.CompanyLogoPickTest > arabicLegalNameReachesItsKey STARTED
+com.younes.pharmadex.CompanyLogoPickTest > longLegalNameReachesTheShortKey STARTED
 
-com.younes.pharmadex.CompanyLogoPickTest > theLongestPrefixWins STARTED
+com.younes.pharmadex.CompanyLogoPickTest > aLongerWordIsNotAPrefixMatch STARTED
 
-com.younes.pharmadex.CosmeticHeroFieldsTest > shownPriceAndDescriptionComeFromSelectedPackNotName STARTED
-com.younes.pharmadex.DeviceDbTest > a body that is not gzip at all keeps the database the phone already had FAILED
-    java.lang.AssertionError: expected:<com.younes.pharmadex.data.DeviceDb$Download$Failed@2feafc63> but was:<com.younes.pharmadex.data.DeviceDb$Download$NotOurFile@52c52ffa>
-        at org.junit.Assert.fail(Assert.java:89)
-        at org.junit.Assert.failNotEquals(Assert.java:835)
-        at org.junit.Assert.assertEquals(Assert.java:120)
-        at org.junit.Assert.assertEquals(Assert.java:146)
-        at com.younes.pharmadex.DeviceDbTest$a body that is not gzip at all keeps the database the phone already had$1.invokeSuspend(DeviceDbTest.kt:385)
-        at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:33)
-        at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:104)
-        at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:277)
-        at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:95)
-        at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking(Builders.kt:69)
-        at kotlinx.coroutines.BuildersKt.runBlocking(Unknown Source)
-        at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking$default(Builders.kt:48)
-        at kotlinx.coroutines.BuildersKt.runBlocking$default(Unknown Source)
-com.younes.pharmadex.DeviceDbTest > valid database is ready and recovers version from build_info when sidecar files are missing FAILED
-    java.lang.AssertionError: isCoreDatabaseReady=false missingCoreParts=[Search] hasDatabase=true
-        at org.junit.Assert.fail(Assert.java:89)
-        at org.junit.Assert.assertTrue(Assert.java:42)
-        at com.younes.pharmadex.DeviceDbTest.valid database is ready and recovers version from build_info when sidecar files are missing(DeviceDbTest.kt:464)
-
-com.younes.pharmadex.DeviceDbTest > a version file without a version is not a version file STARTED
-
-com.younes.pharmadex.DisplayNameStrengthTest > aNameThatWouldEmptyOutIsKeptWhole STARTED
-
-com.younes.pharmadex.DisplayNameStrengthTest > theStrengthIsGoneEvenWhenTheNameCarriesTwoOfThem STARTED
-
-com.younes.pharmadex.DisplayNameStrengthTest > numbersThatAreNotADoseStay STARTED
-
-com.younes.pharmadex.DisplayNameStrengthTest > theFourProductsFromHisScreenshotLoseTheirStrength STARTED
-com.younes.pharmadex.NotifInboxOpenTest > aTalkBodySplitsIntoTheActorAndTheAction FAILED
-    java.lang.AssertionError: expected:<(moataz, عمل لايك على البوست بتاعك)> but was:<(, moataz عمل لايك على البوست بتاعك)>
-        at org.junit.Assert.fail(Assert.java:89)
-        at org.junit.Assert.failNotEquals(Assert.java:835)
-        at org.junit.Assert.assertEquals(Assert.java:120)
-        at org.junit.Assert.assertEquals(Assert.java:146)
-        at com.younes.pharmadex.NotifInboxOpenTest.aTalkBodySplitsIntoTheActorAndTheAction(NotifInboxOpenTest.kt:106)
-
-com.younes.pharmadex.NotifInboxOpenTest > theAvatarTakesTheFirstLettersOfTheActorsFirstTwoWords STARTED
-
-com.younes.pharmadex.NotifInboxOpenTest > aRowThatWasAlreadyReadIsNeverInTheSnapshot STARTED
-
-com.younes.pharmadex.NotifInboxOpenTest > aTimestampThatWillNotParseIsOlderRatherThanToday STARTED
-
-com.younes.pharmadex.NotifInboxPayloadTest > anOlderTalkRowHasNoActorAndDrawsInitials STARTED
-com.younes.pharmadex.RouteReachabilityTest > everyRouteHasAnEntryPoint FAILED
-    java.lang.AssertionError: routes with no entry point: [companies, forms, recent, market, safety, therapeutic]. Wire them, delete them, or add them to RouteReachabilityTest.allowed with the reason they are kept.
-        at org.junit.Assert.fail(Assert.java:89)
-        at org.junit.Assert.assertTrue(Assert.java:42)
-        at com.younes.pharmadex.RouteReachabilityTest.everyRouteHasAnEntryPoint(RouteReachabilityTest.kt:69)
-
-com.younes.pharmadex.ScreenShotMatrix360Test > alternatives STARTED
-
-com.younes.pharmadex.ScreenShotMatrix360Test > detail STARTED
-
-com.younes.pharmadex.ScreenShotMatrix360Test > search STARTED
-
-com.younes.pharmadex.ScreenShotMatrix360Test > splash STARTED
-
-com.younes.pharmadex.ScreenShotMatrix360Test > dose STARTED
+com.younes.pharmadex.CompanyLogoPickTest > exactKeyWins STARTED
 
 
 --- failure messages from the HTML report ---
@@ -215,5 +151,5 @@ no report pages were kept for this run; see the gradle output below
 	at org.gradle.internal.concurrent.AbstractManagedExecutor$1.run(AbstractManagedExecutor.java:47)
 
 
-BUILD FAILED in 2m 30s
+BUILD FAILED in 4m 11s
 30 actionable tasks: 30 executed
