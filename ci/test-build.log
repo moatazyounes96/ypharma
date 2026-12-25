@@ -1,8 +1,8 @@
 gradle output
-run: 51775524376
-commit: b38aa89
+run: 51781487379
+commit: 8336221
 branch: test/dose-suite
-when: 2026-12-25T11:20:25Z
+when: 2026-12-25T12:06:41Z
 
 158:com.younes.pharmadex.CatalogueManifestTest > a manifest signed by another key is refused FAILED
 222:com.younes.pharmadex.CompanyLogoPickTest > theCompanyTheCardPassesReachesTheKeyThePackHolds FAILED
@@ -31,43 +31,318 @@ when: 2026-12-25T11:20:25Z
 1638:* What went wrong:
 1639:Execution failed for task ':app:testDebugUnitTest'.
 1646:org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:testDebugUnitTest'.
-1816:BUILD FAILED in 7m 7s
+1876:BUILD FAILED in 3m 23s
+
+--- each failing test with its own message ---
+com.younes.pharmadex.CatalogueManifestTest > a manifest signed by another key is refused FAILED
+    java.lang.AssertionError: expected:<com.younes.pharmadex.data.CatalogueManifest$Verdict$BadSignature@38d3068c> but was:<com.younes.pharmadex.data.CatalogueManifest$Verdict$UnknownKey@114f4f46>
+        at org.junit.Assert.fail(Assert.java:89)
+        at org.junit.Assert.failNotEquals(Assert.java:835)
+        at org.junit.Assert.assertEquals(Assert.java:120)
+        at org.junit.Assert.assertEquals(Assert.java:146)
+        at com.younes.pharmadex.CatalogueManifestTest.a manifest signed by another key is refused(CatalogueManifestTest.kt:101)
+
+com.younes.pharmadex.CatalogueManifestTest > an unknown key id is named as such, not as a bad signature STARTED
+
+com.younes.pharmadex.CatalogueManifestTest > a changed version number breaks the signature STARTED
+
+com.younes.pharmadex.CatalogueManifestTest > an algorithm this build cannot check is refused rather than skipped STARTED
+
+com.younes.pharmadex.CatalogueManifestTest > an older signed version is a rollback, not an update STARTED
+com.younes.pharmadex.CompanyLogoPickTest > theCompanyTheCardPassesReachesTheKeyThePackHolds FAILED
+    java.lang.AssertionError: expected:<gsk> but was:<null>
+        at org.junit.Assert.fail(Assert.java:89)
+        at org.junit.Assert.failNotEquals(Assert.java:835)
+        at org.junit.Assert.assertEquals(Assert.java:120)
+        at org.junit.Assert.assertEquals(Assert.java:146)
+        at com.younes.pharmadex.CompanyLogoPickTest.theCompanyTheCardPassesReachesTheKeyThePackHolds(CompanyLogoPickTest.kt:98)
+
+com.younes.pharmadex.CompanyLogoPickTest > blankNameFindsNothing STARTED
+
+com.younes.pharmadex.CompanyLogoPickTest > arabicLegalNameReachesItsKey STARTED
+
+com.younes.pharmadex.CompanyLogoPickTest > theLongestPrefixWins STARTED
+
+com.younes.pharmadex.CosmeticHeroFieldsTest > shownPriceAndDescriptionComeFromSelectedPackNotName STARTED
+com.younes.pharmadex.DeviceDbTest > an interrupted migration leaves the plaintext copy readable FAILED
+    java.lang.AssertionError: missingCoreParts should not ask for a download: [Search]
+        at org.junit.Assert.fail(Assert.java:89)
+        at org.junit.Assert.assertTrue(Assert.java:42)
+        at com.younes.pharmadex.DeviceDbTest.an interrupted migration leaves the plaintext copy readable(DeviceDbTest.kt:462)
+
+com.younes.pharmadex.DeviceDbTest > a gzip that is not our database is refused after it is whole STARTED
+
+com.younes.pharmadex.DeviceDbTest > offline, a 404 and a broken version file all read as failed and change nothing STARTED
+
+com.younes.pharmadex.DeviceDbTest > three packs download together and each one lands whole STARTED
+
+com.younes.pharmadex.DeviceDbTest > three packs download together and each one lands whole FAILED
+    java.lang.AssertionError: Search should have installed, got com.younes.pharmadex.data.DeviceDb$Download$NotOurFile@20ddcc78
+        at org.junit.Assert.fail(Assert.java:89)
+        at org.junit.Assert.assertTrue(Assert.java:42)
+        at com.younes.pharmadex.DeviceDbTest$three packs download together and each one lands whole$1.invokeSuspend(DeviceDbTest.kt:152)
+        at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:33)
+        at kotlinx.coroutines.internal.ScopeCoroutine.afterResume(Scopes.kt:28)
+        at kotlinx.coroutines.AbstractCoroutine.resumeWith(AbstractCoroutine.kt:99)
+        at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:46)
+        at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:104)
+        at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:277)
+        at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:95)
+        at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking(Builders.kt:69)
+        at kotlinx.coroutines.BuildersKt.runBlocking(Unknown Source)
+        at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking$default(Builders.kt:48)
+com.younes.pharmadex.DeviceDbTest > a body that is not gzip at all keeps the database the phone already had FAILED
+    java.lang.AssertionError: expected:<com.younes.pharmadex.data.DeviceDb$Download$Failed@36ba1f> but was:<com.younes.pharmadex.data.DeviceDb$Download$NotOurFile@20ddcc78>
+        at org.junit.Assert.fail(Assert.java:89)
+        at org.junit.Assert.failNotEquals(Assert.java:835)
+        at org.junit.Assert.assertEquals(Assert.java:120)
+        at org.junit.Assert.assertEquals(Assert.java:146)
+        at com.younes.pharmadex.DeviceDbTest$a body that is not gzip at all keeps the database the phone already had$1.invokeSuspend(DeviceDbTest.kt:347)
+        at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:33)
+        at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:104)
+        at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:277)
+        at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:95)
+        at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking(Builders.kt:69)
+        at kotlinx.coroutines.BuildersKt.runBlocking(Unknown Source)
+        at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking$default(Builders.kt:48)
+        at kotlinx.coroutines.BuildersKt.runBlocking$default(Unknown Source)
+com.younes.pharmadex.DeviceDbTest > valid database is ready and recovers version from build_info when sidecar files are missing FAILED
+    java.lang.AssertionError: isCoreDatabaseReady=false missingCoreParts=[Search] hasDatabase=true
+        at org.junit.Assert.fail(Assert.java:89)
+        at org.junit.Assert.assertTrue(Assert.java:42)
+        at com.younes.pharmadex.DeviceDbTest.valid database is ready and recovers version from build_info when sidecar files are missing(DeviceDbTest.kt:426)
+
+com.younes.pharmadex.DeviceDbTest > a version file without a version is not a version file STARTED
+
+com.younes.pharmadex.DisplayNameStrengthTest > aNameThatWouldEmptyOutIsKeptWhole STARTED
+
+com.younes.pharmadex.DisplayNameStrengthTest > theStrengthIsGoneEvenWhenTheNameCarriesTwoOfThem STARTED
+
+com.younes.pharmadex.DisplayNameStrengthTest > numbersThatAreNotADoseStay STARTED
+
+com.younes.pharmadex.DisplayNameStrengthTest > theFourProductsFromHisScreenshotLoseTheirStrength STARTED
+com.younes.pharmadex.DoseEngineAugmentinTest > theWeightLimitFollowsTheAgeBand FAILED
+    java.lang.AssertionError: expected:<0.0> but was:<-1.0>
+        at org.junit.Assert.fail(Assert.java:89)
+        at org.junit.Assert.failNotEquals(Assert.java:835)
+        at org.junit.Assert.assertEquals(Assert.java:555)
+        at org.junit.Assert.assertEquals(Assert.java:685)
+        at com.younes.pharmadex.DoseEngineAugmentinTest.theWeightLimitFollowsTheAgeBand(DoseEngineAugmentinTest.kt:250)
+
+com.younes.pharmadex.DoseEngineAugmentinTest > aTypedMultiDigitNumberKeepsEveryDigit STARTED
+
+com.younes.pharmadex.DoseEngineAugmentinTest > sixtySevenKilosIsRefusedNotQuietlyRoundedToForty STARTED
+
+com.younes.pharmadex.DoseEngineAugmentinTest > withoutAnAgeThereIsNoInventedPatient STARTED
+
+com.younes.pharmadex.DoseEngineAugmentinTest > aFiveYearOldAt20kgGetsANumber STARTED
+com.younes.pharmadex.DoseEngineAugmentinTest > theBandEdgesAreInsideAndOneStepPastIsOutside FAILED
+    java.lang.NullPointerException
+        at com.younes.pharmadex.DoseEngineAugmentinTest.theBandEdgesAreInsideAndOneStepPastIsOutside(DoseEngineAugmentinTest.kt:194)
+
+com.younes.pharmadex.DoseFixtureConsistencyTest > aPerDayQuoteOnAPerDoseFixtureIsCaught STARTED
+
+com.younes.pharmadex.DoseFixtureConsistencyTest > aPerDoseQuoteOnAPerDayFixtureIsCaught STARTED
+
+com.younes.pharmadex.DoseFlowFixesTest > theWeightMethodCalculatesWithoutAskingForTheAge STARTED
+
+com.younes.pharmadex.DoseFlowFixesTest > aFiftyKiloWeightIsAcceptedAndHeldOnAugmentin STARTED
+
+com.younes.pharmadex.DoseFlowFixesTest > tappingARecentMedicineRunsItsSearch STARTED
+
+com.younes.pharmadex.DoseGateTest > rollingTheClockBackDoesNotExtendAnExpiredLease STARTED
+com.younes.pharmadex.HomeSearchFocusTest > tapFocusesFieldAndKeepsQueryAfterBlur FAILED
+    java.lang.AssertionError: Failed to inject touch input.
+    Reason: Expected exactly '1' node but could not find any node that satisfies: (TestTag = 'home-search-query')
+    However, the unmerged tree contains '1' node that matches. Are you missing `useUnmergedNode = true` in your finder?
+        at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow(SemanticsNodeInteraction.kt:178)
+        at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow$default(SemanticsNodeInteraction.kt:150)
+        at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNode(SemanticsNodeInteraction.kt:84)
+        at androidx.compose.ui.test.ActionsKt.performTouchInput(Actions.kt:394)
+        at androidx.compose.ui.test.Actions_androidKt.performClickImpl(Actions.android.kt:20)
+        at androidx.compose.ui.test.ActionsKt.performClick(Actions.kt:54)
+        at com.younes.pharmadex.HomeSearchFocusTest.tapFocusesFieldAndKeepsQueryAfterBlur(HomeSearchFocusTest.kt:32)
+
+com.younes.pharmadex.HomeSlideLinkTest > everythingElseIsRefused STARTED
+
+com.younes.pharmadex.HomeSlideLinkTest > aPlainHttpsLinkIsOpenable STARTED
+com.younes.pharmadex.MergedPricesTest > aPhoneWithNoPricesAtAllStillGetsNoPrices FAILED
+    org.junit.ComparisonFailure: expected:<[prices.]> but was:<[]>
+        at org.junit.Assert.assertEquals(Assert.java:117)
+        at org.junit.Assert.assertEquals(Assert.java:146)
+        at com.younes.pharmadex.MergedPricesTest.aPhoneWithNoPricesAtAllStillGetsNoPrices(MergedPricesTest.kt:78)
+
+com.younes.pharmadex.NameIndexParseTest > aHeaderLineAndShortLinesAreSkippedNotGuessed STARTED
+
+com.younes.pharmadex.NameIndexParseTest > aDepartmentColumnThatDisagreesWinsOverTheCategory STARTED
+
+com.younes.pharmadex.NameIndexParseTest > sevenColumnFileDerivesTheDepartmentFromTheCategoryColumn STARTED
+
+com.younes.pharmadex.NameIndexParseTest > sevenColumnFileLeavesProductIdNullRatherThanInventingOne STARTED
+
+com.younes.pharmadex.NameIndexParseTest > nineColumnFileKeepsItsOwnDepartmentAndProductId STARTED
+com.younes.pharmadex.NotifInboxOpenTest > aTalkBodySplitsIntoTheActorAndTheAction FAILED
+    java.lang.AssertionError: expected:<(moataz, علّق على البوست بتاعك: تمام)> but was:<(, moataz علّق على البوست بتاعك: تمام)>
+        at org.junit.Assert.fail(Assert.java:89)
+        at org.junit.Assert.failNotEquals(Assert.java:835)
+        at org.junit.Assert.assertEquals(Assert.java:120)
+        at org.junit.Assert.assertEquals(Assert.java:146)
+        at com.younes.pharmadex.NotifInboxOpenTest.aTalkBodySplitsIntoTheActorAndTheAction(NotifInboxOpenTest.kt:102)
+
+com.younes.pharmadex.NotifInboxOpenTest > theAvatarTakesTheFirstLettersOfTheActorsFirstTwoWords STARTED
+
+com.younes.pharmadex.NotifInboxOpenTest > aRowThatWasAlreadyReadIsNeverInTheSnapshot STARTED
+
+com.younes.pharmadex.NotifInboxOpenTest > aTimestampThatWillNotParseIsOlderRatherThanToday STARTED
+
+com.younes.pharmadex.NotifInboxPayloadTest > anOlderTalkRowHasNoActorAndDrawsInitials STARTED
+com.younes.pharmadex.PartnerNameFallbackTest > theGenuinelyNamelessRowsSayTheyAreExternalAndUnregistered FAILED
+    org.junit.ComparisonFailure: expected:<[External, unregistered] · PD-EXT-0002> but was:<[Not named in the source] · PD-EXT-0002>
+        at org.junit.Assert.assertEquals(Assert.java:117)
+        at org.junit.Assert.assertEquals(Assert.java:146)
+        at com.younes.pharmadex.PartnerNameFallbackTest.theGenuinelyNamelessRowsSayTheyAreExternalAndUnregistered(PartnerNameFallbackTest.kt:74)
+
+com.younes.pharmadex.PartnerNameFallbackTest > aRowWithNeitherNameFallsBackToTheFilesCode STARTED
+
+com.younes.pharmadex.PartnerNameFallbackTest > aRowWithNeitherNameFallsBackToTheFilesCode FAILED
+    org.junit.ComparisonFailure: expected:<[External, unregistered] · PD-ING-00001> but was:<[Not named in the source] · PD-ING-00001>
+        at org.junit.Assert.assertEquals(Assert.java:117)
+        at org.junit.Assert.assertEquals(Assert.java:146)
+        at com.younes.pharmadex.PartnerNameFallbackTest.aRowWithNeitherNameFallsBackToTheFilesCode(PartnerNameFallbackTest.kt:47)
+
+com.younes.pharmadex.PartnerNameFallbackTest > aRowWithNothingSaysSoInsteadOfLookingEmpty STARTED
+
+com.younes.pharmadex.PartnerNameFallbackTest > aRowWithNothingSaysSoInsteadOfLookingEmpty FAILED
+    org.junit.ComparisonFailure: expected:<[External, unregistered]> but was:<[Not named in the source]>
+        at org.junit.Assert.assertEquals(Assert.java:117)
+        at org.junit.Assert.assertEquals(Assert.java:146)
+        at com.younes.pharmadex.PartnerNameFallbackTest.aRowWithNothingSaysSoInsteadOfLookingEmpty(PartnerNameFallbackTest.kt:86)
+
+com.younes.pharmadex.PartnerNameFallbackTest > everyDashShapeCountsAsNoName STARTED
+
+com.younes.pharmadex.PartnerNameFallbackTest > everyDashShapeCountsAsNoName FAILED
+    org.junit.ComparisonFailure: a dash (—) must not print as a name expected:<[External, unregistered] · PD-ING-00001> but was:<[Not named in the source] · PD-ING-00001>
+        at org.junit.Assert.assertEquals(Assert.java:117)
+        at com.younes.pharmadex.PartnerNameFallbackTest.everyDashShapeCountsAsNoName(PartnerNameFallbackTest.kt:63)
+
+com.younes.pharmadex.PartnerNameFallbackTest > anEmDashIsNotANameSoTheOtherLanguageIsUsed STARTED
+
+com.younes.pharmadex.PlaceholderStrengthTest > realStrengthsAndEmptyValuesAreNot STARTED
+
+com.younes.pharmadex.PlaceholderStrengthTest > thePlaceholderIsRecognised STARTED
+
+com.younes.pharmadex.PriceExtractionTest > numberedListPriceLine STARTED
+
+com.younes.pharmadex.PriceExtractionTest > nullAndBlank STARTED
+
+com.younes.pharmadex.RouteReachabilityTest > everyRouteHasAnEntryPoint FAILED
+    java.lang.AssertionError: routes with no entry point: [companies, forms, recent, market, safety, therapeutic]. Wire them, delete them, or add them to RouteReachabilityTest.allowed with the reason they are kept.
+        at org.junit.Assert.fail(Assert.java:89)
+        at org.junit.Assert.assertTrue(Assert.java:42)
+        at com.younes.pharmadex.RouteReachabilityTest.everyRouteHasAnEntryPoint(RouteReachabilityTest.kt:69)
+
+com.younes.pharmadex.ScreenShotMatrix360Test > alternatives STARTED
+
+com.younes.pharmadex.ScreenShotMatrix360Test > detail STARTED
+
+com.younes.pharmadex.ScreenShotMatrix360Test > search STARTED
+
+com.younes.pharmadex.ScreenShotMatrix360Test > splash STARTED
+
+com.younes.pharmadex.ScreenShotMatrix360Test > dose STARTED
+com.younes.pharmadex.ShotSettleGuardTest > newCapturesAreGatedOnSettleForShot FAILED
+    java.lang.AssertionError: waitForIdle() within three lines of a capture - the capture can hang for 60s: AuthFixesShotTest.kt:46 (capture at 48); DoseEngineInputShotTest.kt:201 (capture at 203); DoseEngineInputShotTest.kt:214 (capture at 217)
+        at org.junit.Assert.fail(Assert.java:89)
+        at org.junit.Assert.assertTrue(Assert.java:42)
+        at com.younes.pharmadex.ShotSettleGuardTest.newCapturesAreGatedOnSettleForShot(ShotSettleGuardTest.kt:73)
+
+com.younes.pharmadex.SignupCheckTest > thePasswordSentKeepsEverythingThePersonTypedButTheInvisible STARTED
+
+com.younes.pharmadex.SignupCheckTest > twoDifferentStringsFail STARTED
+
+com.younes.pharmadex.SignupCheckTest > aLineBreakOrTabIsNotAMismatch STARTED
+
+com.younes.pharmadex.SignupCheckTest > aTrailingSpaceFromTheKeyboardIsNotAMismatch STARTED
+
+com.younes.pharmadex.SignupCheckTest > anInvisibleBidiOrZeroWidthCharacterIsNotAMismatch STARTED
+com.younes.pharmadex.SplashExitTest > slowLoadExtendsSplashUntilReady FAILED
+    java.lang.AssertionError: expected:<[4000]> but was:<[4166]>
+        at org.junit.Assert.fail(Assert.java:89)
+        at org.junit.Assert.failNotEquals(Assert.java:835)
+        at org.junit.Assert.assertEquals(Assert.java:120)
+        at org.junit.Assert.assertEquals(Assert.java:146)
+        at com.younes.pharmadex.SplashExitTest.slowLoadExtendsSplashUntilReady(SplashExitTest.kt:39)
+
+com.younes.pharmadex.SplashExitTest > failureDoesNotWaitForReadyOrTheDeadline STARTED
+
+com.younes.pharmadex.SplashExitTest > failureDoesNotWaitForReadyOrTheDeadline FAILED
+    java.lang.AssertionError: expected:<4000> but was:<4166>
+        at org.junit.Assert.fail(Assert.java:89)
+        at org.junit.Assert.failNotEquals(Assert.java:835)
+        at org.junit.Assert.assertEquals(Assert.java:647)
+        at org.junit.Assert.assertEquals(Assert.java:633)
+        at com.younes.pharmadex.SplashExitTest.failureDoesNotWaitForReadyOrTheDeadline(SplashExitTest.kt:46)
+
+com.younes.pharmadex.SplashExitTest > fastLoadStillShowsFourSeconds STARTED
+
+com.younes.pharmadex.SplashExitTest > fastLoadStillShowsFourSeconds FAILED
+    java.lang.AssertionError: expected:<4000> but was:<4166>
+        at org.junit.Assert.fail(Assert.java:89)
+        at org.junit.Assert.failNotEquals(Assert.java:835)
+        at org.junit.Assert.assertEquals(Assert.java:647)
+        at org.junit.Assert.assertEquals(Assert.java:633)
+        at com.younes.pharmadex.SplashExitTest.fastLoadStillShowsFourSeconds(SplashExitTest.kt:31)
+
+com.younes.pharmadex.SplashExitTest > unfinishedOrOverDeadlineEndsAtSevenSeconds STARTED
+
+com.younes.pharmadex.SplashExitTest > unfinishedOrOverDeadlineEndsAtSevenSeconds FAILED
+    java.lang.AssertionError: expected:<[4000]> but was:<[4166]>
+        at org.junit.Assert.fail(Assert.java:89)
+        at org.junit.Assert.failNotEquals(Assert.java:835)
+        at org.junit.Assert.assertEquals(Assert.java:120)
+        at org.junit.Assert.assertEquals(Assert.java:146)
+        at com.younes.pharmadex.SplashExitTest.unfinishedOrOverDeadlineEndsAtSevenSeconds(SplashExitTest.kt:56)
+
+com.younes.pharmadex.SplashLoginShotArTest > splashOrangeLongest STARTED
+
+com.younes.pharmadex.SplashLoginShotArTest > splashNettle STARTED
+
+com.younes.pharmadex.SplashLoginShotArTest > splashMintShortest STARTED
+
+com.younes.pharmadex.SplashLoginShotArTest > splashChamomile STARTED
+com.younes.pharmadex.data.SearchDedupeTest > registryAndPriceListMatchAcrossFormats FAILED
+    java.lang.AssertionError: expected:<2> but was:<4>
+        at org.junit.Assert.fail(Assert.java:89)
+        at org.junit.Assert.failNotEquals(Assert.java:835)
+        at org.junit.Assert.assertEquals(Assert.java:120)
+        at org.junit.Assert.assertEquals(Assert.java:146)
+        at com.younes.pharmadex.data.SearchDedupeTest.registryAndPriceListMatchAcrossFormats(SearchDedupeTest.kt:31)
+
+com.younes.pharmadex.data.SearchDedupeTest > noDuplicatesMeansSameList STARTED
+
+com.younes.pharmadex.data.SearchDedupeTest > augmentinSuspensionTwoPricesBecomesOneWithHighest STARTED
+
+com.younes.pharmadex.data.SearchDedupeTest > augmentinSuspensionTwoPricesBecomesOneWithHighest FAILED
+    java.lang.AssertionError: expected:<1> but was:<2>
+        at org.junit.Assert.fail(Assert.java:89)
+        at org.junit.Assert.failNotEquals(Assert.java:835)
+        at org.junit.Assert.assertEquals(Assert.java:120)
+        at org.junit.Assert.assertEquals(Assert.java:146)
+        at com.younes.pharmadex.data.SearchDedupeTest.augmentinSuspensionTwoPricesBecomesOneWithHighest(SearchDedupeTest.kt:18)
+
+com.younes.pharmadex.reminders.DoseInboxAdherenceTest > dismissingARowDoesNotMoveTheAdherenceNumbers STARTED
+
+com.younes.pharmadex.reminders.DoseInboxAdherenceTest > aDoseWhoseWindowClosedReadsAsMissedWithoutTheInboxWritingAnything STARTED
+
+com.younes.pharmadex.reminders.DoseInboxAdherenceTest > aDoseDismissedAndNeverTakenIsStillMissed STARTED
+
+com.younes.pharmadex.reminders.DoseInboxAdherenceTest > dismissingARowLeavesTheDoseExactlyWhereItWas STARTED
 
 
 --- failure messages from the HTML report ---
-no JUnit XML was kept for this run; see the gradle output below
+no report pages were kept for this run; see the gradle output below
 
 --- tail ---
-	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:59)
-	at org.gradle.internal.operations.DefaultBuildOperationRunner.run(DefaultBuildOperationRunner.java:47)
-	at org.gradle.internal.operations.DefaultBuildOperationExecutor.run(DefaultBuildOperationExecutor.java:68)
-	at org.gradle.api.internal.tasks.execution.TaskExecution.executeAction(TaskExecution.java:229)
-	at org.gradle.api.internal.tasks.execution.TaskExecution.executeActions(TaskExecution.java:212)
-	at org.gradle.api.internal.tasks.execution.TaskExecution.executeWithPreviousOutputFiles(TaskExecution.java:195)
-	at org.gradle.api.internal.tasks.execution.TaskExecution.execute(TaskExecution.java:162)
-	at org.gradle.internal.execution.steps.ExecuteStep.executeInternal(ExecuteStep.java:105)
-	at org.gradle.internal.execution.steps.ExecuteStep.access$000(ExecuteStep.java:44)
-	at org.gradle.internal.execution.steps.ExecuteStep$1.call(ExecuteStep.java:59)
-	at org.gradle.internal.execution.steps.ExecuteStep$1.call(ExecuteStep.java:56)
-	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:200)
-	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:195)
-	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:66)
-	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:59)
-	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:157)
-	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:59)
-	at org.gradle.internal.operations.DefaultBuildOperationRunner.call(DefaultBuildOperationRunner.java:53)
-	at org.gradle.internal.operations.DefaultBuildOperationExecutor.call(DefaultBuildOperationExecutor.java:73)
-	at org.gradle.internal.execution.steps.ExecuteStep.execute(ExecuteStep.java:56)
-	at org.gradle.internal.execution.steps.ExecuteStep.execute(ExecuteStep.java:44)
-	at org.gradle.internal.execution.steps.CancelExecutionStep.execute(CancelExecutionStep.java:41)
-	at org.gradle.internal.execution.steps.TimeoutStep.executeWithoutTimeout(TimeoutStep.java:74)
-	at org.gradle.internal.execution.steps.TimeoutStep.executeWithTimeout(TimeoutStep.java:62)
-	at org.gradle.internal.execution.steps.TimeoutStep.execute(TimeoutStep.java:53)
-	at org.gradle.internal.execution.steps.PreCreateOutputParentsStep.execute(PreCreateOutputParentsStep.java:50)
-	at org.gradle.internal.execution.steps.PreCreateOutputParentsStep.execute(PreCreateOutputParentsStep.java:28)
-	at org.gradle.internal.execution.steps.RemovePreviousOutputsStep.execute(RemovePreviousOutputsStep.java:67)
-	at org.gradle.internal.execution.steps.RemovePreviousOutputsStep.execute(RemovePreviousOutputsStep.java:37)
-	at org.gradle.internal.execution.steps.BroadcastChangingOutputsStep.execute(BroadcastChangingOutputsStep.java:61)
 	at org.gradle.internal.execution.steps.BroadcastChangingOutputsStep.execute(BroadcastChangingOutputsStep.java:26)
 	at org.gradle.internal.execution.steps.CaptureOutputsAfterExecutionStep.execute(CaptureOutputsAfterExecutionStep.java:67)
 	at org.gradle.internal.execution.steps.CaptureOutputsAfterExecutionStep.execute(CaptureOutputsAfterExecutionStep.java:45)
@@ -152,9 +427,39 @@ no JUnit XML was kept for this run; see the gradle output below
 	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph$BuildOperationAwareExecutionAction.execute(DefaultTaskExecutionGraph.java:303)
 	at org.gradle.execution.plan.DefaultPlanExecutor$ExecutorWorker.execute(DefaultPlanExecutor.java:463)
 	at org.gradle.execution.plan.DefaultPlanExecutor$ExecutorWorker.run(DefaultPlanExecutor.java:380)
+	at org.gradle.execution.plan.DefaultPlanExecutor.process(DefaultPlanExecutor.java:116)
+	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph.executeWithServices(DefaultTaskExecutionGraph.java:138)
+	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph.execute(DefaultTaskExecutionGraph.java:123)
+	at org.gradle.execution.SelectedTaskExecutionAction.execute(SelectedTaskExecutionAction.java:35)
+	at org.gradle.execution.DryRunBuildExecutionAction.execute(DryRunBuildExecutionAction.java:51)
+	at org.gradle.execution.BuildOperationFiringBuildWorkerExecutor$ExecuteTasks.call(BuildOperationFiringBuildWorkerExecutor.java:54)
+	at org.gradle.execution.BuildOperationFiringBuildWorkerExecutor$ExecuteTasks.call(BuildOperationFiringBuildWorkerExecutor.java:43)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:200)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:195)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:66)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:59)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:157)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:59)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.call(DefaultBuildOperationRunner.java:53)
+	at org.gradle.internal.operations.DefaultBuildOperationExecutor.call(DefaultBuildOperationExecutor.java:73)
+	at org.gradle.execution.BuildOperationFiringBuildWorkerExecutor.execute(BuildOperationFiringBuildWorkerExecutor.java:40)
+	at org.gradle.internal.build.DefaultBuildLifecycleController.lambda$executeTasks$10(DefaultBuildLifecycleController.java:313)
+	at org.gradle.internal.model.StateTransitionController.doTransition(StateTransitionController.java:266)
+	at org.gradle.internal.model.StateTransitionController.lambda$tryTransition$8(StateTransitionController.java:177)
+	at org.gradle.internal.work.DefaultSynchronizer.withLock(DefaultSynchronizer.java:44)
+	at org.gradle.internal.model.StateTransitionController.tryTransition(StateTransitionController.java:177)
+	at org.gradle.internal.build.DefaultBuildLifecycleController.executeTasks(DefaultBuildLifecycleController.java:304)
+	at org.gradle.internal.build.DefaultBuildWorkGraphController$DefaultBuildWorkGraph.runWork(DefaultBuildWorkGraphController.java:220)
+	at org.gradle.internal.work.DefaultWorkerLeaseService.withLocks(DefaultWorkerLeaseService.java:264)
+	at org.gradle.internal.work.DefaultWorkerLeaseService.runAsWorkerThread(DefaultWorkerLeaseService.java:128)
+	at org.gradle.composite.internal.DefaultBuildController.doRun(DefaultBuildController.java:181)
+	at org.gradle.composite.internal.DefaultBuildController.access$000(DefaultBuildController.java:50)
+	at org.gradle.composite.internal.DefaultBuildController$BuildOpRunnable.lambda$run$0(DefaultBuildController.java:198)
+	at org.gradle.internal.operations.CurrentBuildOperationRef.with(CurrentBuildOperationRef.java:80)
+	at org.gradle.composite.internal.DefaultBuildController$BuildOpRunnable.run(DefaultBuildController.java:198)
 	at org.gradle.internal.concurrent.ExecutorPolicy$CatchAndRecordFailures.onExecute(ExecutorPolicy.java:64)
 	at org.gradle.internal.concurrent.AbstractManagedExecutor$1.run(AbstractManagedExecutor.java:47)
 
 
-BUILD FAILED in 7m 7s
+BUILD FAILED in 3m 23s
 30 actionable tasks: 30 executed
