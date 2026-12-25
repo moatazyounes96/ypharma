@@ -390,6 +390,11 @@ fun UpdatesScreen(
                 dbMessage = if (arabic) "تعذر توثيق مصدر الملف. النسخة الحالية لم تتغير."
                 else "File signature could not be verified. The current copy is unchanged."
             }
+            DbStage.UpdateRequired -> {
+                reloadDbState()
+                dbMessage = if (arabic) "نسخة البيانات المنشورة محتاجة إصدار أحدث من التطبيق. حدّث التطبيق الأول، والنسخة الحالية شغالة."
+                else "The published data needs a newer version of the app. Update the app first; the current copy keeps working."
+            }
             else -> Unit
         }
     }

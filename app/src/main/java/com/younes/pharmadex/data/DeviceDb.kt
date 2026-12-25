@@ -118,6 +118,25 @@ object DeviceDb {
         }
     }
 
+    /** True when [keyId] belongs to a generation later than every key this build pins. */
+    internal fun isNewerKeyId(keyId: String): Boolean {
+        val newest = pinnedManifestKeys().mapNotNull { keyGeneration(it.keyId) }.maxOrNull() ?: return false
+        val theirs = keyGeneration(keyId) ?: return false
+        return theirs > newest
+    }
+
+    /**
+     * A key id ends with its generation: `pharmadex-db-2026c` is year 2026, third key. Ordering the
+     * generations is what lets a rotation ahead of this build be told apart from a stray file
+     * signed with some other key.
+     */
+    internal fun keyGeneration(keyId: String): Int? {
+        val m = Regex("""(\d{4})([a-z])?\s*$""").find(keyId.trim()) ?: return null
+        val year = m.groupValues[1].toIntOrNull() ?: return null
+        val letter = m.groupValues[2].firstOrNull()?.let { it - 'a' + 1 } ?: 0
+        return year * 100 + letter
+    }
+
     fun catalogueFileKey(): ByteArray? =
         if (FILE_KEY_B64.isEmpty()) null else java.util.Base64.getDecoder().decode(FILE_KEY_B64)
 
@@ -410,6 +429,14 @@ object DeviceDb {
         object HashMismatch : Download()
         /** The download arrived whole but is not our database. The old file is untouched. */
         object NotOurFile : Download()
+
+        /**
+         * The pack is signed with a key newer than every key this build pins: the publisher rotated
+         * the signing key ahead of this build. Retrying cannot fix it and it is not a bad file, so
+         * it is not reported as one - the message tells him to update the app first (main's decision,
+         * 25 Dec 2026). Anything else that fails to verify is still Rejected.
+         */
+        object UpdateRequired : Download()
         /** Not enough free space to hold the new file beside the old one. */
         object NoSpace : Download()
         /** The user stopped it. The part file is deleted; any installed copy is untouched. */
@@ -603,6 +630,10 @@ object DeviceDb {
                     verdict = CatalogueManifest.verify(manifest, alt, storedVersion(ctx, part))
                     if (verdict == CatalogueManifest.Verdict.Trusted) break
                 }
+            }
+            if (verdict == CatalogueManifest.Verdict.UnknownKey && isNewerKeyId(manifest.optString("key_id"))) {
+                // A rotation this build predates: the fix is an app update, not another download.
+                return@withContext Download.UpdateRequired
             }
             if (verdict != CatalogueManifest.Verdict.Trusted) return@withContext Download.Rejected(verdict)
         }

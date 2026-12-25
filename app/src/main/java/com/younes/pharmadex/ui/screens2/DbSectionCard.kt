@@ -201,6 +201,11 @@ internal fun DbSectionCard(
                 message = if (arabic) "تعذر توثيق مصدر الملف. النسخة الحالية لم تتغير."
                 else "File signature could not be verified. The current copy is unchanged."
             }
+            DbStage.UpdateRequired -> {
+                reload()
+                message = if (arabic) "نسخة البيانات المنشورة محتاجة إصدار أحدث من التطبيق. حدّث التطبيق الأول."
+                else "The published data needs a newer version of the app. Update the app first."
+            }
             else -> Unit
         }
     }

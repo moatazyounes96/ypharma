@@ -43,13 +43,13 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import java.util.Locale
 
-internal enum class DbStage { Idle, Checking, Available, Downloading, Ready, Failed, NoSpace, BadFile, Stopped, Untrusted }
+internal enum class DbStage { Idle, Checking, Available, Downloading, Ready, Failed, NoSpace, BadFile, Stopped, Untrusted, UpdateRequired }
 
 /** Where one of the database files stands inside a run: what the updates & settings cards draw on its row. */
 internal enum class PartStage { Waiting, Active, Done, Failed, Stopped }
 
 /** Specific failure reason for a single database part so each row reports its exact verification/download error. */
-internal enum class PartError { NoSpace, BadFile, Untrusted, Failed }
+internal enum class PartError { NoSpace, BadFile, Untrusted, Failed, UpdateRequired }
 
 /**
  * One database file's own independent progress, live phase ("unpack" = verifying/unpacking, "secure" = encrypting),
@@ -425,6 +425,12 @@ internal object DbRun {
                                     total = prevTotal,
                                     error = PartError.Untrusted,
                                 )
+                                DeviceDb.Download.UpdateRequired -> PartProgress(
+                                    stage = PartStage.Failed,
+                                    done = prevDone,
+                                    total = prevTotal,
+                                    error = PartError.UpdateRequired,
+                                )
                                 DeviceDb.Download.Failed -> PartProgress(
                                     stage = PartStage.Failed,
                                     done = prevDone,
@@ -489,6 +495,7 @@ internal object DbRun {
                         val allProgress = this@DbRun.parts.values
                         stage = when {
                             allProgress.any { it.error == PartError.NoSpace } -> DbStage.NoSpace
+                            allProgress.any { it.error == PartError.UpdateRequired } -> DbStage.UpdateRequired
                             allProgress.any { it.error == PartError.Untrusted } -> DbStage.Untrusted
                             allProgress.any { it.error == PartError.BadFile } -> DbStage.BadFile
                             allProgress.any { it.error == PartError.Failed } -> DbStage.Failed
@@ -628,6 +635,7 @@ internal object DbRun {
                     is DeviceDb.Download.HashMismatch -> PartError.BadFile
                     is DeviceDb.Download.NotOurFile -> PartError.BadFile
                     is DeviceDb.Download.Rejected -> PartError.Untrusted
+                    is DeviceDb.Download.UpdateRequired -> PartError.UpdateRequired
                     else -> PartError.Failed
                 }
                 val before = progressOf(p)
@@ -673,6 +681,7 @@ internal object DbRun {
                 val allProgress = this@DbRun.parts.values
                 stage = when {
                     allProgress.any { it.error == PartError.NoSpace } -> DbStage.NoSpace
+                    allProgress.any { it.error == PartError.UpdateRequired } -> DbStage.UpdateRequired
                     allProgress.any { it.error == PartError.Untrusted } -> DbStage.Untrusted
                     allProgress.any { it.error == PartError.BadFile } -> DbStage.BadFile
                     allProgress.any { it.error == PartError.Failed } -> DbStage.Failed
@@ -787,6 +796,8 @@ internal fun DbUpdateBar(
         else "The file that arrived was not valid. The current copy is untouched."
         DbStage.Untrusted -> if (arabic) "تعذر التأكد أن الملف من عندنا. لم يتم تحميله، والنسخة الحالية كما هي."
         else "This file could not be verified as ours. Nothing was downloaded and the copy on the phone is unchanged."
+        DbStage.UpdateRequired -> if (arabic) "نسخة البيانات المنشورة محتاجة إصدار أحدث من التطبيق. حدّث التطبيق الأول، والنسخة الحالية شغالة زي ما هي."
+        else "The published data needs a newer version of the app. Update the app first; the copy on the phone keeps working as it is."
     } ?: return
 
     val action: String? = when (stage) {
