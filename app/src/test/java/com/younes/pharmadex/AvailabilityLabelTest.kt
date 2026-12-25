@@ -14,7 +14,8 @@ class AvailabilityLabelTest {
 
     @Test fun missingOrUnknownStatusDoesNotImplyUnavailable() {
         for (status in listOf(null, "", "   ", "unchecked", "unknown", "0")) {
-            checkLabel(status, "No data recorded", "مفيش بيانات")
+            // The shipped line is «لا توجد بيانات»; the test still carried an older phrasing.
+            checkLabel(status, "No data recorded", "لا توجد بيانات")
         }
     }
 

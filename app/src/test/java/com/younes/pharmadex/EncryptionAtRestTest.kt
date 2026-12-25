@@ -44,7 +44,9 @@ class EncryptionAtRestTest {
 
     @Test
     fun theSpaceNoteCarriesBothNumbers() {
-        val note = "no_space_for_cipher:" + (300L * mb) + ":" + (472L * mb)
+        // The card prints decimal megabytes (DbSectionCard.plainReasonText), so the bytes handed
+        // in are decimal ones: 300 MB free, 472 MB needed, printed as those numbers.
+        val note = "no_space_for_cipher:" + 300_000_000L + ":" + 472_000_000L
         val en = plainReasonText(note, arabic = false)
         assertNotNull(en)
         assertTrue("said how much it needs: $en", en!!.contains("472"))

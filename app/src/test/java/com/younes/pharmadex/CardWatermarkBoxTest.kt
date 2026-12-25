@@ -60,7 +60,9 @@ class CardWatermarkBoxTest {
         listOf(1.12f, 1.78f, 3.55f, 0.5f, 6f).forEach { aspect ->
             val (w, h) = box(aspect)
             assertEquals("aspect $aspect", aspect, w / h, 0.02f)
-            assertTrue("aspect $aspect width", w <= cardWidth / 3f + 0.5f)
+            // The cap is the same 42% the rest of this file and the card use (his call, 24 Dec:
+            // the mark is bigger and clearer); a third of the card was the older limit.
+            assertTrue("aspect $aspect width", w <= cardWidth * widthShare + 0.5f)
             assertTrue("aspect $aspect height", h <= (cardHeight - footerHeight) * bodyShare + 0.5f)
         }
     }

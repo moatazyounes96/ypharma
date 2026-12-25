@@ -923,7 +923,9 @@ object DeviceDb {
             // 2026). A phone without the room keeps the plaintext, says why, and the securing screen
             // picks it up on a later launch.
             if (cipherPass == null) note = "no_passphrase"
-            else if (freeNow < needAtSecure) note = "no_space_for_cipher:$freeNow"
+            // Both numbers, because the card says what it needs and what is there; a note carrying
+            // only the free figure fell back to "Not enough space to encrypt." with no amounts.
+            else if (freeNow < needAtSecure) note = "no_space_for_cipher:$freeNow:$needAtSecure"
             PdTrace.note(
                 "db.secure",
                 "${part.key} install will secure bytes=$encBytes free=$freeNow need=$needAtSecure",
