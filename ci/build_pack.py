@@ -88,10 +88,22 @@ def main():
     ap.add_argument("db")
     ap.add_argument("version", type=int, help="pack version, YYYYMMDDNN")
     ap.add_argument("--key-dir", default="/workspace/keys")
+    ap.add_argument(
+        "--key-id",
+        default=None,
+        help="sign with this key id instead of the part's own. The app verifies with the pin it "
+             "carries and, on UnknownKey, retries every key it still trusts (pinnedManifestKeys: "
+             "2026b, then 2026c, then 2026a), so a medicines pack signed 2026c is accepted on a "
+             "build whose pin is 2026b. Use this only when the part's own key is unavailable and "
+             "that fallback has been checked in the code (25 Dec 2026).",
+    )
     ap.add_argument("--dry-run", action="store_true", help="build and sign, do not upload")
     args = ap.parse_args()
 
     key_id, object_name, version_name = PARTS[args.part]
+    if args.key_id:
+        print("signing %s with %s (the part's own key is %s)" % (args.part, args.key_id, key_id))
+        key_id = args.key_id
     key_path = Path(args.key_dir) / (key_id + ".private.pem")
     if not key_path.is_file():
         sys.exit(

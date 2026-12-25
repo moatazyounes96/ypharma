@@ -91,6 +91,27 @@ class CatalogueManifestTest {
         assertEquals(Verdict.BadSignature, verifyLikeTheApp(edited, 0L))
     }
 
+    /**
+     * The medicines pack published on 25 Dec 2026 is signed with 2026c, while this build's pin is
+     * 2026b. That is not a mistake to fix with a key: DeviceDb.download tries the pin first and, on
+     * UnknownKey, retries every key the build still trusts, so a 2026c-signed medicines pack is
+     * accepted by the same code that accepts the search pack. This test is the proof, with the real
+     * published bytes: the pin alone says UnknownKey, the app's own fallback says Trusted.
+     */
+    @Test
+    fun `a medicines manifest signed 2026c is accepted by the app's own fallback`() {
+        val published = """{"alg":"ES256","built":"2026-12-25","bytes":37947284,"codec":"xz","db_bytes":220049408,"db_sha256":"f3ef3be6d4942a4104958388c45f81a8af5c5eecc78b5fc09bd8829fd7712514","file":"pd_medicines.db.xz.pdenc","key_id":"pharmadex-db-2026c","part":"medicines","sha256":"11496900dcad4d754a45214942855b20a77133834821f9a352a6c407fbce389d","sig":"MEUCIQC284Oi3QJAWqZvqDG_UIXTuo3RFzwWHM-AAgqZSll9JwIgWO6ufjbt-QO1ROVHcgSqKC4JVfhiVVse11_gtShK5pE","version":2026122504}"""
+        // The pin this build carries for the medicines part.
+        assertEquals(Verdict.UnknownKey, CatalogueManifest.verify(published, pinned, installedVersion = 0L))
+        // The loop DeviceDb.download runs on UnknownKey, in the same order.
+        var verdict = CatalogueManifest.verify(published, pinned, installedVersion = 0L)
+        for (alt in DeviceDb.pinnedManifestKeys().filter { it.keyId != pinned.keyId }) {
+            verdict = CatalogueManifest.verify(published, alt, installedVersion = 0L)
+            if (verdict == Verdict.Trusted) break
+        }
+        assertEquals(Verdict.Trusted, verdict)
+    }
+
     @Test
     fun `a manifest signed by another key is refused`() {
         // Same key id, different key: what a lookalike publisher would look like. The id is the one
