@@ -87,8 +87,13 @@ internal fun cardStrength(row: SearchIdxRow, arabic: Boolean): String? =
  * order, not a guess. Null when the counts do not line up, and the card keeps its single string.
  */
 internal fun cardStrengthPairs(row: SearchIdxRow, arabic: Boolean): List<Pair<String, String>>? {
-    val strength = cardStrength(row, arabic) ?: return null
-    val parts = strength.split("+").map { it.trim() }.filter { it.isNotEmpty() }
+    // The row's own string, not cardStrength(): that one rejects anything its checker does not
+    // recognise as a single strength, and a combination string is by definition several of them
+    // (this is why the first version of this helper returned null on the real row).
+    val raw = (if (arabic) row.sAr?.takeIf { hasArabicLetters(it) } ?: row.sEn else row.sEn)
+        ?.replace("\u2066", "")?.replace("\u2069", "")?.trim()
+        ?: return null
+    val parts = raw.split("+").map { it.trim() }.filter { it.isNotEmpty() }
     if (parts.size < 2) return null
     val names = (if (arabic) row.ingredientAr else row.ingredientEn)
         ?.split("\u060C", ",", "+", " / ")
