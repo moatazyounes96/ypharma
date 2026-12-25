@@ -365,7 +365,7 @@ fun DoseScreen(
     var scrText by remember { mutableStateOf("") }
     var patientFemale by remember { mutableStateOf(false) }
     var engineIndication by remember { mutableStateOf<String?>(null) }
-    var engineSeverity by remember { mutableStateOf("standard") }
+    var engineSeverity by remember { mutableStateOf("") }
     var renalStatus by remember { mutableStateOf<Boolean?>(null) }
     var hepaticStatus by remember { mutableStateOf<Boolean?>(null) }
     var engineResult by remember { mutableStateOf<SingleDoseResult?>(null) }
@@ -497,7 +497,7 @@ fun DoseScreen(
         engineMethodCounts = emptyMap()
         engineIndications = emptyList()
         engineIndication = null
-        engineSeverity = "standard"
+        engineSeverity = ""
         renalStatus = null
         hepaticStatus = null
         engineResult = null
@@ -665,10 +665,24 @@ fun DoseScreen(
         if (rulePool.any { it.indicationKey.contains("renal") }) add(if (arabic) "كلوي" else "Renal")
         if (rulePool.any { it.indicationKey.contains("liver") || it.indicationKey.contains("hepatic") }) add(if (arabic) "كبدي" else "Hepatic")
     }
+    // The product's own form, as the leaflet carries it. The default calculation method follows it,
+    // and it is read from the standardised English form so the same tablet decides the same way in
+    // the Arabic screen as in the English one.
+    val doseForm = leaflet?.let { d ->
+        if (arabic) d.dosageFormShortAr ?: d.dosageFormShortEn
+        else d.dosageFormShortEn ?: d.dosageFormShortAr
+    } ?: DosePreviewOverride?.form
+    val formForDefault = leaflet?.let { d ->
+        d.dosageFormStd ?: d.dosageFormStdAr ?: d.dosageFormShortEn ?: d.dosageFormShortAr
+    } ?: DosePreviewOverride?.form
     val engineActive = engineCoverage != null && engineCoverage!!.availableMethods.isNotEmpty() && lookup !is DoseLookup.Rules
     val sourceProduct = (lookup as? DoseLookup.Generic)?.product
     val sourceMethods = remember(sourceProduct) { sourceProduct?.let(::sourceDosesByMethod).orEmpty() }
     val sourceOnly = !engineActive && sourceProduct != null
+    // A product with nothing to calculate opens no calculator at all: no method step, no patient
+    // fields, no result. One message says there is no dose data for it (owner, 25 Dec 2026:
+    // "مش أي حاجة تفضل مفتوحة على الفاضي والمليان").
+    val noDoseData = !engineActive && !sourceOnly && lookup is DoseLookup.NotCovered && stage >= 2
     val sourceTextAnswers = remember(sourceProduct) {
         sourceProduct?.shownRules.orEmpty().filter { it.isAnsweredWithoutDose }
     }
@@ -686,7 +700,19 @@ fun DoseScreen(
     // answer (12:05), which reverses the earlier inputs-first decision: the reader picks a method and
     // only then does the screen ask for the numbers that method needs.
     val methodCounts = if (engineActive) {
-        engineCoverage!!.availableMethods.associateWith { m -> engineMethodCounts[m] ?: 1 }
+        // Only a method this medicine's own rules can answer with is offered: the counts come from
+        // dose_rule_engine for the key, route and release, and a method with nothing behind it is
+        // not drawn at all (owner, 25 Dec 2026). When the counts cannot be read at all, the coverage
+        // row's own list stands rather than the section going blank.
+        val counts = engineMethodCounts
+        engineCoverage!!.availableMethods.mapNotNull { m ->
+            val n = counts[m]
+            when {
+                n != null && n > 0 -> m to n
+                n == null && counts.isEmpty() -> m to 1
+                else -> null
+            }
+        }.toMap()
     } else if (sourceOnly) {
         sourceMethods.mapValues { (_, rows) -> rows.size }
     } else buildMap {
@@ -701,7 +727,13 @@ fun DoseScreen(
     val methodLabels = if (engineActive) methodChoices.mapNotNull { methodLabel(it, arabic) } else legacyMethodLabels
     // The keys behind those labels, in the same order, so a header chip can switch the method.
     val methodLabelKeys = if (engineActive) methodChoices.filter { methodLabel(it, arabic) != null } else emptyList()
-    val selectedMethod = chosenMethod?.takeIf { it in methodCounts }
+    // The method the screen opens on follows the product's form: a tablet or capsule starts on the
+    // pack's fixed doses, a syrup, drops or suspension on its per-kilogram ones. The reader's own
+    // pick always wins over it (owner, 25 Dec 2026).
+    val defaultEngineMethod = if (engineActive && methodCounts.isNotEmpty()) {
+        DoseEngine.defaultMethodForForm(formForDefault, methodChoices)
+    } else null
+    val selectedMethod = chosenMethod?.takeIf { it in methodCounts } ?: defaultEngineMethod
     // The bounds the pack states for what is on screen: the chosen method's own bands, or, before a
     // method is chosen, the bands of the method the chosen input leads to.
     val enginePrimaryMethod = selectedMethod ?: "weight"
@@ -746,9 +778,10 @@ fun DoseScreen(
                 DoseEngine.availableIndications(ctx, cov, m, ageMonths)
             }
             engineIndications = list
-            if (engineIndication == null || engineIndication !in list) {
-                engineIndication = list.firstOrNull()
-            }
+            // One indication is not a choice; several are. Nothing is picked on the reader's behalf:
+            // a rule chosen for them is a dose they did not ask for (safety review, 25 Dec 2026).
+            if (engineIndication != null && engineIndication !in list) engineIndication = null
+            if (engineIndication == null && list.size == 1) engineIndication = list.first()
         } else {
             engineIndications = emptyList()
             engineIndication = null
@@ -843,7 +876,7 @@ fun DoseScreen(
         },
         bottomBar = { PdBottomNavOverlay(activeId = "tools", arabic = arabic, onSelect = onSelectTab) },
     ) {
-        DoseStepper(
+        if (!noDoseData) DoseStepper(
             step = if (sourceSteps) stage - 1 else stage,
             steps = if (sourceSteps) 3 else 4,
             tokens = four,
@@ -1122,10 +1155,6 @@ fun DoseScreen(
                                 color = tokens.textSecondary,
                             )
                         }
-                        val doseForm = leaflet?.let { d ->
-                            if (arabic) d.dosageFormShortAr ?: d.dosageFormShortEn
-                            else d.dosageFormShortEn ?: d.dosageFormShortAr
-                        } ?: DosePreviewOverride?.form
                         val concMgPerMl = (lookup as? DoseLookup.Rules)?.concentrationMgPerMl
                             ?.takeIf { it > 0 }
                         if (!doseForm.isNullOrBlank() || concMgPerMl != null) {
@@ -1750,22 +1779,40 @@ fun DoseScreen(
                             style = if (arabic) PdType.Body.ar() else PdType.Body)
                     }
 
-                    is DoseLookup.NotCovered -> Card {
-                        // Two states, never one: with a leaflet the label-dosing sentence is true and
-                        // useful; without one there is no label text to point at, so the card says so.
+                    is DoseLookup.NotCovered -> if (stage >= 2) Card {
+                        // One message and one action. A product with no rule has no calculator, so the
+                        // card does not pretend a step is missing and does not point at a flow that
+                        // will never open (owner, 25 Dec 2026).
                         Text(
-                            if (stage == 2) (if (arabic) "لا توجد قاعدة جرعة مسجلة لهذا المستحضر" else "No dosing rule recorded for this product")
-                            else if (leafletMissing) (if (arabic) "لا تتوفر نشرة دوائية لهذا المستحضر بعد." else "No leaflet is available for this medicine yet.")
-                            else (if (arabic) "لا توجد قاعدة جرعة مراجعة لهذا الدواء" else "No reviewed dosing rule for this medicine"),
+                            if (arabic) "لا توجد بيانات جرعة لهذا الصنف" else "No dose data for this product",
                             style = if (arabic) PdType.Body.ar().copy(fontWeight = FontWeight.Bold)
                             else PdType.Body.copy(fontWeight = FontWeight.Bold)
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            if (leafletMissing) (if (arabic) "لا توجد نشرة لهذا المستحضر، فلا يوجد نص نشرة ولا قاعدة جرعة. لا يُحسب أي شيء هنا." else "We have no leaflet for this product, so there is no label text and no dosing rule for it. Nothing is calculated here.")
-                            else (if (arabic) "لم تُحسب أي جرعة. جرعة هذا المستحضر كما وردت في نشرته معروضة في صفحة الدواء، وليست بديلًا عن قرار الطبيب." else "Nothing is calculated here. This product's own label dosing is shown on its medicine page, and it is not a substitute for a prescriber's decision."),
+                            if (leafletMissing) {
+                                if (arabic) "لا توجد قاعدة جرعة مسجلة لهذا المستحضر، ولا نشرة دوائية له بعد، فالحاسبة لا تفتح له ولا تحسب أي رقم."
+                                else "No dosing rule is recorded for this product, and it has no leaflet yet, so the calculator does not open for it and no figure is calculated."
+                            } else {
+                                if (arabic) "لا توجد قاعدة جرعة مسجلة لهذا المستحضر، فالحاسبة لا تفتح له ولا تحسب أي رقم. جرعة المستحضر كما وردت في نشرته معروضة في صفحة الدواء، وليست بديلًا عن قرار الطبيب."
+                                else "No dosing rule is recorded for this product, so the calculator does not open for it and no figure is calculated. Its own label dosing is on the medicine page, and it is not a substitute for a prescriber's decision."
+                            },
                             style = if (arabic) PdType.Body.ar().copy(fontSize = 12.sp, color = ddTokens().textSecondary)
                             else PdType.Body.copy(fontSize = 12.sp, color = ddTokens().textSecondary)
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        DdQuietButton(
+                            if (arabic) "اختيار دواء آخر" else "Choose another medicine",
+                            tokens,
+                            onClick = {
+                                selectedId = null
+                                selectedProductId = null
+                                selectedName = null
+                                lookup = null
+                                query = ""
+                                results = emptyList()
+                                stage = 1
+                            },
                         )
                     }
 
@@ -2355,12 +2402,15 @@ fun DoseScreen(
  * that fraction. Anything else is the nearest half with a tilde, so the card never implies a tablet
  * splits where it does not. The exact milligrams sit beside it either way.
  */
-private fun tabletsText(low: Double, high: Double, arabic: Boolean): String {
+internal fun tabletsText(low: Double, high: Double, arabic: Boolean, capTablets: Double? = null): String {
     // Whole units only (owner, 18 Dec 2026): the pack states no scoring for a tablet, so a half or a
     // quarter would be a claim about the product that nothing in the data supports. The exact figure
     // stays on the arithmetic line beside it, so nothing is hidden by the rounding.
     fun one(v: Double): String {
-        val whole = Math.round(v).toInt().coerceAtLeast(1)
+        val nearest = Math.round(v).toInt()
+        // Rounding up must not pass the single-dose cap: when it would, the count goes down instead.
+        val whole = (if (capTablets != null && nearest > capTablets) Math.floor(v).toInt() else nearest)
+            .coerceAtLeast(1)
         return if (arabic) {
             when (whole) {
                 1 -> "قرص واحد"
@@ -3032,7 +3082,17 @@ private fun RuleCard(
                 // liquid, tablets for a solid. Nothing is assumed about the strength; when the
                 // catalogue states none, the card stays in milligrams and says why.
                 val tablets = administeredNow.tablets
-                fun tenth(v: Double): String = fmt(Math.round(v * 10.0) / 10.0)
+                // The cap is applied after the rounding, not before it: a rounded-up figure must never
+                // carry the dose past the pack's own single-dose ceiling. When rounding up would cross
+                // it, the figure is rounded down instead, for millilitres and for tablets alike
+                // (safety review, 25 Dec 2026).
+                val capMg = rule.maxSingleMg?.takeIf { it > 0.0 }
+                fun tenth(v: Double): String {
+                    val rounded = Math.round(v * 10.0) / 10.0
+                    val overCap = capMg != null && volume != null && concentrationMgPerMl != null &&
+                        rounded * concentrationMgPerMl > capMg + 1e-9
+                    return fmt(if (overCap) Math.floor(v * 10.0) / 10.0 else rounded)
+                }
                 // With the hero above, the figure here is the same number stated once more, so it
                 // steps down to a supporting line instead of competing with the answer.
                 val figureStyle = if (hideOwnHero) {
@@ -3051,7 +3111,12 @@ private fun RuleCard(
                         // single value with a unit, which ltrAmount and ArNum.measure already do.
                         else tenth(volume.first) + " - " + tenth(volume.second) + " " + ArNum.unit("mL", arabic),
                         arabic)
-                    tablets != null -> tabletsText(tablets.first, tablets.second, arabic)
+                    tablets != null -> {
+                        // Same rule for a whole tablet: a tablet rounded up past the ceiling is floored.
+                        val perTablet = rule.unitStrengthMg?.takeIf { it > 0.0 }
+                        val capTablets = if (capMg != null && perTablet != null) capMg / perTablet else null
+                        tabletsText(tablets.first, tablets.second, arabic, capTablets)
+                    }
                     else -> null
                 }
                 Text(

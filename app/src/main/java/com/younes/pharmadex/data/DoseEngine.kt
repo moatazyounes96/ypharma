@@ -122,6 +122,13 @@ sealed class SingleDoseResult {
 
 internal object DoseEngine {
 
+    /**
+     * 18 years, in months. Below it an adult creatinine-clearance equation is not applied: the pack
+     * carries no paediatric one, so the renal method refuses rather than estimating a child's kidney
+     * function with Cockcroft-Gault (safety review, 25 Dec 2026).
+     */
+    private const val RENAL_ADULT_MIN_MONTHS = 216.0
+
     fun hasEngineTables(doses: DeviceDb.DbHandle): Boolean = try {
         doses.rawQuery(
             "SELECT 1 FROM sqlite_master WHERE type='table' AND name='dose_rule_engine' LIMIT 1",
@@ -184,6 +191,12 @@ internal object DoseEngine {
         }
         val key = keyCode?.takeIf { it.isNotBlank() } ?: return null
 
+        // The row must be this product's own route and release. The old query fell back to any row
+        // the key had, so a product with no rules of its own took another form's: an IV powder drew
+        // oral weight and fixed doses, a topical cream drew oral ones, and an extended-release
+        // capsule drew the immediate-release schedule. 62 products borrowed another route and 200
+        // another release. A dose written for another route is not this product's dose, so the
+        // answer is no coverage rather than a borrowed one (owner, 25 Dec 2026).
         return try {
             doses.rawQuery(
                 """
@@ -191,25 +204,40 @@ internal object DoseEngine {
                        covers_infant, covers_child, covers_adolescent, covers_adult,
                        has_renal_rule, has_hepatic_rule, needs_indication_pick, needs_severity_pick
                 FROM dose_coverage_cache
-                WHERE key_code = ?
-                ORDER BY CASE WHEN route_norm = ? AND release_type = ? THEN 0 ELSE 1 END,
-                         computable_rule_count DESC
+                WHERE key_code = ? AND route_norm = ? AND release_type = ?
                 LIMIT 1
                 """.trimIndent(),
                 arrayOf(key, routeNorm, releaseType),
             ).use { c ->
                 if (!c.moveToFirst()) return@use null
-                val methods = (c.getString(2) ?: "")
+                val rowRoute = c.getString(0) ?: routeNorm
+                val rowRelease = c.getString(1) ?: releaseType
+                val listed = (c.getString(2) ?: "")
                     .split(',')
                     .map { it.trim() }
                     .filter { it.isNotEmpty() }
+                // The cache row's list is a summary; the rules are the fact. A method is offered to
+                // the reader only when this key really has rules for it on this route and release, so
+                // a method the pack cannot answer with is never drawn as a choice (owner, 25 Dec 2026:
+                // "مش أي حاجة تفضل مفتوحة على الفاضي والمليان"). When the rules cannot be read at all
+                // the cache list stands rather than the screen going blank.
+                val real = methodRuleCounts(doses, key, rowRoute, rowRelease)
+                val methods = if (real == null) {
+                    listed
+                } else if (real.isEmpty()) {
+                    emptyList()
+                } else {
+                    sourceDoseMethodOrder.filter { real.containsKey(it) } +
+                        real.keys.filter { it !in sourceDoseMethodOrder }
+                }
                 DoseCoverageProfile(
                     keyCode = key,
-                    routeNorm = c.getString(0) ?: routeNorm,
+                    routeNorm = rowRoute,
                     formNorm = formNorm,
-                    releaseType = c.getString(1) ?: releaseType,
+                    releaseType = rowRelease,
                     availableMethods = methods,
-                    defaultMethod = c.getString(3) ?: methods.firstOrNull() ?: "none",
+                    defaultMethod = c.getString(3)?.takeIf { it in methods }
+                        ?: methods.firstOrNull() ?: "none",
                     coversInfant = c.getInt(4) != 0,
                     coversChild = c.getInt(5) != 0,
                     coversAdolescent = c.getInt(6) != 0,
@@ -245,27 +273,65 @@ internal object DoseEngine {
     fun ruleCountsByMethod(ctx: Context, cov: DoseCoverageProfile): Map<String, Int> {
         val doses = DeviceDb.dosesDb(ctx) ?: return emptyMap()
         if (!hasEngineTables(doses)) return emptyMap()
-        return try {
-            doses.rawQuery(
-                """
-                SELECT calc_method_slot, COUNT(*)
-                FROM dose_rule_engine
-                WHERE key_code = ? AND route_norm = ? AND release_type = ?
-                  AND calc_method_slot IN ('weight', 'age', 'bsa', 'renal', 'fixed')
-                GROUP BY calc_method_slot
-                """.trimIndent(),
-                arrayOf(cov.keyCode, cov.routeNorm, cov.releaseType),
-            ).use { c ->
-                buildMap {
-                    while (c.moveToNext()) {
-                        val slot = c.getString(0) ?: continue
-                        put(slot, c.getInt(1))
-                    }
+        return methodRuleCounts(doses, cov.keyCode, cov.routeNorm, cov.releaseType) ?: emptyMap()
+    }
+
+    /**
+     * How many rule rows the pack carries for each method slot of this key, route and release.
+     * Null means the count could not be read at all, which is different from zero: a caller that
+     * cannot count falls back to what it already had instead of emptying the screen.
+     */
+    private fun methodRuleCounts(
+        doses: DeviceDb.DbHandle,
+        keyCode: String,
+        routeNorm: String,
+        releaseType: String,
+    ): Map<String, Int>? = try {
+        doses.rawQuery(
+            """
+            SELECT calc_method_slot, COUNT(*)
+            FROM dose_rule_engine
+            WHERE key_code = ? AND route_norm = ? AND release_type = ?
+              AND calc_method_slot IN ('weight', 'age', 'bsa', 'renal', 'fixed')
+            GROUP BY calc_method_slot
+            """.trimIndent(),
+            arrayOf(keyCode, routeNorm, releaseType),
+        ).use { c ->
+            buildMap {
+                while (c.moveToNext()) {
+                    val slot = c.getString(0) ?: continue
+                    put(slot, c.getInt(1))
                 }
             }
-        } catch (_: Exception) {
-            emptyMap()
         }
+    } catch (_: Exception) {
+        null
+    }
+
+    /**
+     * The method a product opens on follows the form the pack gives it: a tablet or a capsule starts
+     * on the pack's fixed doses, a syrup, drops, suspension or anything else starts on its
+     * per-kilogram ones (owner, 25 Dec 2026: "الافتراضي يتبع شكل المنتج"). The pick is made only
+     * among the methods this medicine really has rules for, and nothing is invented: when the form's
+     * own method is absent the other one is used, and otherwise the first method the pack lists.
+     */
+    fun defaultMethodForForm(formStd: String?, methods: List<String>): String? {
+        if (methods.isEmpty()) return null
+        val first = if (isSolidDoseForm(formStd)) "fixed" else "weight"
+        val second = if (first == "fixed") "weight" else "fixed"
+        return when {
+            first in methods -> first
+            second in methods -> second
+            else -> methods.first()
+        }
+    }
+
+    /** Tablets and capsules are the solid oral forms; everything else starts from weight. */
+    fun isSolidDoseForm(formStd: String?): Boolean {
+        val f = formStd?.trim()?.lowercase(java.util.Locale.US) ?: return false
+        if (f.isEmpty()) return false
+        return listOf("tablet", "capsule", "caplet", "lozenge", "pill", "قرص", "أقراص", "كبسول")
+            .any { f.contains(it) }
     }
 
     /**
@@ -417,6 +483,25 @@ internal object DoseEngine {
         // an age cannot answer: it returns MissingAge and the screen asks for the age instead of
         // reporting the medicine as uncovered.
         val ageM = input.ageMonths ?: return SingleDoseResult.MissingAge
+        // Cockcroft-Gault is an adult equation: it is built on (140 - age) and an adult muscle mass,
+        // and there is no paediatric clearance equation in the pack (only six rules mention Schwartz
+        // or Bedside in their own text, none of them implemented). Applying it to a child would print
+        // a clearance the child does not have and then pick a renal rule from it, so the renal method
+        // is refused under 18 years and the screen says why (safety review, 25 Dec 2026).
+        if (input.method == "renal" && ageM < RENAL_ADULT_MIN_MONTHS) {
+            return SingleDoseResult.OutOfCoverage(cov, reason = "renal_adult_only")
+        }
+        // An indication or a severity the source distinguishes between is the reader's choice, not
+        // the app's. When the coverage row says this medicine needs one and the screen handed none,
+        // nothing is calculated: the rule that would have matched is only the default one, and a dose
+        // on a silently picked indication is a dose for a patient nobody described
+        // (safety review, 25 Dec 2026).
+        if (cov.needsIndicationPick && input.indicationGroup.isNullOrBlank()) {
+            return SingleDoseResult.OutOfCoverage(cov, reason = "indication_required")
+        }
+        if (cov.needsSeverityPick && input.severityTier.isNullOrBlank()) {
+            return SingleDoseResult.OutOfCoverage(cov, reason = "severity_required")
+        }
         val wKg = input.weightKg ?: 70.0
         val bsa = if (input.method == "bsa") mostellerBsa(input.heightCm!!, wKg) else null
         val crcl = if (input.method == "renal") {
@@ -484,7 +569,12 @@ internal object DoseEngine {
         val dLowBase = rule.doseMin
         val dHighBase = rule.doseMax ?: rule.doseMin
         val unit = rule.doseUnitNorm
-        val dosesPerDay = rule.dosesPerDayMin ?: rule.intervalHoursMin?.takeIf { it > 0.0 }?.let { 24.0 / it } ?: 1.0
+        // A missing frequency is not one dose a day. The rule has to state how often the dose is
+        // taken, or the interval it repeats at; when the source states neither, nothing is calculated
+        // and the card says the frequency is not in the source (safety review, 25 Dec 2026).
+        val dosesPerDay = rule.dosesPerDayMin
+            ?: rule.intervalHoursMin?.takeIf { it > 0.0 }?.let { 24.0 / it }
+            ?: return SingleDoseResult.OutOfCoverage(cov, reason = "frequency_missing")
         val isPerDayRule = rule.dosePeriod == "per_day"
 
         val stepsAr = mutableListOf<String>()
