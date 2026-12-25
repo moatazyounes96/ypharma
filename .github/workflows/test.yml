@@ -205,6 +205,14 @@ jobs:
           echo "TESTS_STARTED=$(date +%s)" >> "$GITHUB_ENV"
           ./gradlew testDebugUnitTest "${args[@]}" --rerun-tasks --stacktrace 2>&1 | tee gradle-build.log
 
+          # Keep this run's own results before the frame-rendering step below reuses the same output
+          # directory. On 25 Dec 2026 that second invocation left app/build/test-results empty, so
+          # the reporting steps read a directory that no longer described the suite and wrote
+          # "classes: 0 tests: 0" over a run with twenty-four failures.
+          rm -rf /tmp/keep-results /tmp/keep-reports
+          cp -r app/build/test-results /tmp/keep-results 2>/dev/null || true
+          cp -r app/build/reports/tests /tmp/keep-reports 2>/dev/null || true
+
       # The engine dose screen's frames, rendered on their own so the batch suite is not asked to
       # carry four more renders. Roborazzi has to be in record mode or the images are never written.
       - name: Render the engine dose frames
@@ -259,7 +267,8 @@ jobs:
           tests = failures = errors = 0
           source = ""
 
-          xml_files = sorted(glob.glob('app/build/test-results/**/*.xml', recursive=True))
+          xml_files = sorted(glob.glob('/tmp/keep-results/**/*.xml', recursive=True)) or \
+              sorted(glob.glob('app/build/test-results/**/*.xml', recursive=True))
           for f in xml_files:
               try:
                   root = ET.parse(f).getroot()
@@ -337,7 +346,8 @@ jobs:
           import glob
           import xml.etree.ElementTree as ET
 
-          files = sorted(glob.glob('app/build/test-results/**/*.xml', recursive=True))
+          files = sorted(glob.glob('/tmp/keep-results/**/*.xml', recursive=True)) or \
+              sorted(glob.glob('app/build/test-results/**/*.xml', recursive=True))
           tests = failures = errors = skipped = 0
           bad = []
           # On 25 Dec 2026 this step reported "classes: 0 tests: 0" while the refusal step had
@@ -346,21 +356,32 @@ jobs:
           if not files:
               import os as _os, re as _re
               started = int(_os.environ.get('TESTS_STARTED') or 0)
-              for html in sorted(glob.glob('app/build/reports/tests/*/index.html'),
-                                 key=_os.path.getmtime, reverse=True):
-                  if started and _os.path.getmtime(html) < started:
-                      continue
-                  text = _re.sub(r'<[^>]+>', ' ', open(html, encoding='utf-8', errors='ignore').read())
-                  flat = _re.sub(r'\s+', ' ', text)
-                  # The counters are not adjacent on Gradle's page ("12 tests", then "0 failures"),
-                  # so read each number next to its own word instead of one pattern for both.
-                  mt = _re.search(r'(\d+)\s+tests?\b', flat)
-                  mf = _re.search(r'(\d+)\s+failures?\b', flat)
-                  if mt:
-                      tests = int(mt.group(1))
-                      failures = int(mf.group(1)) if mf else 0
-                      print('result source: ' + html)
-                      break
+              # Gradle's own console line is the run's count when no XML survived:
+              # "579 tests completed, 24 failed". The HTML page is the last resort, and its counters
+              # are not adjacent ("24 tests", a percentage, then "failed"), so read each number next
+              # to its own word.
+              if _os.path.exists('gradle-build.log'):
+                  for line in open('gradle-build.log', encoding='utf-8', errors='ignore'):
+                      m = _re.search(r'(\d+) tests? completed(?:, (\d+) failed)?', line)
+                      if m:
+                          tests = int(m.group(1))
+                          failures = int(m.group(2) or 0)
+                          print('result source: gradle console line: ' + line.strip())
+                          break
+              if not tests:
+                  for html in sorted(glob.glob('app/build/reports/tests/*/index.html'),
+                                     key=_os.path.getmtime, reverse=True):
+                      if started and _os.path.getmtime(html) < started:
+                          continue
+                      text = _re.sub(r'<[^>]+>', ' ', open(html, encoding='utf-8', errors='ignore').read())
+                      flat = _re.sub(r'\s+', ' ', text)
+                      mt = _re.search(r'(\d+)\s+tests?\b', flat)
+                      mf = _re.search(r'(\d+)\s+failures?\b', flat)
+                      if mt and int(mt.group(1)):
+                          tests = int(mt.group(1))
+                          failures = int(mf.group(1)) if mf else 0
+                          print('result source: ' + html)
+                          break
           for f in files:
               try:
                   root = ET.parse(f).getroot()
