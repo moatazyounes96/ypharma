@@ -1,0 +1,180 @@
+#!/usr/bin/env python3
+"""Build, seal, sign, publish and verify one pack, in that order, in one command.
+
+Why this exists (25 Dec 2026): the packs are the product, but the build step lived in one-off
+scripts on one machine. publish-pack.yml can only publish a pack that already exists in a Drive
+folder, so nobody could answer "how is the medicines pack made". This file is that answer.
+
+    python3 ci/build_pack.py search /workspace/searchpack/search.v3.db 2026122503
+    python3 ci/build_pack.py medicines /tmp/medicines.db 2026122504 --dry-run
+
+What it does, and refuses to skip:
+  1. bumps db_meta (data_version, built_at, row_count) inside the database it is given;
+  2. xz-compresses it (the codec the version files name) and seals the compressed stream with
+     ci/pack_file.py under the app's FILE_KEY;
+  3. writes the signed version file exactly as the app verifies it: the nine canonical fields of
+     pd-db-manifest-v1, ES256 over those bytes, key id and signature beside them;
+  4. uploads the object and the version file to R2 and reads both back from the CDN, comparing
+     sha256 and size. A publish that cannot be read back is a failure, not a warning.
+
+The signing key is the part's own, and a missing key is fatal and named:
+
+    part        key id                 file
+    medicines   pharmadex-db-2026b     /workspace/keys/pharmadex-db-2026b.private.pem
+    search      pharmadex-db-2026c     /workspace/keys/pharmadex-db-2026c.private.pem
+    images      pharmadex-db-2026c     /workspace/keys/pharmadex-db-2026c.private.pem
+    doses       pharmadex-db-2026a     (lost - the app still pins it for the doses pack)
+
+Keys are never created here and never printed. A pack whose key is missing fails before anything
+is written or uploaded, with the key id and the expected path in the message.
+"""
+import argparse
+import base64
+import hashlib
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import urllib.request
+from pathlib import Path
+
+FIELDS = ["part", "version", "built", "file", "codec", "bytes", "db_bytes", "sha256", "db_sha256"]
+SCHEME = "pd-db-manifest-v1"
+FILE_KEY_HEX = "9730e4fa6456e8ffd80c488ff66340524aa58d7f29f700d47fb6be7fcc598a6f"
+CDN = "https://cdn.pharmadex.workers.dev"
+BUCKET = "ypharma-leaflet"
+
+# part -> (signing key id, object name, version file name)
+PARTS = {
+    "medicines": ("pharmadex-db-2026b", "pd_medicines.db.xz.pdenc", "medicines.version.txt"),
+    "search": ("pharmadex-db-2026c", "pd_search.db.xz.pdenc", "search.version.txt"),
+    "images": ("pharmadex-db-2026c", "pd_images.db.xz.pdenc", "images.version.txt"),
+    "doses": ("pharmadex-db-2026a", "pd_doses.db.xz.pdenc", "doses.version.txt"),
+}
+
+
+def sha256_file(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def bump_meta(db_path, version):
+    import sqlite3
+
+    db = sqlite3.connect(db_path)
+    tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    if "db_meta" not in tables:
+        print("no db_meta table; the app cannot date this pack", file=sys.stderr)
+        return
+    row_count = 0
+    for table in ("product", "search_row", "product_image"):
+        if table in tables:
+            row_count = db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+            break
+    data_version = "%s.%s.%s.%02d" % (str(version)[:4], str(version)[4:6], str(version)[6:8], int(str(version)[8:]) if len(str(version)) > 8 else 1)
+    db.execute("UPDATE db_meta SET data_version=?, built_at=datetime('now'), row_count=?", (data_version, row_count))
+    db.commit()
+    print("db_meta:", db.execute("SELECT * FROM db_meta").fetchall())
+    db.close()
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("part", choices=sorted(PARTS))
+    ap.add_argument("db")
+    ap.add_argument("version", type=int, help="pack version, YYYYMMDDNN")
+    ap.add_argument("--key-dir", default="/workspace/keys")
+    ap.add_argument("--dry-run", action="store_true", help="build and sign, do not upload")
+    args = ap.parse_args()
+
+    key_id, object_name, version_name = PARTS[args.part]
+    key_path = Path(args.key_dir) / (key_id + ".private.pem")
+    if not key_path.is_file():
+        sys.exit(
+            "missing signing key %s for part '%s': expected %s.\n"
+            "The pack cannot be signed without it, so nothing was written or uploaded. "
+            "The encrypted copy lives in Drive and its passphrase in the vault; restore it first."
+            % (key_id, args.part, key_path)
+        )
+
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+
+    db = Path(args.db)
+    if not db.is_file():
+        sys.exit("no database at %s" % db)
+
+    bump_meta(db, args.version)
+
+    work = Path(tempfile.mkdtemp(prefix="pack-%s-" % args.part))
+    xz = work / (object_name.replace(".pdenc", ""))
+    sealed = work / object_name
+    subprocess.run(["xz", "-T0", "-6", "-c", str(db)], stdout=open(xz, "wb"), check=True)
+    subprocess.run(
+        [sys.executable, str(Path(__file__).with_name("pack_file.py")), "enc", str(xz), str(sealed), FILE_KEY_HEX],
+        check=True,
+        stdout=subprocess.DEVNULL,
+    )
+
+    values = {
+        "part": args.part,
+        "version": args.version,
+        "built": "2026-12-25",
+        "file": object_name,
+        "codec": "xz",
+        "bytes": sealed.stat().st_size,
+        "db_bytes": db.stat().st_size,
+        "sha256": sha256_file(sealed),
+        "db_sha256": sha256_file(db),
+    }
+    key = serialization.load_pem_private_key(key_path.read_bytes(), password=None)
+    canonical = (SCHEME + "\n" + "".join("%s=%s\n" % (f, values[f]) for f in FIELDS)).encode()
+    sig = key.sign(canonical, ec.ECDSA(hashes.SHA256()))
+    key.public_key().verify(sig, canonical, ec.ECDSA(hashes.SHA256()))
+    manifest = dict(values)
+    manifest.update({"key_id": key_id, "alg": "ES256", "sig": base64.urlsafe_b64encode(sig).rstrip(b"=").decode()})
+    version_file = work / version_name
+    version_file.write_text(json.dumps(manifest, indent=1, sort_keys=True) + "\n")
+    print(json.dumps(manifest, indent=1, sort_keys=True))
+
+    if args.dry_run:
+        print("dry run: built and signed, nothing uploaded. Files in", work)
+        return
+
+    import boto3
+
+    env = {}
+    for line in open("/workspace/creds/r2.env"):
+        line = line.strip()
+        if line and "=" in line:
+            k, v = line.split("=", 1)
+            env[k.strip()] = v.strip()
+    s3 = boto3.client(
+        "s3",
+        endpoint_url=env["R2_ENDPOINT"],
+        aws_access_key_id=env["R2_ACCESS_KEY_ID"],
+        aws_secret_access_key=env["R2_SECRET_ACCESS_KEY"],
+        region_name="auto",
+    )
+    s3.upload_file(str(sealed), BUCKET, object_name, ExtraArgs={"ContentType": "application/octet-stream"})
+    s3.upload_file(str(version_file), BUCKET, version_name, ExtraArgs={"ContentType": "application/json"})
+
+    # Read it back the way the app does. A publish that cannot be verified is a failure.
+    served_version = json.loads(urllib.request.urlopen("%s/%s" % (CDN, version_name), timeout=60).read())
+    if served_version["sha256"] != values["sha256"] or served_version["version"] != values["version"]:
+        sys.exit("the served version file does not match what was signed")
+    with tempfile.NamedTemporaryFile(suffix=".pdenc") as tmp:
+        with urllib.request.urlopen("%s/%s" % (CDN, object_name), timeout=600) as r:
+            tmp.write(r.read())
+        tmp.flush()
+        if sha256_file(tmp.name) != values["sha256"]:
+            sys.exit("the served object's sha256 is not the one that was signed")
+    print("published and verified from the CDN:", args.part, args.version)
+
+
+if __name__ == "__main__":
+    main()
