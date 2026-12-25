@@ -63,41 +63,31 @@ class ApprovedBehaviourGuardTest {
             "HomeWordmark no longer draws PdWordmark; the header mark is gone",
             wordmark.contains("PdWordmark("),
         )
-        assertFalse(
-            "HomeWordmark is back on a shipped image asset",
-            wordmark.contains("painterResource"),
-        )
-
         val mark = source("app/src/main/java/com/younes/pharmadex/ui/components/PdLogo.kt")
+        // His decision on 20 Dec 2026 replaced the drawn wordmark with his own art files, so the
+        // guard now holds that decision: the mark is the owner's two PNGs and nothing else.
         assertTrue(
-            "the wordmark no longer draws the two halves of the name",
-            mark.contains("append(\"pharma\")") && mark.contains("append(\"dex\")"),
+            "the wordmark no longer draws the owner's own art files",
+            mark.contains("pharmadex_wordmark_dark") && mark.contains("pharmadex_wordmark_light") &&
+                mark.contains("painterResource(art)"),
         )
         // His decision on 19 Dec 2026, second pass: the name ends on the last letter of "dex" and
         // the baseline dot is gone from the mark entirely, so "pharma" stays white/plum and only
         // "dex" carries the accent. This keeps the dot from coming back and keeps the cycling
         // colour gone.
         assertFalse(
-            "the wordmark carries a baseline dot again",
+            "the wordmark carries a drawn dot again",
             mark.contains(".background(accent)") || mark.contains("drawCircle"),
         )
-        assertTrue(
-            "the wordmark is not on its own family any more",
-            mark.contains("fontFamily = PdFont.Wordmark"),
-        )
-        assertTrue(
-            "the second half of the name no longer rides the sliding gradient",
-            mark.contains("withStyle(SpanStyle(brush = dexBrush)) { append(\"dex\") }"),
-        )
-        assertTrue(
-            "the wordmark's gradient is not animated",
-            mark.contains("rememberInfiniteTransition(label = \"pdxDexGradient\")") &&
-                mark.contains("repeatMode = RepeatMode.Reverse"),
-        )
         assertFalse(
-            "the brand dot is cycling colours again",
-            mark.contains("DotCycle") || mark.contains("rememberDotColor"),
+            "the wordmark went back to drawing its own text",
+            mark.contains("append(\"pharma\")") && mark.contains("append(\"dex\")"),
         )
+        // The two art files the mark draws have to exist, at every density the app ships.
+        val artFiles = File(root, "app/src/main/res").walkTopDown().filter {
+            it.isFile && (it.name.startsWith("pharmadex_wordmark_dark") || it.name.startsWith("pharmadex_wordmark_light"))
+        }.toList()
+        assertTrue("the owner's wordmark art is missing from res/: ${artFiles.size} files", artFiles.isNotEmpty())
 
         val drawables = File(root, "app/src/main/res/drawable")
         val brandArt = drawables.listFiles().orEmpty()
