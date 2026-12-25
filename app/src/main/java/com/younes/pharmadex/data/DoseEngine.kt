@@ -493,7 +493,7 @@ internal object DoseEngine {
         if (cov.needsIndicationPick && input.indicationGroup.isNullOrBlank()) {
             return SingleDoseResult.OutOfCoverage(cov, reason = "indication_required")
         }
-        if (cov.needsSeverityPick && input.severityTier.isBlank()) {
+        if (cov.needsSeverityPick && input.severityTier.isNullOrBlank()) {
             return SingleDoseResult.OutOfCoverage(cov, reason = "severity_required")
         }
         val wKg = input.weightKg ?: 70.0
