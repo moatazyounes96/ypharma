@@ -306,6 +306,8 @@ jobs:
       # into the tree, the way the compile gate already writes its log, and that file is readable.
       - name: Write the test result where it can be read
         if: always()
+        env:
+          TESTS_STARTED: ${{ env.TESTS_STARTED }}
         run: |
           set -uo pipefail
           # The commit this run tested, captured before any fetch can move HEAD under us.
@@ -325,6 +327,22 @@ jobs:
           files = sorted(glob.glob('app/build/test-results/**/*.xml', recursive=True))
           tests = failures = errors = skipped = 0
           bad = []
+          # On 25 Dec 2026 this step reported "classes: 0 tests: 0" while the refusal step had
+          # already accepted the same run from the HTML report, so the numbers here were wrong and
+          # the log read as if nothing had run. Read the report the same way that step does.
+          if not files:
+              import os as _os, re as _re
+              started = int(_os.environ.get('TESTS_STARTED') or 0)
+              for html in sorted(glob.glob('app/build/reports/tests/*/index.html'),
+                                 key=_os.path.getmtime, reverse=True):
+                  if started and _os.path.getmtime(html) < started:
+                      continue
+                  text = _re.sub(r'<[^>]+>', ' ', open(html, encoding='utf-8', errors='ignore').read())
+                  m = _re.search(r'(\d+)\s+tests\s+(\d+)\s+failures', _re.sub(r'\s+', ' ', text))
+                  if m:
+                      tests, failures = int(m.group(1)), int(m.group(2))
+                      print('result source: ' + html)
+                      break
           for f in files:
               try:
                   root = ET.parse(f).getroot()
