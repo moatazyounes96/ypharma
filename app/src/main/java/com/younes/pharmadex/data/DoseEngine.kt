@@ -691,22 +691,20 @@ internal object DoseEngine {
         null
     }
 
-    companion object {
-        /**
-         * The stored rewritten line is a transcription, and two of them collapsed 1,000 mg to
-         * "1 mg" and 500,000 IU to "500 IU" (PD-DOSE-16166 and PD-DOSE-23026, 25 Dec 2026). A
-         * rewritten line whose first number disagrees with the stored dose by a factor of ten or
-         * more is not shown at all: the computed figure is the one that can be stood behind.
-         */
-        fun rewrittenIsTrustworthy(rewritten: String?, doseMin: Double?): Boolean {
-            if (rewritten.isNullOrBlank()) return false
-            val stored = doseMin ?: return true
-            val first = Regex("""\d[\d,\.]*""").find(rewritten)?.value
-                ?.replace(",", "")?.trimEnd('.')?.toDoubleOrNull() ?: return true
-            if (first == 0.0 || stored == 0.0) return true
-            val ratio = if (first > stored) first / stored else stored / first
-            return ratio < 10.0
-        }
+    /**
+     * The stored rewritten line is a transcription, and two of them collapsed the number by a
+     * factor of a thousand: "1 mg" for 1,000 mg and "12-500 IU" for 12,000-500,000 IU
+     * (PD-DOSE-16166 and PD-DOSE-23026, 25 Dec 2026). A line whose first number disagrees with the
+     * stored dose by ten times or more is not shown; the computed figure is the one to stand behind.
+     */
+    fun rewrittenIsTrustworthy(rewritten: String?, doseMin: Double?): Boolean {
+        if (rewritten.isNullOrBlank()) return false
+        val stored = doseMin ?: return true
+        val first = Regex("""\d[\d,\.]*""").find(rewritten)?.value
+            ?.replace(",", "")?.trimEnd('.')?.toDoubleOrNull() ?: return true
+        if (first == 0.0 || stored == 0.0) return true
+        val ratio = if (first > stored) first / stored else stored / first
+        return ratio < 10.0
     }
 
     private fun columnsOf(doses: DeviceDb.DbHandle, table: String): Set<String> = try {

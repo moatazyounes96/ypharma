@@ -631,7 +631,8 @@ object DeviceDb {
                     if (verdict == CatalogueManifest.Verdict.Trusted) break
                 }
             }
-            if (verdict == CatalogueManifest.Verdict.UnknownKey && isNewerKeyId(manifest.optString("key_id"))) {
+            val manifestKeyId = runCatching { org.json.JSONObject(manifest).optString("key_id") }.getOrDefault("")
+            if (verdict == CatalogueManifest.Verdict.UnknownKey && isNewerKeyId(manifestKeyId)) {
                 // A rotation this build predates: the fix is an app update, not another download.
                 return@withContext Download.UpdateRequired
             }
