@@ -90,7 +90,9 @@ internal fun cardStrengthPairs(row: SearchIdxRow, arabic: Boolean): List<Pair<St
     // The row's own string, not cardStrength(): that one rejects anything its checker does not
     // recognise as a single strength, and a combination string is by definition several of them
     // (this is why the first version of this helper returned null on the real row).
-    val raw = (if (arabic) row.sAr?.takeIf { hasArabicLetters(it) } ?: row.sEn else row.sEn)
+    // The Arabic field often carries a Latin strength ("80 mg/100 ml + ..."), so it is taken when it
+    // is not blank - requiring Arabic letters there rejected the very row this fix exists for.
+    val raw = (if (arabic) row.sAr?.takeIf { it.isNotBlank() } ?: row.sEn else row.sEn)
         ?.replace("\u2066", "")?.replace("\u2069", "")?.trim()
         ?: return null
     val parts = raw.split("+").map { it.trim() }.filter { it.isNotEmpty() }
