@@ -14,6 +14,11 @@ on:
   push:
     branches: [ main, master, pharmadex, test/dose-suite ]
   workflow_dispatch:
+    inputs:
+      run_screenshot_matrix:
+        description: 'Also run the *ShotTest classes in this job (they hang together; matrix-class.yml proves them one per class)'
+        type: boolean
+        default: false
 
 concurrency:
   group: tests-${{ github.ref }}
@@ -166,7 +171,12 @@ jobs:
 
       - name: Unit tests
         env:
-          SKIP_MATRIX: ${{ github.event.inputs.skip_screenshot_matrix }}
+          # Main's decision, 25 Dec 2026: a push runs the behaviour subset. The shot classes hang
+          # when they share one job (ten AppNotIdleException timeouts, red runs 49122549640,
+          # 49124250749, 49126043563, 49131038801), so matrix-class.yml proves them one per class
+          # instead - and that run is required for the classes a release touches, not optional.
+          # A dispatch can ask for the full set with run_screenshot_matrix=true.
+          SKIP_MATRIX: ${{ github.event.inputs.run_screenshot_matrix == 'true' && 'false' || 'true' }}
         run: |
           set -o pipefail
           args=()
