@@ -198,6 +198,10 @@ internal fun TherapeuticDirectoryScreen(
 ) {
     BackHandler(onBack = onBack)
 
+    // The dock floats over this page; without its height in the list's end padding the last class
+    // row was drawn under the bar and its name was cut in half (QA round on 1.0.177, 26 Dec 2026).
+    val dockInset = com.younes.pharmadex.ui.components.rememberDockInset()
+
     var selectedGroup by remember(initialGroupId) { mutableStateOf(initialGroupId ?: "all") }
     var searchText by remember { mutableStateOf("") }
 
@@ -379,7 +383,7 @@ internal fun TherapeuticDirectoryScreen(
                 Modifier
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp),
+                    .padding(start = 16.dp, end = 16.dp, bottom = 24.dp + dockInset),
                 verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
                 if (visibleGroups.isEmpty()) {

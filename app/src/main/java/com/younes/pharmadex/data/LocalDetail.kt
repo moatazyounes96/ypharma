@@ -705,6 +705,14 @@ internal object LocalDetail {
          * "level N" alone rather than repeating one name for three different groupings.
          */
         val atcNames: Map<AltClass, Pair<String?, String?>> = emptyMap(),
+        /**
+         * The product the comparison was asked about is not a row of the medicines pack on this
+         * phone: the search that offered it reads a wider index than the pack does. That is a fact
+         * about this phone, not a read that failed, and the screen says which of the two it is
+         * (QA round on 1.0.177, 26 Dec 2026: the tool answered "Couldn't check now" for a product
+         * it had just listed).
+         */
+        val referenceMissing: Boolean = false,
     )
 
     /**
@@ -803,7 +811,12 @@ internal object LocalDetail {
                     "COALESCE(trade_name_en,''), COALESCE(company_id,-1) FROM product WHERE pd_med = ? LIMIT 1",
                 arrayOf(productId),
             ).use { c ->
-                if (!c.moveToFirst()) return null
+                if (!c.moveToFirst()) return AltPage(
+                    counts = emptyMap(),
+                    rows = emptyList(),
+                    referenceStrength = null,
+                    referenceMissing = true,
+                )
                 listOf(c.getString(0), c.getString(1), c.getString(2), c.getString(3), c.getString(4), c.getInt(5).toString())
             }
         } catch (_: Exception) {

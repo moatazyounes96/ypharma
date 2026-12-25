@@ -95,15 +95,31 @@ internal fun cardStrengthPairs(row: SearchIdxRow, arabic: Boolean): List<Pair<St
     val raw = (if (arabic) row.sAr?.takeIf { it.isNotBlank() } ?: row.sEn else row.sEn)
         ?.replace("\u2066", "")?.replace("\u2069", "")?.trim()
         ?: return null
-    val parts = raw.split("+").map { it.trim() }.filter { it.isNotEmpty() }
-    if (parts.size < 2) return null
     val names = (if (arabic) row.ingredientAr else row.ingredientEn)
         ?.split("\u060C", ",", "+", " / ")
         ?.map { it.trim() }
         ?.filter { it.isNotEmpty() }
         ?: return null
-    if (names.size != parts.size) return null
-    return names.zip(parts)
+    // One concentration per ingredient, separated by "+": "80 mg/100 ml + 125 mg/100 ml".
+    val plusParts = raw.split("+").map { it.trim() }.filter { it.isNotEmpty() }
+    if (plusParts.size >= 2 && names.size == plusParts.size) return names.zip(plusParts)
+    // The other shape the pack uses: one slash string with the unit printed once at the end -
+    // "500/25 mg" for paracetamol and diphenhydramine, "500/25/5 mg" for three ingredients, each
+    // number belonging to the ingredient in the same position. A ratio such as "457 mg / 5 ml" is
+    // not that shape: its parts carry their own units, so it is never split. QA round on 1.0.177,
+    // 26 Dec 2026: the card still welded these into one chip after the "+" fix.
+    val slashParts = raw.split("/").map { it.trim() }.filter { it.isNotEmpty() }
+    if (slashParts.size >= 2 && names.size == slashParts.size) {
+        val head = slashParts.dropLast(1)
+        val tail = Regex("^([0-9]+(?:[.,][0-9]+)?)\\s*(\\S.*)$").find(slashParts.last())
+        val bareNumber = Regex("^[0-9]+(?:[.,][0-9]+)?$")
+        if (tail != null && head.all { bareNumber.matches(it) }) {
+            val unit = tail.groupValues[2].trim()
+            val values = head + tail.groupValues[1]
+            if (unit.isNotEmpty()) return names.zip(values.map { v -> (v + " " + unit).trim() })
+        }
+    }
+    return null
 }
 
 /** The pack's own status for this row, or the separate "no data" bucket when it has none. */

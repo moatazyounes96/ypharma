@@ -386,7 +386,11 @@ internal fun PrescriptionScreen(
                                     isolateNumbers("${lines.size} صنف · $packCount علبة") +
                                         if (unpriced > 0) isolateNumbers(" · $unpriced بدون سعر") else ""
                                 } else {
-                                    "${lines.size} items · $packCount packs" + if (unpriced > 0) " · $unpriced without a price" else ""
+                                    // "1 items" read on the device (QA round on 1.0.177, 26 Dec 2026).
+                                    val itemsWord = if (lines.size == 1) "item" else "items"
+                                    val packsWord = if (packCount == 1) "pack" else "packs"
+                                    "${lines.size} $itemsWord · $packCount $packsWord" +
+                                        if (unpriced > 0) " · $unpriced without a price" else ""
                                 }
                             },
                             style = ddSt(10f, FontWeight.Bold, tokens.textSecondary),
@@ -424,9 +428,22 @@ internal fun PrescriptionScreen(
                                     appendLine(if (arabic) "روشتة من pharmadex" else "Prescription from pharmadex")
                                     lines.forEach { l ->
                                         val nm = (if (arabic) l.nameAr ?: l.nameEn else l.nameEn).trim()
-                                        val pk = l.packLabel?.let { " · $it" }.orEmpty()
+                                        // The catalogue's pack description for some rows is the trade name
+                                        // again in lower case ("panadol night 20 f.c. tabs"), so the shared
+                                        // text printed the name twice around a raw catalogue string. A label
+                                        // that repeats the name is left out and the line carries the
+                                        // strength and the form instead, both already clean on the card
+                                        // (QA round on 1.0.177, 26 Dec 2026).
+                                        val pk = l.packLabel?.trim()
+                                            ?.takeIf { it.isNotEmpty() && !it.lowercase().startsWith(nm.lowercase()) }
+                                        val head = listOfNotNull(
+                                            nm,
+                                            l.strength?.trim()?.takeIf { it.isNotEmpty() },
+                                            l.formEn?.trim()?.takeIf { it.isNotEmpty() },
+                                            pk,
+                                        ).joinToString(" · ")
                                         val pr = l.price?.let { " · ${money(it * l.qty)}" } ?: (if (arabic) " · بدون سعر" else " · no price")
-                                        appendLine("• $nm$pk × ${l.qty}$pr")
+                                        appendLine("• $head × ${l.qty}$pr")
                                     }
                                     appendLine((if (arabic) "الإجمالي: " else "Total: ") + money(total) + (if (arabic) " ج.م" else " EGP"))
                                 }

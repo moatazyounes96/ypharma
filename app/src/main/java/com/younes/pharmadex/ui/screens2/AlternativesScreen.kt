@@ -88,6 +88,9 @@ fun AlternativesScreen(
     var picked by remember { mutableStateOf(AlternativesPickedOverride) }
     var peers by remember { mutableStateOf<List<CloudCatalogRepository.AltRow>>(emptyList()) }
     var peersFailed by remember { mutableStateOf(false) }
+    // The product itself is not a row of the medicines pack on this phone. Not a failed read and not
+    // an answer of none: the screen says so in those words (QA round on 1.0.177, 26 Dec 2026).
+    var peersReferenceMissing by remember { mutableStateOf(false) }
     // True when this product carries neither an ATC code nor an ingredient: there is nothing to
     // compare it on, which is neither a failed read nor an answer of none.
     var peersNoBasis by remember { mutableStateOf(false) }
@@ -167,6 +170,7 @@ fun AlternativesScreen(
             refStrength = page2?.referenceStrength
             atcNames = page2?.atcNames ?: emptyMap()
             peersFailed = outcome.second
+            peersReferenceMissing = page2?.referenceMissing == true
             peersNoBasis = outcome.third
             peerBasis = pid?.let { com.younes.pharmadex.data.LocalDetail.alternativeBasis(ctx, it) }
             peers = outcome.first ?: emptyList()
@@ -338,6 +342,20 @@ fun AlternativesScreen(
                 DdCard(tokens = tokens, radius = 24.dp) {
                     Text(
                         if (arabic) "لم نتمكن من التحقق الآن" else "Couldn't check now",
+                        style = ddSt(12f, FontWeight.Medium, tokens.textSecondary),
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+            if (peersLoaded && !peersFailed && peersReferenceMissing) {
+                DdCard(tokens = tokens, radius = 24.dp) {
+                    Text(
+                        if (arabic) {
+                            "المستحضر ده مش موجود في حزمة الأدوية على الموبايل، فمفيش حاجة نقارن بيها هنا. افتح صفحة المستحضر نفسه للي موجود في الكتالوج."
+                        } else {
+                            "This product is not in the medicines pack on this phone, so there is nothing to compare it with here. Open the product itself for what the catalogue holds."
+                        },
                         style = ddSt(12f, FontWeight.Medium, tokens.textSecondary),
                         modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
                         textAlign = TextAlign.Center,

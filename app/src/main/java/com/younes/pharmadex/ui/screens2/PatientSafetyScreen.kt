@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.younes.pharmadex.data.LocalLeaflet
@@ -43,6 +44,8 @@ internal fun PatientSafetyScreen(
     tokens: DdTokens,
     onBack: () -> Unit = {},
     onSelectTab: (String) -> Unit = {},
+    /** The page that downloads the leaflet pack, offered as an action instead of a sentence. */
+    onOpenUpdates: () -> Unit = {},
 ) {
     BackHandler(onBack = onBack)
     val ctx = LocalContext.current
@@ -107,12 +110,27 @@ internal fun PatientSafetyScreen(
             }
 
             if (!installed) {
-                EmptyToolState(
-                    arabic = arabic,
-                    tokens = tokens,
-                    text = if (arabic) "نصوص النشرات مش منزّلة على الجهاز. نزّلها من صفحة التحديثات عشان تشوف الحمل والرضاعة والكلى والكبد زي ما هي مكتوبة."
-                    else "The leaflet text is not on this phone. Download it from the updates page to read pregnancy, breast-feeding, kidney and liver advice exactly as written.",
-                )
+                // The sentence used to point at the updates page with nothing to tap: it said where
+                // to go and gave no way there (QA round on 1.0.177, 26 Dec 2026).
+                Column(
+                    Modifier.fillMaxSize().padding(horizontal = 24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Text(
+                        if (arabic) "نصوص النشرات مش منزّلة على الجهاز. نزّلها عشان تشوف الحمل والرضاعة والكلى والكبد زي ما هي مكتوبة."
+                        else "The leaflet text is not on this phone. Download it to read pregnancy, breast-feeding, kidney and liver advice exactly as written.",
+                        style = ddSt(12.5f, FontWeight.Medium, tokens.textSecondary),
+                        textAlign = TextAlign.Center,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    DdPrimaryButton(
+                        label = if (arabic) "نزّل حزمة النشرات" else "Download the leaflet pack",
+                        tokens = tokens,
+                        onClick = onOpenUpdates,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
                 return@Column
             }
 
