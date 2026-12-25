@@ -174,10 +174,16 @@ fun SettingsScreen(
 
     CompositionLocalProvider(LocalDetailFont provides if (arabic) PdFont.Cairo else PdFont.Quicksand) {
         Box(Modifier.fillMaxSize()) {
-            // No bottom slot: a Scaffold bottomBar reserves the bar's height, and the list already
-            // keeps its own bottom padding, so the page showed an empty band under its last row. The
-            // dock floats over the page instead (his ask, 25 Dec 2026).
-            Scaffold(containerColor = Color.Transparent) { padding ->
+            Scaffold(
+                containerColor = Color.Transparent,
+                bottomBar = {
+                    PdBottomNav(
+                        activeId = "more",
+                        onSelect = onSelectTab,
+                        arabic = arabic
+                    )
+                }
+            ) { padding ->
                 Column(
                     Modifier
                         .fillMaxSize()
@@ -701,12 +707,6 @@ private fun SettingsProfileAndQuotaCard(
                     }
                 }
             }
-            PdBottomNav(
-                activeId = "more",
-                onSelect = onSelectTab,
-                arabic = arabic,
-                modifier = Modifier.align(Alignment.BottomCenter),
-            )
         }
     }
 }
