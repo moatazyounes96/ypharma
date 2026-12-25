@@ -90,7 +90,9 @@ object CompanyLogoStore {
         if (keys.contains(n)) return n
         var best: String? = null
         for (k in keys) {
-            if (k.length < 4 || !n.startsWith(k)) continue
+            // Three letters is enough for a real brand ("gsk" against "GSK Consumer Healthcare"),
+            // and the boundary check below is what stops a short key matching inside a word.
+            if (k.length < 3 || !n.startsWith(k)) continue
             if (n.length > k.length && n[k.length].isLetter()) continue
             if (best == null || k.length > best.length) best = k
         }

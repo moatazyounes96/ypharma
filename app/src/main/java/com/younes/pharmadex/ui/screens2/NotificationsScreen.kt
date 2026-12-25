@@ -1272,6 +1272,8 @@ internal fun splitTalkActor(body: String): Pair<String, String> {
     val markers = listOf(
         // His own notification on 25 Dec 2026 read "moataz علّق على البوست بتاعك: تمام" and the actor
         // came back empty, because only the "منشورك" wording was listed.
+        " عمل لايك على البوست",
+        " عمل لايك على المنشور",
         " علّق على البوست",
         " علّق على المنشور",
         " علّق على منشورك",

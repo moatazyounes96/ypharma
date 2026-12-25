@@ -454,10 +454,10 @@ class DeviceDbTest {
 
     @Test
     fun `valid database is ready and recovers version from build_info when sidecar files are missing`() {
-        // Readiness is the medicines pack and nothing else since 17 Dec 2026: the static and changing
-        // files are optional and unread, so the one required part is Medicines. This test is about
-        // recovering the version without sidecars, so seed that part and delete its sidecars.
-        seedExistingDatabase(ourDatabase(), version = 1)
+        // Readiness needs both core parts since the search index became required: the medicines pack
+        // and the search pack. This test is about recovering the version without sidecars, so both
+        // are seeded and the medicines sidecars are deleted.
+        seedCoreParts()
         File(ctx.filesDir, DeviceDb.Part.Medicines.versionName).delete()
         File(ctx.filesDir, DeviceDb.Part.Medicines.metaName).delete()
 
