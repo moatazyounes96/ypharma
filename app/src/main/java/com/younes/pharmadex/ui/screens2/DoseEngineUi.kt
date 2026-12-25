@@ -1011,7 +1011,8 @@ internal fun EngineDoseResultSection(
                 arabic = arabic,
                 label = if (arabic) "الجرعة الموثّقة (عرض نصي فقط)" else "Verified dose (text reference)",
                 figure = null,
-                figureText = (if (arabic) r.rewrittenAr?.takeIf { it.isNotBlank() } else r.rewrittenEn?.takeIf { it.isNotBlank() })
+                figureText = (if (arabic) r.rewrittenAr else r.rewrittenEn)
+                    ?.takeIf { com.younes.pharmadex.data.DoseEngine.rewrittenIsTrustworthy(it, r.doseMin) }
                     ?: r.sourceDoseText,
                 chip = if (arabic) "نص مرجعي" else "Reference text",
                 chipInk = Color(0xFFFCD34D),
@@ -1171,7 +1172,8 @@ internal fun EngineDoseResultSection(
                     }
                     Spacer(Modifier.height(5.dp))
                 }
-                val rewritten = if (arabic) r.rewrittenAr else r.rewrittenEn
+                val rewritten = (if (arabic) r.rewrittenAr else r.rewrittenEn)
+                    ?.takeIf { com.younes.pharmadex.data.DoseEngine.rewrittenIsTrustworthy(it, r.doseMin) }
                 if (!rewritten.isNullOrBlank()) {
                     Text(rewritten, style = ddSt(11f, FontWeight.Bold, tokens.textPrimary))
                     Spacer(Modifier.height(4.dp))

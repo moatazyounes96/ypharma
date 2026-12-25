@@ -91,7 +91,13 @@ sealed class SingleDoseResult {
         val clinicalWarningEn: String?,
     ) : SingleDoseResult()
 
-    data class TextOnly(val rule: MatchedEngineRule) : SingleDoseResult()
+    /**
+     * [reason] says which guard refused to produce a number, because "the source text only" hides
+     * whether the text has no frequency at all or states a daily total that must not be read as one
+     * dose. His rule (25 Dec 2026): a guard that fires shows a short reason in the user's language
+     * and the source text, and never falls back to another rule.
+     */
+    data class TextOnly(val rule: MatchedEngineRule, val reason: String? = null) : SingleDoseResult()
     /**
      * No rule matched. [reason] says which filter refused, because "the sources do not cover this
      * age" was printed for a renal rule that exists at that age and was excluded by its CrCl band
@@ -466,6 +472,35 @@ internal object DoseEngine {
             return SingleDoseResult.TextOnly(rule)
         }
 
+        // Guards 4 and 5: a repetition the source never gave, or a daily total read as one dose.
+        // Neither can produce a number without inventing something, and his rule is that one error
+        // in the sample hides the whole set: 4,398 rules now show the source text instead of a
+        // figure, and none of them falls back to another rule (25 Dec 2026).
+        val period = rule.dosePeriod
+        val flexibleTiming = period == "as_needed" || period == "single_dose" || period == "continuous"
+        val hasRepetition = rule.dosesPerDayMin != null || rule.intervalHoursMin != null
+        if (!flexibleTiming && !hasRepetition) {
+            return SingleDoseResult.TextOnly(rule, "no_frequency")
+        }
+        val sourceWords = ((rule.sourceDoseText ?: "") + " " + (rule.sourceFreqText ?: "")).lowercase()
+        val statesDailyTotal = sourceWords.contains("/day") || sourceWords.contains("daily") ||
+            sourceWords.contains("divided") || sourceWords.contains("per day")
+        val storedAsOneAmount = period == null || period == "per_dose" || period == "single_dose"
+        if (!flexibleTiming && statesDailyTotal && storedAsOneAmount) {
+            return SingleDoseResult.TextOnly(rule, "daily_total_as_single_dose")
+        }
+
+        // A concentration is not a dose: "3,300 units/g" was stored as 3,300 units per application
+        // and the card read it as a dose (PD-CDOSE-03367, 25 Dec 2026).
+        val concentration = Regex("""([\d][\d,\.]*)\s*(?:units?|mg|mcg|g|ml)\s*/\s*(?:g|ml|mL)\b""")
+            .find((rule.sourceDoseText ?: "").lowercase())
+        if (concentration != null) {
+            val n = concentration.groupValues[1].replace(",", "").trimEnd('.').toDoubleOrNull()
+            if (n != null && rule.doseMin != null && kotlin.math.abs(n - rule.doseMin) < 0.001) {
+                return SingleDoseResult.TextOnly(rule, "concentration_not_a_dose")
+            }
+        }
+
         val dLowBase = rule.doseMin
         val dHighBase = rule.doseMax ?: rule.doseMin
         val unit = rule.doseUnitNorm
@@ -654,6 +689,24 @@ internal object DoseEngine {
         }
     } catch (_: Exception) {
         null
+    }
+
+    companion object {
+        /**
+         * The stored rewritten line is a transcription, and two of them collapsed 1,000 mg to
+         * "1 mg" and 500,000 IU to "500 IU" (PD-DOSE-16166 and PD-DOSE-23026, 25 Dec 2026). A
+         * rewritten line whose first number disagrees with the stored dose by a factor of ten or
+         * more is not shown at all: the computed figure is the one that can be stood behind.
+         */
+        fun rewrittenIsTrustworthy(rewritten: String?, doseMin: Double?): Boolean {
+            if (rewritten.isNullOrBlank()) return false
+            val stored = doseMin ?: return true
+            val first = Regex("""\d[\d,\.]*""").find(rewritten)?.value
+                ?.replace(",", "")?.trimEnd('.')?.toDoubleOrNull() ?: return true
+            if (first == 0.0 || stored == 0.0) return true
+            val ratio = if (first > stored) first / stored else stored / first
+            return ratio < 10.0
+        }
     }
 
     private fun columnsOf(doses: DeviceDb.DbHandle, table: String): Set<String> = try {
