@@ -1243,19 +1243,35 @@ internal fun CatalogResultCard(
                 val titleName = displayNameWithoutStrength(displayName)
                 val strengthBadge: @Composable () -> Unit = {
                     val badgeBg = if (tokens.isDark) Color.White.copy(alpha = 0.09f) else Color(0xFF111318).copy(alpha = 0.07f)
+                    // A combination prints one line per ingredient: "name strength". His screenshot,
+                    // 25 Dec 2026, was every concentration welded into one chip.
+                    val pairs = cardStrengthPairs(item, isArabicView)
                     Box(
                         Modifier
                             .clip(RoundedCornerShape(6.dp))
                             .background(badgeBg)
                             .padding(horizontal = 6.dp, vertical = 1.5.dp)
                     ) {
-                        Text(
-                            text = "\u2066" + (strength ?: "") + "\u2069",
-                            style = ddSt(10f, FontWeight.ExtraBold, tokens.textPrimary, lh = 14f),
-                            // Whole, never cut: a strength that needs two lines gets them.
-                            maxLines = 2,
-                            overflow = TextOverflow.Clip,
-                        )
+                        if (pairs != null) {
+                            Column {
+                                pairs.forEach { (name, value) ->
+                                    Text(
+                                        text = "\u2066" + name + " " + value + "\u2069",
+                                        style = ddSt(10f, FontWeight.ExtraBold, tokens.textPrimary, lh = 13f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Clip,
+                                    )
+                                }
+                            }
+                        } else {
+                            Text(
+                                text = "\u2066" + (strength ?: "") + "\u2069",
+                                style = ddSt(10f, FontWeight.ExtraBold, tokens.textPrimary, lh = 14f),
+                                // Whole, never cut: a strength that needs two lines gets them.
+                                maxLines = 2,
+                                overflow = TextOverflow.Clip,
+                            )
+                        }
                     }
                 }
                 Column(Modifier.weight(1f)) {

@@ -78,6 +78,27 @@ internal fun cardStrength(row: SearchIdxRow, arabic: Boolean): String? =
         ?.let { totalStrength(it) ?: it }
         ?.let { if (arabic) localizeDose(it) else it }
 
+/**
+ * A combination product's strengths, one per ingredient, when the row carries as many names as
+ * strengths. His screenshot, 25 Dec 2026: the card printed every concentration in one chip -
+ * "80 mg/100 ml + 125 mg/100 ml + 150 mg/100 ml + 1000 mg/100 ml" - which is unreadable and never
+ * says which number belongs to which ingredient. The pack lists the ingredients in the same order as
+ * the strengths (both come from the same composition row), so pairing by position is the pack's own
+ * order, not a guess. Null when the counts do not line up, and the card keeps its single string.
+ */
+internal fun cardStrengthPairs(row: SearchIdxRow, arabic: Boolean): List<Pair<String, String>>? {
+    val strength = cardStrength(row, arabic) ?: return null
+    val parts = strength.split("+").map { it.trim() }.filter { it.isNotEmpty() }
+    if (parts.size < 2) return null
+    val names = (if (arabic) row.ingredientAr else row.ingredientEn)
+        ?.split("\u060C", ",", "+", " / ")
+        ?.map { it.trim() }
+        ?.filter { it.isNotEmpty() }
+        ?: return null
+    if (names.size != parts.size) return null
+    return names.zip(parts)
+}
+
 /** The pack's own status for this row, or the separate "no data" bucket when it has none. */
 internal fun availabilityBucket(row: SearchIdxRow): String =
     when (row.availStatus?.trim()?.lowercase()) {
