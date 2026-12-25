@@ -73,6 +73,7 @@ class DoseEngineAugmentinTest {
                 CREATE TABLE dose_rule_engine (
                     rule_id TEXT, key_code TEXT, name_ar TEXT, name_en TEXT,
                     computability_tier TEXT, calc_method_slot TEXT, route_norm TEXT, form_norm TEXT,
+                    release_type TEXT,
                     population TEXT, indication_group TEXT, severity_tier TEXT, calc_basis TEXT,
                     dose_min REAL, dose_max REAL, dose_unit_norm TEXT, dose_period TEXT,
                     interval_hours_min REAL, interval_hours_max REAL,
@@ -97,7 +98,7 @@ class DoseEngineAugmentinTest {
                     """
                     INSERT INTO dose_rule_engine VALUES (
                         ?, 'PD-CMB-0232', 'أموكسيسيلين + حمض الكلافولانيك', 'Amoxicillin + Clavulanic acid',
-                        'Tier 1 - Auto Calc', 'weight', 'oral', ?, 'child', ?, ?, 'per_kg',
+                        'Tier 1 - Auto Calc', 'weight', 'oral', ?, 'IR', 'child', ?, ?, 'per_kg',
                         ?, ?, 'mg', 'per_dose', 12.0, 12.0, 2.0, 2.0,
                         NULL, NULL, NULL, NULL, 0, 0, NULL, NULL, NULL, NULL, NULL,
                         ?, ?, ?, ?, ?, ?, NULL, NULL

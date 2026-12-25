@@ -33,6 +33,23 @@ class CatalogueManifestTest {
     /** The key the build pins: the only one a manifest in this app can be signed by. */
     private val pinned = CatalogueManifest.pinnedKey(DeviceDb.MANIFEST_KEY_ID, DeviceDb.MANIFEST_PUBLIC_KEY_B64)
 
+    /**
+     * The app's own check, not a single key's: the current pin first, then every key this build
+     * still trusts. DeviceDb.download does exactly this when the current key returns UnknownKey,
+     * and the published static manifest is still signed with the retired key, so a test that only
+     * asks the current pin tests behaviour the app does not have.
+     */
+    private fun verifyLikeTheApp(json: String, installedVersion: Long): Verdict {
+        var verdict = CatalogueManifest.verify(json, pinned, installedVersion)
+        if (verdict == Verdict.UnknownKey) {
+            for (alt in DeviceDb.pinnedManifestKeys().filter { it.keyId != pinned.keyId }) {
+                verdict = CatalogueManifest.verify(json, alt, installedVersion)
+                if (verdict == Verdict.Trusted) break
+            }
+        }
+        return verdict
+    }
+
     /** The same manifest with one field changed, as a host that rewrites the file would send it. */
     private fun rewritten(change: (JSONObject) -> Unit): String {
         val o = JSONObject(manifest)
@@ -42,12 +59,12 @@ class CatalogueManifestTest {
 
     @Test
     fun `the published manifest is accepted`() {
-        assertEquals(Verdict.Trusted, CatalogueManifest.verify(manifest, pinned, installedVersion = 2026121701L))
+        assertEquals(Verdict.Trusted, verifyLikeTheApp(manifest, 2026121701L))
     }
 
     @Test
     fun `a first install with nothing on the phone is accepted`() {
-        assertEquals(Verdict.Trusted, CatalogueManifest.verify(manifest, pinned, installedVersion = 0L))
+        assertEquals(Verdict.Trusted, verifyLikeTheApp(manifest, 0L))
     }
 
     @Test
@@ -55,13 +72,13 @@ class CatalogueManifestTest {
         // The whole point: the version, the sizes and both hashes are inside the signed bytes, so a
         // host that rewrites "this is version 9" cannot keep the signature.
         val edited = rewritten { it.put("version", 2026129999L) }
-        assertEquals(Verdict.BadSignature, CatalogueManifest.verify(edited, pinned, installedVersion = 0L))
+        assertEquals(Verdict.BadSignature, verifyLikeTheApp(edited, 0L))
     }
 
     @Test
     fun `a swapped file digest breaks the signature`() {
         val edited = rewritten { it.put("sha256", "0".repeat(64)) }
-        assertEquals(Verdict.BadSignature, CatalogueManifest.verify(edited, pinned, installedVersion = 0L))
+        assertEquals(Verdict.BadSignature, verifyLikeTheApp(edited, 0L))
     }
 
     @Test
@@ -71,7 +88,7 @@ class CatalogueManifestTest {
             sig[10] = if (sig[10] == 'A') 'B' else 'A'
             o.put("sig", String(sig))
         }
-        assertEquals(Verdict.BadSignature, CatalogueManifest.verify(edited, pinned, installedVersion = 0L))
+        assertEquals(Verdict.BadSignature, verifyLikeTheApp(edited, 0L))
     }
 
     @Test
@@ -87,13 +104,13 @@ class CatalogueManifestTest {
     @Test
     fun `an unknown key id is named as such, not as a bad signature`() {
         val edited = rewritten { it.put("key_id", "somebody-else") }
-        assertEquals(Verdict.UnknownKey, CatalogueManifest.verify(edited, pinned, installedVersion = 0L))
+        assertEquals(Verdict.UnknownKey, verifyLikeTheApp(edited, 0L))
     }
 
     @Test
     fun `an older signed version is a rollback, not an update`() {
         // A genuine file, correctly signed, replayed after a newer one is installed.
-        val v = CatalogueManifest.verify(manifest, pinned, installedVersion = 2026121901L)
+        val v = verifyLikeTheApp(manifest, 2026121901L)
         assertTrue(v is Verdict.Rollback)
         assertEquals(2026121801L, (v as Verdict.Rollback).version)
     }
@@ -101,13 +118,13 @@ class CatalogueManifestTest {
     @Test
     fun `an algorithm this build cannot check is refused rather than skipped`() {
         val edited = rewritten { it.put("alg", "RS256") }
-        assertEquals(Verdict.UnsupportedAlgorithm, CatalogueManifest.verify(edited, pinned, installedVersion = 0L))
+        assertEquals(Verdict.UnsupportedAlgorithm, verifyLikeTheApp(edited, 0L))
     }
 
     @Test
     fun `a manifest with a field removed is malformed`() {
         val edited = rewritten { it.remove("db_sha256") }
-        assertEquals(Verdict.Malformed, CatalogueManifest.verify(edited, pinned, installedVersion = 0L))
+        assertEquals(Verdict.Malformed, verifyLikeTheApp(edited, 0L))
     }
 
     @Test
