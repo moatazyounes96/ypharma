@@ -1,386 +1,155 @@
 gradle output
-run: 51818598157
-commit: a02a277
+run: 51821387205
+commit: aba1a82
 branch: test/dose-suite
-when: 2026-12-25T17:06:30Z
+when: 2026-12-25T17:30:01Z
 
+397:com.younes.pharmadex.DoseConversionTest > one point six tablets under a one point five tablet cap does not become two FAILED
+1505:> Task :app:testDebugUnitTest FAILED
+1511:* What went wrong:
+1512:Execution failed for task ':app:testDebugUnitTest'.
+1519:org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:testDebugUnitTest'.
+1749:BUILD FAILED in 2m 42s
 
 --- each failing test with its own message ---
+com.younes.pharmadex.DoseConversionTest > one point six tablets under a one point five tablet cap does not become two FAILED
+    java.lang.AssertionError: expected:<Amount(mg=800.0, count=1, ml=null)> but was:<StrengthDoesNotFit(mg=800.0)>
+        at org.junit.Assert.fail(Assert.java:89)
+        at org.junit.Assert.failNotEquals(Assert.java:835)
+        at org.junit.Assert.assertEquals(Assert.java:120)
+        at org.junit.Assert.assertEquals(Assert.java:146)
+        at com.younes.pharmadex.DoseConversionTest.one point six tablets under a one point five tablet cap does not become two(DoseConversionTest.kt:25)
+
+com.younes.pharmadex.DoseConversionTest > zero point two of a tablet is never shown as one tablet STARTED
+
+com.younes.pharmadex.DoseConversionTest > a whole number of tablets stays whole STARTED
+
+com.younes.pharmadex.DoseEngineAugmentinTest > theWeightLimitFollowsTheAgeBand STARTED
+
+com.younes.pharmadex.DoseEngineAugmentinTest > aTypedMultiDigitNumberKeepsEveryDigit STARTED
 
 
 --- failure messages from the HTML report ---
-com.younes.pharmadex.AuthFlowTest: Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-
-com.younes.pharmadex.AuthScreensShotArTest: Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-
-com.younes.pharmadex.AvailabilityFitTest: FIT state=en-in-stock-both scale=1.0 lines=2 overflow=false marginDp=69.0
-    FIT state=en-in-stock-shops scale=1.0 lines=1 overflow=false marginDp=18.0
-    FIT state=en-in-stock-warehouses scale=1.0 lines=1 overflow=false marginDp=23.0
-    FIT state=en-not-found scale=1.0 lines=1 overflow=false marginDp=18.0
-    FIT state=en-not-in-stock scale=1.0 lines=2 overflow=false marginDp=20.3
-    FIT state=en-checking scale=1.0 lines=1 overflow=false marginDp=26.0
-    FIT state=en-failed scale=1.0 lines=1 overflow=false marginDp=46.0
-    FIT state=ar-in-stock-both scale=1.0 lines=1 overflow=false marginDp=66.0
-
-com.younes.pharmadex.AvailabilityFitTest: Invalid ID 0x00000000.
-
-com.younes.pharmadex.CardDarkTest: Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-
-com.younes.pharmadex.CommCardTest: Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-
-com.younes.pharmadex.CropVisualReviewTest: Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-
-com.younes.pharmadex.DenseScreensFontScaleTest: Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-
-com.younes.pharmadex.DetailInspectArTest: Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-
-com.younes.pharmadex.DetailInspectDarkTest: Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-
-com.younes.pharmadex.DetailInspectEnTest: Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-
-com.younes.pharmadex.DoseChipLanguageTest: Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-
-com.younes.pharmadex.DoseFlowFixesTest: Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-
-com.younes.pharmadex.DoseReminderSaveTest: Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-
-com.younes.pharmadex.DoseSearchPathTest: Invalid ID 0x00000000.
-
-com.younes.pharmadex.DoseTouchTargetTest: Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-
-com.younes.pharmadex.DoseVolumeTest: DOSE-VOLUME concentration=80.0 perDose=225.0 expectedMl=2.8 drawn=2.8 - 5.1 مل
-    DOSE-NOCONC drawn=225 - 405 مجم
-    DOSE-SOLID drawn=قرص واحد
-
-com.younes.pharmadex.DoseVolumeTest: Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-
-com.younes.pharmadex.FontScaleProbeTest: Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-
-com.younes.pharmadex.GlassSheetSweepTest: Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-
-com.younes.pharmadex.HomeSearchFocusTest: Invalid ID 0x00000000.
-
-com.younes.pharmadex.InteractionsSearchFrameTest: Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-
-com.younes.pharmadex.LocalDoseGenericTest: System.logW: A resource was acquired at attached stack trace but never released. See java.io.Closeable for information on avoiding resource leaks.
-    java.lang.Throwable: Explicit termination method 'close' not called
-    at dalvik.system.CloseGuard.$$robo$$dalvik_system_CloseGuard$openWithCallSite(CloseGuard.java:288)
-    at dalvik.system.CloseGuard.openWithCallSite(CloseGuard.java)
-    at dalvik.system.CloseGuard.$$robo$$dalvik_system_CloseGuard$open(CloseGuard.java:257)
-    at jdk.internal.reflect.GeneratedMethodAccessor51.invoke(Unknown Source)
-    at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
-    at java.base/java.lang.reflect.Method.invoke(Method.java:569)
-
-com.younes.pharmadex.PackMigrationsTest: System.logW: A resource was acquired at attached stack trace but never released. See java.io.Closeable for information on avoiding resource leaks.
-    java.lang.Throwable: Explicit termination method 'SQLiteConnection.close' not called
-    at dalvik.system.CloseGuard.$$robo$$dalvik_system_CloseGuard$openWithCallSite(CloseGuard.java:288)
-    at dalvik.system.CloseGuard.openWithCallSite(CloseGuard.java)
-    at dalvik.system.CloseGuard.$$robo$$dalvik_system_CloseGuard$open(CloseGuard.java:257)
-    at jdk.internal.reflect.GeneratedMethodAccessor51.invoke(Unknown Source)
-    at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
-    at java.base/java.lang.reflect.Method.invoke(Method.java:569)
-
-com.younes.pharmadex.ProductPageScreenShotArTest: Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-
-com.younes.pharmadex.ProductPageScreenShotEnTest: Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-
-com.younes.pharmadex.ScreenShotMatrix360Test: Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-
-com.younes.pharmadex.ScreenShotMatrix412Test: Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-
-com.younes.pharmadex.ScreenShotRtl360Test: Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-
-com.younes.pharmadex.ScreenShotRtl390Test: Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-
-com.younes.pharmadex.ScreenShotRtl412Test: Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-
-com.younes.pharmadex.SearchRetentionTest: Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-
-com.younes.pharmadex.ShotSettleGuardTest: System.logW: A resource was acquired at attached stack trace but never released. See java.io.Closeable for information on avoiding resource leaks.
-    java.lang.Throwable: Explicit termination method 'AbstractCursor.close' not called
-    at dalvik.system.CloseGuard.$$robo$$dalvik_system_CloseGuard$openWithCallSite(CloseGuard.java:288)
-    at dalvik.system.CloseGuard.openWithCallSite(CloseGuard.java)
-    at dalvik.system.CloseGuard.$$robo$$dalvik_system_CloseGuard$open(CloseGuard.java:257)
-    at jdk.internal.reflect.GeneratedMethodAccessor51.invoke(Unknown Source)
-    at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
-    at java.base/java.lang.reflect.Method.invoke(Method.java:569)
-
-com.younes.pharmadex.SplashLoginShotArTest: Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-
-com.younes.pharmadex.SplashLoginShotEnTest: Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-
-com.younes.pharmadex.VisualReviewArTest: Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-
-com.younes.pharmadex.VisualReviewDarkGlassTest: Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-
-com.younes.pharmadex.VisualReviewDarkTest: Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-
-com.younes.pharmadex.VisualReviewEnTest: Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-
-com.younes.pharmadex.VisualReviewRemindersArTest: Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-
-com.younes.pharmadex.VisualReviewRemindersEnTest: Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-
-com.younes.pharmadex.data.OfflineBundleTierTest: System.logW: A resource was acquired at attached stack trace but never released. See java.io.Closeable for information on avoiding resource leaks.
-    java.lang.Throwable: Explicit termination method 'SQLiteConnection.close' not called
-    at dalvik.system.CloseGuard.$$robo$$dalvik_system_CloseGuard$openWithCallSite(CloseGuard.java:288)
-    at dalvik.system.CloseGuard.openWithCallSite(CloseGuard.java)
-    at dalvik.system.CloseGuard.$$robo$$dalvik_system_CloseGuard$open(CloseGuard.java:257)
-    at jdk.internal.reflect.GeneratedMethodAccessor51.invoke(Unknown Source)
-    at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
-    at java.base/java.lang.reflect.Method.invoke(Method.java:569)
-
-failure blocks printed: 42
+no report pages were kept for this run; see the gradle output below
 
 --- tail ---
+	at org.gradle.internal.execution.steps.BroadcastChangingOutputsStep.execute(BroadcastChangingOutputsStep.java:26)
+	at org.gradle.internal.execution.steps.CaptureOutputsAfterExecutionStep.execute(CaptureOutputsAfterExecutionStep.java:67)
+	at org.gradle.internal.execution.steps.CaptureOutputsAfterExecutionStep.execute(CaptureOutputsAfterExecutionStep.java:45)
+	at org.gradle.internal.execution.steps.ResolveInputChangesStep.execute(ResolveInputChangesStep.java:40)
+	at org.gradle.internal.execution.steps.ResolveInputChangesStep.execute(ResolveInputChangesStep.java:29)
+	at org.gradle.internal.execution.steps.BuildCacheStep.executeWithoutCache(BuildCacheStep.java:189)
+	at org.gradle.internal.execution.steps.BuildCacheStep.executeAndStoreInCache(BuildCacheStep.java:145)
+	at org.gradle.internal.execution.steps.BuildCacheStep.lambda$executeWithCache$4(BuildCacheStep.java:101)
+	at org.gradle.internal.execution.steps.BuildCacheStep.lambda$executeWithCache$5(BuildCacheStep.java:101)
+	at org.gradle.internal.Try$Success.map(Try.java:164)
+	at org.gradle.internal.execution.steps.BuildCacheStep.executeWithCache(BuildCacheStep.java:85)
+	at org.gradle.internal.execution.steps.BuildCacheStep.lambda$execute$0(BuildCacheStep.java:74)
+	at org.gradle.internal.Either$Left.fold(Either.java:115)
+	at org.gradle.internal.execution.caching.CachingState.fold(CachingState.java:62)
+	at org.gradle.internal.execution.steps.BuildCacheStep.execute(BuildCacheStep.java:73)
+	at org.gradle.internal.execution.steps.BuildCacheStep.execute(BuildCacheStep.java:48)
+	at org.gradle.internal.execution.steps.StoreExecutionStateStep.execute(StoreExecutionStateStep.java:46)
+	at org.gradle.internal.execution.steps.StoreExecutionStateStep.execute(StoreExecutionStateStep.java:35)
+	at org.gradle.internal.execution.steps.SkipUpToDateStep.executeBecause(SkipUpToDateStep.java:76)
+	at org.gradle.internal.execution.steps.SkipUpToDateStep.lambda$execute$2(SkipUpToDateStep.java:54)
+	at org.gradle.internal.execution.steps.SkipUpToDateStep.execute(SkipUpToDateStep.java:54)
+	at org.gradle.internal.execution.steps.SkipUpToDateStep.execute(SkipUpToDateStep.java:36)
+	at org.gradle.internal.execution.steps.legacy.MarkSnapshottingInputsFinishedStep.execute(MarkSnapshottingInputsFinishedStep.java:37)
+	at org.gradle.internal.execution.steps.legacy.MarkSnapshottingInputsFinishedStep.execute(MarkSnapshottingInputsFinishedStep.java:27)
+	at org.gradle.internal.execution.steps.ResolveIncrementalCachingStateStep.executeDelegate(ResolveIncrementalCachingStateStep.java:49)
+	at org.gradle.internal.execution.steps.ResolveIncrementalCachingStateStep.executeDelegate(ResolveIncrementalCachingStateStep.java:27)
+	at org.gradle.internal.execution.steps.AbstractResolveCachingStateStep.execute(AbstractResolveCachingStateStep.java:71)
+	at org.gradle.internal.execution.steps.AbstractResolveCachingStateStep.execute(AbstractResolveCachingStateStep.java:39)
+	at org.gradle.internal.execution.steps.ResolveChangesStep.execute(ResolveChangesStep.java:65)
+	at org.gradle.internal.execution.steps.ResolveChangesStep.execute(ResolveChangesStep.java:36)
+	at org.gradle.internal.execution.steps.ValidateStep.execute(ValidateStep.java:106)
+	at org.gradle.internal.execution.steps.ValidateStep.execute(ValidateStep.java:55)
+	at org.gradle.internal.execution.steps.AbstractCaptureStateBeforeExecutionStep.execute(AbstractCaptureStateBeforeExecutionStep.java:64)
+	at org.gradle.internal.execution.steps.AbstractCaptureStateBeforeExecutionStep.execute(AbstractCaptureStateBeforeExecutionStep.java:43)
+	at org.gradle.internal.execution.steps.AbstractSkipEmptyWorkStep.executeWithNonEmptySources(AbstractSkipEmptyWorkStep.java:125)
+	at org.gradle.internal.execution.steps.AbstractSkipEmptyWorkStep.execute(AbstractSkipEmptyWorkStep.java:61)
+	at org.gradle.internal.execution.steps.AbstractSkipEmptyWorkStep.execute(AbstractSkipEmptyWorkStep.java:36)
+	at org.gradle.internal.execution.steps.legacy.MarkSnapshottingInputsStartedStep.execute(MarkSnapshottingInputsStartedStep.java:38)
+	at org.gradle.internal.execution.steps.LoadPreviousExecutionStateStep.execute(LoadPreviousExecutionStateStep.java:36)
+	at org.gradle.internal.execution.steps.LoadPreviousExecutionStateStep.execute(LoadPreviousExecutionStateStep.java:23)
+	at org.gradle.internal.execution.steps.HandleStaleOutputsStep.execute(HandleStaleOutputsStep.java:75)
+	at org.gradle.internal.execution.steps.HandleStaleOutputsStep.execute(HandleStaleOutputsStep.java:41)
+	at org.gradle.internal.execution.steps.AssignMutableWorkspaceStep.lambda$execute$0(AssignMutableWorkspaceStep.java:35)
+	at org.gradle.api.internal.tasks.execution.TaskExecution$4.withWorkspace(TaskExecution.java:289)
+	at org.gradle.internal.execution.steps.AssignMutableWorkspaceStep.execute(AssignMutableWorkspaceStep.java:31)
+	at org.gradle.internal.execution.steps.AssignMutableWorkspaceStep.execute(AssignMutableWorkspaceStep.java:22)
+	at org.gradle.internal.execution.steps.ChoosePipelineStep.execute(ChoosePipelineStep.java:40)
+	at org.gradle.internal.execution.steps.ChoosePipelineStep.execute(ChoosePipelineStep.java:23)
+	at org.gradle.internal.execution.steps.ExecuteWorkBuildOperationFiringStep.lambda$execute$2(ExecuteWorkBuildOperationFiringStep.java:67)
+	at org.gradle.internal.execution.steps.ExecuteWorkBuildOperationFiringStep.execute(ExecuteWorkBuildOperationFiringStep.java:67)
+	at org.gradle.internal.execution.steps.ExecuteWorkBuildOperationFiringStep.execute(ExecuteWorkBuildOperationFiringStep.java:39)
+	at org.gradle.internal.execution.steps.IdentityCacheStep.execute(IdentityCacheStep.java:46)
+	at org.gradle.internal.execution.steps.IdentityCacheStep.execute(IdentityCacheStep.java:34)
+	at org.gradle.internal.execution.steps.IdentifyStep.execute(IdentifyStep.java:48)
+	at org.gradle.internal.execution.steps.IdentifyStep.execute(IdentifyStep.java:35)
+	at org.gradle.internal.execution.impl.DefaultExecutionEngine$1.execute(DefaultExecutionEngine.java:61)
+	at org.gradle.api.internal.tasks.execution.ExecuteActionsTaskExecuter.executeIfValid(ExecuteActionsTaskExecuter.java:127)
+	at org.gradle.api.internal.tasks.execution.ExecuteActionsTaskExecuter.execute(ExecuteActionsTaskExecuter.java:116)
+	at org.gradle.api.internal.tasks.execution.FinalizePropertiesTaskExecuter.execute(FinalizePropertiesTaskExecuter.java:46)
+	at org.gradle.api.internal.tasks.execution.ResolveTaskExecutionModeExecuter.execute(ResolveTaskExecutionModeExecuter.java:51)
+	at org.gradle.api.internal.tasks.execution.SkipTaskWithNoActionsExecuter.execute(SkipTaskWithNoActionsExecuter.java:57)
+	at org.gradle.api.internal.tasks.execution.SkipOnlyIfTaskExecuter.execute(SkipOnlyIfTaskExecuter.java:74)
+	at org.gradle.api.internal.tasks.execution.CatchExceptionTaskExecuter.execute(CatchExceptionTaskExecuter.java:36)
+	at org.gradle.api.internal.tasks.execution.EventFiringTaskExecuter$1.executeTask(EventFiringTaskExecuter.java:77)
+	at org.gradle.api.internal.tasks.execution.EventFiringTaskExecuter$1.call(EventFiringTaskExecuter.java:55)
+	at org.gradle.api.internal.tasks.execution.EventFiringTaskExecuter$1.call(EventFiringTaskExecuter.java:52)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:200)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:195)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:66)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:59)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:157)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:59)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.call(DefaultBuildOperationRunner.java:53)
+	at org.gradle.internal.operations.DefaultBuildOperationExecutor.call(DefaultBuildOperationExecutor.java:73)
+	at org.gradle.api.internal.tasks.execution.EventFiringTaskExecuter.execute(EventFiringTaskExecuter.java:52)
+	at org.gradle.execution.plan.LocalTaskNodeExecutor.execute(LocalTaskNodeExecutor.java:42)
+	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph$InvokeNodeExecutorsAction.execute(DefaultTaskExecutionGraph.java:331)
+	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph$InvokeNodeExecutorsAction.execute(DefaultTaskExecutionGraph.java:318)
+	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph$BuildOperationAwareExecutionAction.lambda$execute$0(DefaultTaskExecutionGraph.java:314)
+	at org.gradle.internal.operations.CurrentBuildOperationRef.with(CurrentBuildOperationRef.java:80)
+	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph$BuildOperationAwareExecutionAction.execute(DefaultTaskExecutionGraph.java:314)
+	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph$BuildOperationAwareExecutionAction.execute(DefaultTaskExecutionGraph.java:303)
+	at org.gradle.execution.plan.DefaultPlanExecutor$ExecutorWorker.execute(DefaultPlanExecutor.java:463)
+	at org.gradle.execution.plan.DefaultPlanExecutor$ExecutorWorker.run(DefaultPlanExecutor.java:380)
+	at org.gradle.execution.plan.DefaultPlanExecutor.process(DefaultPlanExecutor.java:116)
+	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph.executeWithServices(DefaultTaskExecutionGraph.java:138)
+	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph.execute(DefaultTaskExecutionGraph.java:123)
+	at org.gradle.execution.SelectedTaskExecutionAction.execute(SelectedTaskExecutionAction.java:35)
+	at org.gradle.execution.DryRunBuildExecutionAction.execute(DryRunBuildExecutionAction.java:51)
+	at org.gradle.execution.BuildOperationFiringBuildWorkerExecutor$ExecuteTasks.call(BuildOperationFiringBuildWorkerExecutor.java:54)
+	at org.gradle.execution.BuildOperationFiringBuildWorkerExecutor$ExecuteTasks.call(BuildOperationFiringBuildWorkerExecutor.java:43)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:200)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:195)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:66)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:59)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:157)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:59)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.call(DefaultBuildOperationRunner.java:53)
+	at org.gradle.internal.operations.DefaultBuildOperationExecutor.call(DefaultBuildOperationExecutor.java:73)
+	at org.gradle.execution.BuildOperationFiringBuildWorkerExecutor.execute(BuildOperationFiringBuildWorkerExecutor.java:40)
+	at org.gradle.internal.build.DefaultBuildLifecycleController.lambda$executeTasks$10(DefaultBuildLifecycleController.java:313)
+	at org.gradle.internal.model.StateTransitionController.doTransition(StateTransitionController.java:266)
+	at org.gradle.internal.model.StateTransitionController.lambda$tryTransition$8(StateTransitionController.java:177)
+	at org.gradle.internal.work.DefaultSynchronizer.withLock(DefaultSynchronizer.java:44)
+	at org.gradle.internal.model.StateTransitionController.tryTransition(StateTransitionController.java:177)
+	at org.gradle.internal.build.DefaultBuildLifecycleController.executeTasks(DefaultBuildLifecycleController.java:304)
+	at org.gradle.internal.build.DefaultBuildWorkGraphController$DefaultBuildWorkGraph.runWork(DefaultBuildWorkGraphController.java:220)
+	at org.gradle.internal.work.DefaultWorkerLeaseService.withLocks(DefaultWorkerLeaseService.java:264)
+	at org.gradle.internal.work.DefaultWorkerLeaseService.runAsWorkerThread(DefaultWorkerLeaseService.java:128)
+	at org.gradle.composite.internal.DefaultBuildController.doRun(DefaultBuildController.java:181)
+	at org.gradle.composite.internal.DefaultBuildController.access$000(DefaultBuildController.java:50)
+	at org.gradle.composite.internal.DefaultBuildController$BuildOpRunnable.lambda$run$0(DefaultBuildController.java:198)
+	at org.gradle.internal.operations.CurrentBuildOperationRef.with(CurrentBuildOperationRef.java:80)
+	at org.gradle.composite.internal.DefaultBuildController$BuildOpRunnable.run(DefaultBuildController.java:198)
+	at org.gradle.internal.concurrent.ExecutorPolicy$CatchAndRecordFailures.onExecute(ExecutorPolicy.java:64)
+	at org.gradle.internal.concurrent.AbstractManagedExecutor$1.run(AbstractManagedExecutor.java:47)
 
-com.younes.pharmadex.data.SearchDedupeTest > differentProductsStaySeparate STARTED
 
-com.younes.pharmadex.data.SearchDedupeTest > registryAndPriceListMatchAcrossFormats STARTED
-
-com.younes.pharmadex.data.SearchDedupeTest > noDuplicatesMeansSameList STARTED
-
-com.younes.pharmadex.data.SearchDedupeTest > augmentinSuspensionTwoPricesBecomesOneWithHighest STARTED
-
-com.younes.pharmadex.reminders.DoseInboxAdherenceTest > dismissingARowDoesNotMoveTheAdherenceNumbers STARTED
-
-com.younes.pharmadex.reminders.DoseInboxAdherenceTest > aDoseWhoseWindowClosedReadsAsMissedWithoutTheInboxWritingAnything STARTED
-
-com.younes.pharmadex.reminders.DoseInboxAdherenceTest > aDoseDismissedAndNeverTakenIsStillMissed STARTED
-
-com.younes.pharmadex.reminders.DoseInboxAdherenceTest > dismissingARowLeavesTheDoseExactlyWhereItWas STARTED
-
-com.younes.pharmadex.reminders.DoseInboxMigrationTest > aVersionThreeFileOpensAsVersionFourAndKeepsItsDoses STARTED
-
-com.younes.pharmadex.reminders.DoseInboxTest > aDoseStillInTheFutureIsNotInTheInbox STARTED
-
-com.younes.pharmadex.reminders.DoseInboxTest > aDismissedRowIsGoneWhateverTheDoseIsDoing STARTED
-
-com.younes.pharmadex.reminders.DoseInboxTest > aDoseExactlyAtTheWindowEdgeIsAlreadyMissed STARTED
-
-com.younes.pharmadex.reminders.DoseInboxTest > aDoseInsideItsWindowIsDue STARTED
-
-com.younes.pharmadex.reminders.DoseInboxTest > aDoseTheWorkerAlreadyMissedStaysMissed STARTED
-
-com.younes.pharmadex.reminders.DoseInboxTest > aSnoozedDoseFollowsItsSnoozedTime STARTED
-
-com.younes.pharmadex.reminders.DoseInboxTest > theRowsAreNewestFirstAndCarryTheMedicine STARTED
-
-com.younes.pharmadex.reminders.DoseInboxTest > takenAndSkippedDosesAreNotInTheInbox STARTED
-
-com.younes.pharmadex.reminders.DoseInboxTest > aRowIsNewUntilTheInboxShowsIt STARTED
-
-com.younes.pharmadex.reminders.DoseInboxTest > theAmountReadsLikeAPersonWroteIt STARTED
-
-com.younes.pharmadex.reminders.RemindersRepositoryTest > interactionCheckIsCalledWithIngredientIds STARTED
-
-com.younes.pharmadex.reminders.RemindersRepositoryTest > everyNHoursGeneratesIntervalDoses STARTED
-
-com.younes.pharmadex.reminders.RemindersRepositoryTest > generateRollingDosesIsIdempotent STARTED
-
-com.younes.pharmadex.reminders.RemindersRepositoryTest > specificWeekdaysOnlyGeneratesOnSelectedDays STARTED
-
-com.younes.pharmadex.reminders.RemindersRepositoryTest > interactionCheckIsUnavailableWithoutCandidateIds STARTED
-
-com.younes.pharmadex.reminders.RemindersRepositoryTest > fixedTimesGeneratesOneEventPerTimePerDay STARTED
-
-com.younes.pharmadex.reminders.RemindersRepositoryTest > interactionCheckReportsFailureInsteadOfAnEmptyList STARTED
-
-com.younes.pharmadex.reminders.RemindersRepositoryTest > ingredientIdsRoundTripThroughRoom STARTED
-
-com.younes.pharmadex.reminders.RemindersRepositoryTest > adherenceIsComputedFromStoredDoses STARTED
-
-com.younes.pharmadex.reminders.RemindersRepositoryTest > asNeededPlansAreNotScheduledInAdvance STARTED
-
-com.younes.pharmadex.reminders.RemindersRepositoryTest > interactionCheckReturnsTheRowsTheLookupFound STARTED
-
-com.younes.pharmadex.reminders.RemindersRepositoryTest > interactionCheckIsOkAndEmptyWhenNothingElseIsTaken STARTED
-
-com.younes.pharmadex.reminders.RemindersRepositoryTest > planEndDateStopsGeneration STARTED
-
-com.younes.pharmadex.reminders.ScheduleGenerationTest > testMidnightCrossingEpochCalculation STARTED
-
-com.younes.pharmadex.reminders.ScheduleGenerationTest > testAdherenceCalculation STARTED
-
-com.younes.pharmadex.reminders.ScheduleGenerationTest > testEveryNHoursInterval STARTED
-
-com.younes.pharmadex.reminders.ScheduleGenerationTest > testWeekdaysBitmask STARTED
-
-com.younes.pharmadex.reminders.ScheduleGenerationTest > testPlanEndDateLimitation STARTED
-
-com.younes.pharmadex.reminders.ScheduleGenerationTest > testFixedTimesScheduleGeneration STARTED
-
-com.younes.pharmadex.ui.screens2.DoseLabelGuardTest > emptySourceNeverMatches STARTED
-
-com.younes.pharmadex.ui.screens2.DoseLabelGuardTest > toleratesATruncatedTradeName STARTED
-
-com.younes.pharmadex.ui.screens2.DoseLabelGuardTest > aVeryShortSingleWordNameProvesNothing STARTED
-
-com.younes.pharmadex.ui.screens2.DoseLabelGuardTest > namesTheProductInAFreeTextSource STARTED
-
-com.younes.pharmadex.ui.screens2.DoseLabelGuardTest > hidesWhenTheSourceNamesNoBrandAtAll STARTED
-
-com.younes.pharmadex.ui.screens2.DoseLabelGuardTest > ignoresCasePunctuationAndSpacing STARTED
-
-com.younes.pharmadex.ui.screens2.DoseLabelGuardTest > matchesTheArabicTradeNameToo STARTED
-
-com.younes.pharmadex.ui.screens2.DoseLabelGuardTest > hidesWhenTheSourceNamesAnotherBrand STARTED
-
-com.younes.pharmadex.ui.screens2.EgyptianSourceBadgeTest > catalogueDosageTextIsAnEgyptianSource STARTED
-
-com.younes.pharmadex.ui.screens2.EgyptianSourceBadgeTest > leafletPublisherStaysEgyptian STARTED
-
-com.younes.pharmadex.ui.screens2.EgyptianSourceBadgeTest > foreignPublisherKeepsTheNonEgyptianBadge STARTED
-
-com.younes.pharmadex.ui.screens2.EgyptianSourceBadgeTest > catalogueDosageTextNeverRendersTheNonEgyptianBadge STARTED
-
-com.younes.pharmadex.ui.screens2.EgyptianSourceBadgeTest > aBlankPublisherIsNotEgyptianAndRendersNothing STARTED
-
-com.younes.pharmadex.ui.screens2.SaltEquivalentRuleTest > saltTokenIsDroppedWhenTheLeafletStatesIt STARTED
-
-com.younes.pharmadex.ui.screens2.SaltEquivalentRuleTest > bareVolumeIsNotAStrength STARTED
-
-com.younes.pharmadex.ui.screens2.SaltEquivalentRuleTest > twoDistinctSameUnitAmountsBothSurvive STARTED
-
-com.younes.pharmadex.ui.screens2.SaltEquivalentRuleTest > nothingIsDroppedWithoutEvidence STARTED
-
-com.younes.pharmadex.ui.screens2.SaltEquivalentRuleTest > twoIngredientsInsideTheRatioBandBothSurvive STARTED
-
-com.younes.pharmadex.ui.screens2.SaltEquivalentRuleTest > arabicWordingStatesItToo STARTED
-
-> Task :app:finalizeTestRoborazziDebug SKIPPED
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_5-1798218251907.json
-
-BUILD SUCCESSFUL in 2m 15s
+BUILD FAILED in 2m 42s
 30 actionable tasks: 30 executed
