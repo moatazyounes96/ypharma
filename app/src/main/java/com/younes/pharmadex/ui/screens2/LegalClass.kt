@@ -67,7 +67,9 @@ internal object LegalClassText {
         LegalClass.T1 -> if (arabic) "صرف بتذكرة مخدرات" else "Narcotic prescription"
         LegalClass.T2 -> if (arabic) "مستحضرات مستثناة" else "Exempted preparation"
         LegalClass.T3 -> if (arabic) "خاضع لبعض القيود" else "Some restrictions"
-        LegalClass.T4 -> if (arabic) "خارج جداول المخدرات" else "Distribution monitored"
+        // His word, 25 Dec 2026: the strip carries its label alone. The classification itself stays
+        // in the data and the box keeps it; this is display only.
+        LegalClass.T4 -> ""
     }
 
     fun pill(cls: LegalClass, arabic: Boolean): String = when (cls) {
@@ -162,20 +164,25 @@ internal fun LegalClassStrip(
                     text = label,
                     style = ddSt(11f, FontWeight.ExtraBold, style.accent, lh = 16f),
                 )
-                Text(
-                    text = meaning,
-                    style = ddSt(10.5f, FontWeight.Bold, style.accent.copy(alpha = 0.9f), lh = 16f),
-                )
+                if (meaning.isNotBlank()) {
+                    Text(
+                        text = meaning,
+                        style = ddSt(10.5f, FontWeight.Bold, style.accent.copy(alpha = 0.9f), lh = 16f),
+                    )
+                }
             }
         } else {
             Text(
                 text = label,
                 style = ddSt(11f, FontWeight.ExtraBold, style.accent, lh = 16f),
             )
-            Text(
-                text = (if (arabic) " " else " · ") + meaning,
-                style = ddSt(10.5f, FontWeight.Bold, style.accent.copy(alpha = 0.9f), lh = 16f),
-            )
+            // No separator without a word behind it: a lone separator read as a broken label.
+            if (meaning.isNotBlank()) {
+                Text(
+                    text = (if (arabic) " " else " · ") + meaning,
+                    style = ddSt(10.5f, FontWeight.Bold, style.accent.copy(alpha = 0.9f), lh = 16f),
+                )
+            }
         }
     }
 }
