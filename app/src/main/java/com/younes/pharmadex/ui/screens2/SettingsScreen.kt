@@ -174,17 +174,18 @@ fun SettingsScreen(
 
     CompositionLocalProvider(LocalDetailFont provides if (arabic) PdFont.Cairo else PdFont.Quicksand) {
         Box(Modifier.fillMaxSize()) {
-            // The dock floats over the page instead of owning a bottom slot (his ask, 25 Dec 2026:
-            // no reserved frame, the content runs to the bottom and the bar passes over it). The
-            // list keeps its own bottom padding so the last row can still be scrolled clear of it.
-            Column(
-                Modifier
-                    .fillMaxSize()
-                    .background(tokens.canvas)
-                    .ddGlassLights(tokens)
-                    .settingsPattern(AppThemeState.bgStyle, accent, tokens.isDark)
-            ) {
-                run {
+            // No bottom slot: a Scaffold bottomBar reserves the bar's height, and the list already
+            // keeps its own bottom padding, so the page showed an empty band under its last row. The
+            // dock floats over the page instead (his ask, 25 Dec 2026).
+            Scaffold(containerColor = Color.Transparent) { padding ->
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .background(tokens.canvas)
+                        .ddGlassLights(tokens)
+                        .settingsPattern(AppThemeState.bgStyle, accent, tokens.isDark)
+                        .padding(padding)
+                ) {
                     SettingsHeader(arabic = arabic, tokens = tokens, onBack = onBack)
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
