@@ -389,6 +389,44 @@ jobs:
             exit 1
           fi
 
+      # When the unit-test step itself fails, the reason lives only in gradle-build.log, which the
+      # job throws away. The result files then show zero tests and the log reads "no failing test
+      # case", which is the wrong story. So on failure the Gradle output is committed to the branch
+      # where it can be read, the same way ci/test-log.txt already is.
+      - name: Keep the Gradle output when the test step failed
+        if: failure()
+        run: |
+          set -uo pipefail
+          [ -f gradle-build.log ] || exit 0
+          TESTED=$(git rev-parse --short HEAD)
+          {
+            echo "gradle output"
+            echo "run: ${GITHUB_RUN_ID}"
+            echo "commit: ${TESTED}"
+            echo "branch: ${GITHUB_REF_NAME}"
+            echo "when: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo ""
+            grep -nE '^e: |^error: |FAILED|Unresolved reference|Could not (resolve|GET)|No tests found|AppNotIdle|BUILD FAILED|Execution failed|What went wrong' gradle-build.log | head -80 || true
+            echo ""
+            echo "--- tail ---"
+            tail -120 gradle-build.log
+          } > /tmp/test-build.txt
+          sed -n '1,60p' /tmp/test-build.txt
+          mkdir -p ci
+          put_build_log() {
+            cp /tmp/test-build.txt ci/test-build.log
+            git add -f ci/test-build.log
+            git commit -m "Test build log for ${TESTED} [skip ci]" || true
+          }
+          put_build_log
+          git fetch --quiet origin "${GITHUB_REF_NAME}" || true
+          if ! git rebase FETCH_HEAD; then
+            git rebase --abort || true
+            git reset --hard FETCH_HEAD
+            put_build_log
+          fi
+          git push || { git fetch --quiet origin "${GITHUB_REF_NAME}" || true; git reset --hard FETCH_HEAD; put_build_log; git push || echo "::warning::the build log could not be pushed"; }
+
       - name: Upload test reports
         uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
