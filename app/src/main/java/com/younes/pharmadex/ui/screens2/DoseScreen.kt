@@ -679,6 +679,10 @@ fun DoseScreen(
     val sourceProduct = (lookup as? DoseLookup.Generic)?.product
     val sourceMethods = remember(sourceProduct) { sourceProduct?.let(::sourceDosesByMethod).orEmpty() }
     val sourceOnly = !engineActive && sourceProduct != null
+    // A product with nothing to calculate opens no calculator at all: no method step, no patient
+    // fields, no result. One message says there is no dose data for it (owner, 25 Dec 2026:
+    // "مش أي حاجة تفضل مفتوحة على الفاضي والمليان").
+    val noDoseData = !engineActive && !sourceOnly && lookup is DoseLookup.NotCovered && stage >= 2
     val sourceTextAnswers = remember(sourceProduct) {
         sourceProduct?.shownRules.orEmpty().filter { it.isAnsweredWithoutDose }
     }
@@ -871,7 +875,7 @@ fun DoseScreen(
         },
         bottomBar = { PdBottomNavOverlay(activeId = "tools", arabic = arabic, onSelect = onSelectTab) },
     ) {
-        DoseStepper(
+        if (!noDoseData) DoseStepper(
             step = if (sourceSteps) stage - 1 else stage,
             steps = if (sourceSteps) 3 else 4,
             tokens = four,
@@ -1774,22 +1778,40 @@ fun DoseScreen(
                             style = if (arabic) PdType.Body.ar() else PdType.Body)
                     }
 
-                    is DoseLookup.NotCovered -> Card {
-                        // Two states, never one: with a leaflet the label-dosing sentence is true and
-                        // useful; without one there is no label text to point at, so the card says so.
+                    is DoseLookup.NotCovered -> if (stage >= 2) Card {
+                        // One message and one action. A product with no rule has no calculator, so the
+                        // card does not pretend a step is missing and does not point at a flow that
+                        // will never open (owner, 25 Dec 2026).
                         Text(
-                            if (stage == 2) (if (arabic) "لا توجد قاعدة جرعة مسجلة لهذا المستحضر" else "No dosing rule recorded for this product")
-                            else if (leafletMissing) (if (arabic) "لا تتوفر نشرة دوائية لهذا المستحضر بعد." else "No leaflet is available for this medicine yet.")
-                            else (if (arabic) "لا توجد قاعدة جرعة مراجعة لهذا الدواء" else "No reviewed dosing rule for this medicine"),
+                            if (arabic) "لا توجد بيانات جرعة لهذا الصنف" else "No dose data for this product",
                             style = if (arabic) PdType.Body.ar().copy(fontWeight = FontWeight.Bold)
                             else PdType.Body.copy(fontWeight = FontWeight.Bold)
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            if (leafletMissing) (if (arabic) "لا توجد نشرة لهذا المستحضر، فلا يوجد نص نشرة ولا قاعدة جرعة. لا يُحسب أي شيء هنا." else "We have no leaflet for this product, so there is no label text and no dosing rule for it. Nothing is calculated here.")
-                            else (if (arabic) "لم تُحسب أي جرعة. جرعة هذا المستحضر كما وردت في نشرته معروضة في صفحة الدواء، وليست بديلًا عن قرار الطبيب." else "Nothing is calculated here. This product's own label dosing is shown on its medicine page, and it is not a substitute for a prescriber's decision."),
+                            if (leafletMissing) {
+                                if (arabic) "لا توجد قاعدة جرعة مسجلة لهذا المستحضر، ولا نشرة دوائية له بعد، فالحاسبة لا تفتح له ولا تحسب أي رقم."
+                                else "No dosing rule is recorded for this product, and it has no leaflet yet, so the calculator does not open for it and no figure is calculated."
+                            } else {
+                                if (arabic) "لا توجد قاعدة جرعة مسجلة لهذا المستحضر، فالحاسبة لا تفتح له ولا تحسب أي رقم. جرعة المستحضر كما وردت في نشرته معروضة في صفحة الدواء، وليست بديلًا عن قرار الطبيب."
+                                else "No dosing rule is recorded for this product, so the calculator does not open for it and no figure is calculated. Its own label dosing is on the medicine page, and it is not a substitute for a prescriber's decision."
+                            },
                             style = if (arabic) PdType.Body.ar().copy(fontSize = 12.sp, color = ddTokens().textSecondary)
                             else PdType.Body.copy(fontSize = 12.sp, color = ddTokens().textSecondary)
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        DdQuietButton(
+                            if (arabic) "اختيار دواء آخر" else "Choose another medicine",
+                            tokens,
+                            onClick = {
+                                selectedId = null
+                                selectedProductId = null
+                                selectedName = null
+                                lookup = null
+                                query = ""
+                                results = emptyList()
+                                stage = 1
+                            },
                         )
                     }
 

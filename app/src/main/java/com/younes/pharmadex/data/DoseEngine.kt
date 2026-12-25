@@ -178,6 +178,12 @@ internal object DoseEngine {
         }
         val key = keyCode?.takeIf { it.isNotBlank() } ?: return null
 
+        // The row must be this product's own route and release. The old query fell back to any row
+        // the key had, so a product with no rules of its own took another form's: an IV powder drew
+        // oral weight and fixed doses, a topical cream drew oral ones, and an extended-release
+        // capsule drew the immediate-release schedule. 62 products borrowed another route and 200
+        // another release. A dose written for another route is not this product's dose, so the
+        // answer is no coverage rather than a borrowed one (owner, 25 Dec 2026).
         return try {
             doses.rawQuery(
                 """
@@ -185,9 +191,7 @@ internal object DoseEngine {
                        covers_infant, covers_child, covers_adolescent, covers_adult,
                        has_renal_rule, has_hepatic_rule, needs_indication_pick, needs_severity_pick
                 FROM dose_coverage_cache
-                WHERE key_code = ?
-                ORDER BY CASE WHEN route_norm = ? AND release_type = ? THEN 0 ELSE 1 END,
-                         computable_rule_count DESC
+                WHERE key_code = ? AND route_norm = ? AND release_type = ?
                 LIMIT 1
                 """.trimIndent(),
                 arrayOf(key, routeNorm, releaseType),
