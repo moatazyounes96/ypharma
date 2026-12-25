@@ -795,6 +795,45 @@ internal object OfflineBundle {
     }
 
     /**
+     * Every product of one ATC group, whole - the page behind a row on the therapeutic directory.
+     *
+     * The directory counts its rows on the medicines pack (`atc_code`), and this list is the same
+     * prefix read through the search index: the products are picked in the pack, then their cards are
+     * read from the index by their own ids, so the number on the row and the list behind it are one
+     * set (his rule, 25 Dec 2026). A pack that carries no ATC code answers null, never an empty list
+     * that looks like "no products".
+     */
+    fun productsByAtc(ctx: Context, code: String): List<SearchIdxRow>? {
+        val prefix = code.trim().uppercase()
+        if (prefix.length < 3) return null
+        val meds = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: return null
+        val ids = ArrayList<String>(1024)
+        try {
+            meds.rawQuery(
+                "SELECT pd_med FROM product WHERE atc_code LIKE ? ORDER BY trade_name_en",
+                arrayOf(prefix + "%"),
+            ).use { c -> while (c.moveToNext()) ids.add(c.getString(0).orEmpty()) }
+        } catch (_: Exception) {
+            return null
+        }
+        if (ids.isEmpty()) return emptyList()
+        val index = DeviceDb.openSearchIndex(ctx) ?: return null
+        return try {
+            val wanted = ids.toHashSet()
+            val out = ArrayList<Row>(ids.size)
+            index.rawQuery("SELECT * FROM search_row", null).use { c ->
+                while (c.moveToNext()) {
+                    val r = rowFromIndex(c)
+                    if (r.productId in wanted) out.add(r)
+                }
+            }
+            out.sortedBy { it.nameEn }.map { toSearchIdxRow(it) }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /**
      * Every product one company makes, whole - the company page behind a tile in the companies rail.
      *
      * Same shape as [productsByIngredient] and for the same reason: the rail's number and the list a

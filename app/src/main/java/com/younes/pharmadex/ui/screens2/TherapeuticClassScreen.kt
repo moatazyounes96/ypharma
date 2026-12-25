@@ -41,7 +41,7 @@ import kotlinx.coroutines.withContext
  * anywhere, and nothing here is truncated: no LIMIT, no hidden cap, and no "load more" that quietly
  * stops. A class the pack cannot read says so instead of drawing an empty shelf.
  */
-internal enum class GroupKind { CLASS, COMPANY, FORM }
+internal enum class GroupKind { CLASS, COMPANY, FORM, ATC }
 
 @Composable
 internal fun TherapeuticClassScreen(
@@ -76,6 +76,8 @@ internal fun TherapeuticClassScreen(
                 // the row's number and the list it opens are one query (owner, 24 Dec 2026).
                 GroupKind.FORM -> com.younes.pharmadex.data.OfflineBundle.productsByForm(ctx, seed)
                 GroupKind.CLASS -> com.younes.pharmadex.data.OfflineBundle.productsByIngredient(ctx, seed)
+                // An ATC group is a code prefix in the medicines pack; the cards are the same rows.
+                GroupKind.ATC -> com.younes.pharmadex.data.OfflineBundle.productsByAtc(ctx, seed)
             }
         }
         unreadable = got == null

@@ -455,7 +455,10 @@ private fun PdBottomNavBar(
         modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            // Clear air above the system buttons: the bar used to sit flush on the navigation
+            // gesture area, which read as glued to it (his screenshots, 25 Dec 2026).
+            .padding(horizontal = 12.dp)
+            .padding(top = 10.dp, bottom = 16.dp),
         contentAlignment = Alignment.Center,
     ) {
         // The owner's glass frame (25 Dec 2026): his own artwork as the bar's background, interior
