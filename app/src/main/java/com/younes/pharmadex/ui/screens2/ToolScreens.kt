@@ -58,7 +58,7 @@ internal fun RecentlyViewedScreen(
         } else {
             LazyColumn(
                 Modifier.fillMaxSize().padding(horizontal = 12.dp),
-                contentPadding = PaddingValues(top = 10.dp, bottom = 96.dp),
+                contentPadding = PaddingValues(top = 10.dp, bottom = 112.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(hits, key = { "${it.entityType}-${it.entityId}" }) { hit ->

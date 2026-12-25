@@ -62,6 +62,10 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
 import com.younes.pharmadex.ui.components.PdBottomNavOverlay
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateFloatAsState
 
 private val NoIndication = null
 
@@ -480,161 +484,182 @@ private fun PdBottomNavBar(
     // Null means the unread read never answered; it draws nothing, the same as a real zero.
     val unread = notifBadge ?: 0
     val theme = com.younes.pharmadex.ui.theme.LocalAppTheme.current
-    val dockShape = RoundedCornerShape(24.dp)
-    val activeSky = Color(0xFF38BDF8)
-    val inactiveInk = Color.White.copy(alpha = 0.64f)
+    val isDark = theme.isDark
 
     Box(
         modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            // Clear air above the system buttons: the bar used to sit flush on the navigation
-            // gesture area, which read as glued to it (his screenshots, 25 Dec 2026).
-            .padding(horizontal = 12.dp)
-            .padding(top = 10.dp, bottom = 16.dp),
+            .padding(start = 12.dp, end = 12.dp, bottom = 14.dp),
         contentAlignment = Alignment.Center,
     ) {
-        // The owner's glass frame (25 Dec 2026): his own artwork as the bar's background, interior
-        // at the 95% he chose, rim and gloss untouched at 100%.
-        Box(Modifier.fillMaxWidth().height(66.dp).shadow(14.dp, dockShape, clip = false)) {
-            // His artwork drawn whole, scaled into the bar's box. Slicing it into a fixed cap plus a
-            // stretched middle left a thin seam where the frame's own shading is darker at the ends
-            // (device round, 1.0.165, seen at x2). The frame's own aspect is 4.83 and the bar's is
-            // 5.06 on a 360dp phone, so drawing it whole stretches it by under 5%: no seam, and the
-            // gloss and the corners are the artwork's own, untouched.
+        // The owner's liquid-glass dock (25 Dec 2026): his own artwork as the background, kept at
+        // its natural 4:1 proportions so the pill is never squashed, five icon-only tabs over it,
+        // and no frame or pill of any kind - the selection is the icon's own artwork plus a soft
+        // colour-matched bloom behind it.
+        Box(
+            Modifier
+                .widthIn(max = 374.dp)
+                .fillMaxWidth()
+                .height(88.dp)
+                .shadow(
+                    elevation = 18.dp,
+                    shape = RoundedCornerShape(44.dp),
+                    clip = false,
+                    ambientColor = if (isDark) Color.Black else Color(0xFF334155).copy(alpha = 0.45f),
+                    spotColor = if (isDark) Color.Black else Color(0xFF334155).copy(alpha = 0.55f),
+                ),
+        ) {
             Image(
-                painter = painterResource(R.drawable.dock_glass),
+                painter = painterResource(
+                    if (isDark) R.drawable.bg_footer_liquid_glass_dark
+                    else R.drawable.bg_footer_liquid_glass_light
+                ),
                 contentDescription = null,
                 contentScale = ContentScale.FillBounds,
                 modifier = Modifier.fillMaxSize(),
             )
-            // Five equal cells, edge to edge (his ask, 25 Dec 2026): the bar is divided into five
-            // cells of the same width, flush against each other, with no side margin and no gap -
-            // the first cell starts at the bar's own start and the fifth ends at its end. Each cell
-            // centres its icon and its word both ways.
             Row(
                 Modifier
-                    .fillMaxWidth()
-                    .height(66.dp)
-                    .padding(vertical = 4.dp),
+                    .fillMaxSize()
+                    .padding(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(0.dp),
             ) {
-            PdNavItems.filter { it.id != "offers" }.forEach { item ->
-                val active = item.id == activeId
-                val isTalk = item.id == "community"
-                // No pill, no frame, no background on the selected tab (his word, 25 Dec 2026): the
-                // selection is the word's own accent colour, and the icon keeps full strength while
-                // the other four sit at 90%. The five equal cells stay.
-                val itemModifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .testTag(tagPrefix + item.id)
-                    .clickable { onSelect(item.id) }
-                    .semantics { contentDescription = if (arabic) item.labelAr else item.labelEn }
-
-                val labelColor = when {
-                    active -> activeSky
-                    isTalk -> Color(0xFFE2F8F3)
-                    else -> inactiveInk
-                }
-                val iconTint = when {
-                    isTalk && active -> Color.White
-                    isTalk -> Color.Unspecified
-                    active -> activeSky
-                    else -> inactiveInk
-                }
-
-                Column(
-                    itemModifier,
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Box {
-                        // The owner's own 3D icons (24 Dec 2026): coloured artwork, so they are never
-                        // tinted. Selection is the pill behind them and full strength; an unselected
-                        // tab keeps 90% of its colour and the selected one is full: the pill is the marker, and the
-                        // difference between the two states is a tenth of the opacity, not a grey icon (owner, 25 Dec 2026).
-                        // The ids are the ones PdNavItems declares: the Medicines tab is "search" and
-                        // the Settings tab is "more". Keying on "drugs"/"settings" left those two on
-                        // their old glyphs while the other three changed (device round, 1.0.158).
-                        val navArt = when (item.id) {
-                            "search", "drugs" -> com.younes.pharmadex.R.drawable.ic_nav_drugs
-                            "notifications" -> com.younes.pharmadex.R.drawable.ic_nav_notifications
-                            "community" -> com.younes.pharmadex.R.drawable.ic_nav_talk
-                            "tools" -> com.younes.pharmadex.R.drawable.ic_nav_tools
-                            "more", "settings" -> com.younes.pharmadex.R.drawable.ic_nav_settings
-                            else -> null
-                        }
-                        if (navArt != null) {
-                            androidx.compose.foundation.Image(
-                                painter = androidx.compose.ui.res.painterResource(navArt),
-                                contentDescription = null,
-                                modifier = Modifier
-                                    .size(26.dp)
-                                    .alpha(if (active) 1f else 0.90f),
-                            )
-                        } else if (isTalk) {
-                            PdIcon(
-                                PdIcons.TalkBubbles,
-                                contentDescription = null,
-                                tint = iconTint,
-                                size = 21.dp,
-                            )
-                        } else {
-                            PdIcon(
-                                item.icon,
-                                contentDescription = null,
-                                tint = iconTint,
-                                size = 20.dp,
+                PdNavItems.filter { it.id != "offers" }.forEach { item ->
+                    val active = item.id == activeId
+                    val label = if (arabic) item.labelAr else item.labelEn
+                    // The glow's colour follows the tab, so the dock never shows one hue for five
+                    // different sections (his spec, 25 Dec 2026).
+                    val glow = when (item.id) {
+                        "notifications" -> Color(0xFFF472B6)
+                        "community" -> Color(0xFF34D399)
+                        "more" -> Color(0xFF818CF8)
+                        else -> Color(0xFF38BDF8)
+                    }
+                    val glowAlpha = when (item.id) {
+                        "notifications", "community" -> if (isDark) 0.48f else 0.32f
+                        else -> if (isDark) 0.48f else 0.34f
+                    }
+                    val scale by animateFloatAsState(
+                        targetValue = if (active) 1.18f else 1.0f,
+                        animationSpec = spring(dampingRatio = 0.72f, stiffness = 420f),
+                        label = "dock-scale",
+                    )
+                    val glowOn by animateFloatAsState(
+                        targetValue = if (active) 1f else 0f,
+                        animationSpec = tween(220),
+                        label = "dock-glow",
+                    )
+                    Box(
+                        Modifier
+                            .size(width = 60.dp, height = 54.dp)
+                            .testTag(tagPrefix + item.id)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                            ) { onSelect(item.id) }
+                            .semantics { contentDescription = label },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (glowOn > 0f) {
+                            Box(
+                                Modifier
+                                    .size(60.dp)
+                                    .drawBehind {
+                                        val r = 30.dp.toPx()
+                                        drawCircle(
+                                            brush = Brush.radialGradient(
+                                                colors = listOf(
+                                                    glow.copy(alpha = glowAlpha * glowOn),
+                                                    Color.Transparent,
+                                                ),
+                                                center = center,
+                                                radius = r,
+                                            ),
+                                            radius = r,
+                                            center = center,
+                                        )
+                                    }
                             )
                         }
+                        Image(
+                            painter = painterResource(dockIcon(item.id, active, isDark)),
+                            contentDescription = null,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier
+                                .size(34.dp)
+                                .graphicsLayer {
+                                    scaleX = scale
+                                    scaleY = scale
+                                },
+                        )
                         if (item.id == "notifications" && unread > 0) {
                             Box(
                                 Modifier
                                     .align(Alignment.TopEnd)
-                                    .offset(x = 9.dp, y = (-5).dp)
-                                    .defaultMinSize(minWidth = 17.dp)
-                                    .height(17.dp)
+                                    .offset(x = (-6).dp, y = 4.dp)
+                                    .defaultMinSize(minWidth = 17.dp, minHeight = 17.dp)
                                     .clip(CircleShape)
                                     .background(Color(0xFFE11D48))
-                                    .border(1.5.dp, Color(0xFF12151D), CircleShape)
+                                    .border(
+                                        1.5.dp,
+                                        if (isDark) Color(0xFF111318) else Color.White,
+                                        CircleShape,
+                                    )
                                     .padding(horizontal = 4.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Text(
-                                    text = if (unread > 99) "99+" else unread.toString(),
-                                    style = PdType.NavLabel.copy(
+                                androidx.compose.runtime.CompositionLocalProvider(
+                                    androidx.compose.ui.platform.LocalDensity provides
+                                        androidx.compose.ui.unit.Density(
+                                            androidx.compose.ui.platform.LocalDensity.current.density,
+                                            fontScale = 1f,
+                                        ),
+                                ) {
+                                    Text(
+                                        text = if (unread > 99) "99+" else unread.toString(),
                                         color = Color.White,
+                                        fontSize = 9.5.sp,
                                         fontWeight = FontWeight.ExtraBold,
-                                    ),
-                                )
+                                        maxLines = 1,
+                                    )
+                                }
                             }
                         }
                     }
-                    Spacer(Modifier.height(3.dp))
-                    // Keep nav label at fixed 1.0 fontScale so five tabs never collide at 200% scale.
-                    androidx.compose.runtime.CompositionLocalProvider(
-                        androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(
-                            androidx.compose.ui.platform.LocalDensity.current.density,
-                            fontScale = 1f,
-                        ),
-                    ) {
-                        Text(
-                            text = if (isTalk) "Talk" else if (arabic) item.labelAr else item.labelEn,
-                            style = PdType.NavLabel.copy(
-                                fontFamily = if (arabic && !isTalk) PdFont.Arabic else PdFont.Quicksand,
-                                fontWeight = if (active || isTalk) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                color = labelColor,
-                            ),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
                 }
             }
-            }
         }
+    }
+}
+
+/** The artwork for one dock tab: its own full-colour icon when active, the theme's frosted one otherwise. */
+private fun dockIcon(id: String, active: Boolean, isDark: Boolean): Int = when (id) {
+    "search" -> when {
+        active -> R.drawable.ic_nav_drugs_active
+        isDark -> R.drawable.ic_nav_drugs_inactive_dark
+        else -> R.drawable.ic_nav_drugs_inactive_light
+    }
+    "notifications" -> when {
+        active -> R.drawable.ic_nav_notifications_active
+        isDark -> R.drawable.ic_nav_notifications_inactive_dark
+        else -> R.drawable.ic_nav_notifications_inactive_light
+    }
+    "community" -> when {
+        active -> R.drawable.ic_nav_talk_active
+        isDark -> R.drawable.ic_nav_talk_inactive_dark
+        else -> R.drawable.ic_nav_talk_inactive_light
+    }
+    "tools" -> when {
+        active -> R.drawable.ic_nav_tools_active
+        isDark -> R.drawable.ic_nav_tools_inactive_dark
+        else -> R.drawable.ic_nav_tools_inactive_light
+    }
+    else -> when {
+        active -> R.drawable.ic_nav_settings_active
+        isDark -> R.drawable.ic_nav_settings_inactive_dark
+        else -> R.drawable.ic_nav_settings_inactive_light
     }
 }
 

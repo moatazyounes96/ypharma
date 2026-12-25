@@ -195,7 +195,7 @@ fun SettingsScreen(
                     SettingsHeader(arabic = arabic, tokens = tokens, onBack = onBack)
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 96.dp),
+                        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 112.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         // 1. Unified Profile + Daily Quota Hero Card
