@@ -22,7 +22,10 @@ class DoseConversionTest {
         val r = DoseConversion.convert(
             mg = 800.0, unitStrengthMg = 500.0, concentrationMgPerMl = null, isSolid = true, capMg = 750.0,
         )
-        assertEquals(DoseConversion.Result.Amount(mg = 800.0, count = 1), r)
+        // 1.6 tablets would round to 2, which crosses the 1.5-tablet cap; one tablet delivers 500 mg
+        // against 800 mg needed - 37% off, past the 10% rule - so the row shows no count at all and
+        // the milligrams stand. What it must never do is print "2 tablets".
+        assertEquals(DoseConversion.Result.StrengthDoesNotFit(800.0), r)
     }
 
     @Test
