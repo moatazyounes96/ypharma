@@ -168,24 +168,30 @@ jobs:
       # while the same commit compiled and its JVM tests passed. The jar is fetched here with retries
       # and kept in the cache above, so a test run reads it from disk instead of downloading it.
       - name: Warm the Robolectric SDK jar
+        timeout-minutes: 12
         run: |
           set -euo pipefail
-          for v in 14-robolectric-10818077-i6; do
-            d="$HOME/.m2/repository/org/robolectric/android-all-instrumented/$v"
-            mkdir -p "$d"
-            jar="$d/android-all-instrumented-$v.jar"
-            if [ ! -s "$jar" ]; then
-              for i in 1 2 3 4 5; do
-                if curl -fsSL --retry 3 --retry-delay 5 --max-time 300 -o "$jar" \
-                  "https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented/$v/android-all-instrumented-$v.jar"; then
-                  break
-                fi
-                echo "attempt $i for $v failed; retrying in 10s"
-                sleep 10
-              done
-            fi
-            if [ -s "$jar" ]; then echo "warmed $jar ($(wc -c < "$jar") bytes)"; else echo "::warning::could not warm $v - the test will try to download it itself"; fi
+          v=14-robolectric-10818077-i6
+          d="$HOME/.m2/repository/org/robolectric/android-all-instrumented/$v"
+          mkdir -p "$d"
+          jar="$d/android-all-instrumented-$v.jar"
+          sum=7f5dcdb51688086be8ab7136fb76eccb4fa31bcd
+          ok() { [ -s "$jar" ] && echo "$sum  $jar" | sha1sum -c - >/dev/null 2>&1; }
+          if ok; then echo "already cached: $(wc -c < "$jar") bytes"; exit 0; fi
+          # Our own host first: it is the one host this job already reaches for the packs, and Maven
+          # Central is what the runner has been failing to reach (26 Dec 2026: the fetch, not the
+          # code, failed every unit-test run and the 1.0.178 build). Same bytes, same sha1.
+          for src in "https://cdn.pharmadex.workers.dev/tools/robolectric/android-all-instrumented-$v.jar" "https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented/$v/android-all-instrumented-$v.jar"; do
+            for i in 1 2 3; do
+              rm -f "$jar"
+              if curl -fsSL --retry 2 --retry-delay 5 --max-time 240 -o "$jar" "$src" && ok; then
+                echo "warmed from $src: $(wc -c < "$jar") bytes"; exit 0
+              fi
+              echo "attempt $i from $src failed"; sleep 5
+            done
           done
+          rm -f "$jar"
+          echo "::warning::could not warm the Robolectric SDK jar; the test will try to download it itself"
       - name: Set up Gradle (with build cache)
         uses: gradle/actions/setup-gradle@v4
 
