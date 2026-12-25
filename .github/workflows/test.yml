@@ -193,7 +193,7 @@ jobs:
             } >> "$GITHUB_STEP_SUMMARY"
           fi
           echo "TESTS_STARTED=$(date +%s)" >> "$GITHUB_ENV"
-          ./gradlew testDebugUnitTest "${args[@]}" --stacktrace 2>&1 | tee gradle-build.log
+          ./gradlew testDebugUnitTest "${args[@]}" --rerun-tasks --stacktrace 2>&1 | tee gradle-build.log
 
       # The engine dose screen's frames, rendered on their own so the batch suite is not asked to
       # carry four more renders. Roborazzi has to be in record mode or the images are never written.
