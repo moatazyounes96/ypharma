@@ -1,9 +1,9 @@
 test log
-run: 51809854658
-commit: f0c89b3
+run: 51818598157
+commit: 113a9e1
 branch: test/dose-suite
-when: 2026-12-25T15:58:15Z
+when: 2026-12-25T17:06:28Z
 
-classes: 129  tests: 712  failures: 0  errors: 0  skipped: 0
+classes: 130  tests: 716  failures: 0  errors: 0  skipped: 0
 
 no failing test case
