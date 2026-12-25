@@ -472,34 +472,14 @@ internal object DoseEngine {
             return SingleDoseResult.TextOnly(rule)
         }
 
-        // Guards 4 and 5: a repetition the source never gave, or a daily total read as one dose.
-        // Neither can produce a number without inventing something, and his rule is that one error
-        // in the sample hides the whole set: 4,398 rules now show the source text instead of a
-        // figure, and none of them falls back to another rule (25 Dec 2026).
-        val period = rule.dosePeriod
-        val flexibleTiming = period == "as_needed" || period == "single_dose" || period == "continuous"
-        val hasRepetition = rule.dosesPerDayMin != null || rule.intervalHoursMin != null
-        if (!flexibleTiming && !hasRepetition) {
-            return SingleDoseResult.TextOnly(rule, "no_frequency")
-        }
-        val sourceWords = ((rule.sourceDoseText ?: "") + " " + (rule.sourceFreqText ?: "")).lowercase()
-        val statesDailyTotal = sourceWords.contains("/day") || sourceWords.contains("daily") ||
-            sourceWords.contains("divided") || sourceWords.contains("per day")
-        val storedAsOneAmount = period == null || period == "per_dose" || period == "single_dose"
-        if (!flexibleTiming && statesDailyTotal && storedAsOneAmount) {
-            return SingleDoseResult.TextOnly(rule, "daily_total_as_single_dose")
-        }
-
-        // A concentration is not a dose: "3,300 units/g" was stored as 3,300 units per application
-        // and the card read it as a dose (PD-CDOSE-03367, 25 Dec 2026).
-        val concentration = Regex("""([\d][\d,\.]*)\s*(?:units?|mg|mcg|g|ml)\s*/\s*(?:g|ml|mL)\b""")
-            .find((rule.sourceDoseText ?: "").lowercase())
-        if (concentration != null) {
-            val n = concentration.groupValues[1].replace(",", "").trimEnd('.').toDoubleOrNull()
-            if (n != null && rule.doseMin != null && kotlin.math.abs(n - rule.doseMin) < 0.001) {
-                return SingleDoseResult.TextOnly(rule, "concentration_not_a_dose")
-            }
-        }
+        guardRefusal(
+            period = rule.dosePeriod,
+            dosesPerDay = rule.dosesPerDayMin,
+            intervalHours = rule.intervalHoursMin,
+            sourceDose = rule.sourceDoseText,
+            sourceFreq = rule.sourceFreqText,
+            doseMin = rule.doseMin,
+        )?.let { return SingleDoseResult.TextOnly(rule, it) }
 
         val dLowBase = rule.doseMin
         val dHighBase = rule.doseMax ?: rule.doseMin
@@ -689,6 +669,44 @@ internal object DoseEngine {
         }
     } catch (_: Exception) {
         null
+    }
+
+    /**
+     * Which safety guard refuses to produce a number for this rule, or null when the rule may be
+     * computed. Kept separate from the calculation so every rule of the set can be replayed in a
+     * test without a database.
+     *
+     * Guard 4 (25 Dec 2026): no repetition and no interval, so the card would invent "every 24
+     * hours". Guard 5: the source states a daily total or divided doses while the stored number is
+     * one amount, so the daily total would be read as a single dose. Guard on concentrations: the
+     * number the rule stores is a concentration ("3,300 units/g"), not a dose. His rule: one error
+     * in the sample hides the whole set, and a guard never falls back to another rule.
+     */
+    fun guardRefusal(
+        period: String?,
+        dosesPerDay: Double?,
+        intervalHours: Double?,
+        sourceDose: String?,
+        sourceFreq: String?,
+        doseMin: Double?,
+    ): String? {
+        val flexibleTiming = period == "as_needed" || period == "single_dose" || period == "continuous"
+        if (flexibleTiming) return null
+        if (dosesPerDay == null && intervalHours == null) return "no_frequency"
+        val sourceWords = ((sourceDose ?: "") + " " + (sourceFreq ?: "")).lowercase()
+        val statesDailyTotal = sourceWords.contains("/day") || sourceWords.contains("daily") ||
+            sourceWords.contains("divided") || sourceWords.contains("per day")
+        val storedAsOneAmount = period == null || period == "per_dose" || period == "single_dose"
+        if (statesDailyTotal && storedAsOneAmount) return "daily_total_as_single_dose"
+        val concentration = Regex("""([\d][\d,\.]*)\s*(?:units?|mg|mcg|g|ml)\s*/\s*(?:g|ml|mL)\b""")
+            .find(sourceDose?.lowercase() ?: "")
+        if (concentration != null) {
+            val n = concentration.groupValues[1].replace(",", "").trimEnd('.').toDoubleOrNull()
+            if (n != null && doseMin != null && kotlin.math.abs(n - doseMin) < 0.001) {
+                return "concentration_not_a_dose"
+            }
+        }
+        return null
     }
 
     /**
