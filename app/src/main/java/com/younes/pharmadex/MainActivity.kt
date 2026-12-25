@@ -1609,6 +1609,16 @@ private fun AppNavHost(
             }
             androidx.activity.compose.BackHandler(enabled = currentRoute == null || currentRoute in rootRoutes) {
                 if (!nav.popBackStack()) {
+                    // His correction, 25 Dec 2026: only Home leaves the app. On any other tab root
+                    // back goes to Home, and the two-press prompt never appears there.
+                    val onHome = currentRoute == null || currentRoute == "home"
+                    if (!onHome) {
+                        nav.navigate("home") {
+                            popUpTo("home") { inclusive = false }
+                            launchSingleTop = true
+                        }
+                        return@BackHandler
+                    }
                     if (exitGate.onRootBack(android.os.SystemClock.uptimeMillis())) {
                         exitCtx.findActivity()?.finish()
                     } else {
