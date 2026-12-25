@@ -193,17 +193,34 @@ internal object DoseEngine {
                 arrayOf(key, routeNorm, releaseType),
             ).use { c ->
                 if (!c.moveToFirst()) return@use null
-                val methods = (c.getString(2) ?: "")
+                val rowRoute = c.getString(0) ?: routeNorm
+                val rowRelease = c.getString(1) ?: releaseType
+                val listed = (c.getString(2) ?: "")
                     .split(',')
                     .map { it.trim() }
                     .filter { it.isNotEmpty() }
+                // The cache row's list is a summary; the rules are the fact. A method is offered to
+                // the reader only when this key really has rules for it on this route and release, so
+                // a method the pack cannot answer with is never drawn as a choice (owner, 25 Dec 2026:
+                // "مش أي حاجة تفضل مفتوحة على الفاضي والمليان"). When the rules cannot be read at all
+                // the cache list stands rather than the screen going blank.
+                val real = methodRuleCounts(doses, key, rowRoute, rowRelease)
+                val methods = if (real == null) {
+                    listed
+                } else if (real.isEmpty()) {
+                    emptyList()
+                } else {
+                    sourceDoseMethodOrder.filter { real.containsKey(it) } +
+                        real.keys.filter { it !in sourceDoseMethodOrder }
+                }
                 DoseCoverageProfile(
                     keyCode = key,
-                    routeNorm = c.getString(0) ?: routeNorm,
+                    routeNorm = rowRoute,
                     formNorm = formNorm,
-                    releaseType = c.getString(1) ?: releaseType,
+                    releaseType = rowRelease,
                     availableMethods = methods,
-                    defaultMethod = c.getString(3) ?: methods.firstOrNull() ?: "none",
+                    defaultMethod = c.getString(3)?.takeIf { it in methods }
+                        ?: methods.firstOrNull() ?: "none",
                     coversInfant = c.getInt(4) != 0,
                     coversChild = c.getInt(5) != 0,
                     coversAdolescent = c.getInt(6) != 0,
@@ -239,27 +256,65 @@ internal object DoseEngine {
     fun ruleCountsByMethod(ctx: Context, cov: DoseCoverageProfile): Map<String, Int> {
         val doses = DeviceDb.dosesDb(ctx) ?: return emptyMap()
         if (!hasEngineTables(doses)) return emptyMap()
-        return try {
-            doses.rawQuery(
-                """
-                SELECT calc_method_slot, COUNT(*)
-                FROM dose_rule_engine
-                WHERE key_code = ? AND route_norm = ? AND release_type = ?
-                  AND calc_method_slot IN ('weight', 'age', 'bsa', 'renal', 'fixed')
-                GROUP BY calc_method_slot
-                """.trimIndent(),
-                arrayOf(cov.keyCode, cov.routeNorm, cov.releaseType),
-            ).use { c ->
-                buildMap {
-                    while (c.moveToNext()) {
-                        val slot = c.getString(0) ?: continue
-                        put(slot, c.getInt(1))
-                    }
+        return methodRuleCounts(doses, cov.keyCode, cov.routeNorm, cov.releaseType) ?: emptyMap()
+    }
+
+    /**
+     * How many rule rows the pack carries for each method slot of this key, route and release.
+     * Null means the count could not be read at all, which is different from zero: a caller that
+     * cannot count falls back to what it already had instead of emptying the screen.
+     */
+    private fun methodRuleCounts(
+        doses: DeviceDb.DbHandle,
+        keyCode: String,
+        routeNorm: String,
+        releaseType: String,
+    ): Map<String, Int>? = try {
+        doses.rawQuery(
+            """
+            SELECT calc_method_slot, COUNT(*)
+            FROM dose_rule_engine
+            WHERE key_code = ? AND route_norm = ? AND release_type = ?
+              AND calc_method_slot IN ('weight', 'age', 'bsa', 'renal', 'fixed')
+            GROUP BY calc_method_slot
+            """.trimIndent(),
+            arrayOf(keyCode, routeNorm, releaseType),
+        ).use { c ->
+            buildMap {
+                while (c.moveToNext()) {
+                    val slot = c.getString(0) ?: continue
+                    put(slot, c.getInt(1))
                 }
             }
-        } catch (_: Exception) {
-            emptyMap()
         }
+    } catch (_: Exception) {
+        null
+    }
+
+    /**
+     * The method a product opens on follows the form the pack gives it: a tablet or a capsule starts
+     * on the pack's fixed doses, a syrup, drops, suspension or anything else starts on its
+     * per-kilogram ones (owner, 25 Dec 2026: "الافتراضي يتبع شكل المنتج"). The pick is made only
+     * among the methods this medicine really has rules for, and nothing is invented: when the form's
+     * own method is absent the other one is used, and otherwise the first method the pack lists.
+     */
+    fun defaultMethodForForm(formStd: String?, methods: List<String>): String? {
+        if (methods.isEmpty()) return null
+        val first = if (isSolidDoseForm(formStd)) "fixed" else "weight"
+        val second = if (first == "fixed") "weight" else "fixed"
+        return when {
+            first in methods -> first
+            second in methods -> second
+            else -> methods.first()
+        }
+    }
+
+    /** Tablets and capsules are the solid oral forms; everything else starts from weight. */
+    fun isSolidDoseForm(formStd: String?): Boolean {
+        val f = formStd?.trim()?.lowercase(java.util.Locale.US) ?: return false
+        if (f.isEmpty()) return false
+        return listOf("tablet", "capsule", "caplet", "lozenge", "pill", "قرص", "أقراص", "كبسول")
+            .any { f.contains(it) }
     }
 
     /**

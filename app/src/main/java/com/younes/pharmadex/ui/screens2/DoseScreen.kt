@@ -665,6 +665,16 @@ fun DoseScreen(
         if (rulePool.any { it.indicationKey.contains("renal") }) add(if (arabic) "كلوي" else "Renal")
         if (rulePool.any { it.indicationKey.contains("liver") || it.indicationKey.contains("hepatic") }) add(if (arabic) "كبدي" else "Hepatic")
     }
+    // The product's own form, as the leaflet carries it. The default calculation method follows it,
+    // and it is read from the standardised English form so the same tablet decides the same way in
+    // the Arabic screen as in the English one.
+    val doseForm = leaflet?.let { d ->
+        if (arabic) d.dosageFormShortAr ?: d.dosageFormShortEn
+        else d.dosageFormShortEn ?: d.dosageFormShortAr
+    } ?: DosePreviewOverride?.form
+    val formForDefault = leaflet?.let { d ->
+        d.dosageFormStd ?: d.dosageFormStdAr ?: d.dosageFormShortEn ?: d.dosageFormShortAr
+    } ?: DosePreviewOverride?.form
     val engineActive = engineCoverage != null && engineCoverage!!.availableMethods.isNotEmpty() && lookup !is DoseLookup.Rules
     val sourceProduct = (lookup as? DoseLookup.Generic)?.product
     val sourceMethods = remember(sourceProduct) { sourceProduct?.let(::sourceDosesByMethod).orEmpty() }
@@ -686,7 +696,19 @@ fun DoseScreen(
     // answer (12:05), which reverses the earlier inputs-first decision: the reader picks a method and
     // only then does the screen ask for the numbers that method needs.
     val methodCounts = if (engineActive) {
-        engineCoverage!!.availableMethods.associateWith { m -> engineMethodCounts[m] ?: 1 }
+        // Only a method this medicine's own rules can answer with is offered: the counts come from
+        // dose_rule_engine for the key, route and release, and a method with nothing behind it is
+        // not drawn at all (owner, 25 Dec 2026). When the counts cannot be read at all, the coverage
+        // row's own list stands rather than the section going blank.
+        val counts = engineMethodCounts
+        engineCoverage!!.availableMethods.mapNotNull { m ->
+            val n = counts[m]
+            when {
+                n != null && n > 0 -> m to n
+                n == null && counts.isEmpty() -> m to 1
+                else -> null
+            }
+        }.toMap()
     } else if (sourceOnly) {
         sourceMethods.mapValues { (_, rows) -> rows.size }
     } else buildMap {
@@ -701,7 +723,13 @@ fun DoseScreen(
     val methodLabels = if (engineActive) methodChoices.mapNotNull { methodLabel(it, arabic) } else legacyMethodLabels
     // The keys behind those labels, in the same order, so a header chip can switch the method.
     val methodLabelKeys = if (engineActive) methodChoices.filter { methodLabel(it, arabic) != null } else emptyList()
-    val selectedMethod = chosenMethod?.takeIf { it in methodCounts }
+    // The method the screen opens on follows the product's form: a tablet or capsule starts on the
+    // pack's fixed doses, a syrup, drops or suspension on its per-kilogram ones. The reader's own
+    // pick always wins over it (owner, 25 Dec 2026).
+    val defaultEngineMethod = if (engineActive && methodCounts.isNotEmpty()) {
+        DoseEngine.defaultMethodForForm(formForDefault, methodChoices)
+    } else null
+    val selectedMethod = chosenMethod?.takeIf { it in methodCounts } ?: defaultEngineMethod
     // The bounds the pack states for what is on screen: the chosen method's own bands, or, before a
     // method is chosen, the bands of the method the chosen input leads to.
     val enginePrimaryMethod = selectedMethod ?: "weight"
@@ -1122,10 +1150,6 @@ fun DoseScreen(
                                 color = tokens.textSecondary,
                             )
                         }
-                        val doseForm = leaflet?.let { d ->
-                            if (arabic) d.dosageFormShortAr ?: d.dosageFormShortEn
-                            else d.dosageFormShortEn ?: d.dosageFormShortAr
-                        } ?: DosePreviewOverride?.form
                         val concMgPerMl = (lookup as? DoseLookup.Rules)?.concentrationMgPerMl
                             ?.takeIf { it > 0 }
                         if (!doseForm.isNullOrBlank() || concMgPerMl != null) {
