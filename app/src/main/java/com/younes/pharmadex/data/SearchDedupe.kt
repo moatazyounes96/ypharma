@@ -40,9 +40,46 @@ internal object SearchDedupe {
         else -> v to unit.lowercase()
     }
 
+    /**
+     * The strength parts worth comparing, as the card would read them.
+     *
+     * Two things are dropped before comparing, because the registry rows and the price-list rows
+     * write the same product in different shapes:
+     *  - a bare volume ("5 ml" beside "312.5 mg/5 ml") is the pack size, not a strength;
+     *  - a salt equivalent ("1004.43 mg" right after "875 mg", "286.97 mg" after "250 mg") is the
+     *    same active amount written twice. The card's own helper needs the leaflet sentence to prove
+     *    that, and a search row carries no sentence; the ratio rule is the same one it uses
+     *    (1.03 to 1.25 of the token before it, same unit), applied here without the wording.
+     * 25 Dec 2026: without this the merge stopped matching, so the same Augmentin came back twice
+     * (the duplicated results he reported).
+     */
+    private fun parts(r: SearchIdxRow): List<String> {
+        val bare = Regex("^\\s*\\d+(?:[.,]\\d+)?\\s*(?:ml|l|مل|لتر)\\s*$", RegexOption.IGNORE_CASE)
+        val numRe = Regex("(\\d+(?:[.,]\\d+)?)")
+        val unitRe = Regex("(?i)(mcg|mg|gm|g|ml|l|iu|%)")
+        val raw = r.sEn.orEmpty().lines().flatMap { it.split('+') }
+            .map { it.trim().trimStart('•', '-', '–', ' ').trim() }
+            .filter { it.isNotBlank() && it.any { c -> c.isDigit() || c == '%' } }
+            .filterNot { bare.matches(it) }
+        val out = ArrayList<String>(raw.size)
+        for (part in raw) {
+            val n = numRe.find(part)?.groupValues?.get(1)?.replace(',', '.')?.toDoubleOrNull()
+            val u = unitRe.findAll(part).lastOrNull()?.groupValues?.get(1)?.lowercase()
+            val salt = out.asReversed().any { prev ->
+                val pn = numRe.find(prev)?.groupValues?.get(1)?.replace(',', '.')?.toDoubleOrNull()
+                val pu = unitRe.findAll(prev).lastOrNull()?.groupValues?.get(1)?.lowercase()
+                pn != null && pn > 0 && n != null && u != null && u == pu && n / pn in 1.03..1.25
+            }
+            if (!salt) out.add(part)
+        }
+        return out
+    }
+
     /** Total strength tokens, per-volume strengths normalised to "x per ml". Uses the same total as the card chip. */
     private fun tokens(r: SearchIdxRow): List<Tok> {
-        val total = com.younes.pharmadex.ui.screens2.totalStrength(r.sEn) ?: return emptyList()
+        val kept = parts(r)
+        if (kept.isEmpty()) return emptyList()
+        val total = kept.joinToString(" + ")
         return total.split('+').mapNotNull { part ->
             val m = tokRe.find(part.trim()) ?: return@mapNotNull null
             val v = m.groupValues[1].toDoubleOrNull() ?: return@mapNotNull null
@@ -66,6 +103,13 @@ internal object SearchDedupe {
         val ta = tokens(a); val tb = tokens(b)
         if (ta.isEmpty() || tb.isEmpty()) return ta.isEmpty() && tb.isEmpty() && (a.sEn.orEmpty().trim() == b.sEn.orEmpty().trim())
         if (ta.size == tb.size) return ta.indices.all { ta[it].unit == tb[it].unit && close(ta[it].value, tb[it].value) }
+        // A suspension's strength is its amount per ml: "312.5 mg/5 ml" and "312 mg/5ml" are one
+        // product even though the registry row also lists the ingredients that make it up.
+        val pa = ta.filter { it.unit.endsWith("/ml") }
+        val pb = tb.filter { it.unit.endsWith("/ml") }
+        if (pa.isNotEmpty() && pb.isNotEmpty()) {
+            return pa.size == pb.size && pa.indices.all { pa[it].unit == pb[it].unit && close(pa[it].value, pb[it].value) }
+        }
         val (one, many) = if (ta.size == 1) ta to tb else if (tb.size == 1) tb to ta else return false
         if (many.any { it.unit != "mg" } || one[0].unit != "mg") return false
         return close(one[0].value, many.sumOf { it.value })
