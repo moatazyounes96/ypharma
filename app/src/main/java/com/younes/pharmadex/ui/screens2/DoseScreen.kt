@@ -787,7 +787,8 @@ fun DoseScreen(
             engineIndication = null
         }
     }
-    val selectedSourceRows = sourceMethods[selectedMethod].orEmpty()    val selectedSourceRule = chosenSourceDose?.takeIf { it in selectedSourceRows }
+    val selectedSourceRows = sourceMethods[selectedMethod].orEmpty()
+    val selectedSourceRule = chosenSourceDose?.takeIf { it in selectedSourceRows }
         ?: DosePreviewOverride?.sourceDoseId?.let { id -> selectedSourceRows.firstOrNull { it.doseId == id } }
     val sourceSteps = sourceOnly && stage >= 2
     val brand = tokens.brand
