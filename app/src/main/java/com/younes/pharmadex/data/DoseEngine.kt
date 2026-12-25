@@ -690,9 +690,12 @@ internal object DoseEngine {
         sourceFreq: String?,
         doseMin: Double?,
     ): String? {
-        val flexibleTiming = period == "as_needed" || period == "single_dose" || period == "continuous"
+        // A single one-off dose needs no repetition to be computable, but it is exactly where a
+        // daily total gets stored: "daily dose 33-70 mg" sat on a single_dose row. So single_dose
+        // is exempt from guard 4 and still subject to guard 5.
+        val flexibleTiming = period == "as_needed" || period == "continuous"
         if (flexibleTiming) return null
-        if (dosesPerDay == null && intervalHours == null) return "no_frequency"
+        if (dosesPerDay == null && intervalHours == null && period != "single_dose") return "no_frequency"
         val concentration = Regex("""([\d][\d,\.]*)\s*(?:units?|mg|mcg|g|ml)\s*/\s*(?:g|ml|mL)\b""")
             .find(sourceDose?.lowercase() ?: "")
         if (concentration != null) {
