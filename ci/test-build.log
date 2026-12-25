@@ -1,41 +1,41 @@
 gradle output
-run: 51770502285
-commit: 3de7d0f
+run: 51775524376
+commit: b38aa89
 branch: test/dose-suite
-when: 2026-12-25T10:39:58Z
+when: 2026-12-25T11:20:25Z
 
-159:com.younes.pharmadex.CatalogueManifestTest > a manifest signed by another key is refused FAILED
-223:com.younes.pharmadex.CompanyLogoPickTest > theCompanyTheCardPassesReachesTheKeyThePackHolds FAILED
-335:com.younes.pharmadex.DeviceDbTest > an interrupted migration leaves the plaintext copy readable FAILED
-347:com.younes.pharmadex.DeviceDbTest > three packs download together and each one lands whole FAILED
-369:com.younes.pharmadex.DeviceDbTest > a body that is not gzip at all keeps the database the phone already had FAILED
-402:com.younes.pharmadex.DeviceDbTest > valid database is ready and recovers version from build_info when sidecar files are missing FAILED
-448:com.younes.pharmadex.DoseEngineAugmentinTest > theWeightLimitFollowsTheAgeBand FAILED
-468:com.younes.pharmadex.DoseEngineAugmentinTest > theBandEdgesAreInsideAndOneStepPastIsOutside FAILED
-664:com.younes.pharmadex.HomeSearchFocusTest > tapFocusesFieldAndKeepsQueryAfterBlur FAILED
-840:com.younes.pharmadex.MergedPricesTest > aPhoneWithNoPricesAtAllStillGetsNoPrices FAILED
-896:com.younes.pharmadex.NotifInboxOpenTest > aTalkBodySplitsIntoTheActorAndTheAction FAILED
-996:com.younes.pharmadex.PartnerNameFallbackTest > theGenuinelyNamelessRowsSayTheyAreExternalAndUnregistered FAILED
-1004:com.younes.pharmadex.PartnerNameFallbackTest > aRowWithNeitherNameFallsBackToTheFilesCode FAILED
-1012:com.younes.pharmadex.PartnerNameFallbackTest > aRowWithNothingSaysSoInsteadOfLookingEmpty FAILED
-1020:com.younes.pharmadex.PartnerNameFallbackTest > everyDashShapeCountsAsNoName FAILED
-1095:com.younes.pharmadex.RouteReachabilityTest > everyRouteHasAnEntryPoint FAILED
-1211:com.younes.pharmadex.ShotSettleGuardTest > newCapturesAreGatedOnSettleForShot FAILED
-1255:com.younes.pharmadex.SplashExitTest > slowLoadExtendsSplashUntilReady FAILED
-1265:com.younes.pharmadex.SplashExitTest > failureDoesNotWaitForReadyOrTheDeadline FAILED
-1275:com.younes.pharmadex.SplashExitTest > fastLoadStillShowsFourSeconds FAILED
-1285:com.younes.pharmadex.SplashExitTest > unfinishedOrOverDeadlineEndsAtSevenSeconds FAILED
-1505:com.younes.pharmadex.data.SearchDedupeTest > registryAndPriceListMatchAcrossFormats FAILED
-1517:com.younes.pharmadex.data.SearchDedupeTest > augmentinSuspensionTwoPricesBecomesOneWithHighest FAILED
-1633:> Task :app:testDebugUnitTest FAILED
-1639:* What went wrong:
-1640:Execution failed for task ':app:testDebugUnitTest'.
-1647:org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:testDebugUnitTest'.
-1817:BUILD FAILED in 7m 23s
+158:com.younes.pharmadex.CatalogueManifestTest > a manifest signed by another key is refused FAILED
+222:com.younes.pharmadex.CompanyLogoPickTest > theCompanyTheCardPassesReachesTheKeyThePackHolds FAILED
+334:com.younes.pharmadex.DeviceDbTest > an interrupted migration leaves the plaintext copy readable FAILED
+346:com.younes.pharmadex.DeviceDbTest > three packs download together and each one lands whole FAILED
+368:com.younes.pharmadex.DeviceDbTest > a body that is not gzip at all keeps the database the phone already had FAILED
+401:com.younes.pharmadex.DeviceDbTest > valid database is ready and recovers version from build_info when sidecar files are missing FAILED
+447:com.younes.pharmadex.DoseEngineAugmentinTest > theWeightLimitFollowsTheAgeBand FAILED
+467:com.younes.pharmadex.DoseEngineAugmentinTest > theBandEdgesAreInsideAndOneStepPastIsOutside FAILED
+663:com.younes.pharmadex.HomeSearchFocusTest > tapFocusesFieldAndKeepsQueryAfterBlur FAILED
+839:com.younes.pharmadex.MergedPricesTest > aPhoneWithNoPricesAtAllStillGetsNoPrices FAILED
+895:com.younes.pharmadex.NotifInboxOpenTest > aTalkBodySplitsIntoTheActorAndTheAction FAILED
+995:com.younes.pharmadex.PartnerNameFallbackTest > theGenuinelyNamelessRowsSayTheyAreExternalAndUnregistered FAILED
+1003:com.younes.pharmadex.PartnerNameFallbackTest > aRowWithNeitherNameFallsBackToTheFilesCode FAILED
+1011:com.younes.pharmadex.PartnerNameFallbackTest > aRowWithNothingSaysSoInsteadOfLookingEmpty FAILED
+1019:com.younes.pharmadex.PartnerNameFallbackTest > everyDashShapeCountsAsNoName FAILED
+1094:com.younes.pharmadex.RouteReachabilityTest > everyRouteHasAnEntryPoint FAILED
+1210:com.younes.pharmadex.ShotSettleGuardTest > newCapturesAreGatedOnSettleForShot FAILED
+1254:com.younes.pharmadex.SplashExitTest > slowLoadExtendsSplashUntilReady FAILED
+1264:com.younes.pharmadex.SplashExitTest > failureDoesNotWaitForReadyOrTheDeadline FAILED
+1274:com.younes.pharmadex.SplashExitTest > fastLoadStillShowsFourSeconds FAILED
+1284:com.younes.pharmadex.SplashExitTest > unfinishedOrOverDeadlineEndsAtSevenSeconds FAILED
+1504:com.younes.pharmadex.data.SearchDedupeTest > registryAndPriceListMatchAcrossFormats FAILED
+1516:com.younes.pharmadex.data.SearchDedupeTest > augmentinSuspensionTwoPricesBecomesOneWithHighest FAILED
+1632:> Task :app:testDebugUnitTest FAILED
+1638:* What went wrong:
+1639:Execution failed for task ':app:testDebugUnitTest'.
+1646:org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:testDebugUnitTest'.
+1816:BUILD FAILED in 7m 7s
 
 
 --- failure messages from the HTML report ---
-failure blocks printed: 0
+no JUnit XML was kept for this run; see the gradle output below
 
 --- tail ---
 	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:59)
@@ -156,5 +156,5 @@ failure blocks printed: 0
 	at org.gradle.internal.concurrent.AbstractManagedExecutor$1.run(AbstractManagedExecutor.java:47)
 
 
-BUILD FAILED in 7m 23s
+BUILD FAILED in 7m 7s
 30 actionable tasks: 30 executed
