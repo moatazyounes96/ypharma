@@ -19,7 +19,7 @@ class CatalogueSqlSchemaTest {
     fun setUp() {
         db = SQLiteDatabase.create(null)
         db.execSQL("ATTACH DATABASE ':memory:' AS prices")
-        db.execSQL("CREATE TABLE product (pd_med TEXT PRIMARY KEY, trade_name_en TEXT, trade_name_ar TEXT, name_key TEXT, name_key_ar TEXT, strength_display TEXT, dosage_form_std_en TEXT, dosage_form_std_ar TEXT, company_id TEXT, atc_code TEXT, department_id INTEGER, dosage_form_id INTEGER)")
+        db.execSQL("CREATE TABLE product (pd_med TEXT PRIMARY KEY, trade_name_en TEXT, trade_name_ar TEXT, name_key TEXT, name_key_ar TEXT, strength_display TEXT, strength_value REAL, strength_unit TEXT, dosage_form_std_en TEXT, dosage_form_std_ar TEXT, company_id TEXT, atc_code TEXT, department_id INTEGER, dosage_form_id INTEGER)")
         db.execSQL("CREATE TABLE department (department_id INTEGER PRIMARY KEY, code TEXT)")
         db.execSQL("CREATE TABLE dosage_form (dosage_form_id INTEGER PRIMARY KEY, name_en TEXT, name_ar TEXT, code TEXT)")
         db.execSQL("CREATE TABLE company (company_id TEXT PRIMARY KEY, name_en TEXT, name_ar TEXT)")
@@ -32,7 +32,7 @@ class CatalogueSqlSchemaTest {
         db.execSQL("INSERT INTO department VALUES (1, 'drugs')")
         db.execSQL("INSERT INTO dosage_form VALUES (1, 'Tablet', 'قرص', 'TAB')")
         db.execSQL("INSERT INTO company VALUES ('c1', 'Minapharm', 'مينافارم')")
-        db.execSQL("INSERT INTO product VALUES ('PD-BIO-00001', 'Paracetamol 500', 'باراسيتامول 500', 'paracetamol 500', 'باراسيتامول 500', '500 mg', 'Tablet', 'قرص', 'c1', 'N02BE01', 1, 1)")
+        db.execSQL("INSERT INTO product VALUES ('PD-BIO-00001', 'Paracetamol 500', 'باراسيتامول 500', 'paracetamol 500', 'باراسيتامول 500', '500 mg', 500.0, 'mg', 'Tablet', 'قرص', 'c1', 'N02BE01', 1, 1)")
         db.execSQL("INSERT INTO ingredient VALUES ('PD-ING-1', 'Paracetamol', 'باراسيتامول')")
         db.execSQL("INSERT INTO product_ingredient VALUES ('PD-BIO-00001', 'PD-ING-1')")
         db.execSQL("INSERT INTO product_identifier VALUES ('PD-BIO-00001', 'legacy_row_id', '4242')")
