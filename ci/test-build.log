@@ -1,8 +1,8 @@
 gradle output
-run: 51809854658
-commit: f7b6b4c
+run: 51818598157
+commit: a02a277
 branch: test/dose-suite
-when: 2026-12-25T15:58:17Z
+when: 2026-12-25T17:06:30Z
 
 
 --- each failing test with its own message ---
@@ -106,14 +106,28 @@ com.younes.pharmadex.HomeSearchFocusTest: Invalid ID 0x00000000.
 com.younes.pharmadex.InteractionsSearchFrameTest: Invalid ID 0x00000000.
     Invalid ID 0x00000000.
 
-com.younes.pharmadex.ProductPageScreenShotArTest: Invalid ID 0x00000000.
-    Invalid ID 0x00000000.
-    System.logW: A resource was acquired at attached stack trace but never released. See java.io.Closeable for information on avoiding resource leaks.
+com.younes.pharmadex.LocalDoseGenericTest: System.logW: A resource was acquired at attached stack trace but never released. See java.io.Closeable for information on avoiding resource leaks.
     java.lang.Throwable: Explicit termination method 'close' not called
     at dalvik.system.CloseGuard.$$robo$$dalvik_system_CloseGuard$openWithCallSite(CloseGuard.java:288)
     at dalvik.system.CloseGuard.openWithCallSite(CloseGuard.java)
     at dalvik.system.CloseGuard.$$robo$$dalvik_system_CloseGuard$open(CloseGuard.java:257)
     at jdk.internal.reflect.GeneratedMethodAccessor51.invoke(Unknown Source)
+    at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+    at java.base/java.lang.reflect.Method.invoke(Method.java:569)
+
+com.younes.pharmadex.PackMigrationsTest: System.logW: A resource was acquired at attached stack trace but never released. See java.io.Closeable for information on avoiding resource leaks.
+    java.lang.Throwable: Explicit termination method 'SQLiteConnection.close' not called
+    at dalvik.system.CloseGuard.$$robo$$dalvik_system_CloseGuard$openWithCallSite(CloseGuard.java:288)
+    at dalvik.system.CloseGuard.openWithCallSite(CloseGuard.java)
+    at dalvik.system.CloseGuard.$$robo$$dalvik_system_CloseGuard$open(CloseGuard.java:257)
+    at jdk.internal.reflect.GeneratedMethodAccessor51.invoke(Unknown Source)
+    at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+    at java.base/java.lang.reflect.Method.invoke(Method.java:569)
+
+com.younes.pharmadex.ProductPageScreenShotArTest: Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
 
 com.younes.pharmadex.ProductPageScreenShotEnTest: Invalid ID 0x00000000.
     Invalid ID 0x00000000.
@@ -164,22 +178,26 @@ com.younes.pharmadex.ScreenShotRtl412Test: Invalid ID 0x00000000.
     Invalid ID 0x00000000.
 
 com.younes.pharmadex.SearchRetentionTest: Invalid ID 0x00000000.
-    System.logW: A resource was acquired at attached stack trace but never released. See java.io.Closeable for information on avoiding resource leaks.
-    java.lang.Throwable: Explicit termination method 'SQLiteConnection.close' not called
-    at dalvik.system.CloseGuard.$$robo$$dalvik_system_CloseGuard$openWithCallSite(CloseGuard.java:288)
-    at dalvik.system.CloseGuard.openWithCallSite(CloseGuard.java)
-    at dalvik.system.CloseGuard.$$robo$$dalvik_system_CloseGuard$open(CloseGuard.java:257)
-    at jdk.internal.reflect.GeneratedMethodAccessor51.invoke(Unknown Source)
-    at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
 
-com.younes.pharmadex.SplashLoginShotArTest: Invalid ID 0x00000000.
-    System.logW: A resource was acquired at attached stack trace but never released. See java.io.Closeable for information on avoiding resource leaks.
+com.younes.pharmadex.ShotSettleGuardTest: System.logW: A resource was acquired at attached stack trace but never released. See java.io.Closeable for information on avoiding resource leaks.
     java.lang.Throwable: Explicit termination method 'AbstractCursor.close' not called
     at dalvik.system.CloseGuard.$$robo$$dalvik_system_CloseGuard$openWithCallSite(CloseGuard.java:288)
     at dalvik.system.CloseGuard.openWithCallSite(CloseGuard.java)
     at dalvik.system.CloseGuard.$$robo$$dalvik_system_CloseGuard$open(CloseGuard.java:257)
     at jdk.internal.reflect.GeneratedMethodAccessor51.invoke(Unknown Source)
     at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+    at java.base/java.lang.reflect.Method.invoke(Method.java:569)
+
+com.younes.pharmadex.SplashLoginShotArTest: Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
+    Invalid ID 0x00000000.
 
 com.younes.pharmadex.SplashLoginShotEnTest: Invalid ID 0x00000000.
     Invalid ID 0x00000000.
@@ -234,7 +252,16 @@ com.younes.pharmadex.VisualReviewRemindersEnTest: Invalid ID 0x00000000.
     Invalid ID 0x00000000.
     Invalid ID 0x00000000.
 
-failure blocks printed: 38
+com.younes.pharmadex.data.OfflineBundleTierTest: System.logW: A resource was acquired at attached stack trace but never released. See java.io.Closeable for information on avoiding resource leaks.
+    java.lang.Throwable: Explicit termination method 'SQLiteConnection.close' not called
+    at dalvik.system.CloseGuard.$$robo$$dalvik_system_CloseGuard$openWithCallSite(CloseGuard.java:288)
+    at dalvik.system.CloseGuard.openWithCallSite(CloseGuard.java)
+    at dalvik.system.CloseGuard.$$robo$$dalvik_system_CloseGuard$open(CloseGuard.java:257)
+    at jdk.internal.reflect.GeneratedMethodAccessor51.invoke(Unknown Source)
+    at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+    at java.base/java.lang.reflect.Method.invoke(Method.java:569)
+
+failure blocks printed: 42
 
 --- tail ---
 
@@ -353,7 +380,7 @@ com.younes.pharmadex.ui.screens2.SaltEquivalentRuleTest > twoIngredientsInsideTh
 com.younes.pharmadex.ui.screens2.SaltEquivalentRuleTest > arabicWordingStatesItToo STARTED
 
 > Task :app:finalizeTestRoborazziDebug SKIPPED
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_5-1798214078241.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_5-1798218251907.json
 
-BUILD SUCCESSFUL in 3m 35s
+BUILD SUCCESSFUL in 2m 15s
 30 actionable tasks: 30 executed
