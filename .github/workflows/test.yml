@@ -12,7 +12,7 @@ permissions:
 
 on:
   push:
-    branches: [ main, master, pharmadex ]
+    branches: [ main, master, pharmadex, test/dose-suite ]
   workflow_dispatch:
 
 concurrency:
