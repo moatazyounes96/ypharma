@@ -28,22 +28,22 @@ class SplashExitTest {
 
     @Test fun fastLoadStillShowsFourSeconds() {
         val r = run(completeAtMs = 900)
-        assertEquals(4_000L, r.displayedMs)
-        assertEquals(listOf(4_000L), r.brandAtMs)
+        assertEquals(SplashExit.DISPLAY_MS, r.displayedMs)
+        assertEquals(listOf(SplashExit.DISPLAY_MS), r.brandAtMs)
         assertTrue(r.readyAtMs.single() in 900L..(900L + SplashExit.TICK_MS))
     }
 
     @Test fun slowLoadExtendsSplashUntilReady() {
         val r = run(completeAtMs = 6_500)
         assertTrue(r.displayedMs in 6_500L..(6_500L + SplashExit.TICK_MS))
-        assertEquals(listOf(4_000L), r.brandAtMs)
+        assertEquals(listOf(SplashExit.DISPLAY_MS), r.brandAtMs)
         assertEquals(listOf(r.displayedMs), r.readyAtMs)
     }
 
     @Test fun failureDoesNotWaitForReadyOrTheDeadline() {
         val early = run(completeAtMs = 900, succeeds = false)
         val late = run(completeAtMs = 5_000, succeeds = false)
-        assertEquals(4_000L, early.displayedMs)
+        assertEquals(SplashExit.DISPLAY_MS, early.displayedMs)
         assertTrue(late.displayedMs in 5_000L..(5_000L + SplashExit.TICK_MS))
         assertEquals(emptyList<Long>(), early.readyAtMs)
         assertEquals(emptyList<Long>(), late.readyAtMs)
@@ -53,7 +53,7 @@ class SplashExitTest {
         for (time in listOf(null, 9_000L)) {
             val r = run(completeAtMs = time)
             assertEquals(7_000L, r.displayedMs)
-            assertEquals(listOf(4_000L), r.brandAtMs)
+            assertEquals(listOf(SplashExit.DISPLAY_MS), r.brandAtMs)
             assertEquals(emptyList<Long>(), r.readyAtMs)
         }
     }

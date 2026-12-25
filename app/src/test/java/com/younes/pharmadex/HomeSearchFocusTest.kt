@@ -29,11 +29,11 @@ class HomeSearchFocusTest {
             focusManager = LocalFocusManager.current
             Box { HomeScreen() }
         }
-        rule.onNodeWithTag("home-search-query").performClick()
+        rule.onNodeWithTag("home-search-query", useUnmergedTree = true).performClick()
         rule.onNodeWithTag("home-search-input").assertIsFocused().performTextInput("Tenotens")
         rule.runOnIdle { focusManager.clearFocus(force = true) }
-        rule.onNodeWithTag("home-search-query").assertIsDisplayed()
-        rule.onNodeWithTag("home-search-query").performClick()
+        rule.onNodeWithTag("home-search-query", useUnmergedTree = true).assertIsDisplayed()
+        rule.onNodeWithTag("home-search-query", useUnmergedTree = true).performClick()
         rule.onNodeWithTag("home-search-input").assertIsFocused()
     }
 }

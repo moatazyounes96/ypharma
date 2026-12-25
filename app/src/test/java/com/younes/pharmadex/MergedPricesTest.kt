@@ -73,9 +73,10 @@ class MergedPricesTest {
 
     @Test
     fun aPhoneWithNoPricesAtAllStillGetsNoPrices() {
-        // Nothing seeded: the prefix falls back to the separate file and the read answers nothing,
-        // rather than throwing on a table that is not there.
-        assertEquals("prices.", DeviceDb.pricePrefix(ctx))
+        // No prices seeded. The prefix follows what is on disk: this fixture's medicines file is a
+        // merged pack, so the price table lives in it and the prefix is empty (25 Dec 2026). What
+        // this test is about is the answer below: no prices in, no prices out, no throw.
+        assertEquals("", DeviceDb.pricePrefix(ctx))
         assertTrue(StaticCatalog.availabilityBatch(ctx, listOf("PD-MED-00630")).isEmpty())
     }
 }

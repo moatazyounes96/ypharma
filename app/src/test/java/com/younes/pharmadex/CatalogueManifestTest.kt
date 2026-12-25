@@ -93,9 +93,13 @@ class CatalogueManifestTest {
 
     @Test
     fun `a manifest signed by another key is refused`() {
-        // Same key id, different key: what a lookalike publisher would look like.
+        // Same key id, different key: what a lookalike publisher would look like. The id is the one
+        // the published manifest itself names, not the current pin: the pin moved on to 2026b while
+        // the host still signs static.version.txt with 2026a, and a stranger carrying 2026b's id
+        // against a 2026a manifest is refused as an unknown key before any signature is checked
+        // (25 Dec 2026: this case failed with UnknownKey where it expected BadSignature).
         val stranger = CatalogueManifest.pinnedKey(
-            DeviceDb.MANIFEST_KEY_ID,
+            JSONObject(manifest).getString("key_id"),
             "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEWrpUMKyHxLs95ZzmkucCJddL/8EOZO6+5juuG4Xx86hEdE1ETgYaJPI22t6/UQmGoADziHgnxPCQz3Rv5kRdHw==",
         )
         assertEquals(Verdict.BadSignature, CatalogueManifest.verify(manifest, stranger, installedVersion = 0L))

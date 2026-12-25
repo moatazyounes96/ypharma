@@ -43,7 +43,6 @@ private fun authShot(
             ) { content() }
         }
     }
-    rule.waitForIdle()
     rule.settleForShot()
     rule.onRoot().captureRoboImage("$name.png")
 }

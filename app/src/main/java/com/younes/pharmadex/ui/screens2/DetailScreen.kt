@@ -324,7 +324,11 @@ internal fun ingredientRows(p: PackageDetail, ar: Boolean, arabicDigits: Boolean
     if (enNames.size >= 2 && doses.size == enNames.size + 1 && volRe.matches(doses[0].trim())) {
         perVol = doses[0].trim(); doses = doses.drop(1)
     }
-    val loc = { d: String -> (if (perVol != null) "$d / $perVol" else d).let { x -> if (ar && arabicDigits) localizeDose(x) else x } }
+    val loc = { d: String ->
+        // The name is drawn on its own line above this chip, so the chip carries the amount only.
+        val amount = strengthAmount(d) ?: d
+        (if (perVol != null) "$amount / $perVol" else amount).let { x -> if (ar && arabicDigits) localizeDose(x) else x }
+    }
     return when {
         // One ingredient: the whole strength belongs to it.
         names.size == 1 -> listOf(names[0] to doses.takeIf { it.isNotEmpty() }?.joinToString(" + ") { loc(it) })
@@ -354,7 +358,7 @@ private fun splitIngredients(blob: String?): List<String> =
 private fun strengthParts(p: PackageDetail): List<String> =
     dropBareVolumes(
         dropSaltEquivalents(
-            p.nameStrengthEn.orEmpty().lines().flatMap { it.split('+') }
+            cleanStrengthLine(p.nameStrengthEn).orEmpty().lines().flatMap { it.split('+') }
                 .map { it.trim().trimStart('•', '-', '–', ' ').trim() }
                 .filter { it.isNotBlank() && !isPlaceholderStrength(it) && it.any { c -> c.isDigit() || c == '%' } },
             evidence = p.compositionTextEn.orEmpty() + " " + p.compositionTextAr.orEmpty(),
@@ -894,8 +898,11 @@ fun DetailScreen(
                         )
                     } else {
                         val ddRows = ingredientRows(p, ar)
-                        val ddConc = strengthParts(p).mapIndexed { i, t ->
-                            if (ar) localizeDose(arabicStrengthToken(t, ddRows.getOrNull(i)?.first)) else t
+                        // The hero badge sits right beside the trade name, so it carries the amount
+                        // and unit only: "500 mg" / "500 مجم", never the substance name again.
+                        val ddConc = strengthParts(p).map { t ->
+                            val amount = strengthAmount(t) ?: t
+                            if (ar) localizeDose(amount) else amount
                         }
                         val heroPack = (
                             (if (ar) p.packSizeAr?.takeIf { it.isNotBlank() }

@@ -1891,15 +1891,20 @@ internal fun DdActiveIngredientCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    // The chip used to measure first at its own width and leave the name a sliver:
+                    // «باراسيتامول» then fell one letter per line down the card (his screenshot,
+                    // 25 Dec 2026). Both children are weighted now, so the name always keeps half
+                    // the row and the chip wraps inside its own half instead of squeezing it.
                     Text(
                         ingName,
                         style = ddSt(13.5f, FontWeight.ExtraBold, tokens.textPrimary),
-                        modifier = Modifier.weight(1f, fill = false),
+                        modifier = Modifier.weight(1f),
                         softWrap = true,
                     )
                     if (!dose.isNullOrBlank()) {
                         Box(
                             Modifier
+                                .weight(1f, fill = false)
                                 .clip(RoundedCornerShape(10.dp))
                                 .background(tokens.emerald.copy(alpha = 0.08f))
                                 .border(1.dp, tokens.emerald.copy(alpha = 0.24f), RoundedCornerShape(10.dp))

@@ -198,7 +198,6 @@ class DoseEngineInputShotTest {
         typeInto("engine-input-age-years", "5")
         typeInto("engine-input-weight", "20")
         rule.onAllNodes(hasText("مراجعة قبل الحساب", substring = true)).onFirst().performClick()
-        rule.waitForIdle()
         rule.settleForShot()
         rule.onRoot().captureRoboImage("engine-02-answer-20kg-5y.png")
     }
@@ -211,7 +210,8 @@ class DoseEngineInputShotTest {
         rule.waitForIdle()
         // The inputs have their own page now: the method step opens it (owner, 24 Dec 2026).
         rule.onNodeWithTag("open-inputs").performClick()
-        rule.waitForIdle()
+        // settleForShot below is the gate; an unbounded waitForIdle this close to the capture is the
+        // 60s hang the guard exists to stop.
         typeInto("engine-input-age-years", "5")
         rule.settleForShot()
         rule.onRoot().captureRoboImage("engine-03-age-5y.png")

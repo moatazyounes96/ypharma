@@ -45,7 +45,7 @@ class PartnerNameFallbackTest {
     @Test
     fun aRowWithNeitherNameFallsBackToTheFilesCode() {
         assertEquals(
-            "External, unregistered · PD-ING-00001",
+            "Not named in the source · PD-ING-00001",
             partnerName(partner("", null, "PD-ING-00001"), false),
         )
     }
@@ -62,28 +62,28 @@ class PartnerNameFallbackTest {
         listOf("—", "–", "-", "_", "...", " ").forEach { dash ->
             assertEquals(
                 "a dash ($dash) must not print as a name",
-                "External, unregistered · PD-ING-00001",
+                "Not named in the source · PD-ING-00001",
                 partnerName(partner(dash, dash, "PD-ING-00001"), false),
             )
         }
     }
 
     @Test
-    fun theGenuinelyNamelessRowsSayTheyAreExternalAndUnregistered() {
+    fun theGenuinelyNamelessRowsSayTheyAreNotNamedInTheSource() {
         // 334 substances have no name in either language: external, not in his registry at all.
         assertEquals(
-            "External, unregistered · PD-EXT-0002",
+            "Not named in the source · PD-EXT-0002",
             partnerName(partner("—", "—", "PD-EXT-0002"), false),
         )
         assertEquals(
-            "مادة خارجية غير مسجّلة · PD-EXT-0002",
+            "مادة غير مسمّاة في المصدر · PD-EXT-0002",
             partnerName(partner("—", "—", "PD-EXT-0002"), true),
         )
     }
 
     @Test
     fun aRowWithNothingSaysSoInsteadOfLookingEmpty() {
-        assertEquals("External, unregistered", partnerName(partner("", null, null), false))
-        assertEquals("مادة خارجية غير مسجّلة", partnerName(partner("", null, null), true))
+        assertEquals("Not named in the source", partnerName(partner("", null, null), false))
+        assertEquals("مادة غير مسمّاة في المصدر", partnerName(partner("", null, null), true))
     }
 }
