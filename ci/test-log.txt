@@ -1,9 +1,10 @@
 test log
-run: 51758802279
-commit: 4c8305e
+run: 51763382378
+commit: 75f5a2a
 branch: test/dose-suite
-when: 2026-12-25T09:30:20Z
+when: 2026-12-25T09:48:30Z
 
+result source: app/build/reports/tests/testDebugUnitTest/index.html
 classes: 0  tests: 0  failures: 0  errors: 0  skipped: 0
 
 no failing test case
