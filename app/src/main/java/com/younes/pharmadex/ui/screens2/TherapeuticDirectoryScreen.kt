@@ -466,7 +466,7 @@ internal fun TherapeuticDirectoryScreen(
 
         // Unified Floating Obsidian Dock Footer
         Box(Modifier.align(Alignment.BottomCenter)) {
-            PdBottomNav(
+            PdBottomNavOverlay(
                 activeId = "search",
                 arabic = arabic,
                 onSelect = { tab ->

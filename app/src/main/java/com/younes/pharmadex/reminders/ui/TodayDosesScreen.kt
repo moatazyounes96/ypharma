@@ -151,7 +151,7 @@ fun TodayDosesScreen(
             }
         },
         bottomBar = {
-            PdBottomNav(
+            PdBottomNavOverlay(
                 activeId = "tools",
                 arabic = arabic,
                 onSelect = onSelectTab

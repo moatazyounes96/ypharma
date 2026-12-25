@@ -92,7 +92,7 @@ fun SavedScreen(
                 onBack = onBack,
             )
         },
-        bottomBar = { PdBottomNav(activeId = "search", arabic = arabic, onSelect = onSelectTab) },
+        bottomBar = { PdBottomNavOverlay(activeId = "search", arabic = arabic, onSelect = onSelectTab) },
     ) {
         if (items.isEmpty()) {
             DdCard(

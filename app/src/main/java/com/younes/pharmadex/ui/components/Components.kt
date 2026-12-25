@@ -393,6 +393,39 @@ fun PdBottomNav(
 }
 
 /**
+ * The dock in a Scaffold's `bottomBar` slot, without owning its height.
+ *
+ * A Scaffold measures its bottomBar and reserves that much space, so a page whose list also keeps
+ * its own bottom padding showed an empty band under its last row and the content stopped above the
+ * bar (his screenshots of Settings, 25 Dec 2026). Here the slot measures zero and the bar is drawn
+ * upward over the page: the content runs to the bottom, the bar floats on top of it, and the list's
+ * own padding is what keeps the last row reachable.
+ */
+@Composable
+fun PdBottomNavOverlay(
+    activeId: String,
+    arabic: Boolean,
+    onSelect: (String) -> Unit,
+    notifBadge: Int? = NotifBadge.count,
+    tagPrefix: String = "pd-tab-",
+) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(0.dp)
+            .wrapContentHeight(align = Alignment.Bottom, unbounded = true),
+    ) {
+        PdBottomNav(
+            activeId = activeId,
+            arabic = arabic,
+            onSelect = onSelect,
+            notifBadge = notifBadge,
+            tagPrefix = tagPrefix,
+        )
+    }
+}
+
+/**
  * Whether the keyboard is up, read from the window's IME inset.
  *
  * The manifest keeps adjustResize, so the window shrinks for the keyboard and the IME inset is what

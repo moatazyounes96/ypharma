@@ -642,7 +642,7 @@ fun NotificationsScreen(
         }
 
             Box(Modifier.align(Alignment.BottomCenter)) {
-                PdBottomNav(activeId = "notifications", arabic = arabic, onSelect = onSelectTab)
+                PdBottomNavOverlay(activeId = "notifications", arabic = arabic, onSelect = onSelectTab)
             }
         }
     }

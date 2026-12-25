@@ -287,7 +287,7 @@ fun InteractionsScreen(
                     onReset = ::reset,
                 )
             },
-            bottomBar = { PdBottomNav(activeId = "tools", arabic = arabic, onSelect = onSelectTab) },
+            bottomBar = { PdBottomNavOverlay(activeId = "tools", arabic = arabic, onSelect = onSelectTab) },
         ) {
             // Not BoxWithConstraints: its content scope is a Box, and a Box stacks every card on top
             // of the one before it. The width comes from the configuration and the cards stay in the

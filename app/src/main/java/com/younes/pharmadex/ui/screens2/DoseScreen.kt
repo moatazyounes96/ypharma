@@ -840,7 +840,7 @@ fun DoseScreen(
                 },
             )
         },
-        bottomBar = { PdBottomNav(activeId = "tools", arabic = arabic, onSelect = onSelectTab) },
+        bottomBar = { PdBottomNavOverlay(activeId = "tools", arabic = arabic, onSelect = onSelectTab) },
     ) {
         DoseStepper(
             step = if (sourceSteps) stage - 1 else stage,

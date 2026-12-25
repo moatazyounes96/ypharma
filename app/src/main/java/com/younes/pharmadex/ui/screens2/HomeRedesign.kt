@@ -512,7 +512,7 @@ internal fun HomeBottomNav(
     modifier: Modifier = Modifier,
     notifBadge: Int? = NotifBadge.count,
 ) {
-    com.younes.pharmadex.ui.components.PdBottomNav(
+    com.younes.pharmadex.ui.components.PdBottomNavOverlay(
         activeId = activeId,
         arabic = ar,
         onSelect = onSelect,

@@ -178,7 +178,7 @@ fun LasaPageScreen(arabic: Boolean, onBack: () -> Unit, onSelectTab: (String) ->
                 onBack = onBack,
             )
         },
-        bottomBar = { PdBottomNav(activeId = "tools", arabic = arabic, onSelect = onSelectTab) },
+        bottomBar = { PdBottomNavOverlay(activeId = "tools", arabic = arabic, onSelect = onSelectTab) },
     ) {
         DdCard(
             tokens = tokens,

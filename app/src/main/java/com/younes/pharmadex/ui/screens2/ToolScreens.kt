@@ -172,7 +172,7 @@ internal fun ToolPageFrame(
                 }
             }
             Box(Modifier.weight(1f), content = content)
-            PdBottomNav(activeId = "tools", arabic = arabic, onSelect = onSelectTab)
+            PdBottomNavOverlay(activeId = "tools", arabic = arabic, onSelect = onSelectTab)
         }
     }
 }

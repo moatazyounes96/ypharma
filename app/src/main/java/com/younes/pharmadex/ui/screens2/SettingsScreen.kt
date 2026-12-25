@@ -177,7 +177,7 @@ fun SettingsScreen(
             Scaffold(
                 containerColor = Color.Transparent,
                 bottomBar = {
-                    PdBottomNav(
+                    PdBottomNavOverlay(
                         activeId = "more",
                         onSelect = onSelectTab,
                         arabic = arabic

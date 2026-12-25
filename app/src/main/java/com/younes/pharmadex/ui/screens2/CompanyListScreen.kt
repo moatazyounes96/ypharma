@@ -188,7 +188,7 @@ internal fun CompanyListScreen(
                     }
                 }
             }
-            PdBottomNav(activeId = "tools", arabic = arabic, onSelect = onSelectTab)
+            PdBottomNavOverlay(activeId = "tools", arabic = arabic, onSelect = onSelectTab)
         }
     }
 }

@@ -1529,7 +1529,7 @@ private fun AppNavHost(
                     androidx.compose.material3.Scaffold(
                         containerColor = androidx.compose.ui.graphics.Color.Transparent,
                         bottomBar = {
-                            com.younes.pharmadex.ui.components.PdBottomNav(
+                            com.younes.pharmadex.ui.components.PdBottomNavOverlay(
                                 activeId = "search",
                                 arabic = lang == AppLanguage.ARABIC,
                                 onSelect = { id ->

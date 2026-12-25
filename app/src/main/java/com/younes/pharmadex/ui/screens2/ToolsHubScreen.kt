@@ -471,7 +471,7 @@ private fun FourBottomNav(
     onSelect: (String) -> Unit,
     unread: Int?,
 ) {
-    com.younes.pharmadex.ui.components.PdBottomNav(
+    com.younes.pharmadex.ui.components.PdBottomNavOverlay(
         activeId = activeId,
         arabic = arabic,
         onSelect = onSelect,

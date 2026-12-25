@@ -142,6 +142,6 @@ fun StorageScreen(arabic: Boolean, onBack: () -> Unit, onSelectTab: (String) -> 
             }
             Spacer(modifier = Modifier.height(PdSpace.S14))
         }
-        PdBottomNav(activeId = "tools", arabic = arabic, onSelect = onSelectTab)
+        PdBottomNavOverlay(activeId = "tools", arabic = arabic, onSelect = onSelectTab)
     }
 }

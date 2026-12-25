@@ -184,7 +184,7 @@ internal fun DosageFormListScreen(
                     }
                 }
             }
-            PdBottomNav(activeId = "tools", arabic = arabic, onSelect = onSelectTab)
+            PdBottomNavOverlay(activeId = "tools", arabic = arabic, onSelect = onSelectTab)
         }
     }
 }

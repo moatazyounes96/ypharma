@@ -350,7 +350,7 @@ internal fun TherapeuticClassScreen(
         }
 
         Box(Modifier.align(Alignment.BottomCenter)) {
-            PdBottomNav(
+            PdBottomNavOverlay(
                 activeId = "search",
                 arabic = arabic,
                 onSelect = { tab ->

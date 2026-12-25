@@ -372,7 +372,7 @@ fun CommunityScreen(
 
     Scaffold(containerColor = Color.Transparent, 
         bottomBar = {
-            com.younes.pharmadex.ui.components.PdBottomNav(
+            com.younes.pharmadex.ui.components.PdBottomNavOverlay(
                 activeId = "community",
                 onSelect = onSelectTab,
                 arabic = arabic
