@@ -280,9 +280,12 @@ jobs:
                   if started and os.path.getmtime(html) < started:
                       continue
                   text = re.sub(r'<[^>]+>', ' ', open(html, encoding='utf-8', errors='ignore').read())
-                  m = re.search(r'(\d+)\s+tests\s+(\d+)\s+failures', re.sub(r'\s+', ' ', text))
-                  if m:
-                      tests, failures = int(m.group(1)), int(m.group(2))
+                  flat = re.sub(r'\s+', ' ', text)
+                  mt = re.search(r'(\d+)\s+tests?\b', flat)
+                  mf = re.search(r'(\d+)\s+failures?\b', flat)
+                  if mt:
+                      tests = int(mt.group(1))
+                      failures = int(mf.group(1)) if mf else 0
                       source = html
                       break
 
@@ -348,9 +351,14 @@ jobs:
                   if started and _os.path.getmtime(html) < started:
                       continue
                   text = _re.sub(r'<[^>]+>', ' ', open(html, encoding='utf-8', errors='ignore').read())
-                  m = _re.search(r'(\d+)\s+tests\s+(\d+)\s+failures', _re.sub(r'\s+', ' ', text))
-                  if m:
-                      tests, failures = int(m.group(1)), int(m.group(2))
+                  flat = _re.sub(r'\s+', ' ', text)
+                  # The counters are not adjacent on Gradle's page ("12 tests", then "0 failures"),
+                  # so read each number next to its own word instead of one pattern for both.
+                  mt = _re.search(r'(\d+)\s+tests?\b', flat)
+                  mf = _re.search(r'(\d+)\s+failures?\b', flat)
+                  if mt:
+                      tests = int(mt.group(1))
+                      failures = int(mf.group(1)) if mf else 0
                       print('result source: ' + html)
                       break
           for f in files:
