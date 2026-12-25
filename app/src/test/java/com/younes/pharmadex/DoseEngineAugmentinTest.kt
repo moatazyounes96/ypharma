@@ -84,7 +84,11 @@ class DoseEngineAugmentinTest {
                     specificity_score INTEGER, is_default_rule INTEGER,
                     eff_age_min_m REAL, eff_age_max_m REAL,
                     eff_weight_min_kg REAL, eff_weight_max_kg REAL,
-                    crcl_min REAL, crcl_max REAL
+                    crcl_min REAL, crcl_max REAL,
+                    -- Added 25 Dec 2026: methodBands reads these, and without them the whole query
+                    -- throws and the screen gets no band at all (the -1.0 and the NPE the tests hit).
+                    population_ar TEXT,
+                    has_explicit_weight INTEGER
                 )
                 """.trimIndent()
             )
@@ -101,7 +105,7 @@ class DoseEngineAugmentinTest {
                         'Tier 1 - Auto Calc', 'weight', 'oral', ?, 'IR', 'child', ?, ?, 'per_kg',
                         ?, ?, 'mg', 'per_dose', 12.0, 12.0, 2.0, 2.0,
                         NULL, NULL, NULL, NULL, 0, 0, NULL, NULL, NULL, NULL, NULL,
-                        ?, ?, ?, ?, ?, ?, NULL, NULL
+                        ?, ?, ?, ?, ?, ?, NULL, NULL, NULL, 1
                     )
                     """.trimIndent(),
                     arrayOf(
