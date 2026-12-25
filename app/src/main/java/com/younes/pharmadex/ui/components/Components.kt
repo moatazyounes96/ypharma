@@ -12,6 +12,9 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.Image
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -41,6 +44,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.younes.pharmadex.R
 import com.younes.pharmadex.AppLanguage
 import com.younes.pharmadex.AppSettings
 import com.younes.pharmadex.ui.theme.HeaderStatusBarColor
@@ -442,8 +446,6 @@ private fun PdBottomNavBar(
     val unread = notifBadge ?: 0
     val theme = com.younes.pharmadex.ui.theme.LocalAppTheme.current
     val dockShape = RoundedCornerShape(24.dp)
-    val dockBg = if (theme.isDark) Color(0xF5161A24) else Color(0xF2111318)
-    val dockBorder = Color.White.copy(alpha = 0.11f)
     val activeSky = Color(0xFF38BDF8)
     val activePillBg = Color(0xFF0EA5E9).copy(alpha = 0.18f)
     val activePillBorder = Color(0xFF38BDF8).copy(alpha = 0.34f)
@@ -456,18 +458,39 @@ private fun PdBottomNavBar(
             .padding(horizontal = 12.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .height(66.dp)
-                .shadow(14.dp, dockShape, clip = false)
-                .clip(dockShape)
-                .background(dockBg)
-                .border(1.dp, dockBorder, dockShape)
-                .padding(horizontal = 6.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
+        // The owner's glass frame (25 Dec 2026): his own artwork, sliced into three so the two
+        // rounded ends are drawn at their real size and only the flat middle stretches - the same
+        // rule as a nine-patch, written out because the ends must never be rescaled. His choice of
+        // opacity: the interior at 95%, the rim and its gloss untouched at 100%.
+        Box(Modifier.fillMaxWidth().height(66.dp).shadow(14.dp, dockShape, clip = false)) {
+            Row(Modifier.fillMaxWidth().height(66.dp).clip(dockShape)) {
+                Image(
+                    painter = painterResource(R.drawable.dock_glass_left),
+                    contentDescription = null,
+                    contentScale = ContentScale.FillBounds,
+                    modifier = Modifier.width(33.dp).fillMaxHeight(),
+                )
+                Image(
+                    painter = painterResource(R.drawable.dock_glass_mid),
+                    contentDescription = null,
+                    contentScale = ContentScale.FillBounds,
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                )
+                Image(
+                    painter = painterResource(R.drawable.dock_glass_right),
+                    contentDescription = null,
+                    contentScale = ContentScale.FillBounds,
+                    modifier = Modifier.width(33.dp).fillMaxHeight(),
+                )
+            }
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .height(66.dp)
+                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
             PdNavItems.filter { it.id != "offers" }.forEach { item ->
                 val active = item.id == activeId
                 val isTalk = item.id == "community"
@@ -591,6 +614,7 @@ private fun PdBottomNavBar(
                         )
                     }
                 }
+            }
             }
         }
     }
