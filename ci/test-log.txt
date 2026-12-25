@@ -1,10 +1,10 @@
 test log
-run: 51770502285
-commit: 2183f24
+run: 51775524376
+commit: f3de6f0
 branch: test/dose-suite
-when: 2026-12-25T10:39:55Z
+when: 2026-12-25T11:20:22Z
 
-result source: app/build/reports/tests/testDebugUnitTest/index.html
-classes: 0  tests: 0  failures: 0  errors: 0  skipped: 0
+result source: gradle console line: 697 tests completed, 23 failed
+classes: 0  tests: 697  failures: 23  errors: 0  skipped: 0
 
 no failing test case
