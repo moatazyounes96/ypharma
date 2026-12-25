@@ -23,7 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.younes.pharmadex.data.DosageFormDirectory
-import com.younes.pharmadex.ui.components.PdBottomNav
+import com.younes.pharmadex.ui.components.PdBottomNavOverlay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 

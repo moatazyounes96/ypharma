@@ -53,7 +53,7 @@ import com.younes.pharmadex.data.TierRemote
 import com.younes.pharmadex.data.TierServer
 import com.younes.pharmadex.data.UserTierManager
 import com.younes.pharmadex.ui.components.MyAvatarState
-import com.younes.pharmadex.ui.components.PdBottomNav
+import com.younes.pharmadex.ui.components.PdBottomNavOverlay
 import com.younes.pharmadex.ui.components.PdIcon
 import com.younes.pharmadex.ui.components.PdIcons
 import com.younes.pharmadex.ui.components.RoleAvatars

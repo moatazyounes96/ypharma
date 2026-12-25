@@ -38,6 +38,7 @@ import com.younes.pharmadex.ui.components.PdNavItems
 import com.younes.pharmadex.ui.components.PdTestStatusBarInset
 import com.younes.pharmadex.ui.theme.*
 import kotlinx.coroutines.flow.first
+import com.younes.pharmadex.ui.components.PdBottomNavOverlay
 
 /**
  * Tools hub, rebuilt to the mockup Moa sent on 11 Dec 2026.

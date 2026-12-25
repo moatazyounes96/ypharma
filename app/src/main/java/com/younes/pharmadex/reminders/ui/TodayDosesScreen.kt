@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.younes.pharmadex.R
 import com.younes.pharmadex.reminders.data.*
-import com.younes.pharmadex.ui.components.PdBottomNav
+import com.younes.pharmadex.ui.components.PdBottomNavOverlay
 import com.younes.pharmadex.ui.components.PdIcons
 import com.younes.pharmadex.ui.theme.*
 import kotlinx.coroutines.launch

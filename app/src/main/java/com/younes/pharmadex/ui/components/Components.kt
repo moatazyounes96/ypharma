@@ -61,6 +61,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
+import com.younes.pharmadex.ui.components.PdBottomNavOverlay
 
 private val NoIndication = null
 
@@ -406,11 +407,12 @@ fun PdBottomNavOverlay(
     activeId: String,
     arabic: Boolean,
     onSelect: (String) -> Unit,
+    modifier: Modifier = Modifier,
     notifBadge: Int? = NotifBadge.count,
     tagPrefix: String = "pd-tab-",
 ) {
     Box(
-        Modifier
+        modifier
             .fillMaxWidth()
             .height(0.dp)
             .wrapContentHeight(align = Alignment.Bottom, unbounded = true),

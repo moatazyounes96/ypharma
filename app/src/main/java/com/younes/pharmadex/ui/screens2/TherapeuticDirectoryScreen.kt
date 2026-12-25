@@ -26,7 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.younes.pharmadex.isolateNumbers
-import com.younes.pharmadex.ui.components.PdBottomNav
+import com.younes.pharmadex.ui.components.PdBottomNavOverlay
 import com.younes.pharmadex.ui.components.PdWordmark
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext

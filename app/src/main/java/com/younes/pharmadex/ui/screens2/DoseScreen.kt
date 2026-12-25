@@ -61,6 +61,7 @@ import com.younes.pharmadex.ui.components.*
 import com.younes.pharmadex.ui.theme.*
 import kotlinx.coroutines.delay
 import java.util.Locale
+import com.younes.pharmadex.ui.components.PdBottomNavOverlay
 
 /**
  * The one line a pharmacist checks: the inputs, the divisor and the result, on one line.

@@ -29,7 +29,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.younes.pharmadex.data.CloudCatalogRepository
-import com.younes.pharmadex.ui.components.PdBottomNav
+import com.younes.pharmadex.ui.components.PdBottomNavOverlay
 import com.younes.pharmadex.ui.components.PdIcons
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay

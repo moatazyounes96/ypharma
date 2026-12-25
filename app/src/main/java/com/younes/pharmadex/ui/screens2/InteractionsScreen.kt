@@ -59,7 +59,7 @@ import com.younes.pharmadex.data.ProfileLookup
 import com.younes.pharmadex.data.Resource
 import com.younes.pharmadex.data.RowInteractionSummary
 import com.younes.pharmadex.data.SelectionLookup
-import com.younes.pharmadex.ui.components.PdBottomNav
+import com.younes.pharmadex.ui.components.PdBottomNavOverlay
 import com.younes.pharmadex.ui.components.PdIcon
 import com.younes.pharmadex.ui.components.PdIcons
 import com.younes.pharmadex.ui.theme.HeaderStatusBarColor

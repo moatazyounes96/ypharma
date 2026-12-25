@@ -47,6 +47,7 @@ import com.younes.pharmadex.ui.components.PdIcon
 import com.younes.pharmadex.ui.components.PdIcons
 import com.younes.pharmadex.ui.components.PdNavItems
 import com.younes.pharmadex.ui.theme.PdFont
+import com.younes.pharmadex.ui.components.PdBottomNavOverlay
 
 /**
  * The presentation half of the Home / Medicines redesign (Moa's spec and mockup, 10 Dec 2026).

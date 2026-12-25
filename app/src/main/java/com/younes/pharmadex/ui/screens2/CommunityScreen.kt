@@ -30,6 +30,7 @@ import com.younes.pharmadex.ui.theme.*
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.material3.minimumInteractiveComponentSize
+import com.younes.pharmadex.ui.components.PdBottomNavOverlay
 
 enum class CommunityTab(val titleEn: String, val titleAr: String) {
     FOR_YOU("For you", "لك"),

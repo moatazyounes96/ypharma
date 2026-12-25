@@ -48,6 +48,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.isActive
 import androidx.compose.ui.graphics.Color
+import com.younes.pharmadex.ui.components.PdBottomNavOverlay
 
 /**
  * The route to one product. A recent or a saved row that carries a product_id opens by it, because

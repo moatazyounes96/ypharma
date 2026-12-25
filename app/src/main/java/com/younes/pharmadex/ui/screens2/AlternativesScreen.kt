@@ -40,7 +40,7 @@ import com.younes.pharmadex.data.CloudCatalogRepository
 import com.younes.pharmadex.data.PackageDetail
 import com.younes.pharmadex.data.Resource
 import com.younes.pharmadex.data.SearchIdxRow
-import com.younes.pharmadex.ui.components.PdBottomNav
+import com.younes.pharmadex.ui.components.PdBottomNavOverlay
 import com.younes.pharmadex.ui.components.PdIcons
 import kotlinx.coroutines.delay
 import java.util.Locale
