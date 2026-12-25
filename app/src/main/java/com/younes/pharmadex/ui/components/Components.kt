@@ -447,8 +447,6 @@ private fun PdBottomNavBar(
     val theme = com.younes.pharmadex.ui.theme.LocalAppTheme.current
     val dockShape = RoundedCornerShape(24.dp)
     val activeSky = Color(0xFF38BDF8)
-    val activePillBg = Color(0xFF0EA5E9).copy(alpha = 0.18f)
-    val activePillBorder = Color(0xFF38BDF8).copy(alpha = 0.34f)
     val inactiveInk = Color.White.copy(alpha = 0.64f)
 
     Box(
@@ -475,41 +473,34 @@ private fun PdBottomNavBar(
                 contentScale = ContentScale.FillBounds,
                 modifier = Modifier.fillMaxSize(),
             )
+            // Five equal cells, edge to edge (his ask, 25 Dec 2026): the bar is divided into five
+            // cells of the same width, flush against each other, with no side margin and no gap -
+            // the first cell starts at the bar's own start and the fifth ends at its end. Each cell
+            // centres its icon and its word both ways.
             Row(
                 Modifier
                     .fillMaxWidth()
                     .height(66.dp)
-                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                    .padding(vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                horizontalArrangement = Arrangement.spacedBy(0.dp),
             ) {
             PdNavItems.filter { it.id != "offers" }.forEach { item ->
                 val active = item.id == activeId
                 val isTalk = item.id == "community"
-                val pillShape = RoundedCornerShape(17.dp)
+                // No pill, no frame, no background on the selected tab (his word, 25 Dec 2026): the
+                // selection is the word's own accent colour, and the icon keeps full strength while
+                // the other four sit at 90%. The five equal cells stay.
                 val itemModifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .clip(pillShape)
-                    .then(
-                        when {
-                            // His word, 23 Dec 2026: the Talk tab carries no background of its own -
-                            // no circle, no square, no border, no shadow. Only its ink stays: the
-                            // icon and the word, the same as every other tab in the bar.
-                            active -> Modifier
-                                .background(activePillBg)
-                                .border(1.dp, activePillBorder, pillShape)
-                            else -> Modifier
-                        }
-                    )
                     .testTag(tagPrefix + item.id)
                     .clickable { onSelect(item.id) }
                     .semantics { contentDescription = if (arabic) item.labelAr else item.labelEn }
 
                 val labelColor = when {
-                    isTalk && active -> Color.White
-                    isTalk -> Color(0xFFE2F8F3)
                     active -> activeSky
+                    isTalk -> Color(0xFFE2F8F3)
                     else -> inactiveInk
                 }
                 val iconTint = when {
