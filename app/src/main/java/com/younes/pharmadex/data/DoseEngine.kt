@@ -116,6 +116,13 @@ sealed class SingleDoseResult {
 
 internal object DoseEngine {
 
+    /**
+     * 18 years, in months. Below it an adult creatinine-clearance equation is not applied: the pack
+     * carries no paediatric one, so the renal method refuses rather than estimating a child's kidney
+     * function with Cockcroft-Gault (safety review, 25 Dec 2026).
+     */
+    private const val RENAL_ADULT_MIN_MONTHS = 216.0
+
     fun hasEngineTables(doses: DeviceDb.DbHandle): Boolean = try {
         doses.rawQuery(
             "SELECT 1 FROM sqlite_master WHERE type='table' AND name='dose_rule_engine' LIMIT 1",
@@ -470,6 +477,25 @@ internal object DoseEngine {
         // an age cannot answer: it returns MissingAge and the screen asks for the age instead of
         // reporting the medicine as uncovered.
         val ageM = input.ageMonths ?: return SingleDoseResult.MissingAge
+        // Cockcroft-Gault is an adult equation: it is built on (140 - age) and an adult muscle mass,
+        // and there is no paediatric clearance equation in the pack (only six rules mention Schwartz
+        // or Bedside in their own text, none of them implemented). Applying it to a child would print
+        // a clearance the child does not have and then pick a renal rule from it, so the renal method
+        // is refused under 18 years and the screen says why (safety review, 25 Dec 2026).
+        if (input.method == "renal" && ageM < RENAL_ADULT_MIN_MONTHS) {
+            return SingleDoseResult.OutOfCoverage(cov, reason = "renal_adult_only")
+        }
+        // An indication or a severity the source distinguishes between is the reader's choice, not
+        // the app's. When the coverage row says this medicine needs one and the screen handed none,
+        // nothing is calculated: the rule that would have matched is only the default one, and a dose
+        // on a silently picked indication is a dose for a patient nobody described
+        // (safety review, 25 Dec 2026).
+        if (cov.needsIndicationPick && input.indicationGroup.isNullOrBlank()) {
+            return SingleDoseResult.OutOfCoverage(cov, reason = "indication_required")
+        }
+        if (cov.needsSeverityPick && input.severityTier.isBlank()) {
+            return SingleDoseResult.OutOfCoverage(cov, reason = "severity_required")
+        }
         val wKg = input.weightKg ?: 70.0
         val bsa = if (input.method == "bsa") mostellerBsa(input.heightCm!!, wKg) else null
         val crcl = if (input.method == "renal") {
@@ -528,7 +554,12 @@ internal object DoseEngine {
         val dLowBase = rule.doseMin
         val dHighBase = rule.doseMax ?: rule.doseMin
         val unit = rule.doseUnitNorm
-        val dosesPerDay = rule.dosesPerDayMin ?: rule.intervalHoursMin?.takeIf { it > 0.0 }?.let { 24.0 / it } ?: 1.0
+        // A missing frequency is not one dose a day. The rule has to state how often the dose is
+        // taken, or the interval it repeats at; when the source states neither, nothing is calculated
+        // and the card says the frequency is not in the source (safety review, 25 Dec 2026).
+        val dosesPerDay = rule.dosesPerDayMin
+            ?: rule.intervalHoursMin?.takeIf { it > 0.0 }?.let { 24.0 / it }
+            ?: return SingleDoseResult.OutOfCoverage(cov, reason = "frequency_missing")
         val isPerDayRule = rule.dosePeriod == "per_day"
 
         val stepsAr = mutableListOf<String>()

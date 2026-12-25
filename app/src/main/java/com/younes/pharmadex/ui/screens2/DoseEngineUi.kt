@@ -825,19 +825,58 @@ internal fun EngineNoRuleCard(
     // itself (main, 21 Dec 2026). The sentence about an uncovered age is used only when no method
     // covers it, so the card never says "not covered" beside a green Adult chip.
     val renalBand = reason == "renal_band"
-    val hasAlternative = !renalBand && alternatives.isNotEmpty() && onPickMethod != null
-    val bandText = if (methodBandMinMonths != null || methodBandMaxMonths != null) {
+    val renalAdultOnly = reason == "renal_adult_only"
+    val frequencyMissing = reason == "frequency_missing"
+    val indicationRequired = reason == "indication_required"
+    val severityRequired = reason == "severity_required"
+    val hasAlternative = !renalBand && !renalAdultOnly && !frequencyMissing && !indicationRequired &&
+        !severityRequired && alternatives.isNotEmpty() && onPickMethod != null
+    val bandText = if (!renalAdultOnly && !frequencyMissing && !indicationRequired && !severityRequired &&
+        (methodBandMinMonths != null || methodBandMaxMonths != null)
+    ) {
         (methodBandMinMonths?.let { engAgeBoundText(it, arabic) } ?: "—") +
             " – " + (methodBandMaxMonths?.let { engAgeBoundText(it, arabic) } ?: "—")
     } else null
     val title = if (renalBand) {
         if (arabic) "مفيش مدى كلوي موثّق للتصفية دي" else "No documented renal band for this clearance"
+    } else if (renalAdultOnly) {
+        if (arabic) "الحساب الكلوي للبالغين فقط" else "Renal calculation is for adults only"
+    } else if (frequencyMissing) {
+        if (arabic) "عدد مرات الجرعة غير محدد في المصدر" else "The dose frequency is not stated in the source"
+    } else if (indicationRequired) {
+        if (arabic) "اختار الاستطباب الأول" else "Choose the indication first"
+    } else if (severityRequired) {
+        if (arabic) "اختار درجة الشدة الأول" else "Choose the severity first"
     } else if (hasAlternative) {
         if (arabic) "الطريقة المختارة لا تغطي هذا العمر" else "The chosen method does not cover this age"
     } else {
         if (arabic) "لا توجد جرعة موثّقة لهذه الفئة العمرية" else "No verified dose for this age group"
     }
-    val body = if (renalBand) {
+    val body = if (indicationRequired) {
+        if (arabic) {
+            "المستحضر ده جرعته بتختلف حسب الاستطباب، وفيه أكتر من استطباب موثّق. اختار الاستطباب من قائمة المدخلات فوق، والحساب هيشتغل بعدها. مفيش استطباب بيتختار بدالك."
+        } else {
+            "This medicine's dose differs by indication and more than one is documented. Choose the indication in the inputs above and the calculation runs; nothing is chosen on your behalf."
+        }
+    } else if (severityRequired) {
+        if (arabic) {
+            "المستحضر ده جرعته بتختلف حسب شدة الحالة. اختار الشدة من قائمة المدخلات فوق، والحساب هيشتغل بعدها. مفيش شدة بتتختار بدالك."
+        } else {
+            "This medicine's dose differs by severity. Choose the severity in the inputs above and the calculation runs; nothing is chosen on your behalf."
+        }
+    } else if (renalAdultOnly) {
+        if (arabic) {
+            "الحساب الكلوي مبني على معادلة كوكروفت-جولت، وهي معادلة للبالغين ومش بتنطبق تحت ١٨ سنة. الباكدج ما فيهاش معادلة تصفية للأطفال، فالحاسبة مش بتحسب جرعة كلوية لطفل ومش بتقدّر وظايفة كليته. اختار طريقة تانية (وزني أو بالسن) لو موجودة، أو ارجع للطبيب."
+        } else {
+            "Renal dosing uses Cockcroft-Gault, an adult equation that does not apply under 18 years. The pack carries no paediatric clearance equation, so PharmaDex does not calculate a renal dose for a child and does not estimate a child's kidney function. Choose another method (weight or age) when the medicine has one, or refer to the prescriber."
+        }
+    } else if (frequencyMissing) {
+        if (arabic) {
+            "القاعدة المطابقة مش بتحدد عدد المرات في اليوم ولا الفاصل بين الجرعات، فمش بنحسب جرعة واحدة ولا إجمالي يومي. ده نقص في المصدر مش في الحساب، والجرعة مش هتتخمن."
+        } else {
+            "The matched rule states neither how many doses a day nor the interval between them, so no single dose and no daily total are calculated. That is a gap in the source, not in the arithmetic, and the frequency is never assumed."
+        }
+    } else if (renalBand) {
         val c = crclMlMin?.let { engFmt(it) + " " + (if (arabic) "مل/دقيقة" else "mL/min") }
             ?: (if (arabic) "غير محسوبة" else "not calculated")
         if (arabic) {

@@ -365,7 +365,7 @@ fun DoseScreen(
     var scrText by remember { mutableStateOf("") }
     var patientFemale by remember { mutableStateOf(false) }
     var engineIndication by remember { mutableStateOf<String?>(null) }
-    var engineSeverity by remember { mutableStateOf("standard") }
+    var engineSeverity by remember { mutableStateOf("") }
     var renalStatus by remember { mutableStateOf<Boolean?>(null) }
     var hepaticStatus by remember { mutableStateOf<Boolean?>(null) }
     var engineResult by remember { mutableStateOf<SingleDoseResult?>(null) }
@@ -497,7 +497,7 @@ fun DoseScreen(
         engineMethodCounts = emptyMap()
         engineIndications = emptyList()
         engineIndication = null
-        engineSeverity = "standard"
+        engineSeverity = ""
         renalStatus = null
         hepaticStatus = null
         engineResult = null
@@ -778,16 +778,16 @@ fun DoseScreen(
                 DoseEngine.availableIndications(ctx, cov, m, ageMonths)
             }
             engineIndications = list
-            if (engineIndication == null || engineIndication !in list) {
-                engineIndication = list.firstOrNull()
-            }
+            // One indication is not a choice; several are. Nothing is picked on the reader's behalf:
+            // a rule chosen for them is a dose they did not ask for (safety review, 25 Dec 2026).
+            if (engineIndication != null && engineIndication !in list) engineIndication = null
+            if (engineIndication == null && list.size == 1) engineIndication = list.first()
         } else {
             engineIndications = emptyList()
             engineIndication = null
         }
     }
-    val selectedSourceRows = sourceMethods[selectedMethod].orEmpty()
-    val selectedSourceRule = chosenSourceDose?.takeIf { it in selectedSourceRows }
+    val selectedSourceRows = sourceMethods[selectedMethod].orEmpty()    val selectedSourceRule = chosenSourceDose?.takeIf { it in selectedSourceRows }
         ?: DosePreviewOverride?.sourceDoseId?.let { id -> selectedSourceRows.firstOrNull { it.doseId == id } }
     val sourceSteps = sourceOnly && stage >= 2
     val brand = tokens.brand
@@ -2401,12 +2401,15 @@ fun DoseScreen(
  * that fraction. Anything else is the nearest half with a tilde, so the card never implies a tablet
  * splits where it does not. The exact milligrams sit beside it either way.
  */
-private fun tabletsText(low: Double, high: Double, arabic: Boolean): String {
+internal fun tabletsText(low: Double, high: Double, arabic: Boolean, capTablets: Double? = null): String {
     // Whole units only (owner, 18 Dec 2026): the pack states no scoring for a tablet, so a half or a
     // quarter would be a claim about the product that nothing in the data supports. The exact figure
     // stays on the arithmetic line beside it, so nothing is hidden by the rounding.
     fun one(v: Double): String {
-        val whole = Math.round(v).toInt().coerceAtLeast(1)
+        val nearest = Math.round(v).toInt()
+        // Rounding up must not pass the single-dose cap: when it would, the count goes down instead.
+        val whole = (if (capTablets != null && nearest > capTablets) Math.floor(v).toInt() else nearest)
+            .coerceAtLeast(1)
         return if (arabic) {
             when (whole) {
                 1 -> "قرص واحد"
@@ -3078,7 +3081,17 @@ private fun RuleCard(
                 // liquid, tablets for a solid. Nothing is assumed about the strength; when the
                 // catalogue states none, the card stays in milligrams and says why.
                 val tablets = administeredNow.tablets
-                fun tenth(v: Double): String = fmt(Math.round(v * 10.0) / 10.0)
+                // The cap is applied after the rounding, not before it: a rounded-up figure must never
+                // carry the dose past the pack's own single-dose ceiling. When rounding up would cross
+                // it, the figure is rounded down instead, for millilitres and for tablets alike
+                // (safety review, 25 Dec 2026).
+                val capMg = rule.maxSingleMg?.takeIf { it > 0.0 }
+                fun tenth(v: Double): String {
+                    val rounded = Math.round(v * 10.0) / 10.0
+                    val overCap = capMg != null && volume != null && concentrationMgPerMl != null &&
+                        rounded * concentrationMgPerMl > capMg + 1e-9
+                    return fmt(if (overCap) Math.floor(v * 10.0) / 10.0 else rounded)
+                }
                 // With the hero above, the figure here is the same number stated once more, so it
                 // steps down to a supporting line instead of competing with the answer.
                 val figureStyle = if (hideOwnHero) {
@@ -3097,7 +3110,12 @@ private fun RuleCard(
                         // single value with a unit, which ltrAmount and ArNum.measure already do.
                         else tenth(volume.first) + " - " + tenth(volume.second) + " " + ArNum.unit("mL", arabic),
                         arabic)
-                    tablets != null -> tabletsText(tablets.first, tablets.second, arabic)
+                    tablets != null -> {
+                        // Same rule for a whole tablet: a tablet rounded up past the ceiling is floored.
+                        val perTablet = rule.unitStrengthMg?.takeIf { it > 0.0 }
+                        val capTablets = if (capMg != null && perTablet != null) capMg / perTablet else null
+                        tabletsText(tablets.first, tablets.second, arabic, capTablets)
+                    }
                     else -> null
                 }
                 Text(
