@@ -59,8 +59,15 @@ class CompanyLogoPickTest {
         assertNull(CompanyLogoStore.pickLogoKey(keys, "Kahiralogics"))
     }
 
-    @Test fun aKeyShorterThanFourCharactersIsNeverAPrefix() {
-        assertNull(CompanyLogoStore.pickLogoKey(keys, "abc pharma"))
+    /**
+     * A short key is allowed now - "gsk" is a real brand and the card shows it as "GSK" - so the
+     * rule that keeps it safe is the word boundary, not a minimum length. Three letters must land on
+     * a whole word and must never match inside one; two letters are never a prefix at all.
+     */
+    @Test fun aShortKeyOnlyMatchesAWholeWord() {
+        assertEquals("abc", CompanyLogoStore.pickLogoKey(keys, "abc pharma"))
+        assertNull(CompanyLogoStore.pickLogoKey(keys, "abcd pharma"))
+        assertNull(CompanyLogoStore.pickLogoKey(setOf("ab"), "abc pharma"))
     }
 
     @Test fun blankNameFindsNothing() {
