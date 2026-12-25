@@ -1578,10 +1578,13 @@ internal fun DdObsidianDrugHero(
                                 }
                             }
                             if (!manufacturerShort.isNullOrBlank()) {
+                                // At 200% one line cuts the maker to "For Pharmaceutica…" (QA round on
+                                // 1.0.177, 26 Dec 2026): a large font gets the second line.
+                                val bigFont = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f
                                 Text(
                                     manufacturerShort,
                                     style = ddSt(10.5f, FontWeight.SemiBold, Color.White.copy(alpha = 0.65f)),
-                                    maxLines = 1,
+                                    maxLines = if (bigFont) 2 else 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }

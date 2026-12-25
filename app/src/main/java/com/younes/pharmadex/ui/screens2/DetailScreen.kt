@@ -317,6 +317,14 @@ internal fun ingredientRows(p: PackageDetail, ar: Boolean, arabicDigits: Boolean
     val names = (if (ar) arNames.ifEmpty { enNames } else enNames.ifEmpty { arNames })
     if (names.isEmpty()) return emptyList()
     var doses = strengthParts(p)
+    // A combination whose strength is one slash string with the unit printed once - "500/25 mg"
+    // for paracetamol and diphenhydramine, "500/25/5 mg" for three ingredients - is split here so
+    // each ingredient keeps its own number. A ratio such as "457 mg / 5 ml" is not that shape and
+    // is left whole (QA round on 1.0.177, 26 Dec 2026: the card printed one chip for a combination
+    // the 1.0.177 note said now shows every ingredient with its own strength).
+    if (doses.size == 1 && enNames.size >= 2) {
+        expandSlashStrength(doses[0], enNames.size)?.let { doses = it }
+    }
     // A leading volume token ("1 ml + 30 mg + 60 mg + 100 mg") is the pack/ampoule volume, not a strength:
     // when it makes the counts off by exactly one, drop it and show the doses per that volume.
     var perVol: String? = null
@@ -350,6 +358,23 @@ internal fun unpairedStrengthLine(p: PackageDetail, ar: Boolean): String? {
     // isolates put them in visual reverse on an RTL line (owner, 16 Dec 2026).
     val joined = doses.joinToString(" · ")
     return if (ar) localizeDose(joined) else joined
+}
+
+/**
+ * One slash string with the unit printed once ("500/25 mg") as one value per ingredient, in the
+ * pack's own order. Null when the shape is a ratio ("457 mg / 5 ml", each part carrying its own
+ * unit) or when the counts do not line up: nothing is paired that the pack did not pair.
+ */
+internal fun expandSlashStrength(dose: String, count: Int): List<String>? {
+    val parts = dose.split("/").map { it.trim() }.filter { it.isNotEmpty() }
+    if (parts.size < 2 || parts.size != count) return null
+    val bareNumber = Regex("^[0-9]+(?:[.,][0-9]+)?$")
+    val head = parts.dropLast(1)
+    if (!head.all { bareNumber.matches(it) }) return null
+    val tail = Regex("^([0-9]+(?:[.,][0-9]+)?)\\s*(\\S.*)$").find(parts.last()) ?: return null
+    val unit = tail.groupValues[2].trim()
+    if (unit.isEmpty()) return null
+    return (head + tail.groupValues[1]).map { (it + " " + unit).trim() }
 }
 
 private fun splitIngredients(blob: String?): List<String> =
@@ -660,6 +685,10 @@ fun DetailScreen(
     }
 
     val ar = isArabicView
+    // The dock floats over this page, so the page has to end above it: the leaflet pack row is the
+    // last thing on the screen and it sat inside the dock's band, where a tap opened the Tools tab
+    // instead of the download (QA round on 1.0.177, 26 Dec 2026).
+    val dockInset = com.younes.pharmadex.ui.components.rememberDockInset()
     CompositionLocalProvider(
         LocalLayoutDirection provides if (ar) LayoutDirection.Rtl else LayoutDirection.Ltr,
         LocalDetailFont provides if (ar) PdFont.Cairo else PdFont.Quicksand
@@ -1107,7 +1136,11 @@ fun DetailScreen(
                             sub = when {
                                 interactionsOffByChoice -> if (ar) "مقفول باختيارك" else "Off by your choice"
                                 interactionsMissing -> if (ar) "التداخلات غير منزَّلة" else "Interactions not downloaded"
-                                interactionPairs != null -> if (ar) "${interactionPairs} مسجّل" else "${interactionPairs} recorded"
+                                // The screen behind this tile counts partner substances, so this tile
+                                // names its own measure instead of a bare number that disagreed with
+                                // the other one (main, 26 Dec 2026: two different measures, each must
+                                // say which it is).
+                                interactionPairs != null -> if (ar) "${interactionPairs} زوج مسجّل" else "${interactionPairs} pairs recorded"
                                 else -> if (ar) "فحص الأمان" else "Safety check"
                             },
                             accent = dd.accentInteractions,
@@ -1301,7 +1334,7 @@ fun DetailScreen(
                     // and when that lands posts and ratings key on product_id and this DR scheme dies with
                     // the old host. Do not build anything new on it.
                     if (category == "drugs" && rowNo > 0) DrugCommunitySection(rowNo, ar, onSignIn)
-                    Spacer(Modifier.height(40.dp))
+                    Spacer(Modifier.height(40.dp + dockInset))
                 }
             }
         }

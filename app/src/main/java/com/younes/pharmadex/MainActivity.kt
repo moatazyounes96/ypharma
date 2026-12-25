@@ -1447,6 +1447,7 @@ private fun AppNavHost(
                         arabic = lang == AppLanguage.ARABIC,
                         tokens = com.younes.pharmadex.ui.screens2.ddTokens(),
                         onBack = { if (!nav.popBackStack()) nav.navigate("home") { launchSingleTop = true } },
+                        onOpenUpdates = { nav.navigate("updates?setup=true") { launchSingleTop = true } },
                         onSelectTab = { id ->
                             val r = when (id) { "interact" -> "interactions"; "search" -> "home"; else -> id }
                             nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }

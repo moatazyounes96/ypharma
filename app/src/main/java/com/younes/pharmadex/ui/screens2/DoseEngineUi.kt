@@ -219,6 +219,22 @@ internal fun EnginePatientSection(
         )
         Spacer(Modifier.height(10.dp))
 
+        // The indication is an input of the calculation, not a property of one method. A medicine
+        // whose dose differs by indication cannot answer until it is chosen, whatever method is in
+        // use (QA round on 1.0.177, 26 Dec 2026: the by-weight page demanded an indication it never
+        // offered anywhere).
+        if (indications.isNotEmpty()) {
+            EngineIndicationCards(
+                indications = indications,
+                selected = selectedIndication,
+                onSelect = onIndicationChange,
+                arabic = arabic,
+                tokens = tokens,
+                accent = accent,
+            )
+            Spacer(Modifier.height(10.dp))
+        }
+
         when (method) {
             "weight" -> {
                 // The age comes first, and the weight opens on the band that age slice states
@@ -605,35 +621,8 @@ internal fun EnginePatientSection(
             }
 
             else -> {
-                // fixed method: show indication cards when available + age confirmation
-                if (indications.isNotEmpty()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        indications.forEach { ind ->
-                            val act = selectedIndication == ind
-                            Row(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(if (act) accent.copy(alpha = 0.12f) else tokens.recessed)
-                                    .border(
-                                        if (act) 1.5.dp else 1.dp,
-                                        if (act) accent else tokens.recessedBorder,
-                                        RoundedCornerShape(14.dp),
-                                    )
-                                    .clickable { onIndicationChange(ind) }
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    ind,
-                                    style = ddSt(12f, FontWeight.ExtraBold, if (act) accent else tokens.textPrimary),
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(10.dp))
-                }
+                // The indication cards are drawn above, for every method; here only the age that
+                // confirms coverage of the fixed dose remains.
                 EngInputField(
                     label = if (arabic) "تأكيد عمر المريض (للتحقق من التغطية)" else "Confirm patient age (coverage check)",
                     value = ageYearsText,
@@ -1661,6 +1650,60 @@ internal fun engRefusalText(
  * from the age (owner, 24 Dec 2026). A group with no stated weight band gets a neutral line, never
  * the placeholder 0-300.
  */
+/**
+ * The indication cards: one tappable row per indication the pack documents for this medicine.
+ *
+ * A medicine whose dose differs by indication has no single dose, so the screen asks which
+ * indication the calculation is for and never picks one itself (owner, 24 Dec 2026). It is drawn
+ * for every method, because the indication is an input of the calculation rather than a property
+ * of one method (QA round on 1.0.177, 26 Dec 2026: the by-weight page demanded an indication that
+ * was offered nowhere on the page).
+ */
+@Composable
+internal fun EngineIndicationCards(
+    indications: List<String>,
+    selected: String?,
+    onSelect: (String) -> Unit,
+    arabic: Boolean,
+    tokens: DdTokens,
+    accent: Color,
+) {
+    if (indications.isEmpty()) return
+    Column(Modifier.fillMaxWidth()) {
+        Text(
+            if (arabic) "الاستطباب" else "Indication",
+            style = ddSt(9.5f, FontWeight.ExtraBold, tokens.textSecondary),
+        )
+        Spacer(Modifier.height(5.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            indications.forEach { ind ->
+                val act = selected == ind
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(if (act) accent.copy(alpha = 0.12f) else tokens.recessed)
+                        .border(
+                            if (act) 1.5.dp else 1.dp,
+                            if (act) accent else tokens.recessedBorder,
+                            RoundedCornerShape(14.dp),
+                        )
+                        .clickable { onSelect(ind) }
+                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                        .testTag("indication:" + ind),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        ind,
+                        style = ddSt(12f, FontWeight.ExtraBold, if (act) accent else tokens.textPrimary),
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+    }
+}
+
 @Composable
 internal fun EnginePopulationBlock(
     populations: List<EnginePopulation>,

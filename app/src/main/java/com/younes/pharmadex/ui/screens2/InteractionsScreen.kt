@@ -1365,7 +1365,10 @@ private fun DonutRing(counts: Map<InteractionLevel, Int>, total: Int, tokens: Dd
                 )
             }
             Text(
-                if (arabic) "تداخل" else "entries",
+                // One row is one partner substance, and this ring counts rows. The product tile counts
+                // substance pairs, which is a different measure: each label now names its own
+                // (main, 26 Dec 2026).
+                if (arabic) "مادة" else "substances",
                 style = ddSt(9f, FontWeight.Bold, tokens.textSecondary),
             )
         }
@@ -1746,7 +1749,22 @@ private fun PartnerRow(
                 partner.withinProduct -> if (arabic) "بين مكوّنات هذا المستحضر نفسه" else "Between this product's own substances"
                 else -> if (arabic) "مسجّل في الملف بدون سبب مذكور" else "Recorded, with no reason stated"
             }
+            // A row whose sentence is in the other language says so on the list too, with the same
+            // words the detail card uses. Before this the Arabic paragraph appeared under an English
+            // name with no label at all, so it read as the app's own wording (QA round on 1.0.177,
+            // 26 Dec 2026).
+            val rowLang = partner.textLang?.lowercase()
+            val otherLang = !rowLang.isNullOrBlank() &&
+                (if (arabic) !rowLang.startsWith("ar") else rowLang.startsWith("ar"))
+            val langTag = if (otherLang) {
+                if (arabic) "النص الأصلي (" + (if (rowLang!!.startsWith("ar")) "عربي" else "إنجليزي") + ")"
+                else "Original text (" + (if (rowLang!!.startsWith("ar")) "Arabic" else "English") + ")"
+            } else null
             Spacer(Modifier.height(2.dp))
+            if (langTag != null) {
+                Text(langTag, style = ddSt(9f, FontWeight.Bold, tokens.textSecondary))
+                Spacer(Modifier.height(1.dp))
+            }
             Text(line, style = ddSt(10f, FontWeight.Medium, tokens.textSecondary, lh = 15f), maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         Spacer(Modifier.width(6.dp))
