@@ -1,8 +1,8 @@
 test log
-run: 51770206886
-commit: ec1b61f
+run: 51770375067
+commit: fdd9306
 branch: test/dose-suite
-when: 2026-12-25T10:27:39Z
+when: 2026-12-25T10:28:57Z
 
 classes: 0  tests: 0  failures: 0  errors: 0  skipped: 0
 
