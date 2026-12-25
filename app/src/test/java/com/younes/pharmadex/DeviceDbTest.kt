@@ -70,6 +70,44 @@ class DeviceDbTest {
         return f.readBytes()
     }
 
+    /**
+     * A pack of the shape the app proves for [part], plus build_info.
+     *
+     * Each file proves itself by the table it exists for (product / search_row / interaction_pair),
+     * so a fixture that serves the medicines database as the search pack is "not our file" - which
+     * is exactly what the app answered on 25 Dec 2026. The bytes here are the right shape for the
+     * part being downloaded; the assertions did not change.
+     */
+    private fun partDatabase(part: DeviceDb.Part, rows: Int = 2): ByteArray {
+        val table = when (part) {
+            DeviceDb.Part.Search -> "search_row"
+            DeviceDb.Part.Interactions -> "interaction_pair"
+            DeviceDb.Part.Logos -> "logo"
+            DeviceDb.Part.Leaflet, DeviceDb.Part.Leaflets -> "leaflet"
+            DeviceDb.Part.Doses -> "dose_rule_engine"
+            DeviceDb.Part.Prices -> "product_pack_price"
+            DeviceDb.Part.Classification -> "classification"
+            DeviceDb.Part.Images -> "product_image"
+            else -> "product"
+        }
+        val f = File(ctx.filesDir, "fixture-" + part.key + ".db")
+        f.delete()
+        SQLiteDatabase.openOrCreateDatabase(f, null).use { db ->
+            db.execSQL("CREATE TABLE build_info (key TEXT PRIMARY KEY, value TEXT)")
+            db.execSQL("INSERT INTO build_info VALUES ('format','pd-db')")
+            db.execSQL("INSERT INTO build_info VALUES ('version','2026121401')")
+            db.execSQL("CREATE TABLE " + table + " (id TEXT PRIMARY KEY)")
+            for (i in 0 until rows) db.execSQL("INSERT INTO " + table + " VALUES ('r" + i + "')")
+        }
+        return f.readBytes()
+    }
+
+    /** The core parts the app now requires on disk before it calls itself ready. */
+    private fun seedCoreParts() {
+        seedExistingDatabase(ourDatabase(), version = 1)
+        File(ctx.filesDir, DeviceDb.Part.Search.dbName).writeBytes(partDatabase(DeviceDb.Part.Search))
+    }
+
     private fun gzip(bytes: ByteArray): ByteArray {
         val out = ByteArrayOutputStream()
         GZIPOutputStream(out).use { it.write(bytes) }
@@ -123,7 +161,7 @@ class DeviceDbTest {
     fun `three packs download together and each one lands whole`() = runBlocking {
         val parts = listOf(DeviceDb.Part.Medicines, DeviceDb.Part.Search, DeviceDb.Part.Interactions)
         val bodies = parts.associateWith { part ->
-            val db = ourDatabase(products = 2)
+            val db = partDatabase(part)
             gzip(db) to db.size.toLong()
         }
         val results = kotlinx.coroutines.coroutineScope {
@@ -235,7 +273,7 @@ class DeviceDbTest {
     fun `a copy whose version is recoverable from build_info is not fetched again`() = runBlocking {
         // The other half of the same rule: the sidecars are gone but the file itself still says which
         // build it is, so the phone holds a copy it can describe and the check leaves it alone.
-        seedExistingDatabase(ourDatabase(), version = 1)
+        seedCoreParts()
         File(ctx.filesDir, DeviceDb.Part.Medicines.versionName).delete()
         File(ctx.filesDir, DeviceDb.Part.Medicines.metaName).delete()
         assertEquals(2026121401L, DeviceDb.storedVersion(ctx))
@@ -449,6 +487,7 @@ class DeviceDbTest {
     @Test
     fun `an interrupted migration leaves the plaintext copy readable`() {
         medicinesFile().delete()
+        File(ctx.filesDir, DeviceDb.Part.Search.dbName).writeBytes(partDatabase(DeviceDb.Part.Search))
         val backup = File(ctx.filesDir, DeviceDb.Part.Medicines.dbName + DeviceDb.PLAIN_BACKUP_SUFFIX)
         backup.delete()
         backup.writeBytes(ourDatabase())
