@@ -426,6 +426,10 @@ jobs:
             echo ""
             grep -nE '^e: |^error: |FAILED|Unresolved reference|Could not (resolve|GET)|No tests found|AppNotIdle|BUILD FAILED|Execution failed|What went wrong' gradle-build.log | head -80 || true
             echo ""
+            echo ""
+            echo "--- failure messages from the HTML report ---"
+            python3 ci/test_failures.py || true
+            echo ""
             echo "--- tail ---"
             tail -120 gradle-build.log
           } > /tmp/test-build.txt
