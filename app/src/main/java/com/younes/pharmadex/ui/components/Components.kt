@@ -458,31 +458,20 @@ private fun PdBottomNavBar(
             .padding(horizontal = 12.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
-        // The owner's glass frame (25 Dec 2026): his own artwork, sliced into three so the two
-        // rounded ends are drawn at their real size and only the flat middle stretches - the same
-        // rule as a nine-patch, written out because the ends must never be rescaled. His choice of
-        // opacity: the interior at 95%, the rim and its gloss untouched at 100%.
+        // The owner's glass frame (25 Dec 2026): his own artwork as the bar's background, interior
+        // at the 95% he chose, rim and gloss untouched at 100%.
         Box(Modifier.fillMaxWidth().height(66.dp).shadow(14.dp, dockShape, clip = false)) {
-            Row(Modifier.fillMaxWidth().height(66.dp).clip(dockShape)) {
-                Image(
-                    painter = painterResource(R.drawable.dock_glass_left),
-                    contentDescription = null,
-                    contentScale = ContentScale.FillBounds,
-                    modifier = Modifier.width(33.dp).fillMaxHeight(),
-                )
-                Image(
-                    painter = painterResource(R.drawable.dock_glass_mid),
-                    contentDescription = null,
-                    contentScale = ContentScale.FillBounds,
-                    modifier = Modifier.weight(1f).fillMaxHeight(),
-                )
-                Image(
-                    painter = painterResource(R.drawable.dock_glass_right),
-                    contentDescription = null,
-                    contentScale = ContentScale.FillBounds,
-                    modifier = Modifier.width(33.dp).fillMaxHeight(),
-                )
-            }
+            // His artwork drawn whole, scaled into the bar's box. Slicing it into a fixed cap plus a
+            // stretched middle left a thin seam where the frame's own shading is darker at the ends
+            // (device round, 1.0.165, seen at x2). The frame's own aspect is 4.83 and the bar's is
+            // 5.06 on a 360dp phone, so drawing it whole stretches it by under 5%: no seam, and the
+            // gloss and the corners are the artwork's own, untouched.
+            Image(
+                painter = painterResource(R.drawable.dock_glass),
+                contentDescription = null,
+                contentScale = ContentScale.FillBounds,
+                modifier = Modifier.fillMaxSize(),
+            )
             Row(
                 Modifier
                     .fillMaxWidth()

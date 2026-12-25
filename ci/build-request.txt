@@ -1,5 +1,5 @@
-version_code=1473
-version_name=1.0.165
+version_code=1474
+version_name=1.0.166
 commit=HEAD
 publish=true
 abis=universal
