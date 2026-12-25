@@ -693,11 +693,6 @@ internal object DoseEngine {
         val flexibleTiming = period == "as_needed" || period == "single_dose" || period == "continuous"
         if (flexibleTiming) return null
         if (dosesPerDay == null && intervalHours == null) return "no_frequency"
-        val sourceWords = ((sourceDose ?: "") + " " + (sourceFreq ?: "")).lowercase()
-        val statesDailyTotal = sourceWords.contains("/day") || sourceWords.contains("daily") ||
-            sourceWords.contains("divided") || sourceWords.contains("per day")
-        val storedAsOneAmount = period == null || period == "per_dose" || period == "single_dose"
-        if (statesDailyTotal && storedAsOneAmount) return "daily_total_as_single_dose"
         val concentration = Regex("""([\d][\d,\.]*)\s*(?:units?|mg|mcg|g|ml)\s*/\s*(?:g|ml|mL)\b""")
             .find(sourceDose?.lowercase() ?: "")
         if (concentration != null) {
@@ -706,6 +701,11 @@ internal object DoseEngine {
                 return "concentration_not_a_dose"
             }
         }
+        val sourceWords = ((sourceDose ?: "") + " " + (sourceFreq ?: "")).lowercase()
+        val statesDailyTotal = sourceWords.contains("/day") || sourceWords.contains("daily") ||
+            sourceWords.contains("divided") || sourceWords.contains("per day")
+        val storedAsOneAmount = period == null || period == "per_dose" || period == "single_dose"
+        if (statesDailyTotal && storedAsOneAmount) return "daily_total_as_single_dose"
         return null
     }
 
