@@ -465,6 +465,12 @@ jobs:
             echo ""
             grep -nE '^e: |^error: |FAILED|Unresolved reference|Could not (resolve|GET)|No tests found|AppNotIdle|BUILD FAILED|Execution failed|What went wrong' gradle-build.log | head -80 || true
             echo ""
+            # The names alone say nothing about why. Gradle prints each failing case's own message
+            # right under its FAILED line, so carry the next lines with it (25 Dec 2026: the suite
+            # showed twenty-three failures and the log named none of their causes).
+            echo "--- each failing test with its own message ---"
+            awk '/^com\.younes.* FAILED$/{print; n=14; next} n>0{print; n--}' gradle-build.log | head -700 || true
+            echo ""
             echo ""
             echo "--- failure messages from the HTML report ---"
             python3 ci/test_failures.py || true
