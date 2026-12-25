@@ -1591,13 +1591,12 @@ private fun AppNavHost(
             // With a page behind, it goes back. At the root it leaves only on a second press: the
             // first one says what the second will do.
             val exitCtx = androidx.compose.ui.platform.LocalContext.current
-            var exitArmed by remember { mutableStateOf(false) }
-            LaunchedEffect(exitArmed) {
-                if (exitArmed) {
-                    delay(2500)
-                    exitArmed = false
-                }
-            }
+            // His report, 25 Dec 2026: the second press showed the prompt again instead of leaving.
+            // The state machine is a plain object now (DoubleBackExit) so it can be tested without an
+            // Activity, and the exit goes through the real Activity found by unwrapping the context -
+            // LocalContext is often a ContextThemeWrapper, and the old `as? Activity` cast then did
+            // nothing at all, silently.
+            val exitGate = remember { DoubleBackExit() }
             // Only a tab root claims the system back here. This callback is composed after the
             // NavHost, so while it stayed enabled everywhere it took the press before the page's own
             // handler and before the NavController: on the therapeutic class page the press went
@@ -1610,11 +1609,9 @@ private fun AppNavHost(
             }
             androidx.activity.compose.BackHandler(enabled = currentRoute == null || currentRoute in rootRoutes) {
                 if (!nav.popBackStack()) {
-                    if (exitArmed) {
-                        exitArmed = false
-                        (exitCtx as? android.app.Activity)?.finish()
+                    if (exitGate.onRootBack(android.os.SystemClock.uptimeMillis())) {
+                        exitCtx.findActivity()?.finish()
                     } else {
-                        exitArmed = true
                         android.widget.Toast.makeText(
                             exitCtx,
                             if (lang == AppLanguage.ARABIC) "اضغط رجوع مرة تانية للخروج"
