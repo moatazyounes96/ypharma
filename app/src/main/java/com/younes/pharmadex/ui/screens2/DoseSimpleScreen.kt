@@ -355,9 +355,12 @@ private fun ResultRow(arabic: Boolean, r: SimpleRow, onClick: () -> Unit) {
             Spacer(Modifier.height(2.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    listOf(r.form, r.strength, r.company).filter { it.isNotBlank() }.joinToString(" • "),
+                    listOf(r.form, r.strength, r.company)
+                        .map { it.replace(Regex("\\s+"), " ").trim() }
+                        .filter { it.isNotBlank() }.joinToString(" • "),
                     style = MaterialTheme.typography.labelMedium, color = Concept.TextSecondary,
                     fontWeight = FontWeight.SemiBold, maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
                 if (r.renal) {
                     Spacer(Modifier.width(6.dp))
@@ -605,7 +608,7 @@ private fun SimpleCalculator(arabic: Boolean, picked: SimplePicked, onRemind: (S
     }
 
     plan?.let { pl ->
-        SimpleAnswers(arabic, picked.name, pl, data.product, onRemind)
+        SimpleAnswers(arabic, child, picked.name, pl, data.product, onRemind)
         // Nothing was calculated: the leaflet's own directions are the only thing left to show, and
         // they are the product's own words, not a figure of ours.
         val answered = pl.groups.values.flatten().any { it.dose != null && it.timing != null }
@@ -845,6 +848,7 @@ private fun PillChip(text: String, bg: Color, border: Color, ink: Color) {
 @Composable
 private fun SimpleAnswers(
     arabic: Boolean,
+    child: Boolean,
     name: String,
     plan: DosePlan,
     product: PlanProduct,
@@ -935,7 +939,7 @@ private fun SimpleAnswers(
     }
 
     plan.groups.forEach { (indication, groupLines) ->
-        DoseCard(arabic, indication, groupLines, product, name, onRemind)
+        DoseCard(arabic, child, indication, groupLines, product, name, onRemind)
     }
 }
 
@@ -994,6 +998,7 @@ private fun CrClBadge(arabic: Boolean, crcl: Double) {
 @Composable
 private fun DoseCard(
     arabic: Boolean,
+    child: Boolean,
     indication: String,
     lines: List<PlanLine>,
     product: PlanProduct,
@@ -1013,10 +1018,10 @@ private fun DoseCard(
             first.severity,
             Concept.DangerBg, Concept.DangerBorder to Concept.DangerText,
         )
-        else -> {
-            val pop = populationLabel(first.population, first.populationAr, arabic)
-            if (pop.isBlank()) null else Triple(pop, Concept.AccentSoft, Concept.AccentBorder to Concept.AccentText)
-        }
+        else -> Triple(
+            if (child) t("أطفال", "Children") else t("بالغين", "Adults"),
+            Concept.AccentSoft, Concept.AccentBorder to Concept.AccentText,
+        )
     }
     Row(
         Modifier.fillMaxWidth().height(IntrinsicSize.Min).clip(RoundedCornerShape(18.dp))
@@ -1183,33 +1188,6 @@ private fun SimpleLine(
         }
     }
     if (open) Text(l.sourceText, style = MaterialTheme.typography.bodySmall, color = Concept.TextSecondary)
-}
-
-/** The population the rule names, in the reader's language, or blank when the pack names none. */
-private fun populationLabel(code: String, ar: String, arabic: Boolean): String {
-    if (arabic) {
-        if (ar.isNotBlank()) return ar
-        return when (code) {
-            "adult" -> "بالغين"
-            "child" -> "أطفال"
-            "infant" -> "رضع"
-            "neonate" -> "حديثي ولادة"
-            "adolescent" -> "مراهقين"
-            "elderly" -> "كبار سن"
-            "mixed" -> "أطفال"
-            else -> ""
-        }
-    }
-    return when (code) {
-        "adult" -> "Adults"
-        "child" -> "Children"
-        "infant" -> "Infants"
-        "neonate" -> "Neonates"
-        "adolescent" -> "Adolescents"
-        "elderly" -> "Elderly"
-        "mixed" -> "Mixed"
-        else -> ""
-    }
 }
 
 private fun fmt(v: Double): String {
