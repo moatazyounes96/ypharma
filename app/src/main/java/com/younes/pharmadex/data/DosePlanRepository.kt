@@ -99,6 +99,7 @@ object DosePlanRepository {
             buildList { while (c.moveToNext()) c.getString(0)?.takeIf { it != current }?.let { add(it) } }
         }
         val out = mutableListOf<PlanProduct>()
+        val statedFirst = mutableListOf<Boolean>()
         for (id in ids) {
             var form = ""
             var value: Double? = null
@@ -143,8 +144,13 @@ object DosePlanRepository {
                 }
             }.trim()
             out += PlanProduct(isSolid = false, mgPerMl = v / ml, strengthLabel = label)
+            statedFirst += stated != null
         }
-        return out.sortedByDescending { it.mgPerMl ?: 0.0 }
+        // A row that prints its concentration is trusted before one that does not, and among equals the
+        // plain strength comes before a double strength, so a child is poured the ordinary bottle.
+        return out.withIndex()
+            .sortedWith(compareBy({ !statedFirst[it.index] }, { it.value.mgPerMl ?: Double.MAX_VALUE }))
+            .map { it.value }
     }
 
     private fun product(ctx: Context, pdMed: String, keyCode: String): PlanProduct {
