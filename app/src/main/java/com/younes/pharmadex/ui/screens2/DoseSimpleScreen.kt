@@ -1034,7 +1034,7 @@ private fun SimpleAnswers(
     }
 
     plan.groups.forEach { (indication, groupLines) ->
-        DoseCard(arabic, child, indication, groupLines, product, name, onRemind)
+        DoseCard(arabic, child, indication, groupLines, product, name, weightEstimated, onRemind)
     }
 }
 
@@ -1098,6 +1098,7 @@ private fun DoseCard(
     lines: List<PlanLine>,
     product: PlanProduct,
     name: String,
+    weightEstimated: Boolean,
     onRemind: (SimpleDraft) -> Unit,
 ) {
     fun t(ar: String, en: String) = if (arabic) ar else en
@@ -1149,7 +1150,7 @@ private fun DoseCard(
                         HorizontalDivider(color = Concept.Border)
                         Spacer(Modifier.height(10.dp))
                     }
-                    SimpleLine(arabic, name, l, product, onRemind)
+                    SimpleLine(arabic, name, l, product, weightEstimated, onRemind)
                 }
             }
         }
@@ -1162,6 +1163,7 @@ private fun SimpleLine(
     name: String,
     l: PlanLine,
     product: PlanProduct,
+    weightEstimated: Boolean,
     onRemind: (SimpleDraft) -> Unit,
 ) {
     fun t(ar: String, en: String) = if (arabic) ar else en
