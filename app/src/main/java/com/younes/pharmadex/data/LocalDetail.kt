@@ -567,7 +567,12 @@ internal object LocalDetail {
         // The leaflet, from the optional leaflet file. When it is not downloaded every section is
         // null and the page says the leaflet file is not downloaded - it does not reach for a server.
         val enSections = LocalLeaflet.load(ctx, productId, "en")
-        val arSections = if (lang.equals("ar", true)) LocalLeaflet.load(ctx, productId, "ar") else null
+        // Both languages are always loaded, whichever screen asked. The pack keeps both in one blob
+        // per product, so the second read is the same row, and the English screen needs the Arabic
+        // body: a section that has no English text shows the pack's Arabic wording, and without the
+        // Arabic side here that section was dropped from the list entirely. The 1.0.182 label for
+        // exactly that case could therefore never render (QA round 3, 26 Dec 2026).
+        val arSections = LocalLeaflet.load(ctx, productId, "ar")
         fun sect(list: List<com.younes.pharmadex.data.v3.LeafletSection>?, code: String): String? {
             val s = list?.firstOrNull { it.code == code } ?: return null
             return s.blocks.joinToString("\n") { it.text }.trim().takeIf { it.isNotEmpty() }

@@ -43,6 +43,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -527,162 +528,185 @@ internal fun SearchFilterStrip(
     // The section decides which forms are worth offering: a cosmetics result is never a syrup.
     formFilters: List<CatalogDosageFilter> = CATALOG_DOSAGE_FILTERS,
 ) {
-    Row(
-        modifier
-            .fillMaxWidth()
-            .padding(start = horizontalPadding, end = horizontalPadding, top = 8.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        // The chips are cut at the screen edge with nothing to say the row continues, and on the home
-        // screen the cut chip was drawn under the sort control beside it (user crawl 21 Dec 2026; his
-        // verdicts on 1.0.61). chipRowEdges clips the row to its box and fades it towards the side it
-        // continues on; the padding at the end lets the last chip clear the fade instead of sitting
-        // inside it.
-        val chipState = rememberLazyListState()
-        Box(Modifier.weight(1f).chipRowEdges(chipState, tokens.card.flatColor(tokens.recessed))) {
-        LazyRow(
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("search-form-chips"),
-            state = chipState,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            contentPadding = PaddingValues(start = 0.dp, top = 2.dp, end = 18.dp, bottom = 2.dp),
-        ) {
-            items(formFilters, key = { it.id }) { filter ->
-                val active = selectedDosageForm == filter.id
-                val chipShape = RoundedCornerShape(999.dp)
-                Row(
-                    Modifier
-                        .clip(chipShape)
-                        .background(if (active) SolidColor(tokens.brand) else tokens.card)
-                        .border(1.dp, if (active) tokens.brand else tokens.cardBorder, chipShape)
-                        .clickable { onSelectDosageForm(filter.id) }
-                        .padding(horizontal = 12.dp, vertical = 7.dp)
-                        .testTag("form-chip-${filter.id}"),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                ) {
-                    if (filter.icon != null) {
-                        PdIcon(
-                            icon = filter.icon,
-                            contentDescription = null,
-                            tint = if (active) Color.White else tokens.textSecondary,
-                            size = 14.dp,
+    val chipState = rememberLazyListState()
+    // At large text the pinned block (the sort control, the count and Filters) grows until the chip
+    // row beside it has almost nothing left: at 200% the selected chip was drawn as "Al" under the
+    // row's own edge fade (QA round 3, 26 Dec 2026). Past the threshold the chips take the first
+    // line and the pinned controls move under them, so neither side loses its room; below it the
+    // strip stays the single row the owner approved on 24 Dec 2026.
+    val stacked = LocalDensity.current.fontScale > 1.25f
+    val chipLine: @Composable (Modifier) -> Unit = { m ->
+            Box(m.chipRowEdges(chipState, tokens.card.flatColor(tokens.recessed))) {
+            LazyRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("search-form-chips"),
+                state = chipState,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                contentPadding = PaddingValues(start = 0.dp, top = 2.dp, end = 18.dp, bottom = 2.dp),
+            ) {
+                items(formFilters, key = { it.id }) { filter ->
+                    val active = selectedDosageForm == filter.id
+                    val chipShape = RoundedCornerShape(999.dp)
+                    Row(
+                        Modifier
+                            .clip(chipShape)
+                            .background(if (active) SolidColor(tokens.brand) else tokens.card)
+                            .border(1.dp, if (active) tokens.brand else tokens.cardBorder, chipShape)
+                            .clickable { onSelectDosageForm(filter.id) }
+                            .padding(horizontal = 12.dp, vertical = 7.dp)
+                            .testTag("form-chip-${filter.id}"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        if (filter.icon != null) {
+                            PdIcon(
+                                icon = filter.icon,
+                                contentDescription = null,
+                                tint = if (active) Color.White else tokens.textSecondary,
+                                size = 14.dp,
+                            )
+                        }
+                        Text(
+                            text = if (arabic) filter.labelAr else filter.labelEn,
+                            style = ddSt(
+                                11f,
+                                FontWeight.Bold,
+                                if (active) Color.White else tokens.textSecondary,
+                            ),
+                            maxLines = 1,
                         )
                     }
-                    Text(
-                        text = if (arabic) filter.labelAr else filter.labelEn,
-                        style = ddSt(
-                            11f,
-                            FontWeight.Bold,
-                            if (active) Color.White else tokens.textSecondary,
-                        ),
-                        maxLines = 1,
-                    )
+                }
+                // The strengths and the availability buckets join the same row, so the search has one
+                // strip of controls instead of four stacked ones.
+                val fx = facets
+                if (fx != null) {
+                    items(fx.strengths.take(8), key = { "s-" + it.first }) { (label, count) ->
+                        FilterChip(
+                            label = label,
+                            count = count,
+                            active = filterState?.strengths?.contains(label) == true,
+                            tokens = tokens,
+                            ink = tokens.brand,
+                            bg = tokens.brand.copy(alpha = if (tokens.isDark) 0.22f else 0.12f),
+                            onClick = { onToggleStrength(label) },
+                            tag = "strength-chip-$label",
+                        )
+                    }
+                    items(
+                        listOf(AVAIL_AVAILABLE, AVAIL_SCARCE, AVAIL_UNAVAILABLE, AVAIL_NODATA)
+                            .filter { (fx.availability[it] ?: 0) > 0 },
+                        key = { "a-$it" },
+                    ) { bucket ->
+                        FilterChip(
+                            label = availLabel(bucket, arabic),
+                            count = fx.availability[bucket],
+                            active = filterState?.availability?.contains(bucket) == true,
+                            tokens = tokens,
+                            ink = availInk(bucket, tokens.isDark),
+                            bg = availBg(bucket, tokens.isDark),
+                            onClick = { onToggleAvailability(bucket) },
+                            tag = "avail-chip-$bucket",
+                        )
+                    }
                 }
             }
-            // The strengths and the availability buckets join the same row, so the search has one
-            // strip of controls instead of four stacked ones.
-            val fx = facets
-            if (fx != null) {
-                items(fx.strengths.take(8), key = { "s-" + it.first }) { (label, count) ->
-                    FilterChip(
-                        label = label,
-                        count = count,
-                        active = filterState?.strengths?.contains(label) == true,
-                        tokens = tokens,
-                        ink = tokens.brand,
-                        bg = tokens.brand.copy(alpha = if (tokens.isDark) 0.22f else 0.12f),
-                        onClick = { onToggleStrength(label) },
-                        tag = "strength-chip-$label",
-                    )
-                }
-                items(
-                    listOf(AVAIL_AVAILABLE, AVAIL_SCARCE, AVAIL_UNAVAILABLE, AVAIL_NODATA)
-                        .filter { (fx.availability[it] ?: 0) > 0 },
-                    key = { "a-$it" },
-                ) { bucket ->
-                    FilterChip(
-                        label = availLabel(bucket, arabic),
-                        count = fx.availability[bucket],
-                        active = filterState?.availability?.contains(bucket) == true,
-                        tokens = tokens,
-                        ink = availInk(bucket, tokens.isDark),
-                        bg = availBg(bucket, tokens.isDark),
-                        onClick = { onToggleAvailability(bucket) },
-                        tag = "avail-chip-$bucket",
-                    )
-                }
             }
-        }
-        }
-
-        val sortShape = RoundedCornerShape(12.dp)
-        val sortActive = sortMode != CatalogSortMode.AVAILABILITY
-        val sortInk = if (sortActive) {
-            if (tokens.isDark) Color(0xFFFDA4AF) else tokens.brand
-        } else {
-            tokens.textPrimary
-        }
-        val sortBg: Brush = if (sortActive) {
-            SolidColor(tokens.brand.copy(alpha = if (tokens.isDark) 0.18f else 0.10f))
-        } else {
-            tokens.card
-        }
-        Row(
-            Modifier
-                .clip(sortShape)
-                .background(sortBg)
-                .border(1.dp, if (sortActive) tokens.brand.copy(alpha = 0.45f) else tokens.cardBorder, sortShape)
-                .clickable(onClick = onCycleSort)
-                .padding(horizontal = 10.dp, vertical = 7.dp)
-                .testTag("search-sort-btn"),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
+    }
+    val pinned: @Composable () -> Unit = {
+            val sortShape = RoundedCornerShape(12.dp)
+            val sortActive = sortMode != CatalogSortMode.AVAILABILITY
+            val sortInk = if (sortActive) {
+                if (tokens.isDark) Color(0xFFFDA4AF) else tokens.brand
+            } else {
+                tokens.textPrimary
+            }
+            val sortBg: Brush = if (sortActive) {
+                SolidColor(tokens.brand.copy(alpha = if (tokens.isDark) 0.18f else 0.10f))
+            } else {
+                tokens.card
+            }
+            Row(
+                Modifier
+                    .clip(sortShape)
+                    .background(sortBg)
+                    .border(1.dp, if (sortActive) tokens.brand.copy(alpha = 0.45f) else tokens.cardBorder, sortShape)
+                    .clickable(onClick = onCycleSort)
+                    .padding(horizontal = 10.dp, vertical = 7.dp)
+                    .testTag("search-sort-btn"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Canvas(Modifier.size(12.dp)) {
+                    val sw = 1.6.dp.toPx()
+                    drawLine(sortInk, Offset(size.width * 0.10f, size.height * 0.25f), Offset(size.width * 0.90f, size.height * 0.25f), sw, StrokeCap.Round)
+                    drawLine(sortInk, Offset(size.width * 0.27f, size.height * 0.50f), Offset(size.width * 0.73f, size.height * 0.50f), sw, StrokeCap.Round)
+                    drawLine(sortInk, Offset(size.width * 0.40f, size.height * 0.75f), Offset(size.width * 0.60f, size.height * 0.75f), sw, StrokeCap.Round)
+                }
+                Text(
+                    text = sortMode.label(arabic),
+                    style = ddSt(11f, FontWeight.Bold, sortInk),
+                    maxLines = 1,
+                )
+            }
+            // Pinned, not scrolled: the count and the Filters button stay at the trailing edge while the
+            // chips move under them.
+            if (facets != null) {
+                Text(
+                    text = if (arabic) isolateNumbers("$resultCount / ${facets.total}") else "$resultCount of ${facets.total}",
+                    style = ddSt(10.5f, FontWeight.ExtraBold, tokens.textSecondary),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(tokens.recessed)
+                        .padding(horizontal = 8.dp, vertical = 6.dp)
+                        .testTag("search-count"),
+                    maxLines = 1,
+                )
+                val activeN = filterState?.activeCount ?: 0
+                Text(
+                    text = if (arabic) {
+                        if (activeN > 0) "فلتر ${isolateNumbers(activeN.toString())}" else "فلتر"
+                    } else {
+                        if (activeN > 0) "Filters ($activeN)" else "Filters"
+                    },
+                    style = ddSt(11f, FontWeight.ExtraBold, tokens.brand),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .clickable(onClick = onOpenSheet)
+                        .padding(horizontal = 8.dp, vertical = 6.dp)
+                        .testTag("search-filters"),
+                    maxLines = 1,
+                )
+            }
+    }
+    val stripPad = Modifier.padding(start = horizontalPadding, end = horizontalPadding, top = 8.dp, bottom = 4.dp)
+    if (stacked) {
+        Column(
+            modifier.fillMaxWidth().then(stripPad),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Canvas(Modifier.size(12.dp)) {
-                val sw = 1.6.dp.toPx()
-                drawLine(sortInk, Offset(size.width * 0.10f, size.height * 0.25f), Offset(size.width * 0.90f, size.height * 0.25f), sw, StrokeCap.Round)
-                drawLine(sortInk, Offset(size.width * 0.27f, size.height * 0.50f), Offset(size.width * 0.73f, size.height * 0.50f), sw, StrokeCap.Round)
-                drawLine(sortInk, Offset(size.width * 0.40f, size.height * 0.75f), Offset(size.width * 0.60f, size.height * 0.75f), sw, StrokeCap.Round)
+            chipLine(Modifier.fillMaxWidth())
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Spacer(Modifier.weight(1f))
+                pinned()
             }
-            Text(
-                text = sortMode.label(arabic),
-                style = ddSt(11f, FontWeight.Bold, sortInk),
-                maxLines = 1,
-            )
         }
-        // Pinned, not scrolled: the count and the Filters button stay at the trailing edge while the
-        // chips move under them.
-        if (facets != null) {
-            Text(
-                text = if (arabic) isolateNumbers("$resultCount / ${facets.total}") else "$resultCount of ${facets.total}",
-                style = ddSt(10.5f, FontWeight.ExtraBold, tokens.textSecondary),
-                modifier = Modifier
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(tokens.recessed)
-                    .padding(horizontal = 8.dp, vertical = 6.dp)
-                    .testTag("search-count"),
-                maxLines = 1,
-            )
-            val activeN = filterState?.activeCount ?: 0
-            Text(
-                text = if (arabic) {
-                    if (activeN > 0) "فلتر ${isolateNumbers(activeN.toString())}" else "فلتر"
-                } else {
-                    if (activeN > 0) "Filters ($activeN)" else "Filters"
-                },
-                style = ddSt(11f, FontWeight.ExtraBold, tokens.brand),
-                modifier = Modifier
-                    .clip(RoundedCornerShape(999.dp))
-                    .clickable(onClick = onOpenSheet)
-                    .padding(horizontal = 8.dp, vertical = 6.dp)
-                    .testTag("search-filters"),
-                maxLines = 1,
-            )
+    } else {
+        Row(
+            modifier.fillMaxWidth().then(stripPad),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            chipLine(Modifier.weight(1f))
+            pinned()
         }
     }
+
 }
 
 @Composable
