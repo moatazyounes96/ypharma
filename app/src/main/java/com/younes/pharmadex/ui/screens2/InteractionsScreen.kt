@@ -224,7 +224,14 @@ fun InteractionsScreen(
             } catch (_: Exception) {
                 null
             }
-            val rows = if (r is Resource.Success) shownSuggestions(ctx, r.data.take(8), arabic) else emptyList()
+            // Interactions are a pharmacist's tool for medicines: a cosmetic or a device has no
+            // interaction pairs and is not offered as a side of the check (owner's decision through
+            // main, 26 Dec 2026). They stay in search and the catalogue untouched.
+            val rows = if (r is Resource.Success) {
+                shownSuggestions(ctx, r.data.filter { com.younes.pharmadex.CategoryLabels.isDrugDepartment(it.category) }.take(8), arabic)
+            } else {
+                emptyList()
+            }
             results = rows
             searchError = (r as? Resource.Error)?.message
             // One cheap count per row, so a picker row carries a real number or no number at all.
@@ -977,7 +984,11 @@ private fun PairCheckCard(
             } catch (_: Exception) {
                 null
             }
-            val rows = if (r is Resource.Success) shownSuggestions(ctx, r.data.take(6), arabic) else emptyList()
+            val rows = if (r is Resource.Success) {
+                shownSuggestions(ctx, r.data.filter { com.younes.pharmadex.CategoryLabels.isDrugDepartment(it.category) }.take(6), arabic)
+            } else {
+                emptyList()
+            }
             results = rows
             summaries = rows.mapNotNull { hit ->
                 val rn = hit.row.rowNo.takeIf { it > 0L } ?: return@mapNotNull null

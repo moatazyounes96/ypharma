@@ -138,7 +138,8 @@ internal object LocalDetail {
                 "SELECT p.trade_name_en, p.trade_name_ar, " +
                     "(SELECT i.inn_name FROM product_ingredient pi JOIN ingredient i ON i.pd_ing = pi.pd_ing " +
                     " WHERE pi.pd_med = p.pd_med LIMIT 1), p.pd_med " +
-                    "FROM product p WHERE p.trade_name_en IS NOT NULL AND lower(p.trade_name_en) LIKE ? LIMIT ?",
+                    "FROM product p WHERE p.trade_name_en IS NOT NULL AND lower(p.trade_name_en) LIKE ? " +
+                    "AND p.department_id IN (SELECT department_id FROM department WHERE is_drug = 1) LIMIT ?",
                 arrayOf(f + "%", limit.toString()),
             ).use { c ->
                 buildList {
@@ -833,7 +834,12 @@ internal object LocalDetail {
         val route = ref[3]
         val selfName = ref[4]
         val selfCompany = ref[5].toIntOrNull() ?: -1
-        val self = " AND NOT (COALESCE(p.trade_name_en,'') = ? AND COALESCE(p.company_id,-1) = ?) "
+        // Alternatives are a pharmacist's tool for medicines: cosmetics, supplements, herbal,
+        // devices, biocides and "other" are not alternatives to a drug and a drug is not an
+        // alternative to them (owner's decision through main, 26 Dec 2026). The department flag is
+        // the catalogue's own `is_drug`, so the rule lives in one place.
+        val drugOnly = " AND p.department_id IN (SELECT department_id FROM department WHERE is_drug = 1) "
+        val self = " AND NOT (COALESCE(p.trade_name_en,'') = ? AND COALESCE(p.company_id,-1) = ?) " + drugOnly
         val selfArgs = arrayOf(selfName, selfCompany.toString())
         fun prefixRange(prefix: String): Array<String>? {
             val upper = prefixUpperBound(prefix) ?: return null

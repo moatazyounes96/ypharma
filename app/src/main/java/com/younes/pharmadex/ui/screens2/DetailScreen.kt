@@ -1145,8 +1145,10 @@ fun DetailScreen(
                         // tile: it read "No same-brand results" and led to an empty sheet, which is
                         // the panel of "no data" he does not want drawn (QA round on 1.0.119,
                         // 24 Dec 2026).
-                        val hasAlternatives = !alts.isNullOrEmpty() || altsSame.isNotEmpty()
-                        if (!isCos || hasAlternatives) add(DdTool(
+                        // Medicines only: a cosmetic or a device has no alternatives, and the tile
+                        // used to fall back to "Same brand" for them, which is a different question
+                        // wearing the same label (owner's decision through main, 26 Dec 2026).
+                        if (isDrugDept) add(DdTool(
                             title = if (isCos) (if (ar) "من نفس الماركة" else "Same brand") else (if (ar) "البدائل" else "Alternatives"),
                             sub = alts?.let { a ->
                                 when {

@@ -444,7 +444,14 @@ fun DoseScreen(
             android.util.Log.w("PdDoseSearch", "dose medicine search failed: ${e::class.java.simpleName}: ${e.message}")
             Resource.Error(e.message ?: e::class.java.simpleName, isOffline = true)
         }
-        results = if (found is Resource.Success) found.data else emptyList()
+        // The dose calculator is a pharmacist's tool for medicines: cosmetics, supplements, herbal,
+        // devices, biocides and "other" carry no dose rules and are not offered here (owner's
+        // decision through main, 26 Dec 2026). They stay in search and the catalogue untouched.
+        results = if (found is Resource.Success) {
+            found.data.filter { com.younes.pharmadex.CategoryLabels.isDrugDepartment(it.category) }
+        } else {
+            emptyList()
+        }
         searchFailed = found !is Resource.Success
         searching = false
     }
@@ -1080,9 +1087,9 @@ fun DoseScreen(
                                     "The phone's medicine data could not be opened, so nothing was searched. If the file is missing, download it from the updates page."
                                 }
                             } else if (arabic) {
-                                "لم يطابق البحث أي مستحضر في الكتالوج. جرّب اسمًا أقصر أو تحقّق من الإملاء."
+                                "حاسبة الجرعة للأدوية فقط، والمستحضرات التجميلية والمكملات والأجهزة ليست هنا. لو الاسم دواء، جرّب اسمًا أقصر أو تحقّق من الإملاء."
                             } else {
-                                "Nothing in the catalogue matched. Try a shorter name, or check the spelling."
+                                "The dose calculator covers medicines only - cosmetics, supplements and devices are not listed here. If the name is a medicine, try a shorter one or check the spelling."
                             },
                             style = ddSt(11.5f, FontWeight.Medium, tokens.textSecondary),
                         )
