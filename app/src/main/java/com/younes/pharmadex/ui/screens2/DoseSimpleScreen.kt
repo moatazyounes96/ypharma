@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -537,10 +538,16 @@ private fun SimpleCalculator(arabic: Boolean, picked: SimplePicked, onRemind: (S
 
     // The sheet's two field cards, side by side: the age with its years/months pill inside the card,
     // and the weight with the unit on its own.
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    // Equal heights: at a large font the age pill drops under the value and makes that card taller,
+    // so the row measures once and both cards take the tallest one.
+    Row(
+        Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         Box(Modifier.weight(1f)) {
             FieldCard(
                 label = t("السن", "Age"), value = age, tag = "dose-age", warn = odd,
+                stretch = true,
                 onValue = { age = it; edited() },
                 trailing = {
                     Segmented(
@@ -553,7 +560,7 @@ private fun SimpleCalculator(arabic: Boolean, picked: SimplePicked, onRemind: (S
         Box(Modifier.weight(1f)) {
             FieldCard(
                 label = t("الوزن", "Weight"), value = weight, tag = "dose-weight", warn = odd,
-                suffix = "kg", onValue = { weight = it; edited() },
+                suffix = "kg", stretch = true, onValue = { weight = it; edited() },
             )
         }
     }
@@ -650,6 +657,7 @@ private fun FieldCard(
     warn: Boolean = false,
     suffix: String? = null,
     trailing: (@Composable () -> Unit)? = null,
+    stretch: Boolean = false,
 ) {
     var focused by remember { mutableStateOf(false) }
     val border = when {
@@ -657,8 +665,14 @@ private fun FieldCard(
         focused -> Concept.Blue
         else -> Concept.Border
     }
+    // At the largest font the years/months pill cannot sit beside the label: it squeezed the label
+    // and the field and spilled its own letters down the card (26 Dec 2026 frame). Past 1.2x it
+    // moves under the value, where it has the card's whole width.
+    val pill = trailing
+    val stackPill = pill != null && LocalDensity.current.fontScale > 1.2f
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(Concept.Surface)
+        Modifier.fillMaxWidth().then(if (stretch) Modifier.fillMaxHeight() else Modifier)
+            .clip(RoundedCornerShape(15.dp)).background(Concept.Surface)
             .border(1.5.dp, border, RoundedCornerShape(15.dp))
             .padding(horizontal = 11.dp, vertical = 9.dp),
     ) {
@@ -667,9 +681,17 @@ private fun FieldCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(label, style = MaterialTheme.typography.labelMedium, color = Concept.TextMuted, fontWeight = FontWeight.Bold)
+            Text(
+                label,
+                modifier = Modifier.weight(1f, fill = false),
+                style = MaterialTheme.typography.labelMedium,
+                color = Concept.TextMuted,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
             when {
-                trailing != null -> trailing()
+                pill != null && !stackPill -> pill()
                 suffix != null -> Box(
                     Modifier.clip(RoundedCornerShape(4.dp)).background(Concept.SurfaceAlt)
                         .padding(horizontal = 6.dp, vertical = 2.dp),
@@ -690,6 +712,7 @@ private fun FieldCard(
             modifier = Modifier.fillMaxWidth().padding(top = 2.dp).testTag(tag)
                 .onFocusChanged { focused = it.isFocused },
         )
+        if (stackPill && pill != null) Box(Modifier.padding(top = 6.dp)) { pill() }
     }
 }
 
