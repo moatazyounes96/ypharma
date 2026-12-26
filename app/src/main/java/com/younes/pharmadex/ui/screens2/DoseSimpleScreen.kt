@@ -184,6 +184,13 @@ private fun SimpleCalculator(arabic: Boolean, picked: SimplePicked, onRemind: (S
     // Any edit removes the old answer, so a number never sits beside another patient.
     fun edited() { plan = null; confirmed = false }
 
+    // The product's own leaflet directions, shown only where no reviewed rule answers (owner, 26 Dec
+    // 2026). Read before the first return so the no-rule card can show it too.
+    var label by remember(picked.pdMed) { mutableStateOf<SimpleLabel?>(null) }
+    LaunchedEffect(picked.pdMed, arabic) {
+        label = withContext(Dispatchers.IO) { loadSimpleLabel(ctx, picked.pdMed, arabic) }
+    }
+
     LaunchedEffect(Unit) {
         try {
             loaded = withContext(Dispatchers.IO) {
@@ -215,13 +222,6 @@ private fun SimpleCalculator(arabic: Boolean, picked: SimplePicked, onRemind: (S
     val weightBad = weight.isNotBlank() && kg == null
     val child = ageMonths != null && ageMonths < 216.0
     val odd = kg != null && ClinicalReference.weightNeedsConfirmation(ageMonths, kg)
-
-    // The product's own leaflet directions, shown only where no reviewed rule answers (owner, 26 Dec
-    // 2026). Loaded here so the no-rule card and a card whose every line is blocked can both show it.
-    var label by remember(picked.pdMed) { mutableStateOf<SimpleLabel?>(null) }
-    LaunchedEffect(picked.pdMed, arabic) {
-        label = withContext(Dispatchers.IO) { loadSimpleLabel(ctx, picked.pdMed, arabic) }
-    }
 
     SimpleField(t("السن", "Age"), age, "dose-age") { age = it; edited() }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
