@@ -929,6 +929,9 @@ internal fun CatalogResultCard(
     // No strength in the pack means no chip: a card that says "not specified" is noise on every
     // second row, and the absence is already visible (owner, 24 Dec 2026).
     val strength = cardStrength(item, isArabicView)?.takeIf { it.isNotBlank() }
+    // A combination's own list, one entry per substance. Computed here so the badge and the row
+    // below it cannot disagree about whether the card carries a combination.
+    val strengthPairs = cardStrengthPairs(item, isArabicView)
 
     val form = DosageForms.display(item.shortFormEn, item.shortFormAr, isArabicView)
     val company = (if (isArabicView) item.companyAr?.takeIf { hasArabicLetters(it) } ?: item.companyEn else item.companyEn)
@@ -1279,11 +1282,36 @@ internal fun CatalogResultCard(
                     // the drawn dosage form only, exactly as it was before the photos existed.
                     NameAndBadge(
                         name = titleName,
-                        // No strength, no chip: the badge is drawn only when the pack carries one.
-                        badge = if (strength != null) strengthBadge else null,
+                        // No strength, no chip: the badge is drawn only when the pack carries one. A
+                        // combination is drawn under the name instead (see below).
+                        badge = if (strength != null && strengthPairs == null) strengthBadge else null,
                         forceOwnLine = bigRow,
                         tokens = tokens,
                     )
+                    // A combination prints one line per substance, on its own line under the name.
+                    // Inside the name's row the badge was measured against the name and dropped, so
+                    // the card lost its strength entirely (QA round 2 on 1.0.178, 26 Dec 2026).
+                    if (strengthPairs != null) {
+                        Spacer(Modifier.height(3.dp))
+                        Column(
+                            Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(
+                                    if (tokens.isDark) Color.White.copy(alpha = 0.09f)
+                                    else Color(0xFF111318).copy(alpha = 0.07f)
+                                )
+                                .padding(horizontal = 6.dp, vertical = 1.5.dp),
+                        ) {
+                            strengthPairs.forEach { (substance, value) ->
+                                Text(
+                                    text = "\u2066" + substance + " " + value + "\u2069",
+                                    style = ddSt(10f, FontWeight.ExtraBold, tokens.textPrimary, lh = 13f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Clip,
+                                )
+                            }
+                        }
+                    }
                     // The class strip sits on its own full-width line between the name and the meta
                     // line, so it never squeezes the name and never truncates the manufacturer. A
                     // product the sheet does not classify draws nothing here at all.
