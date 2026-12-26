@@ -670,6 +670,31 @@ object DeviceDb {
             return@withContext Download.NoSpace
         }
 
+        // Chunked delivery is tried first, before a single byte of the whole file is asked for: when
+        // the build published a signed block index for this version, only the blocks this phone does
+        // not already hold are fetched and the database is assembled here. Every doubt inside it - no
+        // index, a signature that does not verify, a block that fails its hash, a stop - answers
+        // false, and the whole-file path below then runs exactly as it always did.
+        val plain = File(ctx.filesDir, part.partName + ".plain")
+        val dbDigest = MessageDigest.getInstance("SHA-256")
+        plain.delete()
+        val assembled = chunksAllowed && ChunkedFetch.assemble(
+            ctx = ctx,
+            part = part,
+            meta = meta,
+            manifest = manifest,
+            fileKey = fileKey,
+            out = plain,
+            digest = dbDigest,
+            onProgress = onProgress,
+            onPhase = onPhase,
+            shouldStop = shouldStop,
+        )
+        if (assembled) {
+            PdTrace.note("db.verify", "${part.key} assembled from blocks bytes=${plain.length()}")
+            onPhase("unpack", plain.length(), meta.dbBytes)
+        } else {
+
         // A paused download, or one the network cut, keeps the bytes it reached. The next attempt
         // asks for the rest with a Range request, appends to the same .part, and rebuilds the digest
         // over what is already on disk, so the final sha256 still covers the whole file and a resumed
@@ -852,29 +877,6 @@ object DeviceDb {
         PdTrace.note("db.verify", "${part.key} hash ok in ${System.currentTimeMillis() - tVerify0}ms bytes=${partFile.length()}")
         // The ciphertext is proven; now open it. A wrong key, a broken xz stream or a short
         // plaintext all end here with nothing swapped in.
-        val plain = File(ctx.filesDir, part.partName + ".plain")
-        plain.delete()
-        val dbDigest = MessageDigest.getInstance("SHA-256")
-        // Chunked delivery: when the build published a signed block index for this version, fetch
-        // only the blocks this phone does not already hold and assemble the database here. Every
-        // doubt - no index, a signature that does not verify, a block that fails its hash, a stop -
-        // answers false, and the whole-file path below then runs exactly as it always did.
-        val assembled = chunksAllowed && ChunkedFetch.assemble(
-            ctx = ctx,
-            part = part,
-            meta = meta,
-            manifest = manifest,
-            fileKey = fileKey,
-            out = plain,
-            digest = dbDigest,
-            onProgress = onProgress,
-            onPhase = onPhase,
-            shouldStop = shouldStop,
-        )
-        if (assembled) {
-            PdTrace.note("db.verify", "${part.key} assembled from blocks bytes=${plain.length()}")
-            onPhase("unpack", plain.length(), meta.dbBytes)
-        } else {
         try {
             val raw = partFile.inputStream()
             val opened = if (sealed && fileKey != null) {
