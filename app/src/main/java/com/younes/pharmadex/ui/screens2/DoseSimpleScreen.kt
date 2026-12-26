@@ -541,7 +541,7 @@ private fun SimpleCalculator(arabic: Boolean, picked: SimplePicked, onRemind: (S
     // Equal heights: at a large font the age pill drops under the value and makes that card taller,
     // so the row measures once and both cards take the tallest one.
     Row(
-        Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+        Modifier.fillMaxWidth().height(IntrinsicSize.Max),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Box(Modifier.weight(1f)) {
@@ -719,24 +719,31 @@ private fun FieldCard(
 /** The sheet's segmented pill: a recessed track with the chosen option raised on it. */
 @Composable
 private fun Segmented(options: List<String>, selected: Int, tag: String, onSelect: (Int) -> Unit) {
+    // The pill shares the card's width and each option takes an equal slice, so at the largest font
+    // the labels shrink to their slice instead of running past the card edge and being clipped
+    // (26 Dec 2026: the max-font frame cut both words).
     Row(
-        Modifier.testTag(tag).clip(RoundedCornerShape(10.dp)).background(Concept.SurfaceAlt)
+        Modifier.testTag(tag).fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Concept.SurfaceAlt)
             .border(1.dp, Concept.Border, RoundedCornerShape(10.dp)).padding(2.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         options.forEachIndexed { i, label ->
             val active = i == selected
             Box(
-                Modifier.clip(RoundedCornerShape(8.dp))
+                Modifier.weight(1f).clip(RoundedCornerShape(8.dp))
                     .background(if (active) Concept.Surface else Color.Transparent)
                     .clickable { onSelect(i) }
-                    .padding(horizontal = 8.dp, vertical = 3.dp),
+                    .padding(horizontal = 4.dp, vertical = 3.dp),
+                contentAlignment = Alignment.Center,
             ) {
                 Text(
                     label,
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
                     color = if (active) Concept.AccentText else Concept.TextMuted,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
             }
         }
