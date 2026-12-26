@@ -107,6 +107,12 @@ def main():
              "that fallback has been checked in the code (25 Dec 2026).",
     )
     ap.add_argument("--dry-run", action="store_true", help="build and sign, do not upload")
+    ap.add_argument(
+        "--no-chunks",
+        action="store_true",
+        help="skip the 4 MiB block index and blocks. Only for a publish that must stay exactly as "
+             "it was before chunked delivery existed.",
+    )
     args = ap.parse_args()
 
     key_id, object_name, version_name = PARTS[args.part]
@@ -200,6 +206,14 @@ def main():
         if sha256_file(tmp.name) != values["sha256"]:
             sys.exit("the served object's sha256 is not the one that was signed")
     print("published and verified from the CDN:", args.part, args.version)
+
+    # The block index, so an update can download only the blocks that changed. The version file
+    # above is untouched: a build that predates chunks still verifies and downloads whole files.
+    if not args.no_chunks:
+        import pack_chunks
+
+        pack_chunks.publish(s3, BUCKET, args.part, args.version, str(db), key_path, key_id, cdn=CDN)
+        print("chunk index published:", "%s.chunks.%s.json" % (args.part, args.version))
 
 
 if __name__ == "__main__":
