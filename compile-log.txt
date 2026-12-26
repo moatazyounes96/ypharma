@@ -1,8 +1,8 @@
-request: qa apk path 2026-12-26T12:49:00Z
-commit: 05c3332
+request: esrd sweep gate 2026-12-26T12:54:10Z
+commit: 3daa92d
 gradle exit: 0
 ---- errors ----
-BUILD SUCCESSFUL in 2m 14s
+BUILD SUCCESSFUL in 1m 45s
 ---- tail ----
 > Task :app:preDebugBuild UP-TO-DATE
 > Task :app:generateDebugBuildConfig
@@ -30,7 +30,7 @@ w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmad
 w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/SettingsScreen.kt:158:55 'val LocalLifecycleOwner: ProvidableCompositionLocal<LifecycleOwner>' is deprecated. Moved to lifecycle-runtime-compose library in androidx.lifecycle.compose package.
 w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/UpdatesScreen.kt:1639:23 Condition is always 'true'.
 w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/UpdatesScreen.kt:1665:31 Condition is always 'true'.
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798289363799.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798289672710.json
 
-BUILD SUCCESSFUL in 2m 14s
+BUILD SUCCESSFUL in 1m 45s
 17 actionable tasks: 17 executed
