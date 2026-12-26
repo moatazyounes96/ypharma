@@ -588,8 +588,8 @@ private fun SimpleCalculator(arabic: Boolean, picked: SimplePicked, onRemind: (S
     estimate?.let { p ->
         Text(
             t(
-                "الوزن تقديري من العمر حسب منحنيات منظمة الصحة العالمية (${fmt(p.medianKg)} كجم لهذا العمر). اكتب الوزن الفعلي لو عندك.",
-                "Weight estimated from age using WHO growth standards (${fmt(p.medianKg)} kg at this age). Type the measured weight if you have it.",
+                "وزن تقديري حسب العمر — عدّله لو مختلف",
+                "Estimated from age — edit it if it differs",
             ),
             color = Concept.TextMuted, style = MaterialTheme.typography.bodySmall,
         )
