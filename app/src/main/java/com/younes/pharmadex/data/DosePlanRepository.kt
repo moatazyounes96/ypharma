@@ -80,10 +80,74 @@ object DosePlanRepository {
                 }
             }
         }
-        return Loaded(rules, product(ctx, pdMed))
+        return Loaded(rules, product(ctx, pdMed, cov.keyCode))
     }
 
-    private fun product(ctx: Context, pdMed: String): PlanProduct {
+    private fun numText(x: Double) = if (x % 1.0 == 0.0) x.toLong().toString() else x.toString()
+
+    /**
+     * Other products of the same substance whose form can be measured, so a dose the picked product's
+     * own strength cannot carry still reaches the patient as millilitres (owner, 27 Dec 2026).
+     */
+    private fun alternatives(ctx: Context, keyCode: String, current: String): List<PlanProduct> {
+        val doses = DeviceDb.dosesDb(ctx) ?: return emptyList()
+        val meds = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: DeviceDb.open(ctx, DeviceDb.Part.Static)
+            ?: return emptyList()
+        val ids = doses.rawQuery(
+            "SELECT pd_med FROM product_calc_profile WHERE key_code = ? LIMIT 60", arrayOf(keyCode),
+        ).use { c ->
+            buildList { while (c.moveToNext()) c.getString(0)?.takeIf { it != current }?.let { add(it) } }
+        }
+        val out = mutableListOf<PlanProduct>()
+        for (id in ids) {
+            var form = ""
+            var value: Double? = null
+            var unit: String? = null
+            var per: Double? = null
+            var perUnit: String? = null
+            meds.rawQuery(
+                "SELECT dosage_form_std_en, strength_value, strength_unit, strength_per_amount, " +
+                    "strength_per_amount_unit FROM product WHERE pd_med = ?",
+                arrayOf(id),
+            ).use { c ->
+                if (c.moveToFirst()) {
+                    form = c.getString(0) ?: ""
+                    value = if (c.isNull(1)) null else c.getDouble(1)
+                    unit = c.getString(2)
+                    per = if (c.isNull(3)) null else c.getDouble(3)
+                    perUnit = c.getString(4)
+                }
+            }
+            if (DoseEngine.isSolidDoseForm(form)) continue
+            val v = value?.takeIf { it > 0 } ?: continue
+            // The concentration is read from the strength as the row prints it ("200 mg/5 ml"), because
+            // the per-amount columns carry a multiplied figure on some rows: acyclovir reads 400 mg per
+            // 80 ml, which is not a product anyone dispenses. Only a row that prints no concentration
+            // falls back to the per-amount, and only at a pharmacy measure.
+            val stated = Regex("^\\s*mg\\s*/\\s*([0-9.]+)\\s*ml\\s*$", RegexOption.IGNORE_CASE)
+                .find(unit?.trim().orEmpty())?.groupValues?.get(1)?.toDoubleOrNull()?.takeIf { it > 0 }
+            val ml = when {
+                stated != null -> stated
+                else -> if (perUnit?.trim()?.lowercase() == "ml") per?.takeIf { it in 0.5..10.0 } else null
+            } ?: continue
+            val label = buildString {
+                if (form.isNotBlank()) append(form.trim())
+                append(' ')
+                append(numText(v))
+                append(' ')
+                append(unit?.trim())
+                if (stated == null) {
+                    append('/')
+                    append(numText(per!!))
+                    append(perUnit?.trim())
+                }
+            }.trim()
+            out += PlanProduct(isSolid = false, mgPerMl = v / ml, strengthLabel = label)
+        }
+        return out.sortedByDescending { it.mgPerMl ?: 0.0 }
+    }
+
+    private fun product(ctx: Context, pdMed: String, keyCode: String): PlanProduct {
         val db = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: DeviceDb.open(ctx, DeviceDb.Part.Static)
             ?: return PlanProduct()
         var form = ""
@@ -137,7 +201,6 @@ object DosePlanRepository {
             "l" -> per?.times(1000.0)
             else -> null
         }?.takeIf { it > 0 }
-        fun numText(x: Double) = if (x % 1.0 == 0.0) x.toLong().toString() else x.toString()
         // The giveable amount is only honest with the strength it came from, so the card can print
         // "1 tablet" together with "Tablet 200 mg" (owner, 27 Dec 2026).
         val strengthLabel = buildString {
@@ -161,6 +224,7 @@ object DosePlanRepository {
             mgPerMl = if (!solid && mg != null && ml != null) mg / ml else null,
             component = component,
             strengthLabel = strengthLabel,
+            alternatives = alternatives(ctx, keyCode, pdMed),
         )
     }
 }

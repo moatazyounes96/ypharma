@@ -1224,10 +1224,21 @@ private fun SimpleLine(
 
     // The giveable amount never stands alone: it names the strength it was worked out from.
     if (d.highProduct is DoseConversion.Result.Amount) {
-        product.strengthLabel?.takeIf { it.isNotBlank() }?.let {
+        val from = d.giveable?.label?.takeIf { it.isNotBlank() } ?: product.strengthLabel
+        from?.takeIf { it.isNotBlank() }?.let {
             Spacer(Modifier.height(4.dp))
             Text(
                 t("من: ", "From: ") + it,
+                style = MaterialTheme.typography.bodySmall, color = Concept.TextSecondary,
+            )
+        }
+        d.giveable?.let {
+            Spacer(Modifier.height(2.dp))
+            Text(
+                t(
+                    "من منتج تاني بنفس المادة، مش من المنتج اللي اخترته.",
+                    "From another product of the same substance, not the one you picked.",
+                ),
                 style = MaterialTheme.typography.bodySmall, color = Concept.TextSecondary,
             )
         }

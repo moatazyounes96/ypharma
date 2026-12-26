@@ -35,6 +35,8 @@ data class PlanProduct(
     val component: String? = null,
     /** The form and strength the conversion came from, as the catalog prints it ("Tablet 200 mg"). */
     val strengthLabel: String? = null,
+    /** Other products of the same substance whose form can be measured (suspension, syrup, drops). */
+    val alternatives: List<PlanProduct> = emptyList(),
 )
 
 enum class PlanNeed { WEIGHT, HEIGHT, CREATININE }
@@ -64,7 +66,15 @@ data class Dose(
     /** Set when [unit] is a mass and the product can be converted. */
     val lowProduct: DoseConversion.Result? = null,
     val highProduct: DoseConversion.Result? = null,
+    /**
+     * The dose poured from another product of the same substance, when the picked product's own
+     * strength cannot carry it. The milligrams still come from the source sentence; the catalog
+     * only supplies the form (owner, 27 Dec 2026).
+     */
+    val giveable: Giveable? = null,
 )
+
+data class Giveable(val ml: Double, val label: String, val mgPerMl: Double)
 
 data class PlanLine(
     val ruleId: String,
@@ -472,19 +482,37 @@ object DosePlanner {
                 capMg = ceiling * it * (1 + 1e-9),
             )
         }
-        val lowP = convert(low, high)
-        val highP = convert(high, high)
+        var lowP = convert(low, high)
+        var highP = convert(high, high)
+        // The picked product cannot carry the dose. Another product of the same substance can, so the
+        // card pours the dose from that one instead of refusing (owner, 27 Dec 2026).
+        var giveable: Giveable? = null
+        if (highP is DoseConversion.Result.StrengthDoesNotFit && perUnit != null) {
+            for (alt in product.alternatives) {
+                val altLow = DoseConversion.convert(low * perUnit, alt.unitStrengthMg, alt.mgPerMl, alt.isSolid)
+                val altHigh = DoseConversion.convert(high * perUnit, alt.unitStrengthMg, alt.mgPerMl, alt.isSolid)
+                val lo = altLow as? DoseConversion.Result.Amount
+                val hi = altHigh as? DoseConversion.Result.Amount
+                if (lo?.ml != null && hi?.ml != null && alt.mgPerMl != null) {
+                    lowP = altLow
+                    highP = altHigh
+                    giveable = Giveable(hi.ml!!, alt.strengthLabel.orEmpty(), alt.mgPerMl!!)
+                    break
+                }
+            }
+        }
 
         // Times a day the ceiling allows, measured on what is actually swallowed.
         val maxTimes = daily?.let { cap ->
             val amount = (highP as? DoseConversion.Result.Amount)?.let { a ->
-                val mg = a.count?.let { c -> c * product.unitStrengthMg!! } ?: a.ml!! * product.mgPerMl!!
+                val mg = a.count?.let { c -> c * product.unitStrengthMg!! }
+                    ?: a.ml!! * (giveable?.mgPerMl ?: product.mgPerMl!!)
                 mg / perUnit!!
             } ?: high
             floor(cap / amount + 1e-9).toInt()
         }
         return l.copy(
-            dose = Dose(low, high, d.unit, lowP, highP),
+            dose = Dose(low, high, d.unit, lowP, highP, giveable),
             capped = capped,
             maxTimesByCap = maxTimes?.takeIf { t.timesMax == null || it < t.timesMax.roundToInt() },
         )
