@@ -1,6 +1,7 @@
 package com.younes.pharmadex.data
 
 import android.content.Context
+import kotlin.math.abs
 
 /** Reads everything the planner needs for one product. Throws on a broken pack: never "no dose". */
 object DosePlanRepository {
@@ -127,9 +128,16 @@ object DosePlanRepository {
             // falls back to the per-amount, and only at a pharmacy measure.
             val stated = Regex("^\\s*mg\\s*/\\s*([0-9.]+)\\s*ml\\s*$", RegexOption.IGNORE_CASE)
                 .find(unit?.trim().orEmpty())?.groupValues?.get(1)?.toDoubleOrNull()?.takeIf { it > 0 }
+            val perMl = when (perUnit?.trim()?.lowercase()) {
+                "ml" -> per
+                "l" -> per?.times(1000.0)
+                else -> null
+            }?.takeIf { it > 0 }
+            // The same rule as the picked product: a row that contradicts itself is left alone.
             val ml = when {
+                stated != null && perMl != null && abs(perMl - stated) > 0.01 -> null
                 stated != null -> stated
-                else -> if (perUnit?.trim()?.lowercase() == "ml") per?.takeIf { it in 0.5..10.0 } else null
+                else -> perMl
             } ?: continue
             val label = buildString {
                 if (form.isNotBlank()) append(form.trim())
@@ -207,11 +215,17 @@ object DosePlanRepository {
         // 80 ml, which is an eighth of the real concentration and would pour 56 ml (owner, 27 Dec 2026).
         val statedMl = Regex("^\\s*mg\\s*/\\s*([0-9.]+)\\s*ml\\s*$", RegexOption.IGNORE_CASE)
             .find(unit?.trim().orEmpty())?.groupValues?.get(1)?.toDoubleOrNull()?.takeIf { it > 0 }
-        val ml = when {
-            statedMl != null -> statedMl
-            perUnit?.trim()?.lowercase() == "ml" -> per?.takeIf { it in 0.5..10.0 }
-            perUnit?.trim()?.lowercase() == "l" -> per?.times(1000.0)?.takeIf { it in 0.5..10.0 }
+        val perMl = when (perUnit?.trim()?.lowercase()) {
+            "ml" -> per
+            "l" -> per?.times(1000.0)
             else -> null
+        }?.takeIf { it > 0 }
+        // A row that prints its concentration and a per-amount that says something else is not
+        // converted at all: it is quarantined until its leaflet settles which is right (owner, 27 Dec 2026).
+        val ml = when {
+            statedMl != null && perMl != null && abs(perMl - statedMl) > 0.01 -> null
+            statedMl != null -> statedMl
+            else -> perMl
         }
         // The giveable amount is only honest with the strength it came from, so the card can print
         // "1 tablet" together with "Tablet 200 mg" (owner, 27 Dec 2026).
