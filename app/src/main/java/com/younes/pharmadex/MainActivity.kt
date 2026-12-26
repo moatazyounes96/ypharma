@@ -828,7 +828,10 @@ private fun AppNavHost(
                 }
 
                 composable("dose_calc") {
-                    com.younes.pharmadex.ui.screens2.DoseScreen(
+                    // The owner's rewrite (26 Dec 2026): the simple single-screen calculator. The old
+                    // DoseScreen stays in the tree because the new screen uses its normalizeDigits and
+                    // the older tests still exercise it.
+                    com.younes.pharmadex.ui.screens2.DoseSimpleScreen(
                         arabic = lang == AppLanguage.ARABIC,
                         // Back from the calculator lands on the Tools tab it was opened from. It used to
                         // pop the stack, which took him to Saved instead (Moa on 1.0.21, 20 Dec 2026).

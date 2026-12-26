@@ -798,8 +798,33 @@ internal object DoseEngine {
         val statesDailyTotal = sourceWords.contains("/day") || sourceWords.contains("daily") ||
             sourceWords.contains("divided") || sourceWords.contains("per day")
         val storedAsOneAmount = period == null || period == "per_dose" || period == "single_dose"
-        if (statesDailyTotal && storedAsOneAmount) return "daily_total_as_single_dose"
+        if (statesDailyTotal && storedAsOneAmount &&
+            !isStatedPerAdministration(sourceDose, doseMin)
+        ) return "daily_total_as_single_dose"
         return null
+    }
+
+    /**
+     * "500 mg twice daily" is one dose and its frequency, not a day total (owner, 26 Dec 2026).
+     * Narrow on purpose: the stored number must be written with its unit directly before the
+     * frequency (or "per dose"). Just looking for "/day" or "divided" let through concentrations
+     * ("Each gram: ... 3,300 units") and a daily maximum stored as one dose.
+     */
+    private fun isStatedPerAdministration(sourceDose: String?, doseMin: Double?): Boolean {
+        val dose = doseMin ?: return false
+        val text = sourceDose?.lowercase()?.replace(Regex("(?<=\\d),(?=\\d{3})"), "") ?: return false
+        if (listOf("/day", "per day", "divided", "daily dose", "total daily", "daily total").any { it in text }) {
+            return false
+        }
+        val number = """\d+(?:\.\d+)?"""
+        val unit = """(?:mg|mcg|micrograms?|g|ml|drops?|sprays?|tablets?|capsules?|units?|puffs?)(?![a-z])"""
+        val count = """(?:once|twice|one|two|three|four|[1-6])"""
+        val frequency = """(?:once daily|twice daily|$count(?:\s*(?:-|–|to|or)\s*$count)?\s*times\s+(?:a day|daily)|once (?:or|to) (?:twice|$count times) (?:a day|daily))"""
+        val pattern = Regex(
+            """(?<![\d./])($number)(?:\s*(?:-|–|to)\s*$number)?\s*$unit(?:/kg|/m2)?""" +
+                """(?:\s+per dose|(?:\s+orally|\s+into each nostril)?\s+$frequency)""",
+        )
+        return pattern.findAll(text).any { kotlin.math.abs(it.groupValues[1].toDouble() - dose) < 0.001 }
     }
 
     /**

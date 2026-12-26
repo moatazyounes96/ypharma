@@ -1,0 +1,132 @@
+package com.younes.pharmadex.data
+
+import android.content.Context
+
+/** Reads everything the planner needs for one product. Throws on a broken pack: never "no dose". */
+object DosePlanRepository {
+    data class Loaded(val rules: List<PlanRule>, val product: PlanProduct)
+
+    fun load(ctx: Context, pdMed: String): Loaded? {
+        val cov = DoseEngine.loadCoverage(ctx, pdMed) ?: return null
+        val doses = DeviceDb.dosesDb(ctx) ?: return null
+        fun hasTable(name: String) = doses.rawQuery(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", arrayOf(name),
+        ).use { it.moveToFirst() }
+
+        val hidden = if (hasTable("dose_rule_hidden")) {
+            " AND rule_id NOT IN (SELECT rule_id FROM dose_rule_hidden)"
+        } else ""
+        val textOnly = if (hasTable("dose_rule_text_only")) {
+            "rule_id IN (SELECT rule_id FROM dose_rule_text_only)"
+        } else "0"
+
+        val rules = doses.rawQuery(
+            """
+            SELECT rule_id, key_code, name_ar, name_en, computability_tier, calc_method_slot,
+                   route_norm, form_norm, population, indication_group, severity_tier, calc_basis,
+                   dose_min, dose_max, dose_unit_norm, dose_period,
+                   interval_hours_min, interval_hours_max, doses_per_day_min, doses_per_day_max,
+                   max_single_val, max_single_unit, max_daily_val, max_daily_unit,
+                   renal_flag, hepatic_flag, rewritten_ar, rewritten_en,
+                   source_dose_text, source_freq_text, source_note,
+                   eff_age_min_m, eff_age_max_m, eff_weight_min_kg, eff_weight_max_kg,
+                   crcl_min, crcl_max, $textOnly
+            FROM dose_rule_engine
+            WHERE key_code = ? AND route_norm = ? AND release_type = ?$hidden
+            ORDER BY specificity_score DESC, is_default_rule DESC
+            """.trimIndent(),
+            arrayOf(cov.keyCode, cov.routeNorm, cov.releaseType),
+        ).use { c ->
+            fun num(i: Int): Double? = if (c.isNull(i)) null else c.getDouble(i)
+            fun str(i: Int): String = c.getString(i) ?: ""
+            buildList {
+                while (c.moveToNext()) {
+                    add(
+                        PlanRule(
+                            rule = MatchedEngineRule(
+                                str(0), str(1), c.getString(2), c.getString(3), str(4), str(5),
+                                str(6), str(7), str(8), str(9), c.getString(10) ?: "standard",
+                                c.getString(11) ?: "fixed",
+                                num(12), num(13), c.getString(14), c.getString(15),
+                                num(16), num(17), num(18), num(19),
+                                num(20), c.getString(21), num(22), c.getString(23),
+                                c.getInt(24) != 0, c.getInt(25) != 0, c.getString(26), c.getString(27),
+                                c.getString(28), c.getString(29), c.getString(30),
+                            ),
+                            ageMinM = num(31) ?: 0.0,
+                            ageMaxM = num(32) ?: 1440.0,
+                            weightMinKg = num(33) ?: 0.0,
+                            weightMaxKg = num(34) ?: 300.0,
+                            crclMin = num(35),
+                            crclMax = num(36),
+                            textOnly = c.getInt(37) != 0,
+                        )
+                    )
+                }
+            }
+        }
+        return Loaded(rules, product(ctx, pdMed))
+    }
+
+    private fun product(ctx: Context, pdMed: String): PlanProduct {
+        val db = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: DeviceDb.open(ctx, DeviceDb.Part.Static)
+            ?: return PlanProduct()
+        var form = ""
+        var combo = false
+        var value: Double? = null
+        var unit: String? = null
+        var per: Double? = null
+        var perUnit: String? = null
+        db.rawQuery(
+            "SELECT dosage_form_std_en, is_combination, strength_value, strength_unit, " +
+                "strength_per_amount, strength_per_amount_unit FROM product WHERE pd_med = ?",
+            arrayOf(pdMed),
+        ).use { c ->
+            if (c.moveToFirst()) {
+                form = c.getString(0) ?: ""
+                combo = c.getInt(1) != 0
+                value = if (c.isNull(2)) null else c.getDouble(2)
+                unit = c.getString(3)
+                per = if (c.isNull(4)) null else c.getDouble(4)
+                perUnit = c.getString(5)
+            }
+        }
+        var component: String? = null
+        if (combo) {
+            // A combination's own strength column is the sum; only the ingredient split is usable.
+            value = null
+            val catalogue = try { DeviceDb.catalogueDb(ctx) } catch (_: Exception) { null }
+            try {
+                catalogue?.rawQuery(
+                    "SELECT i.inn_name, pi.strength_value, pi.strength_unit, pi.per_amount, pi.per_unit " +
+                        "FROM product_ingredient pi JOIN ingredient i ON i.pd_ing = pi.pd_ing " +
+                        "WHERE pi.pd_med = ? ORDER BY pi.position LIMIT 1",
+                    arrayOf(pdMed),
+                )?.use { c ->
+                    if (c.moveToFirst() && !c.isNull(1)) {
+                        component = c.getString(0)
+                        value = c.getDouble(1)
+                        unit = c.getString(2)
+                        per = if (c.isNull(3)) null else c.getDouble(3)
+                        perUnit = c.getString(4)
+                    }
+                }
+            } catch (_: Exception) {
+                value = null
+            }
+        }
+        val mg = value?.let { DoseEngine.toBaseMg(it, unit) }?.takeIf { it > 0 }
+        val solid = DoseEngine.isSolidDoseForm(form)
+        val ml = when (perUnit?.trim()?.lowercase()) {
+            "ml" -> per
+            "l" -> per?.times(1000.0)
+            else -> null
+        }?.takeIf { it > 0 }
+        return PlanProduct(
+            isSolid = solid,
+            unitStrengthMg = if (solid) mg else null,
+            mgPerMl = if (!solid && mg != null && ml != null) mg / ml else null,
+            component = component,
+        )
+    }
+}

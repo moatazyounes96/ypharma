@@ -1,0 +1,343 @@
+package com.younes.pharmadex.data
+
+import com.younes.pharmadex.DoseConversion
+import kotlin.math.floor
+import kotlin.math.roundToInt
+
+/**
+ * The whole calculator logic in one pure place: rules + patient + product in, every regimen that
+ * applies out. No screen decides anything about a dose.
+ */
+data class PlanRule(
+    val rule: MatchedEngineRule,
+    val ageMinM: Double,
+    val ageMaxM: Double,
+    val weightMinKg: Double,
+    val weightMaxKg: Double,
+    val crclMin: Double?,
+    val crclMax: Double?,
+    val textOnly: Boolean = false,
+)
+
+data class PlanPatient(
+    val ageMonths: Double,
+    val weightKg: Double? = null,
+    val heightCm: Double? = null,
+    val serumCreatinine: Double? = null,
+    val isFemale: Boolean = false,
+)
+
+data class PlanProduct(
+    val isSolid: Boolean = false,
+    val unitStrengthMg: Double? = null,
+    val mgPerMl: Double? = null,
+    /** For a combination: the ingredient the conversion is made on. */
+    val component: String? = null,
+)
+
+enum class PlanNeed { WEIGHT, HEIGHT, CREATININE }
+
+enum class Block {
+    TEXT_ONLY, NO_FREQUENCY, DAILY_AS_SINGLE, CONCENTRATION, CRCL_AS_DOSE, SUSPECT_CAP,
+    CAP_UNIT, UNSUPPORTED_PERIOD, NEEDS_WEIGHT, NEEDS_HEIGHT, RENAL_APPLIES,
+}
+
+enum class RenalAlert { CONTRAINDICATED, NOT_RECOMMENDED, CHECK_TEXT }
+
+data class Timing(
+    val timesMin: Double?,
+    val timesMax: Double?,
+    val hoursMin: Double?,
+    val hoursMax: Double?,
+    val asNeeded: Boolean = false,
+    val once: Boolean = false,
+)
+
+data class Dose(
+    val low: Double,
+    val high: Double,
+    val unit: String,
+    /** Set when [unit] is a mass and the product can be converted. */
+    val lowProduct: DoseConversion.Result? = null,
+    val highProduct: DoseConversion.Result? = null,
+)
+
+data class PlanLine(
+    val ruleId: String,
+    val indication: String,
+    val severity: String,
+    val dose: Dose?,
+    val timing: Timing?,
+    val block: Block?,
+    val capped: Boolean,
+    val maxDaily: Double?,
+    val maxTimesByCap: Int?,
+    val sourceText: String,
+    /** Set by the planner: the rule's single-dose ceiling, and whether its figure is a day total. */
+    val singleCap: Double? = null,
+    val perDayTotal: Boolean = false,
+)
+
+data class Alert(val kind: RenalAlert, val sourceText: String)
+
+data class DosePlan(
+    val alerts: List<Alert>,
+    val groups: Map<String, List<PlanLine>>,
+    val needs: Set<PlanNeed>,
+    val crcl: Double?,
+    /** A renal rule exists but was not applied (under 18, or no creatinine yet). */
+    val renalUnchecked: Boolean,
+)
+
+object DosePlanner {
+    private const val ADULT_MONTHS = 216.0
+    private const val SUSPECT_CAP_KG = 3.0
+    private val SUPPORTED_PERIODS = setOf(null, "per_dose", "per_day", "single_dose", "as_needed")
+
+    private fun words(r: MatchedEngineRule) =
+        listOfNotNull(r.sourceDoseText, r.sourceNote).joinToString(" ").lowercase()
+
+    private fun source(r: MatchedEngineRule) =
+        listOfNotNull(r.sourceDoseText, r.sourceFreqText).filter { it.isNotBlank() }.distinct()
+            .joinToString("\n")
+
+    fun prohibition(r: MatchedEngineRule): RenalAlert? {
+        val w = words(r)
+        return when {
+            "contraindicat" in w || "should not be given" in w || "should not be used" in w ->
+                RenalAlert.CONTRAINDICATED
+            "not recommended" in w || "avoid" in w -> RenalAlert.NOT_RECOMMENDED
+            else -> null
+        }
+    }
+
+    private fun saysNoAdjustment(r: MatchedEngineRule) =
+        Regex("""no (dose |dosage )?(adjustment|change)""").containsMatchIn(words(r))
+
+    /** The stored "dose" is really the clearance threshold the sentence names. */
+    fun isCrclThreshold(p: PlanRule): Boolean {
+        val dose = p.rule.doseMin ?: return false
+        val w = words(p.rule)
+        if ("crcl" !in w && "creatinine clearance" !in w && "gfr" !in w) return false
+        val matchesBound = p.crclMin == dose || p.crclMax == dose
+        val n = if (dose == dose.toLong().toDouble()) dose.toLong().toString() else dose.toString()
+        val named = Regex(
+            """(crcl|clearance|gfr)[^.;]{0,40}?(<|>|≤|≥|less than|below|above|under)\s*=?\s*${Regex.escape(n)}(?![\d.])""",
+        ).containsMatchIn(w)
+        val massUnit = DoseEngine.toBaseMg(1.0, p.rule.doseUnitNorm) != null
+        // A milligram dose that happens to equal a threshold is a real dose; a "mL" one is not.
+        return (matchesBound || named) && !massUnit &&
+            !Regex("""(?<![\d.])${Regex.escape(n)}\s*ml(?!\s*/)""").containsMatchIn(w)
+    }
+
+    fun plan(rules: List<PlanRule>, patient: PlanPatient, product: PlanProduct): DosePlan {
+        val age = patient.ageMonths
+        val w = patient.weightKg
+        val needs = linkedSetOf<PlanNeed>()
+
+        val forAge = rules.filter { age >= it.ageMinM && age <= it.ageMaxM }
+            .filter { w == null || (w >= it.weightMinKg && w <= it.weightMaxKg) }
+        val renal = forAge.filter { it.rule.calcMethodSlot == "renal" }
+        val general = forAge.filter { it.rule.calcMethodSlot != "renal" }
+
+        var crcl: Double? = null
+        if (renal.isNotEmpty() && age >= ADULT_MONTHS) {
+            if (patient.serumCreatinine == null) needs += PlanNeed.CREATININE
+            if (w == null) needs += PlanNeed.WEIGHT
+            if (patient.serumCreatinine != null && w != null) {
+                crcl = DoseEngine.cockcroftGaultCrCl(age / 12.0, w, patient.serumCreatinine, patient.isFemale)
+            }
+        }
+        val applied = crcl?.let { c ->
+            renal.filter {
+                val inverted = it.crclMin != null && it.crclMax != null && it.crclMin > it.crclMax
+                // An inverted band cannot be read, so its sentence is shown rather than skipped.
+                inverted || (c >= (it.crclMin ?: 0.0) && c <= (it.crclMax ?: Double.MAX_VALUE))
+            }
+        }.orEmpty()
+
+        val alerts = mutableListOf<Alert>()
+        val renalLines = mutableListOf<PlanLine>()
+        var prohibited = false
+        var adjusts = false
+        for (p in applied) {
+            val ban = prohibition(p.rule)
+            val inverted = p.crclMin != null && p.crclMax != null && p.crclMin > p.crclMax
+            when {
+                ban != null -> { prohibited = true; alerts += Alert(ban, source(p.rule)) }
+                saysNoAdjustment(p.rule) -> Unit
+                inverted || isCrclThreshold(p) -> { adjusts = true; alerts += Alert(RenalAlert.CHECK_TEXT, source(p.rule)) }
+                else -> { adjusts = true; renalLines += line(p, patient, product, needs) }
+            }
+        }
+
+        val generalLines = general.map { line(it, patient, product, needs) }
+        // A renal ban or adjustment never falls back to the normal dose.
+        val lines = (renalLines + generalLines).map { l ->
+            val isRenal = renalLines.any { it === l }
+            if (prohibited || (adjusts && !isRenal)) {
+                l.copy(dose = null, timing = null, block = Block.RENAL_APPLIES, maxDaily = null,
+                    maxTimesByCap = null, capped = false)
+            } else l
+        }.distinctBy { listOf(it.indication, it.severity, it.dose, it.timing, it.block, it.sourceText) }
+
+        return DosePlan(
+            alerts = alerts.distinct(),
+            groups = lines.groupBy { it.indication },
+            needs = needs,
+            crcl = crcl,
+            renalUnchecked = rules.any { it.rule.calcMethodSlot == "renal" } && crcl == null,
+        ).let { plan ->
+            // per_day rules with two frequencies give two lines
+            plan.copy(groups = plan.groups.mapValues { (_, ls) -> ls.flatMap { split(it, product) } })
+        }
+    }
+
+    private fun blocked(p: PlanRule, block: Block) = PlanLine(
+        ruleId = p.rule.ruleId, indication = p.rule.indicationGroup, severity = p.rule.severityTier,
+        dose = null, timing = null, block = block, capped = false, maxDaily = null,
+        maxTimesByCap = null, sourceText = source(p.rule),
+    )
+
+    private fun line(p: PlanRule, patient: PlanPatient, product: PlanProduct, needs: MutableSet<PlanNeed>): PlanLine {
+        val r = p.rule
+        val w = patient.weightKg
+        if (p.textOnly || r.computabilityTier.startsWith("Tier 3") || r.doseMin == null || r.doseUnitNorm == null) {
+            return blocked(p, Block.TEXT_ONLY)
+        }
+        if (r.dosePeriod !in SUPPORTED_PERIODS) return blocked(p, Block.UNSUPPORTED_PERIOD)
+        DoseEngine.guardRefusal(
+            r.dosePeriod, r.dosesPerDayMin, r.intervalHoursMin, r.sourceDoseText, r.sourceFreqText, r.doseMin,
+        )?.let {
+            return blocked(p, when (it) {
+                "no_frequency" -> Block.NO_FREQUENCY
+                "concentration_not_a_dose" -> Block.CONCENTRATION
+                else -> Block.DAILY_AS_SINGLE
+            })
+        }
+        if (isCrclThreshold(p)) return blocked(p, Block.CRCL_AS_DOSE)
+
+        val hasBand = p.weightMinKg > 0.0 || p.weightMaxKg < 300.0
+        if (w == null && (r.calcBasis == "per_kg" || r.calcBasis == "per_m2" || hasBand)) {
+            needs += PlanNeed.WEIGHT
+            return blocked(p, Block.NEEDS_WEIGHT)
+        }
+        val factor = when (r.calcBasis) {
+            "per_kg" -> w!!
+            "per_m2" -> {
+                val bsa = patient.heightCm?.let { DoseEngine.mostellerBsa(it, w!!) }
+                if (bsa == null) {
+                    needs += PlanNeed.HEIGHT
+                    return blocked(p, Block.NEEDS_HEIGHT)
+                }
+                bsa
+            }
+            else -> 1.0
+        }
+
+        val unit = r.doseUnitNorm
+        val perDayBasis = r.dosePeriod == "per_day"
+        val singleCap = r.maxSingleVal?.let {
+            DoseEngine.convertUnit(it, r.maxSingleUnit, unit) ?: return blocked(p, Block.CAP_UNIT)
+        }
+        val dailyCap = r.maxDailyVal?.let {
+            DoseEngine.convertUnit(it, r.maxDailyUnit, unit) ?: return blocked(p, Block.CAP_UNIT)
+        }
+
+        val once = r.dosePeriod == "single_dose"
+        val asNeeded = r.dosePeriod == "as_needed"
+        val fromHoursMax = r.intervalHoursMin?.takeIf { it > 0 }?.let { 24.0 / it }
+        val fromHoursMin = r.intervalHoursMax?.takeIf { it > 0 }?.let { 24.0 / it }
+        val timesMin = if (once) 1.0 else r.dosesPerDayMin ?: fromHoursMin ?: fromHoursMax
+        val timesMax = if (once) 1.0 else r.dosesPerDayMax ?: fromHoursMax ?: timesMin
+
+        // "Divided into 3" stored with one time a day would print the whole day as one dose.
+        if (perDayBasis) {
+            val text = listOfNotNull(r.sourceDoseText, r.sourceFreqText).joinToString(" ").lowercase()
+            val parts = Regex("""divided (?:in|into) (\d+)""").find(text)?.groupValues?.get(1)?.toIntOrNull()
+            val times = timesMax ?: 0.0
+            if (("divided" in text && times <= 1.0) || (parts != null && times < parts)) {
+                return blocked(p, Block.DAILY_AS_SINGLE)
+            }
+        }
+
+        // A per-kg coefficient stored as an absolute ceiling is reached by a newborn.
+        if (r.calcBasis == "per_kg") {
+            val top = r.doseMax ?: r.doseMin
+            val suspectSingle = singleCap != null && !perDayBasis && singleCap <= top * SUSPECT_CAP_KG
+            val suspectDaily = dailyCap != null &&
+                dailyCap <= top * (if (perDayBasis) 1.0 else (timesMax ?: 1.0)) * SUSPECT_CAP_KG
+            if (suspectSingle || suspectDaily) return blocked(p, Block.SUSPECT_CAP)
+        }
+
+        return PlanLine(
+            ruleId = r.ruleId, indication = r.indicationGroup, severity = r.severityTier,
+            dose = Dose(r.doseMin * factor, (r.doseMax ?: r.doseMin) * factor, unit),
+            timing = Timing(timesMin, timesMax, r.intervalHoursMin, r.intervalHoursMax, asNeeded, once),
+            block = null, capped = false, maxDaily = dailyCap, maxTimesByCap = null,
+            sourceText = source(r), singleCap = singleCap, perDayTotal = perDayBasis,
+        )
+    }
+
+    private fun split(l: PlanLine, product: PlanProduct): List<PlanLine> {
+        if (l.block != null || l.dose == null || l.timing == null) return listOf(l)
+        if (!l.perDayTotal) return listOf(finish(l, product))
+        val times = listOfNotNull(l.timing.timesMin, l.timing.timesMax).distinct()
+        if (times.isEmpty() || times.any { it < 1.0 }) {
+            return listOf(l.copy(dose = null, timing = null, block = Block.UNSUPPORTED_PERIOD))
+        }
+        return times.map { n ->
+            val hours = if (times.size > 1) 24.0 / n else l.timing.hoursMin
+            val hoursMax = if (times.size > 1) 24.0 / n else l.timing.hoursMax
+            finish(
+                l.copy(
+                    dose = l.dose.copy(low = l.dose.low / n, high = l.dose.high / n),
+                    timing = l.timing.copy(timesMin = n, timesMax = n, hoursMin = hours, hoursMax = hoursMax),
+                ),
+                product,
+            )
+        }
+    }
+
+    private fun finish(l: PlanLine, product: PlanProduct): PlanLine {
+        val singleCap = l.singleCap
+        val d = l.dose!!
+        val t = l.timing!!
+        var low = d.low
+        var high = d.high
+        var capped = false
+        if (singleCap != null && high > singleCap) { high = singleCap; low = minOf(low, high); capped = true }
+        val daily = l.maxDaily
+        if (daily != null) {
+            val perDose = daily / (t.timesMin ?: 1.0)
+            if (high > perDose) { high = perDose; low = minOf(low, high); capped = true }
+        }
+
+        val perUnit = DoseEngine.toBaseMg(1.0, d.unit)
+        fun convert(v: Double, ceiling: Double) = perUnit?.let {
+            DoseConversion.convert(
+                mg = v * it,
+                unitStrengthMg = product.unitStrengthMg,
+                concentrationMgPerMl = product.mgPerMl,
+                isSolid = product.isSolid,
+                capMg = ceiling * it * (1 + 1e-9),
+            )
+        }
+        val lowP = convert(low, high)
+        val highP = convert(high, high)
+
+        // Times a day the ceiling allows, measured on what is actually swallowed.
+        val maxTimes = daily?.let { cap ->
+            val amount = (highP as? DoseConversion.Result.Amount)?.let { a ->
+                val mg = a.count?.let { c -> c * product.unitStrengthMg!! } ?: a.ml!! * product.mgPerMl!!
+                mg / perUnit!!
+            } ?: high
+            floor(cap / amount + 1e-9).toInt()
+        }
+        return l.copy(
+            dose = Dose(low, high, d.unit, lowP, highP),
+            capped = capped,
+            maxTimesByCap = maxTimes?.takeIf { t.timesMax == null || it < t.timesMax.roundToInt() },
+        )
+    }
+}

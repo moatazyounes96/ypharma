@@ -1,0 +1,400 @@
+package com.younes.pharmadex.ui.screens2
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.material3.Card
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import com.younes.pharmadex.DoseConversion
+import com.younes.pharmadex.data.*
+import com.younes.pharmadex.reminders.data.DosageForm
+import com.younes.pharmadex.ui.components.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
+
+private class SimplePicked(val pdMed: String?, val row: Long, val name: String)
+
+private class SimpleDraft(
+    val name: String, val amount: String, val unit: String, val form: DosageForm, val times: Int,
+)
+
+/**
+ * One page: the medicine, then age and weight, then every regimen that applies. Same parameters as
+ * DoseScreen so the navigation swaps by name only.
+ */
+@Composable
+fun DoseSimpleScreen(
+    arabic: Boolean = false,
+    productId: Long? = null,
+    productName: String? = null,
+    onBack: () -> Unit = {},
+    onSelectTab: (String) -> Unit = {},
+    onOpenUpdates: () -> Unit = {},
+    onOpenReminders: () -> Unit = {},
+) {
+    val ctx = LocalContext.current
+    fun t(ar: String, en: String) = if (arabic) ar else en
+    var picked by remember(productId) {
+        mutableStateOf(productId?.takeIf { it > 0 }?.let { SimplePicked(null, it, productName.orEmpty()) })
+    }
+    var closed by remember { mutableStateOf<Boolean?>(null) }
+    var reminder by remember { mutableStateOf<SimpleDraft?>(null) }
+
+    // Unknown reads as closed until the check has answered.
+    LaunchedEffect(Unit) {
+        closed = withContext(Dispatchers.IO) {
+            val status = LocalDose.status(ctx)
+            (status != null && status != "open") || !DeviceDb.hasDatabase(ctx, DeviceDb.Part.Doses)
+        }
+    }
+
+    CompositionLocalProvider(LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+        Surface(Modifier.fillMaxSize()) {
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { if (picked != null && productId == null) picked = null else onBack() }) {
+                        Text(t("رجوع", "Back"))
+                    }
+                    Text(t("حاسبة الجرعة", "Dose calculator"), style = MaterialTheme.typography.titleLarge)
+                }
+                val p = picked
+                when {
+                    closed == null -> CircularProgressIndicator()
+                    closed == true -> {
+                        Text(t("الحاسبة غير متاحة حالياً.", "The calculator is not available."))
+                        Button(onClick = onOpenUpdates) { Text(t("التحديثات", "Updates")) }
+                    }
+                    p == null -> SimpleSearch(arabic) { picked = it }
+                    else -> key(p.row, p.pdMed) { SimpleCalculator(arabic, p) { reminder = it } }
+                }
+            }
+        }
+    }
+
+    reminder?.let { d ->
+        DoseReminderSheet(
+            arabic = arabic, initialName = d.name, initialAmount = d.amount, initialUnit = d.unit,
+            form = d.form, dosesPerDay = d.times, rangeNote = null,
+            onDismiss = { reminder = null },
+            onSaved = { reminder = null; onOpenReminders() },
+        )
+    }
+}
+
+@Composable
+private fun SimpleSearch(arabic: Boolean, onPick: (SimplePicked) -> Unit) {
+    val ctx = LocalContext.current
+    var query by remember { mutableStateOf("") }
+    var results by remember { mutableStateOf<List<SearchIdxRow>>(emptyList()) }
+    var message by remember { mutableStateOf<String?>(null) }
+
+    OutlinedTextField(
+        value = query, onValueChange = { query = it }, singleLine = true,
+        label = { Text(if (arabic) "اسم الدواء" else "Medicine name") },
+        modifier = Modifier.fillMaxWidth().testTag("dose-search"),
+    )
+    LaunchedEffect(query) {
+        results = emptyList()
+        message = null
+        if (query.trim().length < 2) return@LaunchedEffect
+        delay(300)
+        message = if (arabic) "جاري البحث…" else "Searching…"
+        val found = try {
+            loadCatalogResults(query.trim(), null, localContext = ctx)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            Resource.Error(e.message ?: "", isOffline = true)
+        }
+        if (found is Resource.Success) {
+            results = found.data.filter { com.younes.pharmadex.CategoryLabels.isDrugDepartment(it.category) }
+            message = if (results.isEmpty()) (if (arabic) "مفيش نتائج" else "No results") else null
+        } else {
+            message = if (arabic) "تعذّر البحث" else "Search failed"
+        }
+    }
+    message?.let { Text(it) }
+    results.take(30).forEach { row ->
+        val name = (if (arabic) row.tradeNameAr ?: row.tradeNameEn else row.tradeNameEn).orEmpty()
+        Card(
+            Modifier.fillMaxWidth().clickable {
+                onPick(SimplePicked(row.productId?.takeIf { it.startsWith("PD-") }, row.rowNo, name))
+            },
+        ) { Text(name, Modifier.padding(14.dp)) }
+    }
+}
+
+private fun number(text: String): Double? =
+    normalizeDigits(text.trim()).replace('٫', '.').replace('،', '.').replace(',', '.').toDoubleOrNull()
+
+@Composable
+private fun SimpleField(label: String, value: String, tag: String, onValue: (String) -> Unit) {
+    OutlinedTextField(
+        value = value, onValueChange = onValue, singleLine = true, label = { Text(label) },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+        modifier = Modifier.fillMaxWidth().testTag(tag),
+    )
+}
+
+@Composable
+private fun SimpleCalculator(arabic: Boolean, picked: SimplePicked, onRemind: (SimpleDraft) -> Unit) {
+    val ctx = LocalContext.current
+    fun t(ar: String, en: String) = if (arabic) ar else en
+    var loading by remember { mutableStateOf(true) }
+    var failed by remember { mutableStateOf(false) }
+    var loaded by remember { mutableStateOf<DosePlanRepository.Loaded?>(null) }
+
+    var age by remember { mutableStateOf("") }
+    var inMonths by remember { mutableStateOf(false) }
+    var weight by remember { mutableStateOf("") }
+    var height by remember { mutableStateOf("") }
+    var creatinine by remember { mutableStateOf("") }
+    var female by remember { mutableStateOf<Boolean?>(null) }
+    var confirmed by remember { mutableStateOf(false) }
+    var plan by remember { mutableStateOf<DosePlan?>(null) }
+    // Any edit removes the old answer, so a number never sits beside another patient.
+    fun edited() { plan = null; confirmed = false }
+
+    LaunchedEffect(Unit) {
+        try {
+            loaded = withContext(Dispatchers.IO) {
+                val pd = picked.pdMed ?: DeviceDb.open(ctx, DeviceDb.Part.Medicines)
+                    ?.let { LocalDoseGeneric.pdMedForRow(it, picked.row) }
+                pd?.let { DosePlanRepository.load(ctx, it) }
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            android.util.Log.w("PdDose", "dose load failed", e)
+            failed = true
+        }
+        loading = false
+    }
+
+    if (picked.name.isNotBlank()) Text(picked.name, style = MaterialTheme.typography.titleMedium)
+    val data = loaded
+    if (loading) { CircularProgressIndicator(); return }
+    if (failed) { Text(t("تعذّر قراءة بيانات الجرعات.", "The dose data could not be read.")); return }
+    if (data == null || data.rules.isEmpty()) {
+        Text(t("لا توجد جرعة موثقة لهذا المنتج.", "No documented dose for this product."))
+        return
+    }
+
+    val ageMonths = number(age)?.let { if (inMonths) it else it * 12.0 }?.takeIf { it in 0.0..1440.0 }
+    val kg = number(weight)?.takeIf { it > 0.0 && it <= 150.0 }
+    val weightBad = weight.isNotBlank() && kg == null
+    val child = ageMonths != null && ageMonths < 216.0
+    val odd = kg != null && ClinicalReference.weightNeedsConfirmation(ageMonths, kg)
+
+    SimpleField(t("السن", "Age"), age, "dose-age") { age = it; edited() }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(!inMonths, { inMonths = false; edited() }, { Text(t("سنين", "Years")) })
+        FilterChip(inMonths, { inMonths = true; edited() }, { Text(t("شهور", "Months")) })
+    }
+    SimpleField(t("الوزن (كجم)", "Weight (kg)"), weight, "dose-weight") { weight = it; edited() }
+    if (weightBad) Text(t("الوزن المقبول لحد 150 كجم.", "Weight must be up to 150 kg."))
+
+    // Extra inputs appear only when a rule for this age asks for them.
+    val needs = ageMonths?.let {
+        DosePlanner.plan(data.rules, PlanPatient(it, kg), data.product).needs
+    }.orEmpty()
+    if (PlanNeed.HEIGHT in needs) SimpleField(t("الطول (سم)", "Height (cm)"), height, "dose-height") { height = it; edited() }
+    if (PlanNeed.CREATININE in needs) {
+        SimpleField(t("الكرياتينين mg/dL (اختياري)", "Creatinine mg/dL (optional)"), creatinine, "dose-scr") {
+            creatinine = it; edited()
+        }
+        if (creatinine.isNotBlank()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(female == false, { female = false; edited() }, { Text(t("ذكر", "Male")) })
+            FilterChip(female == true, { female = true; edited() }, { Text(t("أنثى", "Female")) })
+        }
+    }
+
+    val ready = ageMonths != null && !weightBad && (!child || kg != null) &&
+        (creatinine.isBlank() || (number(creatinine)?.let { it in 0.1..20.0 } == true && female != null))
+    if (odd && ready) Row(verticalAlignment = Alignment.CenterVertically) {
+        Checkbox(confirmed, { confirmed = it })
+        Text(t("أؤكد إن الوزن صحيح", "I confirm the weight"))
+    }
+    Button(
+        enabled = ready && (!odd || confirmed),
+        onClick = {
+            plan = DosePlanner.plan(
+                data.rules,
+                PlanPatient(ageMonths!!, kg, number(height), number(creatinine), female == true),
+                data.product,
+            )
+        },
+        modifier = Modifier.fillMaxWidth().testTag("dose-go"),
+    ) { Text(t("اعرض الجرعات", "Show doses")) }
+
+    plan?.let { SimpleAnswers(arabic, picked.name, it, data.product, onRemind) }
+}
+
+private fun fmt(v: Double): String {
+    val r = (v * 100.0).roundToInt() / 100.0
+    return if (r == r.toLong().toDouble()) r.toLong().toString() else r.toString()
+}
+
+private fun span(a: String, b: String) = if (a == b) a else "$a - $b"
+
+/** The big line: tablets or ml when the product allows it, otherwise the rule's own unit. */
+private fun headline(d: Dose, product: PlanProduct, arabic: Boolean): String {
+    val lo = d.lowProduct as? DoseConversion.Result.Amount
+    val hi = d.highProduct as? DoseConversion.Result.Amount
+    return when {
+        lo?.count != null && hi?.count != null ->
+            span("${lo.count}", "${hi.count}") + if (arabic) " قرص/كبسولة" else " tablet/capsule"
+        lo?.ml != null && hi?.ml != null -> span(fmt(lo.ml), fmt(hi.ml)) + if (arabic) " مل" else " ml"
+        else -> span(fmt(d.low), fmt(d.high)) + " " + d.unit
+    }
+}
+
+private fun timingText(t: Timing, arabic: Boolean): String {
+    val every = t.hoursMin?.let { lo ->
+        val hours = span(fmt(lo), fmt(t.hoursMax ?: lo))
+        if (arabic) "كل $hours ساعة" else "every $hours h"
+    } ?: t.timesMin?.let { lo ->
+        val times = span(fmt(lo), fmt(t.timesMax ?: lo))
+        if (arabic) "$times مرة يومياً" else "$times times a day"
+    }
+    return when {
+        t.once -> if (arabic) "جرعة واحدة" else "single dose"
+        t.asNeeded -> listOfNotNull(if (arabic) "عند اللزوم" else "as needed", every).joinToString("، ")
+        else -> every.orEmpty()
+    }
+}
+
+private fun blockText(b: Block, arabic: Boolean): String {
+    fun t(ar: String, en: String) = if (arabic) ar else en
+    return when (b) {
+        Block.TEXT_ONLY -> t("الجرعة نصية، راجع المصدر", "Text only, see the source")
+        Block.NO_FREQUENCY -> t("التكرار غير محدد", "Frequency not stated")
+        Block.DAILY_AS_SINGLE -> t("المصدر يذكر إجمالي يومي غير مقسّم", "Source states a daily total")
+        Block.CONCENTRATION -> t("الرقم تركيز وليس جرعة", "The figure is a concentration")
+        Block.CRCL_AS_DOSE -> t("تنبيه كلوي، راجع المصدر", "Renal note, see the source")
+        Block.SUSPECT_CAP -> t("الحد الأقصى المسجل غير موثوق", "Recorded maximum is unreliable")
+        Block.CAP_UNIT -> t("الحد الأقصى بوحدة مختلفة", "Maximum is in another unit")
+        Block.UNSUPPORTED_PERIOD -> t("نظام لا يُحسب آلياً", "Schedule cannot be calculated")
+        Block.NEEDS_WEIGHT -> t("أدخل الوزن", "Enter the weight")
+        Block.NEEDS_HEIGHT -> t("أدخل الطول", "Enter the height")
+        Block.RENAL_APPLIES -> t("الجرعة العادية لا تنطبق على حالة الكلى", "Usual dose does not apply to this kidney function")
+    }
+}
+
+@Composable
+private fun SimpleAnswers(
+    arabic: Boolean,
+    name: String,
+    plan: DosePlan,
+    product: PlanProduct,
+    onRemind: (SimpleDraft) -> Unit,
+) {
+    fun t(ar: String, en: String) = if (arabic) ar else en
+    val error = MaterialTheme.colorScheme.error
+
+    plan.alerts.forEach { a ->
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(14.dp)) {
+                Text(
+                    when (a.kind) {
+                        RenalAlert.CONTRAINDICATED -> t("ممنوع", "Contraindicated")
+                        RenalAlert.NOT_RECOMMENDED -> t("غير موصى به", "Not recommended")
+                        RenalAlert.CHECK_TEXT -> t("تنبيه كلوي", "Renal note")
+                    },
+                    color = error, fontWeight = FontWeight.Bold,
+                )
+                Text(a.sourceText)
+            }
+        }
+    }
+    plan.crcl?.let { Text("CrCl ≈ ${it.roundToInt()} mL/min") }
+    if (plan.renalUnchecked) {
+        Text(t("يوجد تعديل كلوي لهذا الدواء ولم يتم تطبيقه.", "A renal adjustment exists and was not applied."), color = error)
+    }
+    if (plan.groups.isEmpty() && plan.alerts.isEmpty()) {
+        Text(t("لا توجد قاعدة موثقة لهذا السن والوزن.", "No documented rule for this age and weight."))
+        return
+    }
+    if (plan.groups.values.sumOf { it.size } > 1) {
+        Text(t("السطور بدائل، لا تُجمع.", "The lines are alternatives; do not add them up."))
+    }
+    product.component?.let { Text(t("التحويل على: ", "Converted on: ") + it) }
+
+    plan.groups.forEach { (indication, lines) ->
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (indication.isNotBlank()) Text(indication, fontWeight = FontWeight.Bold)
+                lines.forEach { l -> SimpleLine(arabic, name, l, product, onRemind) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SimpleLine(
+    arabic: Boolean,
+    name: String,
+    l: PlanLine,
+    product: PlanProduct,
+    onRemind: (SimpleDraft) -> Unit,
+) {
+    fun t(ar: String, en: String) = if (arabic) ar else en
+    var open by remember(l) { mutableStateOf(false) }
+    HorizontalDivider()
+    if (l.severity != "standard") Text(l.severity, style = MaterialTheme.typography.labelMedium)
+    val d = l.dose
+    val timing = l.timing
+    if (d == null || timing == null) {
+        Text(blockText(l.block ?: Block.TEXT_ONLY, arabic), color = MaterialTheme.colorScheme.error)
+        Text(l.sourceText, style = MaterialTheme.typography.bodySmall)
+        return
+    }
+    val head = headline(d, product, arabic)
+    Text(head, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+    Text(timingText(timing, arabic), style = MaterialTheme.typography.titleMedium)
+    Text(span(fmt(d.low), fmt(d.high)) + " " + d.unit)
+    if (d.highProduct is DoseConversion.Result.StrengthDoesNotFit) {
+        Text(t("قوة المنتج دي مش مناسبة للجرعة.", "This strength does not fit the dose."))
+    }
+    l.maxDaily?.let { Text(t("أقصى جرعة في اليوم: ", "Daily maximum: ") + fmt(it) + " " + d.unit) }
+    l.maxTimesByCap?.let { Text(t("بحد أقصى $it مرة في اليوم", "No more than $it times a day")) }
+    if (l.capped) Text(t("اتطبق الحد الأقصى.", "The maximum was applied."))
+    TextButton(onClick = { open = !open }) { Text(t("نص المصدر", "Source")) }
+    if (open) Text(l.sourceText, style = MaterialTheme.typography.bodySmall)
+
+    // A reminder only for one unambiguous amount at one unambiguous frequency.
+    val times = timing.timesMin?.takeIf {
+        it == timing.timesMax && it == it.toLong().toDouble() && it in 1.0..6.0 &&
+            !timing.asNeeded && !timing.once && l.maxTimesByCap == null
+    }
+    val amount = d.highProduct as? DoseConversion.Result.Amount
+    val sameAmount = d.low == d.high
+    if (times != null && sameAmount) {
+        OutlinedButton(onClick = {
+            val (value, unit, form) = when {
+                amount?.count != null -> Triple("${amount.count}", t("قرص", "tablet"), DosageForm.TABLET)
+                amount?.ml != null -> Triple(fmt(amount.ml), t("مل", "ml"), DosageForm.SYRUP)
+                else -> Triple(fmt(d.high), d.unit, DosageForm.OTHER)
+            }
+            onRemind(SimpleDraft(name, value, unit, form, times.toInt()))
+        }) { Text(t("ذكّرني", "Remind me")) }
+    }
+}
