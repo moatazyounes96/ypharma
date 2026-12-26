@@ -63,28 +63,39 @@ fun DoseSimpleScreen(
         }
     }
 
+    val four = com.younes.pharmadex.ui.theme.rememberFourThemeTokens()
+    val tokens = ddTokens()
+    fun back() { if (picked != null && productId == null) picked = null else onBack() }
+
     CompositionLocalProvider(LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr) {
-        Surface(Modifier.fillMaxSize()) {
-            Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { if (picked != null && productId == null) picked = null else onBack() }) {
-                        Text(t("رجوع", "Back"))
-                    }
-                    Text(t("حاسبة الجرعة", "Dose calculator"), style = MaterialTheme.typography.titleLarge)
+        // The calculator keeps the app's own chrome: the curved four-theme header with the wordmark
+        // and a back arrow, and the floating bottom bar (owner, 26 Dec 2026: the plain Column read as
+        // a page outside the app). The body is DdScreenFrame's own scrolling column.
+        DdScreenFrame(
+            tokens = tokens,
+            background = four.canvas,
+            header = {
+                DoseHeaderFour(
+                    tokens = four,
+                    ar = arabic,
+                    title = picked?.name?.takeIf { it.isNotBlank() }
+                        ?: t("حاسبة الجرعة", "Dose calculator"),
+                    subtitle = if (picked == null) t("اختار الدواء بالاسم", "Pick the medicine by name")
+                    else t("أدخل السن والوزن لعرض الجرعات", "Enter the age and weight to see the doses"),
+                    onBack = { back() },
+                )
+            },
+            bottomBar = { PdBottomNavOverlay(activeId = "tools", arabic = arabic, onSelect = onSelectTab) },
+        ) {
+            val p = picked
+            when {
+                closed == null -> CircularProgressIndicator()
+                closed == true -> {
+                    Text(t("الحاسبة غير متاحة حالياً.", "The calculator is not available."))
+                    Button(onClick = onOpenUpdates) { Text(t("التحديثات", "Updates")) }
                 }
-                val p = picked
-                when {
-                    closed == null -> CircularProgressIndicator()
-                    closed == true -> {
-                        Text(t("الحاسبة غير متاحة حالياً.", "The calculator is not available."))
-                        Button(onClick = onOpenUpdates) { Text(t("التحديثات", "Updates")) }
-                    }
-                    p == null -> SimpleSearch(arabic) { picked = it }
-                    else -> key(p.row, p.pdMed) { SimpleCalculator(arabic, p) { reminder = it } }
-                }
+                p == null -> SimpleSearch(arabic) { picked = it }
+                else -> key(p.row, p.pdMed) { SimpleCalculator(arabic, p) { reminder = it } }
             }
         }
     }
@@ -195,6 +206,7 @@ private fun SimpleCalculator(arabic: Boolean, picked: SimplePicked, onRemind: (S
     if (failed) { Text(t("تعذّر قراءة بيانات الجرعات.", "The dose data could not be read.")); return }
     if (data == null || data.rules.isEmpty()) {
         Text(t("لا توجد جرعة موثقة لهذا المنتج.", "No documented dose for this product."))
+        label?.let { SimpleLabelCard(it, arabic) }
         return
     }
 
@@ -203,6 +215,13 @@ private fun SimpleCalculator(arabic: Boolean, picked: SimplePicked, onRemind: (S
     val weightBad = weight.isNotBlank() && kg == null
     val child = ageMonths != null && ageMonths < 216.0
     val odd = kg != null && ClinicalReference.weightNeedsConfirmation(ageMonths, kg)
+
+    // The product's own leaflet directions, shown only where no reviewed rule answers (owner, 26 Dec
+    // 2026). Loaded here so the no-rule card and a card whose every line is blocked can both show it.
+    var label by remember(picked.pdMed) { mutableStateOf<SimpleLabel?>(null) }
+    LaunchedEffect(picked.pdMed, arabic) {
+        label = withContext(Dispatchers.IO) { loadSimpleLabel(ctx, picked.pdMed, arabic) }
+    }
 
     SimpleField(t("السن", "Age"), age, "dose-age") { age = it; edited() }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -245,7 +264,13 @@ private fun SimpleCalculator(arabic: Boolean, picked: SimplePicked, onRemind: (S
         modifier = Modifier.fillMaxWidth().testTag("dose-go"),
     ) { Text(t("اعرض الجرعات", "Show doses")) }
 
-    plan?.let { SimpleAnswers(arabic, picked.name, it, data.product, onRemind) }
+    plan?.let { pl ->
+        SimpleAnswers(arabic, picked.name, pl, data.product, onRemind)
+        // Nothing was calculated: the leaflet's own directions are the only thing left to show, and
+        // they are the product's own words, not a figure of ours.
+        val answered = pl.groups.values.flatten().any { it.dose != null && it.timing != null }
+        if (!answered) label?.let { SimpleLabelCard(it, arabic) }
+    }
 }
 
 private fun fmt(v: Double): String {
@@ -404,4 +429,65 @@ private fun SimpleLine(
             onRemind(SimpleDraft(name, value, unit, form, times.toInt()))
         }) { Text(t("ذكّرني", "Remind me")) }
     }
+}
+
+/** The product's own leaflet directions for one product, or null when there is nothing to show. */
+private class SimpleLabel(val text: String, val brand: String, val source: String)
+
+/**
+ * The dosage section of this product's own leaflet, read from the leaflets pack.
+ *
+ * The old screen shows the same block only when the dosage section's source names the product. That
+ * source string comes from the details project and is not in the offline pack, so the pack's own
+ * link level stands in for it: a row linked as "exact" is this product's leaflet by construction, and
+ * any other row is shown only when its own text names this product. Nothing here calculates a dose.
+ */
+private fun loadSimpleLabel(ctx: android.content.Context, pd: String?, arabic: Boolean): SimpleLabel? {
+    val id = pd?.trim().orEmpty()
+    if (id.isEmpty()) return null
+    val leaf = DeviceDb.leafletsDb(ctx) ?: return null
+    var nameEn: String? = null
+    var nameAr: String? = null
+    try {
+        DeviceDb.open(ctx, DeviceDb.Part.Medicines)?.rawQuery(
+            "SELECT trade_name_en, trade_name_ar FROM product WHERE pd_med = ? LIMIT 1",
+            arrayOf(id),
+        )?.use { c ->
+            if (c.moveToFirst()) {
+                nameEn = if (c.isNull(0)) null else c.getString(0)
+                nameAr = if (c.isNull(1)) null else c.getString(1)
+            }
+        }
+    } catch (_: Exception) {
+    }
+    var level: String? = null
+    try {
+        leaf.rawQuery("SELECT link_level FROM leaflet WHERE pd_med = ? LIMIT 1", arrayOf(id)).use { c ->
+            if (c.moveToFirst() && !c.isNull(0)) level = c.getString(0)
+        }
+    } catch (_: Exception) {
+        level = null
+    }
+    val body = LocalLeaflet.load(ctx, id, if (arabic) "ar" else "en")
+        ?.firstOrNull { it.code == "dosage" }
+        ?.blocks?.joinToString("\n") { it.text }?.trim()
+    if (body.isNullOrBlank()) return null
+    if (level != "exact") {
+        val named = listOfNotNull(nameEn, nameAr).any { n ->
+            n.isNotBlank() && body.contains(n.trim(), ignoreCase = true)
+        }
+        if (!named) return null
+    }
+    val brand = (if (arabic) nameAr ?: nameEn else nameEn ?: nameAr).orEmpty().trim()
+    if (brand.isBlank()) return null
+    return SimpleLabel(body, brand, if (arabic) "نشرة المستحضر" else "the product's leaflet")
+}
+
+@Composable
+private fun SimpleLabelCard(label: SimpleLabel, arabic: Boolean) {
+    LabelDirectionsCard(
+        LabelBlock(text = label.text, brand = label.brand, source = label.source),
+        arabic,
+        ddTokens(),
+    )
 }

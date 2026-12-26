@@ -3547,10 +3547,10 @@ private data class DoseReminderDraft(
     val rangeNote: String?,
 )
 
-private data class LabelBlock(val text: String, val brand: String, val source: String)
+internal data class LabelBlock(val text: String, val brand: String, val source: String)
 
 @Composable
-private fun LabelDirectionsCard(block: LabelBlock, arabic: Boolean, tokens: DdTokens) {
+internal fun LabelDirectionsCard(block: LabelBlock, arabic: Boolean, tokens: DdTokens) {
     Column(
         Modifier
             .fillMaxWidth()
