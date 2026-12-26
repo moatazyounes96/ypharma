@@ -1540,7 +1540,7 @@ private fun SignOutConfirm(
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                text = if (arabic) "هل أنت متأكد من تسجيل الخروج من حساب $accountName؟"
+                text = if (arabic) "هل أنت متأكد من تسجيل الخروج من حساب ${accountName}؟"
                 else "Are you sure you want to sign out of $accountName?",
                 style = ddSt(12f, FontWeight.Normal, tokens.textSecondary)
             )

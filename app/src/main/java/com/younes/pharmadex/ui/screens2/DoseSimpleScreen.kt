@@ -1319,7 +1319,7 @@ private fun timingText(t: Timing, arabic: Boolean): String {
     // label says five times daily at about four-hourly intervals, omitting the night dose
     // (Zovirax leaflet, acyclovir band, 27 Dec 2026).
     val every = if (hoursText != null && timesText != null) {
-        if (arabic) "$timesText (كل $hoursText.substringAfter("كل "))" else "$timesText ($hoursText)"
+        timesText + " (" + hoursText + ")"
     } else hoursText ?: timesText
     return when {
         t.once -> if (arabic) "جرعة واحدة" else "single dose"
