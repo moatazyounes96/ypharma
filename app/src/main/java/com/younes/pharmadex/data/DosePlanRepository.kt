@@ -81,7 +81,7 @@ object DosePlanRepository {
                 }
             }
         }
-        return Loaded(rules, product(ctx, pdMed, cov.keyCode))
+        return Loaded(rules, product(ctx, pdMed, cov.keyCode, cov.routeNorm))
     }
 
     private fun numText(x: Double) = if (x % 1.0 == 0.0) x.toLong().toString() else x.toString()
@@ -90,7 +90,7 @@ object DosePlanRepository {
      * Other products of the same substance whose form can be measured, so a dose the picked product's
      * own strength cannot carry still reaches the patient as millilitres (owner, 27 Dec 2026).
      */
-    private fun alternatives(ctx: Context, keyCode: String, current: String): List<PlanProduct> {
+    private fun alternatives(ctx: Context, keyCode: String, current: String, ruleRoute: String): List<PlanProduct> {
         val doses = DeviceDb.dosesDb(ctx) ?: return emptyList()
         val meds = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: DeviceDb.open(ctx, DeviceDb.Part.Static)
             ?: return emptyList()
@@ -122,13 +122,15 @@ object DosePlanRepository {
                     route = c.getString(5) ?: ""
                 }
             }
-            // Only a liquid a patient swallows can stand in for the picked product: a cream carries a
-            // strength too, and pouring 56 ml of one is exactly the failure this path exists to stop.
+            // The stand-in must be a liquid a patient takes the same way the rule was written for, and
+            // nothing else: a cream carries a strength too, and pouring 56 ml of one is exactly the
+            // failure this path exists to stop (owner, 27 Dec 2026). The check is symmetric - a rule
+            // written for a route only ever pours from a product of that route.
             if (DoseEngine.isSolidDoseForm(form)) continue
-            if (!route.contains("oral", ignoreCase = true) &&
-                !listOf("susp", "syrup", "drop", "solution", "elixir", "emulsion", "liquid")
-                    .any { form.contains(it, ignoreCase = true) }
-            ) continue
+            val sameRoute = ruleRoute.isNotBlank() && route.contains(ruleRoute, ignoreCase = true)
+            val liquidForm = listOf("susp", "syrup", "drop", "solution", "elixir", "emulsion", "liquid")
+                .any { form.contains(it, ignoreCase = true) }
+            if (!sameRoute || !liquidForm) continue
             val v = value?.takeIf { it > 0 } ?: continue
             // The concentration is read from the strength as the row prints it ("200 mg/5 ml"), because
             // the per-amount columns carry a multiplied figure on some rows: acyclovir reads 400 mg per
@@ -169,7 +171,7 @@ object DosePlanRepository {
             .map { it.value }
     }
 
-    private fun product(ctx: Context, pdMed: String, keyCode: String): PlanProduct {
+    private fun product(ctx: Context, pdMed: String, keyCode: String, ruleRoute: String): PlanProduct {
         val db = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: DeviceDb.open(ctx, DeviceDb.Part.Static)
             ?: return PlanProduct()
         var form = ""
@@ -258,7 +260,7 @@ object DosePlanRepository {
             mgPerMl = if (!solid && mg != null && ml != null) mg / ml else null,
             component = component,
             strengthLabel = strengthLabel,
-            alternatives = alternatives(ctx, keyCode, pdMed),
+            alternatives = alternatives(ctx, keyCode, pdMed, ruleRoute),
         )
     }
 }
