@@ -22,13 +22,22 @@ stream, so a block delta on it saves nothing. The blocks are the plain database;
 is served gzip-encoded by the Worker, which recovers most of the transfer, and the app still seals
 the assembled file on the phone exactly as it does today.
 
+Each block is stored sealed, in the same PDENC1 shape the whole file already uses and with the same
+key the app carries, so a block object is no more readable than the pack is today. The seal's nonce
+is derived from the block's own plaintext hash instead of at random: identical content therefore
+seals to identical bytes, which is what makes "upload once, dedup everywhere" true.
+
 The version file is untouched by all of this: it keeps its own fields and signature, so a build
 that predates chunks keeps verifying and downloading whole files.
 """
 import hashlib
 import json
 import os
+import struct
 import sys
+
+FILE_KEY_HEX = "9730e4fa6456e8ffd80c488ff66340524aa58d7f29f700d47fb6be7fcc598a6f"
+MAGIC = b"PDENC1"
 
 CHUNK = 4 * 1024 * 1024
 SCHEME = "pd-chunk-index-v1"
@@ -37,6 +46,21 @@ FIELDS = ["part", "version", "chunk_size", "chunk_count", "db_bytes", "db_sha256
 
 def sha256_bytes(b):
     return hashlib.sha256(b).hexdigest()
+
+
+def seal_block(plain):
+    """One PDENC1 block, sealed with the app's file key and a nonce taken from the plaintext hash.
+
+    Same header and AES-256-GCM body shape as ci/pack_file.py, which the app already reads. The
+    nonce is deterministic on purpose: the same block must seal to the same bytes, or an unchanged
+    block would look new on every build and chunked delivery would save nothing.
+    """
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+    key = bytes.fromhex(FILE_KEY_HEX)
+    nonce = hashlib.sha256(plain).digest()[:12]
+    header = MAGIC + bytes([1, 1]) + nonce + struct.pack(">Q", len(plain))
+    return header + AESGCM(key).encrypt(nonce, plain, None)
 
 
 def chunk_list(db_path, size=CHUNK):
@@ -128,7 +152,7 @@ def publish(s3, bucket, part, version, db_path, key_path, key_id, cdn=None, dry_
                     break
                 h = sha256_bytes(block)
                 if h in wanted:
-                    s3.put_object(Bucket=bucket, Key="chunks/%s" % h, Body=block,
+                    s3.put_object(Bucket=bucket, Key="chunks/%s" % h, Body=seal_block(block),
                                   ContentType="application/octet-stream")
                     uploaded += 1
                     uploaded_bytes += len(block)
