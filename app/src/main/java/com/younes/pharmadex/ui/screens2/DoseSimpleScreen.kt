@@ -962,7 +962,7 @@ private fun SimpleAnswers(
     }
 
     // A dose computed on a weight the app estimated must not read as if it were measured.
-    if (estimate != null) {
+    if (weightEstimated) {
         ConceptBlock(
             ConceptBlockKind.WARN,
             t(
