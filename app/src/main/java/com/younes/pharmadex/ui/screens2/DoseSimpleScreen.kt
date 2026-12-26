@@ -1354,7 +1354,7 @@ private fun doseParts(d: Dose, product: PlanProduct, arabic: Boolean): Pair<Stri
 
 private fun durationText(source: String, arabic: Boolean): String? {
     val m = Regex(
-        "(?i)\\bfor\\s+(\\d+)(?:\\s*(?:to|-)\s*(\\d+))?\\s*(day|days|week|weeks)\\b",
+        "(?i)\\bfor\\s+(\\d+)(?:\\s*(?:to|-)\\s*(\\d+))?\\s*(day|days|week|weeks)\\b",
     ).find(source) ?: return null
     val a = m.groupValues[1]
     val b = m.groupValues[2]
