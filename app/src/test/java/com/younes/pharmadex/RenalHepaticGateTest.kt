@@ -87,4 +87,26 @@ class RenalHepaticGateTest {
             assertFalse("renal-slot rule must not be gated by id: $id", RenalHepaticGate.isGated(id))
         }
     }
+
+    /**
+     * His third point, in code: the 25 renal-slot rules must not print a number until a creatinine
+     * value exists. Metoclopramide 03043 and 03045 are the ids he named; every one of the 25 carries
+     * the renal slot, and a renal line is only built once a clearance can be worked out.
+     */
+    @Test
+    fun aRenalSlotRuleShowsNoNumberWithoutACreatinineValue() {
+        val renal = PlanRule(
+            MatchedEngineRule(
+                "PD-DOSE-03043", "K", null, null, "Tier 1", "renal", "oral", "tablet", "", "a",
+                "standard", "fixed", 250.0, 250.0, "mg", "per_dose", null, null, 2.0, 2.0,
+                null, null, null, null, true, false, null, null,
+                "Renal dose adjustment: 250 mg twice daily", null, null,
+            ),
+            0.0, 1440.0, 0.0, 300.0, 0.0, 60.0,
+        )
+        val p = DosePlanner.plan(listOf(renal), adult, tablet)
+        assertNull(p.crcl)
+        assertTrue(p.renalUnchecked)
+        assertTrue(lines(p).all { it.dose == null })
+    }
 }
