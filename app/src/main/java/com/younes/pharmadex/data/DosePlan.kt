@@ -40,6 +40,8 @@ enum class PlanNeed { WEIGHT, HEIGHT, CREATININE }
 enum class Block {
     TEXT_ONLY, NO_FREQUENCY, DAILY_AS_SINGLE, CONCENTRATION, CRCL_AS_DOSE, SUSPECT_CAP,
     CAP_UNIT, UNSUPPORTED_PERIOD, NEEDS_WEIGHT, NEEDS_HEIGHT, RENAL_APPLIES,
+    /** The owner marked this rule's number as depending on kidney or liver function. */
+    RENAL_HEPATIC_GATED,
 }
 
 enum class RenalAlert { CONTRAINDICATED, NOT_RECOMMENDED, CHECK_TEXT }
@@ -87,6 +89,9 @@ data class DosePlan(
     val crcl: Double?,
     /** A renal rule exists but was not applied (under 18, or no creatinine yet). */
     val renalUnchecked: Boolean,
+    /** The pack marks a rule that applies here as needing care in kidney or liver disease. */
+    val renalCaution: Boolean = false,
+    val hepaticCaution: Boolean = false,
 )
 
 object DosePlanner {
@@ -130,13 +135,35 @@ object DosePlanner {
             !Regex("""(?<![\d.])${Regex.escape(n)}\s*ml(?!\s*/)""").containsMatchIn(w)
     }
 
+    /**
+     * Is this weight inside the rule's band, with the upper end read the way the source writes it?
+     *
+     * The bands come from sentences like "11 kg to less than 16 kg", and the stored maximum is the
+     * number in the text, inclusive. Two bands of the same drug then both claim a child of exactly
+     * 16 kg and the screen shows two doses (the owner's worry, 26 Dec 2026). The upper end is
+     * therefore exclusive in two cases only: the source says "less than", or another band of the
+     * same drug starts at that same number. Anywhere else it stays inclusive - "40 kg or less" must
+     * keep its 40 kg child.
+     */
+    private fun inWeightBand(p: PlanRule, w: Double, siblings: List<PlanRule>): Boolean {
+        if (w < p.weightMinKg) return false
+        if (w < p.weightMaxKg) return true
+        if (w > p.weightMaxKg) return false
+        val nextStartsHere = siblings.any { it !== p && kotlin.math.abs(it.weightMinKg - p.weightMaxKg) < 1e-9 }
+        val text = (p.rule.sourceDoseText ?: "").lowercase()
+        val top = if (p.weightMaxKg == p.weightMaxKg.toLong().toDouble()) p.weightMaxKg.toLong().toString()
+        else p.weightMaxKg.toString()
+        val saysLessThan = Regex("""less than\s*${Regex.escape(top)}(?![\d.])""").containsMatchIn(text)
+        return !(nextStartsHere || saysLessThan)
+    }
+
     fun plan(rules: List<PlanRule>, patient: PlanPatient, product: PlanProduct): DosePlan {
         val age = patient.ageMonths
         val w = patient.weightKg
         val needs = linkedSetOf<PlanNeed>()
 
         val forAge = rules.filter { age >= it.ageMinM && age <= it.ageMaxM }
-            .filter { w == null || (w >= it.weightMinKg && w <= it.weightMaxKg) }
+            .filter { w == null || inWeightBand(it, w, rules) }
         val renal = forAge.filter { it.rule.calcMethodSlot == "renal" }
         val general = forAge.filter { it.rule.calcMethodSlot != "renal" }
 
@@ -187,6 +214,8 @@ object DosePlanner {
             needs = needs,
             crcl = crcl,
             renalUnchecked = rules.any { it.rule.calcMethodSlot == "renal" } && crcl == null,
+            renalCaution = forAge.any { it.rule.renalFlag },
+            hepaticCaution = forAge.any { it.rule.hepaticFlag },
         ).let { plan ->
             // per_day rules with two frequencies give two lines
             plan.copy(groups = plan.groups.mapValues { (_, ls) -> ls.flatMap { split(it, product) } })
@@ -205,6 +234,9 @@ object DosePlanner {
         if (p.textOnly || r.computabilityTier.startsWith("Tier 3") || r.doseMin == null || r.doseUnitNorm == null) {
             return blocked(p, Block.TEXT_ONLY)
         }
+        // The owner's classification (26 Dec 2026): these numbers depend on kidney or liver function,
+        // so the line shows the source text and no figure. The list is exactly his 48, by id.
+        if (RenalHepaticGate.isGated(r.ruleId)) return blocked(p, Block.RENAL_HEPATIC_GATED)
         if (r.dosePeriod !in SUPPORTED_PERIODS) return blocked(p, Block.UNSUPPORTED_PERIOD)
         DoseEngine.guardRefusal(
             r.dosePeriod, r.dosesPerDayMin, r.intervalHoursMin, r.sourceDoseText, r.sourceFreqText, r.doseMin,

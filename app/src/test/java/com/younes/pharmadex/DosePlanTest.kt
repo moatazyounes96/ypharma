@@ -117,4 +117,10 @@ class DosePlanTest {
         assertNull(full("5 mg twice daily", 5.0, 5.0, "mg"))
         assertNull(full("2 capsules 2-4 times daily", 2.0, 2.0, "capsule"))
     }
+
+    @Test fun kidneyAndLiverFlagsReachTheScreen() {
+        val r = rule().let { it.copy(rule = it.rule.copy(renalFlag = true, hepaticFlag = true)) }
+        val p = DosePlanner.plan(listOf(r), child, syrup)
+        assertTrue(p.renalCaution && p.hepaticCaution)
+    }
 }

@@ -296,6 +296,7 @@ private fun blockText(b: Block, arabic: Boolean): String {
         Block.NEEDS_WEIGHT -> t("أدخل الوزن", "Enter the weight")
         Block.NEEDS_HEIGHT -> t("أدخل الطول", "Enter the height")
         Block.RENAL_APPLIES -> t("الجرعة العادية لا تنطبق على حالة الكلى", "Usual dose does not apply to this kidney function")
+        Block.RENAL_HEPATIC_GATED -> t("الجرعة تعتمد على وظائف الكلى أو الكبد، راجع المصدر", "The dose depends on kidney or liver function, see the source")
     }
 }
 
@@ -324,6 +325,12 @@ private fun SimpleAnswers(
                 Text(a.sourceText)
             }
         }
+    }
+    if (plan.renalCaution) {
+        Text(t("تنبيه: الدواء له تعديل في قصور الكلى.", "Caution: dose may need adjustment in kidney impairment."), color = error)
+    }
+    if (plan.hepaticCaution) {
+        Text(t("تنبيه: الدواء له تعديل في قصور الكبد.", "Caution: dose may need adjustment in liver impairment."), color = error)
     }
     plan.crcl?.let { Text("CrCl ≈ ${it.roundToInt()} mL/min") }
     if (plan.renalUnchecked) {
