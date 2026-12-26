@@ -1,0 +1,14 @@
+{
+ "alg": "ES256",
+ "built": "2026-12-26",
+ "bytes": 3753588,
+ "codec": "xz",
+ "db_bytes": 40480768,
+ "db_sha256": "f0896a25a7380e2e917522a0bffdb862b76d75915a8228115224e5d3198f0d10",
+ "file": "pd_doses.db.xz.pdenc",
+ "key_id": "pharmadex-db-2026b",
+ "part": "doses",
+ "sha256": "cb734d5b24051fa5da6f936ab2d0137beb4dbb9817b9bf8dce55a23e5d0b2bef",
+ "sig": "MEUCIQCCW7U4CLVxpf1Hmve4BRlhyI2cvRc0uovu0jf8EWjaOAIgesqgs7LUZpSvaU6fQy5rVqakAKRkN2yA3vjUYdQlPzA",
+ "version": 2026122601
+}

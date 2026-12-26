@@ -23,7 +23,7 @@ The signing key is the part's own, and a missing key is fatal and named:
     medicines   pharmadex-db-2026b     /workspace/keys/pharmadex-db-2026b.private.pem
     search      pharmadex-db-2026c     /workspace/keys/pharmadex-db-2026c.private.pem
     images      pharmadex-db-2026c     /workspace/keys/pharmadex-db-2026c.private.pem
-    doses       pharmadex-db-2026a     (lost - the app still pins it for the doses pack)
+    doses       pharmadex-db-2026b     (2026a is lost; the app already trusts 2026b for every pack)
 
 Keys are never created here and never printed. A pack whose key is missing fails before anything
 is written or uploaded, with the key id and the expected path in the message.
@@ -51,7 +51,7 @@ PARTS = {
     "medicines": ("pharmadex-db-2026b", "pd_medicines.db.xz.pdenc", "medicines.version.txt"),
     "search": ("pharmadex-db-2026c", "pd_search.db.xz.pdenc", "search.version.txt"),
     "images": ("pharmadex-db-2026c", "pd_images.db.xz.pdenc", "images.version.txt"),
-    "doses": ("pharmadex-db-2026a", "pd_doses.db.xz.pdenc", "doses.version.txt"),
+    "doses": ("pharmadex-db-2026b", "pd_doses.db.xz.pdenc", "doses.version.txt"),
 }
 
 

@@ -451,7 +451,8 @@ jobs:
             --tests "com.younes.pharmadex.DosePlanTest" \
             --tests "com.younes.pharmadex.RenalHepaticGateTest" \
             --tests "com.younes.pharmadex.WeightBandEdgeTest" \
-            --tests "com.younes.pharmadex.DoseGuardTest" --stacktrace 2>&1 | tee dose-tests.log
+            --tests "com.younes.pharmadex.DoseGuardTest" \
+            --tests "com.younes.pharmadex.DosesPackKeyAcceptanceTest" --stacktrace 2>&1 | tee dose-tests.log
           ok=1
           for cls in DosePlanTest RenalHepaticGateTest WeightBandEdgeTest DoseGuardTest; do
             xml="app/build/test-results/testDebugUnitTest/TEST-com.younes.pharmadex.$cls.xml"

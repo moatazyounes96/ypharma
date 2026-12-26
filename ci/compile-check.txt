@@ -1,1 +1,1 @@
-concept rebuild + chip and row fixes 2026-12-26T16:52:49Z
+doses pack key acceptance test 2026-12-26T16:55:55Z
