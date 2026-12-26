@@ -1108,10 +1108,14 @@ private fun DoseCard(
         first.population == "child" || first.population == "infant" || first.population == "neonate" -> Concept.Cyan
         else -> Concept.Blue
     }
-    val title = if (arabic) indication else first.indicationEn.ifBlank { indication }
+    // Arabic first with the English in brackets, the same shape as the 1-year card (owner, 27 Dec 2026).
+    val title = if (arabic) {
+        val en = first.indicationEn.trim()
+        if (en.isNotEmpty() && en != indication) "$indication ($en)" else indication
+    } else first.indicationEn.ifBlank { indication }
     val chip = when {
         first.severity != "standard" -> Triple(
-            first.severity,
+            severityLabel(first.severity, arabic),
             Concept.DangerBg, Concept.DangerBorder to Concept.DangerText,
         )
         else -> Triple(
@@ -1174,12 +1178,12 @@ private fun SimpleLine(
     // Tiers that printed the same line are merged into this card; each keeps its own label, so a
     // severe tier still reads "severe: same dose" instead of disappearing (owner, 26 Dec 2026).
     if (l.severity != "standard") Text(
-        l.severity, style = MaterialTheme.typography.labelMedium, color = Concept.TextMuted,
+        severityLabel(l.severity, arabic), style = MaterialTheme.typography.labelMedium, color = Concept.TextMuted,
         fontWeight = FontWeight.Bold,
     )
     l.alsoAppliesTo.forEach { tier ->
         Text(
-            t("$tier: نفس الجرعة", "$tier: same dose"),
+            t("${severityLabel(tier, arabic)}: نفس الجرعة", "${severityLabel(tier, arabic)}: same dose"),
             style = MaterialTheme.typography.labelMedium, color = Concept.TextMuted,
             fontWeight = FontWeight.Bold,
         )
@@ -1195,7 +1199,11 @@ private fun SimpleLine(
     val (amount, unit) = doseParts(d, product, arabic)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
         Text(
-            t("الجرعة للواحدة", "Dose per unit"),
+            if (d.highProduct is DoseConversion.Result.StrengthDoesNotFit) {
+                t("الجرعة المحسوبة", "Calculated dose")
+            } else {
+                t("الجرعة للواحدة", "Dose per unit")
+            },
             style = MaterialTheme.typography.labelMedium, color = Concept.TextMuted, fontWeight = FontWeight.Bold,
         )
         Row(verticalAlignment = Alignment.Bottom) {
@@ -1214,10 +1222,26 @@ private fun SimpleLine(
         }
     }
 
+    // The giveable amount never stands alone: it names the strength it was worked out from.
+    if (d.highProduct is DoseConversion.Result.Amount) {
+        product.strengthLabel?.takeIf { it.isNotBlank() }?.let {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                t("من: ", "From: ") + it,
+                style = MaterialTheme.typography.bodySmall, color = Concept.TextSecondary,
+            )
+        }
+    }
+
     // The three-up grid: only the cells the rule actually answers, never an empty one.
     val cells = mutableListOf<Pair<String, String>>()
     timingText(timing, arabic).takeIf { it.isNotBlank() }?.let { cells += t("التكرار", "Frequency") to it }
-    l.maxDaily?.let { cells += t("أقصى يومي", "Daily maximum") to (fmt(it) + " " + d.unit) }
+    // A ceiling belongs on the card only when this band's own sentence states one; otherwise it is
+    // another band's number, which is how an adult 3200 mg/day landed on a 14 kg child (owner, 27 Dec 2026).
+    val sourceStatesMax = l.sourceText.contains("max", ignoreCase = true)
+    if (sourceStatesMax) {
+        l.maxDaily?.let { cells += t("أقصى يومي", "Daily maximum") to (fmt(it) + " " + d.unit) }
+    }
     l.maxTimesByCap?.let { cells += t("الحد الأقصى", "Maximum") to t("$it مرات / يوم", "$it times / day") }
     if (cells.isNotEmpty()) {
         Spacer(Modifier.height(8.dp))
@@ -1253,8 +1277,12 @@ private fun SimpleLine(
         )
     }
     if (d.highProduct is DoseConversion.Result.StrengthDoesNotFit) Text(
-        t("قوة المنتج دي مش مناسبة للجرعة.", "This strength does not fit the dose."),
-        style = MaterialTheme.typography.bodySmall, color = Concept.TextSecondary,
+        t(
+            "مفيش شكل من المنتج ده يوصّل الجرعة دي. استخدم معلق بتركيز يسمح بالقياس.",
+            "No form of this product delivers this dose. Use a suspension whose concentration can be measured.",
+        ),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold,
     )
     if (l.capped) Text(
         t("اتطبق الحد الأقصى.", "The maximum was applied."),
@@ -1304,6 +1332,14 @@ private fun doseParts(d: Dose, product: PlanProduct, arabic: Boolean): Pair<Stri
         lo?.ml != null && hi?.ml != null -> span(fmt(lo.ml), fmt(hi.ml)) to (if (arabic) "مل" else "ml")
         else -> span(fmt(d.low), fmt(d.high)) to (d.unit)
     }
+}
+
+private fun severityLabel(severity: String, arabic: Boolean): String = when (severity) {
+    "mild_moderate" -> if (arabic) "خفيف إلى متوسط" else "Mild to moderate"
+    "mild" -> if (arabic) "خفيف" else "Mild"
+    "moderate" -> if (arabic) "متوسط" else "Moderate"
+    "severe" -> if (arabic) "شديد" else "Severe"
+    else -> severity
 }
 
 private fun timingText(t: Timing, arabic: Boolean): String {

@@ -33,6 +33,8 @@ data class PlanProduct(
     val mgPerMl: Double? = null,
     /** For a combination: the ingredient the conversion is made on. */
     val component: String? = null,
+    /** The form and strength the conversion came from, as the catalog prints it ("Tablet 200 mg"). */
+    val strengthLabel: String? = null,
 )
 
 enum class PlanNeed { WEIGHT, HEIGHT, CREATININE }

@@ -137,11 +137,30 @@ object DosePlanRepository {
             "l" -> per?.times(1000.0)
             else -> null
         }?.takeIf { it > 0 }
+        fun numText(x: Double) = if (x % 1.0 == 0.0) x.toLong().toString() else x.toString()
+        // The giveable amount is only honest with the strength it came from, so the card can print
+        // "1 tablet" together with "Tablet 200 mg" (owner, 27 Dec 2026).
+        val strengthLabel = buildString {
+            if (form.isNotBlank()) append(form.trim())
+            if (value != null && unit != null) {
+                if (isNotEmpty()) append(' ')
+                append(numText(value))
+                append(' ')
+                append(unit.trim())
+                if (per != null && perUnit != null && per > 0) {
+                    append('/')
+                    append(numText(per))
+                    append(perUnit.trim())
+                }
+            }
+            component?.let { if (isNotEmpty()) append(' '); append('('); append(it); append(')') }
+        }.takeIf { it.isNotBlank() }
         return PlanProduct(
             isSolid = solid,
             unitStrengthMg = if (solid) mg else null,
             mgPerMl = if (!solid && mg != null && ml != null) mg / ml else null,
             component = component,
+            strengthLabel = strengthLabel,
         )
     }
 }
