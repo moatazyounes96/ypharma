@@ -282,7 +282,10 @@ object DosePlanner {
             groups = lines.groupBy { it.indication }.mapValues { (_, ls) -> mergeSameLine(ls) },
             needs = needs,
             crcl = crcl,
-            renalUnchecked = rules.any { it.rule.calcMethodSlot == "renal" } && crcl == null,
+            // Only when a renal rule actually applies to this patient: a child's screen said
+            // «renal adjustment not applied» because an adult renal rule existed on the key
+            // (acyclovir, 1 year, 27 Dec 2026).
+            renalUnchecked = forAge.any { it.rule.calcMethodSlot == "renal" } && crcl == null,
             renalCaution = forAge.any { it.rule.renalFlag },
             hepaticCaution = forAge.any { it.rule.hepaticFlag },
         ).let { plan ->

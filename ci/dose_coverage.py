@@ -150,11 +150,31 @@ def check_rules_without_source(db):
     return rows, failing
 
 
+def check_unreachable_keys(db):
+    """A rule whose key no product resolves to is a rule nobody can ever see.
+
+    Same judged-list rule as the band check: a key judged 'must_answer' refuses the seal, a key judged
+    as an exception passes, and everything else is counted and printed on every build.
+    """
+    q = """
+        select distinct key_code from dose_rule_engine
+        where key_code not in (select key_code from product_calc_profile)
+    """
+    orphans = [r[0] for r in db.execute(q)]
+    judged = {k for k, v in EXCEPTIONS["keys"].items() if v.get("status") == "exception"}
+    must_answer = {k for k, v in EXCEPTIONS["keys"].items() if v.get("status") == "must_answer"}
+    failing = [k for k in orphans if k in must_answer]
+    judged_ok = [k for k in orphans if k in judged]
+    unjudged = [k for k in orphans if k not in judged and k not in must_answer]
+    return orphans, failing, judged_ok, unjudged
+
+
 def audit(db_path, leaf_db=None):
     db = _connect(db_path)
     unreachable, unreachable_fail, judged_ok, unjudged = check_unreachable_bands(db)
     leaflet_holes, leaflet_fail = check_leaflet_without_rule(db, leaf_db)
     no_source, no_source_fail = check_rules_without_source(db)
+    orphans, orphan_fail, orphan_judged, orphan_unjudged = check_unreachable_keys(db)
     rules = db.execute("select count(*) from dose_rule_engine").fetchone()[0]
     keys = db.execute("select count(distinct key_code) from dose_rule_engine").fetchone()[0]
     report = {
@@ -166,15 +186,20 @@ def audit(db_path, leaf_db=None):
         "unreachable_band_unjudged": len(unjudged),
         "leaflets_with_dose_and_no_rule": len(leaflet_holes),
         "leaflets_failing": len(leaflet_fail),
+        "keys_no_product_resolves": len(orphans),
+        "keys_no_product_judged_exception": len(orphan_judged),
+        "keys_no_product_failing": len(orphan_fail),
+        "keys_no_product_unjudged": len(orphan_unjudged),
         "rules_with_number_and_no_source": len(no_source),
         "rules_no_source_failing": len(no_source_fail),
         "sample_unreachable": unreachable_fail[:10],
         "sample_unjudged": unjudged[:10],
         "sample_leaflets": leaflet_fail[:10],
         "sample_no_source": [r for r, _ in no_source_fail[:10]],
+        "sample_no_product": orphan_fail[:10],
     }
     report["passes"] = (
-        not unreachable_fail and not leaflet_fail and not no_source_fail
+        not unreachable_fail and not leaflet_fail and not no_source_fail and not orphan_fail
     )
     return report
 

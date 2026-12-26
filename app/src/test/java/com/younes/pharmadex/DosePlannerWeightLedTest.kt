@@ -76,6 +76,16 @@ class DosePlannerWeightLedTest {
     }
 
     @Test
+    fun aChildDoesNotGetTheRenalNotAppliedLineForAnAdultRenalRule() {
+        // An adult renal rule on the key must not put «renal adjustment not applied» on a child's
+        // screen (acyclovir, 1 year, 27 Dec 2026).
+        val renal = rule("PD-CDOSE-09000", 216.0, 1200.0, 0.0, 300.0, 500.0, "renal")
+        val withRenal = rules + renal.copy(rule = renal.rule.copy(calcMethodSlot = "renal"))
+        val plan = DosePlanner.plan(withRenal, PlanPatient(ageMonths = 12.0, weightKg = 9.0), PlanProduct())
+        assertFalse("a child's screen stays clean", plan.renalUnchecked)
+    }
+
+    @Test
     fun anAdultOver40KgStillGetsTheAdultDose() {
         val plan = DosePlanner.plan(rules, PlanPatient(ageMonths = 360.0, weightKg = 70.0), PlanProduct())
         assertTrue(plan.groups.isNotEmpty())

@@ -1307,13 +1307,20 @@ private fun doseParts(d: Dose, product: PlanProduct, arabic: Boolean): Pair<Stri
 }
 
 private fun timingText(t: Timing, arabic: Boolean): String {
-    val every = t.hoursMin?.let { lo ->
+    val hoursText = t.hoursMin?.let { lo ->
         val hours = span(fmt(lo), fmt(t.hoursMax ?: lo))
         if (arabic) "كل $hours ساعة" else "every $hours h"
-    } ?: t.timesMin?.let { lo ->
+    }
+    val timesText = t.timesMin?.let { lo ->
         val times = span(fmt(lo), fmt(t.timesMax ?: lo))
         if (arabic) "$times مرة يومياً" else "$times times a day"
     }
+    // Both when the source states both: "every 4 h" alone reads as six doses a day, while the
+    // label says five times daily at about four-hourly intervals, omitting the night dose
+    // (Zovirax leaflet, acyclovir band, 27 Dec 2026).
+    val every = if (hoursText != null && timesText != null) {
+        if (arabic) "$timesText (كل $hoursText.substringAfter("كل "))" else "$timesText ($hoursText)"
+    } else hoursText ?: timesText
     return when {
         t.once -> if (arabic) "جرعة واحدة" else "single dose"
         t.asNeeded -> listOfNotNull(if (arabic) "عند اللزوم" else "as needed", every).joinToString("، ")

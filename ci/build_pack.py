@@ -231,10 +231,15 @@ def main():
               "%d not judged yet (reported every build)"
               % (report["unreachable_band_judged_exception"], report["unreachable_band_failing"],
                  report["unreachable_band_unjudged"]))
+        print("  keys no product resolves to: %d judged exceptions, %d must answer and failing, "
+              "%d not judged yet (reported every build)"
+              % (report["keys_no_product_judged_exception"], report["keys_no_product_failing"],
+                 report["keys_no_product_unjudged"]))
         print("  rules with a number and no source sentence: %d"
               % report["rules_with_number_and_no_source"])
         print("  gate took %.2fs" % elapsed)
-        if report["rules_no_source_failing"] or report["unreachable_band_failing"]:
+        if (report["rules_no_source_failing"] or report["unreachable_band_failing"]
+                or report["keys_no_product_failing"]):
             sys.exit("coverage gate refused: %d rules carry a number and no source sentence, "
                      "%d judged keys that must answer do not"
                      % (report["rules_no_source_failing"], report["unreachable_band_failing"]))
