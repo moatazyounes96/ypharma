@@ -377,8 +377,36 @@ internal fun expandSlashStrength(dose: String, count: Int): List<String>? {
     return (head + tail.groupValues[1]).map { (it + " " + unit).trim() }
 }
 
-private fun splitIngredients(blob: String?): List<String> =
-    blob?.trim().orEmpty().split(Regex("\\s*\\+\\s*")).map { it.trim() }.filter { it.isNotBlank() }
+/**
+ * The active ingredients, one entry each.
+ *
+ * The pack writes them in several shapes: "A + B", "A, B", "A / B", and sometimes with a comma
+ * inside a bracket ("Amoxicillin (as trihydrate), Clavulanic acid"). Only "+" used to split, so a
+ * comma-written pair (Panadol Night's "Paracetamol, Diphenhydramine") counted as one ingredient and
+ * its strength could not be paired at all (QA round 2 on 1.0.178, 26 Dec 2026). A separator inside
+ * brackets does not split, and a slash only splits when it stands alone between spaces, so a ratio
+ * such as "100 IU/ml" stays in one piece.
+ */
+private fun splitIngredients(blob: String?): List<String> {
+    val raw = blob?.trim().orEmpty()
+    if (raw.isEmpty()) return emptyList()
+    val out = mutableListOf<String>()
+    val cur = StringBuilder()
+    var depth = 0
+    for (i in raw.indices) {
+        val c = raw[i]
+        when {
+            c == '(' || c == '[' -> { depth++; cur.append(c) }
+            c == ')' || c == ']' -> { if (depth > 0) depth--; cur.append(c) }
+            depth == 0 && (c == '+' || c == ',' || c == '\u060C') -> { out.add(cur.toString()); cur.clear() }
+            depth == 0 && c == '/' && i > 0 && i + 1 < raw.length &&
+                raw[i - 1].isWhitespace() && raw[i + 1].isWhitespace() -> { out.add(cur.toString()); cur.clear() }
+            else -> cur.append(c)
+        }
+    }
+    out.add(cur.toString())
+    return out.map { it.trim() }.filter { it.isNotBlank() }
+}
 
 private fun strengthParts(p: PackageDetail): List<String> =
     dropBareVolumes(
