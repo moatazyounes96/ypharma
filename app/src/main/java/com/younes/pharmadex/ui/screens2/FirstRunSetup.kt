@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -171,12 +169,11 @@ internal fun FirstRunSetupScreen(
         if (packsReady || (!DbRun.running && DbRun.stage == DbStage.Ready)) onReady()
     }
 
-    // The first-run card scrolls: at the largest system font its «بدء التنزيل» button fell below the
-    // fold and a fresh install could not be set up at all (device frame, 26 Dec 2026).
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            .padding(horizontal = PdSpace.ScreenPadding, vertical = 16.dp),
-    ) {
+    // Back to a plain column: this screen already sits inside a scrollable parent, so adding
+    // verticalScroll here measured with an infinite height and crashed the app on launch
+    // (1.0.195, device log 26 Dec 2026). The large-font reachability of the download button is
+    // fixed at the parent instead, in its own change.
+    Column(Modifier.padding(horizontal = PdSpace.ScreenPadding, vertical = 16.dp)) {
         DdCard(
             tokens = tokens,
             radius = 24.dp,
