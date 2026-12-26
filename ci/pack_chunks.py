@@ -43,6 +43,10 @@ MAGIC = b"PDENC1"
 CHUNK = 4 * 1024 * 1024
 SCHEME = "pd-chunk-index-v1"
 FIELDS = ["part", "version", "chunk_size", "chunk_count", "db_bytes", "db_sha256", "encoding", "chunks"]
+# v2 adds each block's own sealed size, so the app can say exactly how many bytes an update will
+# download before it starts, and move its bar in that same number instead of in database bytes.
+SCHEME2 = "pd-chunk-index-v2"
+FIELDS2 = FIELDS + ["chunk_sizes"]
 
 
 def sha256_bytes(b):
@@ -105,12 +109,13 @@ def canonical(values):
     return (SCHEME + "\n" + "".join("%s=%s\n" % (f, values[f]) for f in FIELDS)).encode()
 
 
-def signed_index(values, key_path, key_id):
+def signed_doc(values, key_path, key_id, scheme=SCHEME, fields=None):
     from cryptography.hazmat.primitives import hashes, serialization
     from cryptography.hazmat.primitives.asymmetric import ec
 
+    fields = fields or FIELDS
     key = serialization.load_pem_private_key(key_path.read_bytes(), password=None)
-    body = canonical(values)
+    body = (scheme + "\n" + "".join("%s=%s\n" % (f, values[f]) for f in fields)).encode()
     sig = key.sign(body, ec.ECDSA(hashes.SHA256()))
     key.public_key().verify(sig, body, ec.ECDSA(hashes.SHA256()))
     doc = dict(values)
@@ -120,6 +125,10 @@ def signed_index(values, key_path, key_id):
         "sig": __import__("base64").urlsafe_b64encode(sig).rstrip(b"=").decode(),
     })
     return doc
+
+
+def signed_index(values, key_path, key_id):
+    return signed_doc(values, key_path, key_id)
 
 
 def publish(s3, bucket, part, version, db_path, key_path, key_id, cdn=None, dry_run=False, log=print):
@@ -148,6 +157,8 @@ def publish(s3, bucket, part, version, db_path, key_path, key_id, cdn=None, dry_
 
     uploaded = 0
     uploaded_bytes = 0
+    index_key_v2 = None
+    wire_bytes = None
     if not dry_run:
         # Read the file once, in order, uploading only the blocks the bucket does not hold.
         wanted = {h for h, _ in missing}
@@ -167,6 +178,21 @@ def publish(s3, bucket, part, version, db_path, key_path, key_id, cdn=None, dry_
                       Body=(json.dumps(doc, indent=1, sort_keys=True) + "\n").encode(),
                       ContentType="application/json")
 
+        # The same index again, v2: every block's sealed size, so the app can quote the exact
+        # number of bytes an update will pull and move its bar in that number. A build that only
+        # knows v1 keeps reading the v1 index above, unchanged.
+        sizes = []
+        for h, _n in chunks:
+            sizes.append(int(s3.head_object(Bucket=bucket, Key="chunks/%s" % h)["ContentLength"]))
+        values2 = dict(values)
+        values2["chunk_sizes"] = ",".join(str(n) for n in sizes)
+        doc2 = signed_doc(values2, key_path, key_id, SCHEME2, FIELDS2)
+        s3.put_object(Bucket=bucket, Key="%s.chunks2.%s.json" % (part, version),
+                      Body=(json.dumps(doc2, indent=1, sort_keys=True) + "\n").encode(),
+                      ContentType="application/json")
+        index_key_v2 = "%s.chunks2.%s.json" % (part, version)
+        wire_bytes = sum(sizes)
+
     summary = {
         "part": part,
         "version": version,
@@ -176,6 +202,8 @@ def publish(s3, bucket, part, version, db_path, key_path, key_id, cdn=None, dry_
         "chunks_uploaded": uploaded,
         "bytes_uploaded": uploaded_bytes,
         "index_key": index_key,
+        "index_key_v2": index_key_v2,
+        "wire_bytes": wire_bytes,
         "db_sha256": values["db_sha256"],
         "dry_run": dry_run,
     }

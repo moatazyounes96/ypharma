@@ -975,6 +975,15 @@ object DeviceDb {
             return@withContext Download.NotOurFile
         }
         PdTrace.note("db.verify", "${part.key} proved, installing")
+        // The database arrived whole; fill the block cache from it here, so the next update of this
+        // pack is the first one that can download only what changed. Best-effort and invisible: a
+        // missing index or a short read leaves the cache as it was and changes nothing about this
+        // install. Without this a phone would keep taking the whole file forever, because a first
+        // block-only download costs more than the pack it replaces (measured, 26 Dec 2026).
+        if (chunksAllowed) {
+            val seeded = ChunkedFetch.seed(ctx, part, meta, plain)
+            if (seeded > 0) PdTrace.note("db.verify", "${part.key} seeded $seeded blocks from the whole file")
+        }
         // Encrypt at rest with SQLCipher (device-unique Keystore-wrapped key) on Android devices.
         // The export is a storage-format change, not part of the download: a phone that cannot make
         // the encrypted copy keeps the plain database and still gets the new version. Failing the

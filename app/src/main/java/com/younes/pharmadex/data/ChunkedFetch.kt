@@ -22,16 +22,27 @@ import org.json.JSONObject
  * file is then checked against the same db_sha256 the whole-file path checks, so a block set that
  * does not add up is exactly as rejected as a corrupted download.
  *
+ * Two things keep the numbers honest, both learned on the device (26 Dec 2026):
+ *
+ * 1. A phone that holds no blocks downloads the whole pack instead, because a first block-only
+ *    download is about 1.4x the pack. Its blocks are then seeded from that install, so the next
+ *    update is the first one that can use blocks - and by then blocks are the cheaper route.
+ * 2. Progress is reported in the same unit the card quotes: the pack's own byte count from the
+ *    version file. The v2 index states each block's sealed size, so the bar is scaled by what this
+ *    download actually has to pull and still lands exactly on the quoted figure.
+ *
  * Any doubt at all - no index published, a signature that does not verify, a block that fails its
  * hash, a stop - returns false and the caller falls back to the whole-file download it already had.
  */
 internal object ChunkedFetch {
 
     const val SCHEME = "pd-chunk-index-v1"
+    const val SCHEME2 = "pd-chunk-index-v2"
 
-    /** The fields the index signature covers, in this order. */
+    /** The fields each index signature covers, in this order. v2 adds each block's sealed size. */
     private val FIELDS =
         listOf("part", "version", "chunk_size", "chunk_count", "db_bytes", "db_sha256", "encoding", "chunks")
+    private val FIELDS2 = FIELDS + listOf("chunk_sizes")
 
     const val CHUNK = 4 * 1024 * 1024
 
@@ -43,11 +54,13 @@ internal object ChunkedFetch {
         val dbBytes: Long,
         val dbSha256: String,
         val chunks: List<String>,
+        /** Each block's sealed size, when the index states it (v2). */
+        val sizes: List<Long>? = null,
     )
 
-    private fun canonical(doc: JSONObject): ByteArray {
-        val sb = StringBuilder(SCHEME).append('\n')
-        for (f in FIELDS) {
+    private fun canonical(doc: JSONObject, scheme: String, fields: List<String>): ByteArray {
+        val sb = StringBuilder(scheme).append('\n')
+        for (f in fields) {
             val v = when (f) {
                 "version", "chunk_size", "chunk_count", "db_bytes" -> doc.optLong(f, Long.MIN_VALUE).toString()
                 else -> doc.optString(f, "")
@@ -68,9 +81,11 @@ internal object ChunkedFetch {
         version: Long,
         dbSha256: String,
         dbBytes: Long,
+        scheme: String = SCHEME2,
     ): Index? {
         val doc = runCatching { JSONObject(json) }.getOrNull() ?: return null
-        if (FIELDS.any { !doc.has(it) }) return null
+        val fields = if (scheme == SCHEME2) FIELDS2 else FIELDS
+        if (fields.any { !doc.has(it) }) return null
         if (doc.optLong("version", 0L) != version) return null
         if (doc.optString("part") != part) return null
         if (doc.optString("db_sha256") != dbSha256.lowercase()) return null
@@ -83,11 +98,20 @@ internal object ChunkedFetch {
         if (hashes.size != count) return null
         if (hashes.any { it.length != 64 || it.any { c -> c !in "0123456789abcdef" } }) return null
 
+        var sizes: List<Long>? = null
+        if (scheme == SCHEME2) {
+            val parsed = doc.optString("chunk_sizes").split(',')
+                .map { it.trim() }.filter { it.isNotEmpty() }.map { it.toLongOrNull() ?: return null }
+            if (parsed.size != count) return null
+            if (parsed.any { it <= 0L }) return null
+            sizes = parsed
+        }
+
         val keyId = doc.optString("key_id")
         val key = pinned.firstOrNull { it.keyId == keyId } ?: return null
         if (doc.optString("alg") != "ES256") return null
         val sig = runCatching { java.util.Base64.getUrlDecoder().decode(doc.optString("sig")) }.getOrNull() ?: return null
-        val body = canonical(doc)
+        val body = canonical(doc, scheme, fields)
         val ok = runCatching {
             val s = java.security.Signature.getInstance("SHA256withECDSA")
             s.initVerify(key.publicKey)
@@ -95,7 +119,7 @@ internal object ChunkedFetch {
             s.verify(sig)
         }.getOrDefault(false)
         if (!ok) return null
-        return Index(part, version, size, count, doc.optLong("db_bytes"), dbSha256.lowercase(), hashes)
+        return Index(part, version, size, count, doc.optLong("db_bytes"), dbSha256.lowercase(), hashes, sizes)
     }
 
     private fun open(url: String, timeoutMs: Int = 30_000): HttpURLConnection {
@@ -131,6 +155,25 @@ internal object ChunkedFetch {
     private fun sha256(b: ByteArray): String =
         MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
 
+    /** The v2 index for this version when the build published one, else the v1 index, else null. */
+    fun loadIndex(
+        baseUrl: String,
+        part: DeviceDb.Part,
+        meta: DeviceDb.Meta,
+        pinned: List<CatalogueManifest.Pinned>,
+    ): Index? {
+        val v2 = fetchText("$baseUrl/${part.key}.chunks2.${meta.version}.json")?.let {
+            parseIndex(it, pinned, part.key, meta.version, meta.dbSha256, meta.dbBytes, SCHEME2)
+        }
+        if (v2 != null) return v2
+        val v1 = fetchText("$baseUrl/${part.key}.chunks.${meta.version}.json")?.let {
+            parseIndex(it, pinned, part.key, meta.version, meta.dbSha256, meta.dbBytes, SCHEME)
+        }
+        return v1
+    }
+
+    private fun cacheDir(ctx: Context): File = File(ctx.filesDir, "chunks").apply { mkdirs() }
+
     /**
      * Assemble the database into [out] from blocks, fetching only what the cache lacks.
      *
@@ -151,27 +194,44 @@ internal object ChunkedFetch {
         baseUrl: String = DeviceDb.WORKER_BASE,
     ): Boolean {
         if (manifest == null || fileKey == null) return false
-        val version = meta.version
-        val indexUrl = "$baseUrl/${part.key}.chunks.$version.json"
-        val json = fetchText(indexUrl) ?: return false
-        val index = parseIndex(json, DeviceDb.pinnedManifestKeys(), part.key, version, meta.dbSha256, meta.dbBytes)
-            ?: return false
+        val index = loadIndex(baseUrl, part, meta, DeviceDb.pinnedManifestKeys()) ?: return false
         if (index.dbBytes <= 0L) return false
 
-        val cache = File(ctx.filesDir, "chunks").apply { mkdirs() }
-        val total = index.dbBytes
+        val cache = cacheDir(ctx)
+        val cached = index.chunks.count { File(cache, it).isFile }
+        // A phone that holds little or nothing of this pack downloads the whole file: a first
+        // block-only download is about 1.4x the pack, and the card quotes the pack. seed() fills the
+        // cache from that install, so the next update is the one that uses blocks.
+        if (cached * 2 < index.chunkCount) return false
+
+        val missing = index.chunks.indices.filter { !File(cache, index.chunks[it]).isFile }
+        val sizes = index.sizes
+        // What this download will really pull, and the unit the card quotes. The bar moves inside the
+        // quoted figure and lands on it exactly, whatever the blocks weigh.
+        val wireTotal = when {
+            sizes != null -> missing.sumOf { sizes[it] }.coerceAtLeast(1L)
+            else -> index.chunks.size.toLong().coerceAtLeast(1L)
+        }
+        val quoted = if (meta.bytes > 0L) meta.bytes else index.dbBytes
+        var wireDone = 0L
+        fun report() {
+            val shown = if (quoted <= 0L) 0L else (quoted * wireDone) / wireTotal
+            onPhase("download", shown.coerceAtMost(quoted), quoted)
+        }
+        report()
+
         var done = 0L
-        onPhase("download", 0L, total)
         try {
             java.io.FileOutputStream(out, false).use { sink ->
-                for (hash in index.chunks) {
+                for (i in index.chunks.indices) {
                     if (shouldStop()) {
                         out.delete()
                         return false
                     }
-                    val cached = File(cache, hash)
-                    val plain = if (cached.isFile) {
-                        val bytes = cached.readBytes()
+                    val hash = index.chunks[i]
+                    val cachedFile = File(cache, hash)
+                    val plain = if (cachedFile.isFile) {
+                        val bytes = cachedFile.readBytes()
                         if (sha256(bytes) == hash) bytes else null
                     } else null
                     val block = plain ?: run {
@@ -184,29 +244,74 @@ internal object ChunkedFetch {
                             }
                         }.getOrNull() ?: return false
                         if (sha256(opened) != hash) return false
-                        runCatching { cached.writeBytes(opened) }
+                        runCatching { cachedFile.writeBytes(opened) }
+                        wireDone += sizes?.getOrNull(i) ?: 1L
+                        report()
                         opened
                     }
                     sink.write(block)
                     digest.update(block)
                     done += block.size
-                    onProgress(done, total)
                 }
             }
         } catch (_: Exception) {
             out.delete()
             return false
         }
-        if (done != total) {
+        if (done != index.dbBytes) {
             out.delete()
             return false
         }
+        onPhase("download", quoted, quoted)
         // The cache holds the blocks of the version now on the phone and nothing else, so it costs
         // about one pack of storage and never grows with every update.
+        prune(cache, index)
+        return true
+    }
+
+    /**
+     * Fill the block cache from a database that arrived whole, so the next update can use blocks.
+     *
+     * Called after a successful whole-file install. Silent and best-effort: a missing index, a short
+     * read or a failed hash just leaves the cache as it was, and the next update downloads the file.
+     */
+    fun seed(
+        ctx: Context,
+        part: DeviceDb.Part,
+        meta: DeviceDb.Meta,
+        plain: File,
+        baseUrl: String = DeviceDb.WORKER_BASE,
+    ): Int {
+        if (!plain.isFile || meta.dbBytes <= 0L || plain.length() != meta.dbBytes) return 0
+        val index = loadIndex(baseUrl, part, meta, DeviceDb.pinnedManifestKeys()) ?: return 0
+        val cache = cacheDir(ctx)
+        var written = 0
+        runCatching {
+            plain.inputStream().use { input ->
+                for ((i, hash) in index.chunks.withIndex()) {
+                    val want = minOf(index.chunkSize.toLong(), index.dbBytes - i.toLong() * index.chunkSize)
+                    if (want <= 0L) break
+                    val bytes = ByteArray(want.toInt())
+                    var read = 0
+                    while (read < bytes.size) {
+                        val n = input.read(bytes, read, bytes.size - read)
+                        if (n < 0) return@use
+                        read += n
+                    }
+                    if (sha256(bytes) != hash) return@use
+                    File(cache, hash).writeBytes(bytes)
+                    written++
+                }
+            }
+        }
+        prune(cache, index)
+        return written
+    }
+
+    private fun prune(cache: File, index: Index) {
         runCatching {
             val keep = index.chunks.toHashSet()
             cache.listFiles()?.forEach { f -> if (f.name !in keep) f.delete() }
         }
-        return true
     }
 }

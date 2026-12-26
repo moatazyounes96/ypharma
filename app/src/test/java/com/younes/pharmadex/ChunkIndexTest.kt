@@ -27,6 +27,7 @@ class ChunkIndexTest {
 
     private val fields =
         listOf("part", "version", "chunk_size", "chunk_count", "db_bytes", "db_sha256", "encoding", "chunks")
+    private val fields2 = fields + listOf("chunk_sizes")
 
     private fun keyPair() = KeyPairGenerator.getInstance("EC").apply {
         initialize(ECGenParameterSpec("secp256r1"))
@@ -46,6 +47,8 @@ class ChunkIndexTest {
         chunks: List<String> = listOf("a".repeat(64), "b".repeat(64)),
         dbBytes: Long = 8_388_608L,
         dbSha256: String = "c".repeat(64),
+        scheme: String = ChunkedFetch.SCHEME2,
+        sizes: List<Long> = chunks.map { 1_000_000L },
     ): String {
         val doc = JSONObject()
         doc.put("part", part)
@@ -56,8 +59,14 @@ class ChunkIndexTest {
         doc.put("db_sha256", dbSha256)
         doc.put("encoding", "sealed+gzip")
         doc.put("chunks", chunks.joinToString(","))
-        val sb = StringBuilder(ChunkedFetch.SCHEME).append('\n')
-        for (f in fields) {
+        val signedFields = if (scheme == ChunkedFetch.SCHEME2) {
+            doc.put("chunk_sizes", sizes.joinToString(","))
+            fields2
+        } else {
+            fields
+        }
+        val sb = StringBuilder(scheme).append('\n')
+        for (f in signedFields) {
             val v = when (f) {
                 "version", "chunk_size", "chunk_count", "db_bytes" -> doc.optLong(f, Long.MIN_VALUE).toString()
                 else -> doc.optString(f, "")
@@ -123,6 +132,47 @@ class ChunkIndexTest {
         val doc = JSONObject(json)
         doc.put("chunks", "a".repeat(64) + "," + "e".repeat(64))
         assertNull(ChunkedFetch.parseIndex(doc.toString(), pinnedList, "medicines", 2026122601L, "c".repeat(64), 8_388_608L))
+    }
+
+    @Test
+    fun theV2IndexCarriesEachBlocksSealedSize() {
+        val kp = keyPair()
+        val json = signedIndex(kp, "pharmadex-db-2026b", sizes = listOf(1_200_000L, 900_000L))
+        val index = ChunkedFetch.parseIndex(
+            json, listOf(pinned("pharmadex-db-2026b", kp)), "medicines", 2026122601L, "c".repeat(64), 8_388_608L,
+        )
+        assertNotNull(index)
+        assertEquals(listOf(1_200_000L, 900_000L), index!!.sizes)
+    }
+
+    @Test
+    fun aV2IndexWhoseSizesDoNotMatchTheBlockCountIsRejected() {
+        val kp = keyPair()
+        val pinnedList = listOf(pinned("pharmadex-db-2026b", kp))
+        val json = signedIndex(kp, "pharmadex-db-2026b", sizes = listOf(1_200_000L))
+        assertNull(ChunkedFetch.parseIndex(json, pinnedList, "medicines", 2026122601L, "c".repeat(64), 8_388_608L))
+    }
+
+    @Test
+    fun aTamperedBlockSizeIsRejected() {
+        val kp = keyPair()
+        val pinnedList = listOf(pinned("pharmadex-db-2026b", kp))
+        val json = signedIndex(kp, "pharmadex-db-2026b")
+        val doc = JSONObject(json)
+        doc.put("chunk_sizes", "999,999")
+        assertNull(ChunkedFetch.parseIndex(doc.toString(), pinnedList, "medicines", 2026122601L, "c".repeat(64), 8_388_608L))
+    }
+
+    @Test
+    fun aV1IndexIsStillAcceptedWhenAV1IsAskedFor() {
+        val kp = keyPair()
+        val json = signedIndex(kp, "pharmadex-db-2026b", scheme = ChunkedFetch.SCHEME)
+        val pinnedList = listOf(pinned("pharmadex-db-2026b", kp))
+        val index = ChunkedFetch.parseIndex(
+            json, pinnedList, "medicines", 2026122601L, "c".repeat(64), 8_388_608L, ChunkedFetch.SCHEME,
+        )
+        assertNotNull(index)
+        assertNull(index!!.sizes)
     }
 
     @Test
