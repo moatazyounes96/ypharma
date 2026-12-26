@@ -11,17 +11,38 @@ A failure refuses to seal the pack unless the rule or key is named in EXCEPTIONS
 The report is printed and written next to the pack so every build carries its own counts.
 """
 import json
+import os
 import sqlite3
 
-# Rules that are known to fail a check, with the reason they are allowed to.
-EXCEPTIONS = {
-    "rules": {
-        # rule_id: reason
-    },
-    "keys": {
-        # key_code: reason
-    },
-}
+# The judged list lives in the repo next to this gate so it is reviewable: every entry carries the
+# reason and the date it was judged, and a bare id is not accepted.
+EXCEPTIONS_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                               "dose_coverage_exceptions.json")
+
+
+def load_exceptions(path=EXCEPTIONS_PATH):
+    with open(path) as f:
+        raw = json.load(f)
+    keys, rules = {}, {}
+    for section, target in (("keys", keys), ("rules", rules)):
+        for k, v in (raw.get(section) or {}).items():
+            if not isinstance(v, dict) or not v.get("reason") or not v.get("judged_on"):
+                raise SystemExit(
+                    "coverage exceptions: %s %s needs a reason and a judged_on date" % (section, k))
+            status = v.get("status", "exception")
+            if status not in ("exception", "must_answer"):
+                raise SystemExit("coverage exceptions: %s %s has an unknown status %r"
+                                 % (section, k, status))
+            target[k] = v
+    return keys, rules
+
+
+EXCEPTIONS = {"keys": {}, "rules": {}}
+try:
+    _k, _r = load_exceptions()
+    EXCEPTIONS = {"keys": _k, "rules": _r}
+except FileNotFoundError:
+    pass
 
 
 def _connect(db_path):
@@ -65,8 +86,13 @@ def check_unreachable_bands(db):
             where w.key_code = e.key_code and w.has_explicit_weight = 1
               and w.eff_weight_min_kg <= 32 and w.eff_weight_max_kg >= 32)
     """
-    failing = [r[0] for r in db.execute(q2) if r[0] not in EXCEPTIONS["keys"]]
-    return reachable_by_weight, failing
+    judged = {k for k, v in EXCEPTIONS["keys"].items() if v.get("status") == "exception"}
+    must_answer = {k for k, v in EXCEPTIONS["keys"].items() if v.get("status") == "must_answer"}
+    candidates = [r[0] for r in db.execute(q2)]
+    failing = [k for k in candidates if k in must_answer]
+    judged_ok = [k for k in candidates if k in judged]
+    unjudged = [k for k in candidates if k not in judged and k not in must_answer]
+    return reachable_by_weight, failing, judged_ok, unjudged
 
 
 def check_leaflet_without_rule(db, leaf_db=None):
@@ -126,7 +152,7 @@ def check_rules_without_source(db):
 
 def audit(db_path, leaf_db=None):
     db = _connect(db_path)
-    unreachable, unreachable_fail = check_unreachable_bands(db)
+    unreachable, unreachable_fail, judged_ok, unjudged = check_unreachable_bands(db)
     leaflet_holes, leaflet_fail = check_leaflet_without_rule(db, leaf_db)
     no_source, no_source_fail = check_rules_without_source(db)
     rules = db.execute("select count(*) from dose_rule_engine").fetchone()[0]
@@ -136,11 +162,14 @@ def audit(db_path, leaf_db=None):
         "keys": keys,
         "reachable_by_weight_keys": len(unreachable),
         "unreachable_band_failing": len(unreachable_fail),
+        "unreachable_band_judged_exception": len(judged_ok),
+        "unreachable_band_unjudged": len(unjudged),
         "leaflets_with_dose_and_no_rule": len(leaflet_holes),
         "leaflets_failing": len(leaflet_fail),
         "rules_with_number_and_no_source": len(no_source),
         "rules_no_source_failing": len(no_source_fail),
         "sample_unreachable": unreachable_fail[:10],
+        "sample_unjudged": unjudged[:10],
         "sample_leaflets": leaflet_fail[:10],
         "sample_no_source": [r for r, _ in no_source_fail[:10]],
     }

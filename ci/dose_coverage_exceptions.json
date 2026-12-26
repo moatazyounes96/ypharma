@@ -1,0 +1,5 @@
+{
+  "_comment": "Every entry is a judged key: status is 'exception' (the data is right as it is) or 'must_answer' (the key should answer this patient and does not, so the build is refused). Each carries the reason and the date it was judged. A key that is not here is unjudged and is counted and printed on every build, never silently passed.",
+  "keys": {},
+  "rules": {}
+}

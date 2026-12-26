@@ -227,13 +227,17 @@ def main():
         elapsed = _t.time() - t0
         print("coverage gate: %d rules, %d keys" % (report["rules"], report["keys"]))
         print("  reachable by the weight-led fallback: %d keys" % report["reachable_by_weight_keys"])
-        print("  bands a patient can fall through (reported): %d keys" % report["unreachable_band_failing"])
+        print("  bands a patient can fall through: %d judged exceptions, %d must answer and failing, "
+              "%d not judged yet (reported every build)"
+              % (report["unreachable_band_judged_exception"], report["unreachable_band_failing"],
+                 report["unreachable_band_unjudged"]))
         print("  rules with a number and no source sentence: %d"
               % report["rules_with_number_and_no_source"])
         print("  gate took %.2fs" % elapsed)
-        if report["rules_no_source_failing"]:
-            sys.exit("coverage gate refused: %d rules carry a number and no source sentence"
-                     % report["rules_no_source_failing"])
+        if report["rules_no_source_failing"] or report["unreachable_band_failing"]:
+            sys.exit("coverage gate refused: %d rules carry a number and no source sentence, "
+                     "%d judged keys that must answer do not"
+                     % (report["rules_no_source_failing"], report["unreachable_band_failing"]))
     bump_meta(db, args.version)
 
     work = Path(tempfile.mkdtemp(prefix="pack-%s-" % args.part))
