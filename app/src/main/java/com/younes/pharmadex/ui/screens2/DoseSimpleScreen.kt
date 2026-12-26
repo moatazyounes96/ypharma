@@ -492,8 +492,21 @@ private fun SimpleCalculator(arabic: Boolean, picked: SimplePicked, onRemind: (S
     var female by remember { mutableStateOf<Boolean?>(null) }
     var confirmed by remember { mutableStateOf(false) }
     var plan by remember { mutableStateOf<DosePlan?>(null) }
+    // The weight is filled from the age standard until the user types their own; once edited by hand
+    // the prefill stops for this entry and never overwrites what they wrote.
+    var weightEdited by remember { mutableStateOf(false) }
+    var estimate by remember { mutableStateOf<WhoWeightForAge.Point?>(null) }
     // Any edit removes the old answer, so a number never sits beside another patient.
     fun edited() { plan = null; confirmed = false }
+
+    // A weight the user typed always wins; with no weight typed the standard fills the field.
+    LaunchedEffect(age, inMonths, weightEdited, female) {
+        if (weightEdited) return@LaunchedEffect
+        val months = number(age)?.let { if (inMonths) it else it * 12.0 }
+        val point = months?.let { WhoWeightForAge.standardWeight(ctx, it, female) }
+        estimate = point
+        weight = point?.let { fmt(it.medianKg) } ?: ""
+    }
 
     // The product's own leaflet directions, shown only where no reviewed rule answers (owner, 26 Dec
     // 2026). Read before the first return so the no-rule card can show it too.
@@ -562,7 +575,8 @@ private fun SimpleCalculator(arabic: Boolean, picked: SimplePicked, onRemind: (S
         Box(Modifier.weight(1f)) {
             FieldCard(
                 label = t("الوزن", "Weight"), value = weight, tag = "dose-weight", warn = odd,
-                suffix = "kg", stretch = true, onValue = { weight = it; edited() },
+                suffix = "kg", stretch = true,
+                onValue = { weight = it; weightEdited = true; estimate = null; edited() },
             )
         }
     }
@@ -570,6 +584,16 @@ private fun SimpleCalculator(arabic: Boolean, picked: SimplePicked, onRemind: (S
         t("الوزن المقبول لحد 150 كجم.", "Weight must be up to 150 kg."),
         color = Concept.DangerText, style = MaterialTheme.typography.bodySmall,
     )
+    // Where the number came from, whenever the app filled it rather than the user.
+    estimate?.let { p ->
+        Text(
+            t(
+                "الوزن تقديري من العمر حسب منحنيات منظمة الصحة العالمية (${fmt(p.medianKg)} كجم لهذا العمر). اكتب الوزن الفعلي لو عندك.",
+                "Weight estimated from age using WHO growth standards (${fmt(p.medianKg)} kg at this age). Type the measured weight if you have it.",
+            ),
+            color = Concept.TextMuted, style = MaterialTheme.typography.bodySmall,
+        )
+    }
 
     // Extra inputs appear only when a rule for this age asks for them.
     if (PlanNeed.HEIGHT in needs) {
