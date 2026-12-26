@@ -132,4 +132,21 @@ class DosePlanTest {
         assertTrue(l.dose != null)
         assertEquals("Contraindicated in severe renal impairment.", l.contraindication)
     }
+
+    @Test fun aStrayMarkInsideTheSentenceIsCleaned() {
+        val r = rule().let {
+            it.copy(
+                rule = it.rule.copy(
+                    sourceNote = "Take after food. Contraindicated in severe hepatic impairment ; and severe renal " +
+                        "impairment; caution in hepatic/renal impairment and elderly.",
+                ),
+            )
+        }
+        val l = lines(DosePlanner.plan(listOf(r), child, syrup)).single()
+        assertEquals(
+            "Contraindicated in severe hepatic impairment; and severe renal impairment; " +
+                "caution in hepatic/renal impairment and elderly.",
+            l.contraindication,
+        )
+    }
 }

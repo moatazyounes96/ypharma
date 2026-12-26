@@ -118,15 +118,22 @@ object DosePlanner {
      */
     fun contraindicationLine(r: MatchedEngineRule): String? =
         listOfNotNull(r.sourceNote, r.sourceDoseText)
-            .flatMap { it.split(Regex("(?<=[.;])\\s+")) }
+            // Split on the sentence end only: a ";" is a clause break inside one sentence, and splitting
+            // on it dropped the clause after the mark (the loxoprofen tail went missing that way).
+            .flatMap { it.split(Regex("\\.\\s+")) }
             .filter { s ->
                 val l = s.lowercase()
                 "contraindicat" in l || "not for use" in l || "should not be used" in l
             }
-            // A sentence split after ";" keeps its own leading mark, which read as " ; and" on the
-            // device (26 Dec 2026), so the marks are trimmed before the sentences are joined.
-            .map { it.trim().trimStart(';', ',', '.', ' ') }.filter { it.isNotBlank() }
+            .map { cleanMarks(it.trim().trim(';', ',', ' ')) }
+            .filter { it.isNotBlank() }
             .distinct().joinToString("; ").ifBlank { null }
+
+    // Some source notes carry the mark with a space in front of it ("impairment ; and"), which read as
+    // " ;" on the device in 1.0.188 (26 Dec 2026). The owner's decision: normalise it wherever it
+    // appears, for every rule, and clean the stored pack text on the next pack build.
+    private val semicolons = Regex("""\s*;\s*""")
+    private fun cleanMarks(s: String) = semicolons.replace(s, "; ").trim().trimEnd(';', ' ')
 
     fun prohibition(r: MatchedEngineRule): RenalAlert? {
         val w = words(r)
