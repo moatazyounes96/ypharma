@@ -674,10 +674,20 @@ fun DetailScreen(
                     ?: resolvedLocalId
                     ?: com.younes.pharmadex.data.LocalDetail.productIdForLegacyRow(localCtx, rowNo)
                 if (pid != null && resolvedLocalId == null) resolvedLocalId = pid
-                pid?.let {
-                    com.younes.pharmadex.data.LocalDetail.detail(
-                        localCtx, it, category, rowNo, if (isArabicView) "ar" else "en",
-                    )
+                try {
+                    pid?.let {
+                        com.younes.pharmadex.data.LocalDetail.detail(
+                            localCtx, it, category, rowNo, if (isArabicView) "ar" else "en",
+                        )
+                    }
+                } catch (e: Throwable) {
+                    // A page that cannot be built is a fact about this product, not about the
+                    // phone's connection: name the product and keep the exception, so the next
+                    // device pass can say which one broke instead of reading a generic failure
+                    // (round 3, 26 Dec 2026: Augmentin 156.25 showed "Database connection failed"
+                    // while every other page on the same session opened).
+                    android.util.Log.w("PdDetail", "detail failed for ${pid ?: rowNo}", e)
+                    null
                 }
             }
             val fresh: Resource<PackageDetail> = if (local != null) Resource.Success(local)
@@ -838,7 +848,14 @@ fun DetailScreen(
                             .border(1.dp, DC.Border, RoundedCornerShape(24.dp)).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(14.dp)) {
                             Text(if (ar) "تعذر تحميل التفاصيل" else "Unable to load details", style = st(16f, FontWeight.Bold, DC.Ink))
-                            Text(dbFailureMessage(ar), style = st(13f, FontWeight.Normal, DC.Muted))
+                            // The reason the screen already holds, not a generic "database" line: a
+                            // product that is not in the files on this phone is not a connection
+                            // problem, and saying so sent the reader looking in the wrong place
+                            // (round 3, 26 Dec 2026). No exception text ever reaches this line.
+                            Text(
+                                state.message?.takeIf { it.isNotBlank() } ?: dbFailureMessage(ar),
+                                style = st(13f, FontWeight.Normal, DC.Muted),
+                            )
                             Box(Modifier.clip(RoundedCornerShape(22.dp)).background(DC.Btn).clickable { loadData() }.padding(horizontal = 24.dp, vertical = 10.dp)) {
                                 Text(if (ar) "إعادة المحاولة" else "Retry", style = st(14f, FontWeight.SemiBold, DC.OnBtn))
                             }
