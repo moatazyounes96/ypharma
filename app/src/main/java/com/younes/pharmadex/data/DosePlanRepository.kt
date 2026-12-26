@@ -19,6 +19,20 @@ object DosePlanRepository {
         val textOnly = if (hasTable("dose_rule_text_only")) {
             "rule_id IN (SELECT rule_id FROM dose_rule_text_only)"
         } else "0"
+        // A pack built before the labels carried both languages still answers: the columns are read
+        // when the pack has them and stand in as empty when it does not, so the screen falls back to
+        // the Arabic label instead of failing the whole read.
+        fun hasColumn(table: String, column: String) = doses.rawQuery(
+            "PRAGMA table_info($table)", null,
+        ).use { c ->
+            var found = false
+            while (c.moveToNext()) {
+                if (c.getString(1) == column) { found = true; break }
+            }
+            found
+        }
+        val indicationEn = if (hasColumn("dose_rule_engine", "indication_en")) "indication_en" else "''"
+        val populationAr = if (hasColumn("dose_rule_engine", "population_ar")) "population_ar" else "''"
 
         val rules = doses.rawQuery(
             """
@@ -30,7 +44,7 @@ object DosePlanRepository {
                    renal_flag, hepatic_flag, rewritten_ar, rewritten_en,
                    source_dose_text, source_freq_text, source_note,
                    eff_age_min_m, eff_age_max_m, eff_weight_min_kg, eff_weight_max_kg,
-                   crcl_min, crcl_max, $textOnly, indication_en, population_ar
+                   crcl_min, crcl_max, $textOnly, $indicationEn, $populationAr
             FROM dose_rule_engine
             WHERE key_code = ? AND route_norm = ? AND release_type = ?$hidden
             ORDER BY specificity_score DESC, is_default_rule DESC

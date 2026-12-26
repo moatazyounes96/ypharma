@@ -714,7 +714,7 @@ internal object DoseEngine {
                    interval_hours_min, interval_hours_max, doses_per_day_min, doses_per_day_max,
                    max_single_val, max_single_unit, max_daily_val, max_daily_unit,
                    renal_flag, hepatic_flag, rewritten_ar, rewritten_en,
-                   source_dose_text, source_freq_text, source_note, indication_en, population_ar
+                   source_dose_text, source_freq_text, source_note
             FROM dose_rule_engine
             WHERE key_code = ?
               AND route_norm = ?
@@ -760,8 +760,6 @@ internal object DoseEngine {
                 sourceDoseText = c.getString(28),
                 sourceFreqText = c.getString(29),
                 sourceNote = c.getString(30),
-                indicationEn = c.getString(31) ?: "",
-                populationAr = c.getString(32) ?: "",
             )
         }
     } catch (_: Exception) {
