@@ -213,6 +213,27 @@ def main():
         sys.exit("no database at %s" % db)
 
     tidy_rules(db)
+
+    # The coverage gate, on every doses build and before anything is sealed. Its counts go into the
+    # build output so a pack always carries its own coverage, and it refuses the seal when a rule
+    # carries a number with no source sentence behind it (26 Dec 2026).
+    if args.part == "doses":
+        import time as _t
+        import os as _os, sys as _sys
+        _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+        import dose_coverage
+        t0 = _t.time()
+        report = dose_coverage.audit(str(db))
+        elapsed = _t.time() - t0
+        print("coverage gate: %d rules, %d keys" % (report["rules"], report["keys"]))
+        print("  reachable by the weight-led fallback: %d keys" % report["reachable_by_weight_keys"])
+        print("  bands a patient can fall through (reported): %d keys" % report["unreachable_band_failing"])
+        print("  rules with a number and no source sentence: %d"
+              % report["rules_with_number_and_no_source"])
+        print("  gate took %.2fs" % elapsed)
+        if report["rules_no_source_failing"]:
+            sys.exit("coverage gate refused: %d rules carry a number and no source sentence"
+                     % report["rules_no_source_failing"])
     bump_meta(db, args.version)
 
     work = Path(tempfile.mkdtemp(prefix="pack-%s-" % args.part))
