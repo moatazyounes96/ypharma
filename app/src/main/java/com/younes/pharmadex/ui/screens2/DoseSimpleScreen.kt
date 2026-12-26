@@ -1253,6 +1253,9 @@ private fun SimpleLine(
     timingText(timing, arabic).takeIf { it.isNotBlank() }?.let { cells += t("التكرار", "Frequency") to it }
     // A ceiling belongs on the card only when this band's own sentence states one; otherwise it is
     // another band's number, which is how an adult 3200 mg/day landed on a 14 kg child (owner, 27 Dec 2026).
+    // The sentence says how long the course runs ("for 5 days"); the card showed the dose and the
+    // frequency and dropped the part that tells a parent when to stop (owner, 27 Dec 2026).
+    durationText(l.sourceText, arabic)?.let { cells += t("المدة", "Duration") to it }
     val sourceStatesMax = l.sourceText.contains("max", ignoreCase = true)
     if (sourceStatesMax) {
         l.maxDaily?.let { cells += t("أقصى يومي", "Daily maximum") to (fmt(it) + " " + d.unit) }
@@ -1346,6 +1349,21 @@ private fun doseParts(d: Dose, product: PlanProduct, arabic: Boolean): Pair<Stri
             span("${lo.count}", "${hi.count}") to (if (arabic) "قرص/كبسولة" else "tablet/capsule")
         lo?.ml != null && hi?.ml != null -> span(fmt(lo.ml), fmt(hi.ml)) to (if (arabic) "مل" else "ml")
         else -> span(fmt(d.low), fmt(d.high)) to (d.unit)
+    }
+}
+
+private fun durationText(source: String, arabic: Boolean): String? {
+    val m = Regex(
+        "(?i)\\bfor\\s+(\\d+)(?:\\s*(?:to|-)\s*(\\d+))?\\s*(day|days|week|weeks)\\b",
+    ).find(source) ?: return null
+    val a = m.groupValues[1]
+    val b = m.groupValues[2]
+    val unit = m.groupValues[3].lowercase()
+    val span = if (b.isNotBlank()) "$a-$b" else a
+    return if (arabic) {
+        if (unit.startsWith("week")) "$span أسبوع" else "$span يوم"
+    } else {
+        "$span $unit"
     }
 }
 
