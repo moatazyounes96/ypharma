@@ -107,9 +107,10 @@ object DosePlanRepository {
             var unit: String? = null
             var per: Double? = null
             var perUnit: String? = null
+            var route = ""
             meds.rawQuery(
                 "SELECT dosage_form_std_en, strength_value, strength_unit, strength_per_amount, " +
-                    "strength_per_amount_unit FROM product WHERE pd_med = ?",
+                    "strength_per_amount_unit, route_std_en FROM product WHERE pd_med = ?",
                 arrayOf(id),
             ).use { c ->
                 if (c.moveToFirst()) {
@@ -118,9 +119,16 @@ object DosePlanRepository {
                     unit = c.getString(2)
                     per = if (c.isNull(3)) null else c.getDouble(3)
                     perUnit = c.getString(4)
+                    route = c.getString(5) ?: ""
                 }
             }
+            // Only a liquid a patient swallows can stand in for the picked product: a cream carries a
+            // strength too, and pouring 56 ml of one is exactly the failure this path exists to stop.
             if (DoseEngine.isSolidDoseForm(form)) continue
+            if (!route.contains("oral", ignoreCase = true) &&
+                !listOf("susp", "syrup", "drop", "solution", "elixir", "emulsion", "liquid")
+                    .any { form.contains(it, ignoreCase = true) }
+            ) continue
             val v = value?.takeIf { it > 0 } ?: continue
             // The concentration is read from the strength as the row prints it ("200 mg/5 ml"), because
             // the per-amount columns carry a multiplied figure on some rows: acyclovir reads 400 mg per
