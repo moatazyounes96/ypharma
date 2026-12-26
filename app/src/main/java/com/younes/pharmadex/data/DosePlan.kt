@@ -208,6 +208,7 @@ object DosePlanner {
         if (r.dosePeriod !in SUPPORTED_PERIODS) return blocked(p, Block.UNSUPPORTED_PERIOD)
         DoseEngine.guardRefusal(
             r.dosePeriod, r.dosesPerDayMin, r.intervalHoursMin, r.sourceDoseText, r.sourceFreqText, r.doseMin,
+            r.doseMax ?: r.doseMin, r.doseUnitNorm,
         )?.let {
             return blocked(p, when (it) {
                 "no_frequency" -> Block.NO_FREQUENCY

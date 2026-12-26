@@ -564,6 +564,8 @@ internal object DoseEngine {
             sourceDose = rule.sourceDoseText,
             sourceFreq = rule.sourceFreqText,
             doseMin = rule.doseMin,
+            doseMax = rule.doseMax ?: rule.doseMin,
+            unit = rule.doseUnitNorm,
         )?.let { return SingleDoseResult.TextOnly(rule, it) }
 
         val dLowBase = rule.doseMin
@@ -779,6 +781,8 @@ internal object DoseEngine {
         sourceDose: String?,
         sourceFreq: String?,
         doseMin: Double?,
+        doseMax: Double? = doseMin,
+        unit: String? = null,
     ): String? {
         // A single one-off dose needs no repetition to be computable, but it is exactly where a
         // daily total gets stored: "daily dose 33-70 mg" sat on a single_dose row. So single_dose
@@ -799,33 +803,58 @@ internal object DoseEngine {
             sourceWords.contains("divided") || sourceWords.contains("per day")
         val storedAsOneAmount = period == null || period == "per_dose" || period == "single_dose"
         if (statesDailyTotal && storedAsOneAmount &&
-            !isStatedPerAdministration(sourceDose, doseMin)
+            !isStatedPerAdministration(sourceDose, sourceFreq, doseMin, doseMax, unit)
         ) return "daily_total_as_single_dose"
         return null
     }
 
     /**
      * "500 mg twice daily" is one dose and its frequency, not a day total (owner, 26 Dec 2026).
-     * Narrow on purpose: the stored number must be written with its unit directly before the
-     * frequency (or "per dose"). Just looking for "/day" or "divided" let through concentrations
-     * ("Each gram: ... 3,300 units") and a daily maximum stored as one dose.
+     * Narrow on purpose: the stored amount (both ends of a range) and its unit must be written
+     * directly before the frequency or "per dose". A sentence that ties the dose to a condition
+     * (kidney, liver, interaction, body surface, toxicity) or gives it as a ceiling or a step up is
+     * not the ordinary dose and stays blocked (review of the 589 opened rules, 26 Dec 2026).
      */
-    private fun isStatedPerAdministration(sourceDose: String?, doseMin: Double?): Boolean {
-        val dose = doseMin ?: return false
+    private fun isStatedPerAdministration(
+        sourceDose: String?,
+        sourceFreq: String?,
+        doseMin: Double?,
+        doseMax: Double?,
+        unit: String?,
+    ): Boolean {
+        val low = doseMin ?: return false
+        val high = doseMax ?: low
         val text = sourceDose?.lowercase()?.replace(Regex("(?<=\\d),(?=\\d{3})"), "") ?: return false
+        val all = text + " " + (sourceFreq?.lowercase() ?: "")
         if (listOf("/day", "per day", "divided", "daily dose", "total daily", "daily total").any { it in text }) {
             return false
         }
-        val number = """\d+(?:\.\d+)?"""
-        val unit = """(?:mg|mcg|micrograms?|g|ml|drops?|sprays?|tablets?|capsules?|units?|puffs?)(?![a-z])"""
+        if (CONDITIONAL.containsMatchIn(all)) return false
+        val number = """(\d+(?:\.\d+)?)"""
+        val units = """(mg|mcg|micrograms?|g|ml|drops?|sprays?|tablets?|capsules?|units?|puffs?)(?![a-z])"""
         val count = """(?:once|twice|one|two|three|four|[1-6])"""
         val frequency = """(?:once daily|twice daily|$count(?:\s*(?:-|–|to|or)\s*$count)?\s*times\s+(?:a day|daily)|once (?:or|to) (?:twice|$count times) (?:a day|daily))"""
         val pattern = Regex(
-            """(?<![\d./])($number)(?:\s*(?:-|–|to)\s*$number)?\s*$unit(?:/kg|/m2)?""" +
+            """(?<![\d./])$number(?:\s*(?:-|–|to)\s*$number)?\s*$units(?:/kg|/m2)?""" +
                 """(?:\s+per dose|(?:\s+orally|\s+into each nostril)?\s+$frequency)""",
         )
-        return pattern.findAll(text).any { kotlin.math.abs(it.groupValues[1].toDouble() - dose) < 0.001 }
+        fun norm(u: String) = u.lowercase().removeSuffix("s").let { if (it == "microgram") "mcg" else it }
+        return pattern.findAll(text).any { m ->
+            val from = m.groupValues[1].toDouble()
+            val to = m.groupValues[2].ifEmpty { m.groupValues[1] }.toDouble()
+            kotlin.math.abs(from - low) < 0.001 && kotlin.math.abs(to - high) < 0.001 &&
+                (unit == null || norm(unit) == norm(m.groupValues[3])) &&
+                !STEP_OR_CEILING.containsMatchIn(text.substring(0, m.range.first))
+        }
     }
+
+    private val CONDITIONAL = Regex(
+        "renal|kidney|hepatic|liver|crcl|clcr|egfr|child-pugh|creatinine|inhibitor|inducer|toxicit|" +
+            "adverse reaction|dose reduction|reduc|bsa|every other day|warning|do not use|not a [a-z ]*dose",
+    )
+    private val STEP_OR_CEILING = Regex(
+        """(increased? (the dose )?to|up to|max(imum|\.)?( recommended)?( oral)?( dose)?( of)?)\s*$""",
+    )
 
     /**
      * The stored rewritten line is a transcription, and two of them collapsed the number by a

@@ -84,7 +84,7 @@ class DosePlanTest {
     @Test fun amountWithItsFrequencyIsOpened() {
         assertNull(guard("oral suspension 2 mg twice daily for 12 weeks", 2.0))
         assertNull(guard("2.5 mL orally 4 times daily", 2.5))
-        assertNull(guard("100 to 250 mg once or twice daily", 100.0))
+        assertNull(full("100 to 250 mg once or twice daily", 100.0, 250.0, "mg"))
     }
 
     @Test fun otherDailyWordingStaysBlocked() {
@@ -94,5 +94,27 @@ class DosePlanTest {
         assertEquals(blocked, guard("Apply twice daily; per gram: diflucortolone 1 mg", 1.0))
         assertEquals(blocked, guard("One tablet up to three times daily", 3.0))
         assertEquals(blocked, guard("4 mg/day twice daily", 4.0))
+    }
+
+    private fun full(text: String, low: Double, high: Double, unit: String) =
+        DoseEngine.guardRefusal("per_dose", 2.0, null, text, null, low, high, unit)
+
+    @Test fun wrongRulesFoundInTheReviewStayBlocked() {
+        val blocked = "daily_total_as_single_dose"
+        // PD-CDOSE-02289: stored as mg, written as ml.
+        assertEquals(blocked, full("oral liquid: 1 mL orally 4 times daily", 1.0, 1.0, "mg"))
+        // PD-DOSE-25070
+        assertEquals(blocked, full("WARNING - NOT a sodium dose: 0.5-1 g three times daily", 0.5, 1.0, "g"))
+        // PD-DOSE-10026: the range mixes an oral and an IV regimen.
+        assertEquals(blocked, full("250 mg orally 2-3 times daily or 250 to 500 mg IV", 250.0, 500.0, "mg"))
+        // PD-DOSE-00147
+        assertEquals(blocked, full("May increase to 50 mg twice daily", 50.0, 50.0, "mg"))
+        assertEquals(blocked, full("CrCl 40-59: Induction Dose 450 mg twice daily", 450.0, 450.0, "mg"))
+        assertEquals(blocked, full("BSA 0.81-1.16: 200 mg twice daily; >=1.7: 250 mg twice daily", 250.0, 250.0, "mg"))
+    }
+
+    @Test fun ordinaryDoseStillOpens() {
+        assertNull(full("5 mg twice daily", 5.0, 5.0, "mg"))
+        assertNull(full("2 capsules 2-4 times daily", 2.0, 2.0, "capsule"))
     }
 }
