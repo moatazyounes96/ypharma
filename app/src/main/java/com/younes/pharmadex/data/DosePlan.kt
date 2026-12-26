@@ -123,7 +123,10 @@ object DosePlanner {
                 val l = s.lowercase()
                 "contraindicat" in l || "not for use" in l || "should not be used" in l
             }
-            .map { it.trim() }.distinct().joinToString(" ").ifBlank { null }
+            // A sentence split after ";" keeps its own leading mark, which read as " ; and" on the
+            // device (26 Dec 2026), so the marks are trimmed before the sentences are joined.
+            .map { it.trim().trimStart(';', ',', '.', ' ') }.filter { it.isNotBlank() }
+            .distinct().joinToString("; ").ifBlank { null }
 
     fun prohibition(r: MatchedEngineRule): RenalAlert? {
         val w = words(r)
