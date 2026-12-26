@@ -625,6 +625,25 @@ jobs:
             --content-type application/vnd.android.package-archive \
             --checksum-algorithm CRC32
 
+      # An unpublished build still has to reach the phone for the owner's own QA round (26 Dec 2026):
+      # he tests before anything is published. This copies the same signed APK to a QA path that no
+      # app reads. The updater only follows app_versions and versions.json, and this step never
+      # touches either, so it publishes nothing.
+      - name: QA copy of the signed APK to R2 (never a release)
+        if: steps.request.outputs.publish != 'true'
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+        run: |
+          set -euo pipefail
+          QA_KEY="releases/qa/pharmadex-${VN}-${GITHUB_SHA::8}.apk"
+          aws s3 cp app-release-signed.apk "s3://${{ secrets.R2_BUCKET }}/${QA_KEY}" \
+            --endpoint-url "https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com" \
+            --content-type application/vnd.android.package-archive \
+            --checksum-algorithm CRC32
+          echo "QA APK: https://cdn.pharmadex.workers.dev/${QA_KEY}"
+
       - name: Optional x86_64 emulator APK
         if: ${{ env.UNIVERSAL_APK == 'true' }}
         run: ./gradlew assembleDebug -PuniversalApk --stacktrace
