@@ -1684,6 +1684,12 @@ private fun LeafletAccordion(
     // the leaflet project at all, so in Arabic the body falls back to the English text; the row now
     // carries the "EN" chip instead of looking like unannounced English.
     val fellBackToEnglish = ar && sec.contentAr.isNullOrBlank() && !sec.contentEn.isNullOrBlank()
+    // The other direction, and it had no marker at all: in the English screen a section with no
+    // English text shows the Arabic body, and the reader had no way to tell that what he is reading
+    // is the pack's original wording rather than a translation (QA round 3, 26 Dec 2026). The
+    // marker is a line above the body, the same shape the interaction list uses, not a chip on the
+    // header - the owner asked for the header chip to go on 16 Dec 2026.
+    val fellBackToArabic = !ar && sec.contentEn.isNullOrBlank() && !sec.contentAr.isNullOrBlank()
     // Collapsed on every open: the row is not remembered from a previous visit, so the leaflet always
     // starts closed and the reader taps the section they want.
     var open by remember(sec.key) { mutableStateOf(defaultOpen) }
@@ -1728,6 +1734,13 @@ private fun LeafletAccordion(
                 fixedHead?.let { head ->
                     Text(head, style = ddSt(14f, FontWeight.Bold, dd.textPrimary, 19f), softWrap = true)
                     Spacer(Modifier.height(8.dp))
+                }
+                if (fellBackToArabic) {
+                    Text(
+                        if (ar) "النص الأصلي (عربي)" else "Original text (Arabic)",
+                        style = ddSt(10.5f, FontWeight.Bold, dd.textSecondary),
+                    )
+                    Spacer(Modifier.height(6.dp))
                 }
                 recordHead?.let { head ->
                     Text(head, style = ddSt(14f, FontWeight.Bold, dd.textPrimary, 19f), softWrap = true)

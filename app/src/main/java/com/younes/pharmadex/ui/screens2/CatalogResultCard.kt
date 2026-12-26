@@ -1261,7 +1261,11 @@ internal fun CatalogResultCard(
                                     Text(
                                         text = "\u2066" + name + " " + value + "\u2069",
                                         style = ddSt(10f, FontWeight.ExtraBold, tokens.textPrimary, lh = 13f),
-                                        maxLines = 1,
+                                        // Whole, never cut: at the largest text size the substance
+                                        // and its strength no longer fit one line and the chip used
+                                        // to lose the number ("Hydrochlorothiazide 12.5") - QA
+                                        // round 3 at 200% on 1.0.181, 26 Dec 2026.
+                                        maxLines = 2,
                                         overflow = TextOverflow.Clip,
                                     )
                                 }
@@ -1306,7 +1310,8 @@ internal fun CatalogResultCard(
                                 Text(
                                     text = "\u2066" + substance + " " + value + "\u2069",
                                     style = ddSt(10f, FontWeight.ExtraBold, tokens.textPrimary, lh = 13f),
-                                    maxLines = 1,
+                                    // Same rule as the badge above: two lines before a cut.
+                                    maxLines = 2,
                                     overflow = TextOverflow.Clip,
                                 )
                             }
