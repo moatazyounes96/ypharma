@@ -98,6 +98,11 @@ data class PlanLine(
 data class Alert(val kind: RenalAlert, val sourceText: String)
 
 data class DosePlan(
+    /** The dose came from a weight band the age sits outside: the label divides by weight here. */
+    val weightLed: Boolean = false,
+    /** The weight band that produced the figure, so the card can name it. */
+    val weightLedMinKg: Double? = null,
+    val weightLedMaxKg: Double? = null,
     val alerts: List<Alert>,
     val groups: Map<String, List<PlanLine>>,
     val needs: Set<PlanNeed>,
@@ -111,6 +116,8 @@ data class DosePlan(
 
 object DosePlanner {
     private const val ADULT_MONTHS = 216.0
+    /** The pack's sentinel for a band with no upper weight: anything below it states a weight. */
+    private const val FULL_WEIGHT_KG = 299.5
     private const val SUSPECT_CAP_KG = 3.0
     private val SUPPORTED_PERIODS = setOf(null, "per_dose", "per_day", "single_dose", "as_needed")
 
@@ -204,8 +211,25 @@ object DosePlanner {
         val w = patient.weightKg
         val needs = linkedSetOf<PlanNeed>()
 
-        val forAge = rules.filter { age >= it.ageMinM && age <= it.ageMaxM }
+        var forAge = rules.filter { age >= it.ageMinM && age <= it.ageMaxM }
             .filter { w == null || inWeightBand(it, w, rules) }
+        // Some labels split by weight, not by age: Augmentin gives under 40 kg the mg/kg band and
+        // 40 kg and over the adult dose, and the sentence names no age at all. Our keys carry an age
+        // cap as well, so 15 years at 32 kg fell between the pediatric cap (144 months) and the adult
+        // floor (216) and the screen said "no documented dose" (the owner's frame, 26 Dec 2026).
+        // Where a weight-stated band covers the weight and the patient is OLDER than that band's age
+        // top, the weight band decides and the mismatch is reported on the card. A patient younger
+        // than the band is never given it, so nothing new is offered to a child below a label's floor.
+        var weightLed = false
+        var ledBand: PlanRule? = null
+        if (forAge.isEmpty() && w != null) {
+            val byWeight = rules.filter {
+                inWeightBand(it, w, rules) &&
+                    (it.weightMaxKg < FULL_WEIGHT_KG || it.weightMinKg > 0.0) &&
+                    age > it.ageMaxM
+            }
+            if (byWeight.isNotEmpty()) { forAge = byWeight; weightLed = true; ledBand = byWeight.first() }
+        }
         val renal = forAge.filter { it.rule.calcMethodSlot == "renal" }
         val general = forAge.filter { it.rule.calcMethodSlot != "renal" }
 
@@ -251,6 +275,9 @@ object DosePlanner {
         }.distinctBy { listOf(it.indication, it.severity, it.dose, it.timing, it.block, it.sourceText) }
 
         return DosePlan(
+            weightLed = weightLed,
+            weightLedMinKg = ledBand?.weightMinKg,
+            weightLedMaxKg = ledBand?.weightMaxKg,
             alerts = alerts.distinct(),
             groups = lines.groupBy { it.indication }.mapValues { (_, ls) -> mergeSameLine(ls) },
             needs = needs,

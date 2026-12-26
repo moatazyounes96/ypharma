@@ -924,6 +924,30 @@ private fun SimpleAnswers(
         )
     }
 
+    // The label divided by weight, and the age sits outside that band. Name the band that produced
+    // the figure, and keep it factual: it says how the label splits, not anything about the patient.
+    if (plan.weightLed) {
+        val lo = plan.weightLedMinKg
+        val hi = plan.weightLedMaxKg
+        val band = when {
+            lo == null || hi == null -> ""
+            lo <= 0.0 && hi >= 299.5 -> ""
+            lo <= 0.0 -> t("أقل من ${fmt(hi)} كجم", "under ${fmt(hi)} kg")
+            hi >= 299.5 -> t("${fmt(lo)} كجم فأكثر", "${fmt(lo)} kg and over")
+            else -> t("${fmt(lo)} إلى ${fmt(hi)} كجم", "${fmt(lo)} to ${fmt(hi)} kg")
+        }
+        ConceptBlock(
+            ConceptBlockKind.INFO,
+            if (band.isEmpty()) t(
+                "الجرعة من فئة الوزن: النشرة تقسم هذه الجرعة حسب الوزن، والسن خارج نطاق هذه الفئة.",
+                "This dose is the label's weight band: it divides this dose by weight, and the age is outside that band.",
+            ) else t(
+                "الجرعة من فئة الوزن ($band): النشرة تقسم هذه الجرعة حسب الوزن، والسن خارج نطاق هذه الفئة.",
+                "This dose is the label's weight band ($band): it divides this dose by weight, and the age is outside that band.",
+            ),
+        )
+    }
+
     // The CrCl the plan actually used, in the sheet's colour for its band.
     plan.crcl?.let { CrClBadge(arabic, it) }
 
