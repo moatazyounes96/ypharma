@@ -7,19 +7,15 @@ who prefill 2026-12-26T18:27:40Z
 cdc segment 2026-12-26T18:30:02Z
 nchs segment 2026-12-26T18:30:19Z
 setup scroll revert 2026-12-26T19:03:01Z
-commit: d81a22b
-gradle exit: 0
+estimate flag 2026-12-26T20:42:38Z
+commit: 92990e8
+gradle exit: 1
 ---- errors ----
-BUILD SUCCESSFUL in 2m 24s
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/DoseSimpleScreen.kt:965:9 Unresolved reference 'estimate'.
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/DoseSimpleScreen.kt:1281:82 Unresolved reference 'weightEstimated'.
+> Task :app:compileDebugKotlin FAILED
+BUILD FAILED in 1m 27s
 ---- tail ----
-> Task :app:generateDebugBuildConfig
-> Task :app:generateDebugResValues
-> Task :app:processDebugGoogleServices
-> Task :app:checkDebugAarMetadata
-> Task :app:mapDebugSourceSetPaths
-> Task :app:generateDebugResources
-> Task :app:packageDebugResources
-> Task :app:mergeDebugResources
 > Task :app:createDebugCompatibleScreenManifests
 > Task :app:extractDeepLinksDebug
 > Task :app:parseDebugLocalResources
@@ -29,16 +25,24 @@ BUILD SUCCESSFUL in 2m 24s
 > Task :app:processDebugResources
 > Task :app:kspDebugKotlin
 > Task :app:compileDebugKotlin
-w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/AppUpdater.kt:522:27 'static field ACTION_INSTALL_PACKAGE: String' is deprecated. Deprecated in Java.
-w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/reminders/ui/BatteryOptimizationGuideScreen.kt:48:55 'val LocalLifecycleOwner: ProvidableCompositionLocal<LifecycleOwner>' is deprecated. Moved to lifecycle-runtime-compose library in androidx.lifecycle.compose package.
-w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/CatalogResultCard.kt:1593:27 Condition is always 'true'.
-w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/DbUpdateBar.kt:211:55 Java type mismatch: inferred type is 'com.younes.pharmadex.data.DeviceDb.Part?', but 'com.younes.pharmadex.data.DeviceDb.Part' was expected.
-w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/DoseScreen.kt:3227:25 Condition is always 'true'.
-w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/DoseSimpleScreen.kt:741:26 Condition is always 'true'.
-w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/SettingsScreen.kt:158:55 'val LocalLifecycleOwner: ProvidableCompositionLocal<LifecycleOwner>' is deprecated. Moved to lifecycle-runtime-compose library in androidx.lifecycle.compose package.
-w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/UpdatesScreen.kt:1639:23 Condition is always 'true'.
-w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/UpdatesScreen.kt:1665:31 Condition is always 'true'.
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798311816308.json
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/DoseSimpleScreen.kt:965:9 Unresolved reference 'estimate'.
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/DoseSimpleScreen.kt:1281:82 Unresolved reference 'weightEstimated'.
 
-BUILD SUCCESSFUL in 2m 24s
+> Task :app:compileDebugKotlin FAILED
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798317799356.json
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':app:compileDebugKotlin'.
+> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.GradleCompilerRunnerWithWorkers$GradleKotlinCompilerWorkAction
+   > Compilation error. See log for more details
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights.
+> Get more help at https://help.gradle.org.
+
+BUILD FAILED in 1m 27s
 17 actionable tasks: 17 executed
