@@ -4,6 +4,7 @@ import com.younes.pharmadex.data.Block
 import com.younes.pharmadex.data.DosePlan
 import com.younes.pharmadex.data.DosePlanner
 import com.younes.pharmadex.data.MatchedEngineRule
+import com.younes.pharmadex.data.PlanNeed
 import com.younes.pharmadex.data.PlanPatient
 import com.younes.pharmadex.data.PlanProduct
 import com.younes.pharmadex.data.PlanRule
@@ -47,6 +48,7 @@ class RenalHepaticGateTest {
     )
 
     private val adult = PlanPatient(ageMonths = 480.0, weightKg = 70.0)
+    private val noScr = PlanPatient(ageMonths = 480.0, weightKg = 70.0)
     private val tablet = PlanProduct(isSolid = true, unitStrengthMg = 500.0)
 
     private fun lines(p: DosePlan) = p.groups.values.flatten()
@@ -75,11 +77,14 @@ class RenalHepaticGateTest {
 
     @Test
     fun aRenalSlotRuleIsNotInTheBlockList() {
-        val l = lines(DosePlanner.plan(listOf(rule("PD-DOSE-03043", slot = "renal")), adult, tablet)).single()
         // No creatinine was entered, so the renal rule cannot apply: it is not "gated by id", it is
-        // simply not shown, and the plan says so.
+        // simply not shown, and the plan asks for the value it needs. (Written before this class ran
+        // in CI, it asserted a single line existed; with no creatinine there is no line to draw at
+        // all, so the test now holds the two things that matter: not gated, and no figure anywhere.)
+        val plan = DosePlanner.plan(listOf(rule("PD-DOSE-03043", slot = "renal")), noScr, tablet)
         assertFalse(RenalHepaticGate.isGated("PD-DOSE-03043"))
-        assertNull(l.dose)
+        assertTrue(PlanNeed.CREATININE in plan.needs)
+        assertTrue(lines(plan).none { it.dose != null })
     }
 
     @Test
