@@ -53,9 +53,18 @@ class WhoWeightForAgeTest {
     }
 
     @Test
-    fun nothingAboveOneHundredAndTwentyMonths() {
-        // WHO publishes no weight-for-age above 10 years; the app must not invent one.
-        assertNull(WhoWeightForAge.standardWeight(ctx, 121.0, false))
-        assertNull(WhoWeightForAge.standardWeight(ctx, 216.0, true))
+    fun theCdcSegmentCoversTenToTwentyYears() {
+        // CDC 2000 weight-for-age P50 at 10 years (121 months) and 18 years (216 months).
+        assertEquals(32.09, WhoWeightForAge.standardWeight(ctx, 121.0, false)!!.medianKg, 0.02)
+        assertEquals(33.06, WhoWeightForAge.standardWeight(ctx, 121.0, true)!!.medianKg, 0.02)
+        assertEquals(67.11, WhoWeightForAge.standardWeight(ctx, 216.0, false)!!.medianKg, 0.02)
+        assertEquals(56.14, WhoWeightForAge.standardWeight(ctx, 216.0, true)!!.medianKg, 0.02)
+    }
+
+    @Test
+    fun nothingAboveTwoHundredAndFortyMonths() {
+        // No published weight-for-age standard is used above 20 years; the app must not invent one.
+        assertNull(WhoWeightForAge.standardWeight(ctx, 241.0, false))
+        assertNull(WhoWeightForAge.standardWeight(ctx, 480.0, true))
     }
 }
