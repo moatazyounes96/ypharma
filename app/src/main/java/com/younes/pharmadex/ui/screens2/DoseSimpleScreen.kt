@@ -392,6 +392,14 @@ private fun SimpleLine(
     var open by remember(l) { mutableStateOf(false) }
     HorizontalDivider()
     if (l.severity != "standard") Text(l.severity, style = MaterialTheme.typography.labelMedium)
+    // Cards that printed the same line were merged into this one; each tier that differed keeps its
+    // own labelled sub-line, so nothing is lost and the repeat is gone (owner, 26 Dec 2026).
+    l.alsoAppliesTo.forEach { tier ->
+        Text(
+            t("$tier: نفس الجرعة", "$tier: same dose"),
+            style = MaterialTheme.typography.labelMedium,
+        )
+    }
     val d = l.dose
     val timing = l.timing
     if (d == null || timing == null) {

@@ -133,6 +133,37 @@ class DosePlanTest {
         assertEquals("Contraindicated in severe renal impairment.", l.contraindication)
     }
 
+    @Test fun oneCardPerPrintedLineAndTheTierStaysReadable() {
+        val a = rule("A")
+        val b = rule("B").let { it.copy(rule = it.rule.copy(severityTier = "severe")) }
+        val l = lines(DosePlanner.plan(listOf(a, b), child, syrup)).single()
+        assertTrue(l.dose != null)
+        assertEquals(listOf("severe"), l.alsoAppliesTo)
+    }
+
+    @Test fun aDifferentNumberIsItsOwnCard() {
+        val a = rule("A")
+        val b = rule("B", dose = 20.0).let { it.copy(rule = it.rule.copy(severityTier = "severe")) }
+        assertEquals(2, lines(DosePlanner.plan(listOf(a, b), child, syrup)).size)
+    }
+
+    @Test fun aMergedCardKeepsEveryContraindication() {
+        val a = rule("A").let {
+            it.copy(rule = it.rule.copy(sourceNote = "Contraindicated in severe renal impairment."))
+        }
+        val b = rule("B").let {
+            it.copy(
+                rule = it.rule.copy(
+                    severityTier = "severe",
+                    sourceNote = "Contraindicated in severe hepatic impairment.",
+                ),
+            )
+        }
+        val c = lines(DosePlanner.plan(listOf(a, b), child, syrup)).single().contraindication!!
+        assertTrue(c.contains("renal"))
+        assertTrue(c.contains("hepatic"))
+    }
+
     @Test fun aStrayMarkInsideTheSentenceIsCleaned() {
         val r = rule().let {
             it.copy(

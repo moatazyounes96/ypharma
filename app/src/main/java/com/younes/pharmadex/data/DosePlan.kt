@@ -80,6 +80,15 @@ data class PlanLine(
     val perDayTotal: Boolean = false,
     /** The source's own contraindication sentence, shown open beside the dose. */
     val contraindication: String? = null,
+    /**
+     * Severity tiers that printed exactly the same line and were merged into this card.
+     *
+     * The owner's decision (26 Dec 2026): within one indication, cards whose printed dose line is
+     * identical are one card, and every qualifier that differed survives as a labelled sub-line, so a
+     * severe tier still reads "severe: same dose" instead of disappearing. The tier itself is never
+     * merged away in the data; only the drawing is.
+     */
+    val alsoAppliesTo: List<String> = emptyList(),
 )
 
 data class Alert(val kind: RenalAlert, val sourceText: String)
@@ -239,7 +248,7 @@ object DosePlanner {
 
         return DosePlan(
             alerts = alerts.distinct(),
-            groups = lines.groupBy { it.indication },
+            groups = lines.groupBy { it.indication }.mapValues { (_, ls) -> mergeSameLine(ls) },
             needs = needs,
             crcl = crcl,
             renalUnchecked = rules.any { it.rule.calcMethodSlot == "renal" } && crcl == null,
@@ -249,6 +258,44 @@ object DosePlanner {
             // per_day rules with two frequencies give two lines
             plan.copy(groups = plan.groups.mapValues { (_, ls) -> ls.flatMap { split(it, product) } })
         }
+    }
+
+    /**
+     * One card per printed line inside an indication group.
+     *
+     * Two rules can carry the same numbers for different severity tiers, and the result drew the same
+     * line twice (دوكسيريف on 1.0.189). Merging them is a drawing decision only: the surviving card
+     * keeps the standard tier when there is one, every other tier becomes a labelled sub-line, the
+     * contraindication sentences are unioned without repeats, and a block on any member is kept, never
+     * dropped and never invented.
+     */
+    private fun mergeSameLine(lines: List<PlanLine>): List<PlanLine> {
+        val out = mutableListOf<PlanLine>()
+        val byLine = LinkedHashMap<List<Any?>, MutableList<PlanLine>>()
+        for (l in lines) {
+            // A card with no figure (a block, or text-only) prints its own source sentence, so it is
+            // never merged: doing so would drop one sentence in favour of the other.
+            val key = if (l.dose == null || l.timing == null) {
+                listOf<Any?>(l.ruleId, l.block, l.sourceText)
+            } else {
+                listOf<Any?>(l.dose, l.timing, l.capped, l.maxDaily, l.maxTimesByCap, l.perDayTotal)
+            }
+            byLine.getOrPut(key) { mutableListOf() }.add(l)
+        }
+        for (members in byLine.values) {
+            if (members.size == 1) { out += members.single(); continue }
+            val survivor = members.firstOrNull { it.severity == "standard" } ?: members.first()
+            val tiers = members.map { it.severity }.filter { it != survivor.severity }.distinct()
+            val bans = members.mapNotNull { it.contraindication }.flatMap { it.split("; ") }
+                .map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+            val union = bans.map { it.trimEnd('.') }.joinToString("; ").let { if (it.isBlank()) null else "$it." }
+            out += survivor.copy(
+                alsoAppliesTo = (survivor.alsoAppliesTo + tiers).distinct(),
+                contraindication = union ?: survivor.contraindication,
+                block = members.firstNotNullOfOrNull { it.block } ?: survivor.block,
+            )
+        }
+        return out
     }
 
     private fun blocked(p: PlanRule, block: Block) = PlanLine(
