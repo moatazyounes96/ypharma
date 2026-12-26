@@ -1154,7 +1154,7 @@ private fun DoseCard(
                         HorizontalDivider(color = Concept.Border)
                         Spacer(Modifier.height(10.dp))
                     }
-                    SimpleLine(arabic, name, l, product, weightEstimated, onRemind)
+                    SimpleLine(arabic, name, l, product, weightEstimated, lines.size > 1, onRemind)
                 }
             }
         }
@@ -1168,6 +1168,8 @@ private fun SimpleLine(
     l: PlanLine,
     product: PlanProduct,
     weightEstimated: Boolean,
+    /** The card holds more than one line, so each line's tier has to be named under the header. */
+    showSeverityLabel: Boolean,
     onRemind: (SimpleDraft) -> Unit,
 ) {
     fun t(ar: String, en: String) = if (arabic) ar else en
@@ -1177,7 +1179,9 @@ private fun SimpleLine(
 
     // Tiers that printed the same line are merged into this card; each keeps its own label, so a
     // severe tier still reads "severe: same dose" instead of disappearing (owner, 26 Dec 2026).
-    if (l.severity != "standard") Text(
+    // The header chip already names the tier on a single-line card; naming it again under the header
+    // was the same word twice (owner, 27 Dec 2026).
+    if (showSeverityLabel && l.severity != "standard") Text(
         severityLabel(l.severity, arabic), style = MaterialTheme.typography.labelMedium, color = Concept.TextMuted,
         fontWeight = FontWeight.Bold,
     )
