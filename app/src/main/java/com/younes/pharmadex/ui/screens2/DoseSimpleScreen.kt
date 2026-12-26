@@ -224,15 +224,17 @@ private fun SimpleSearch(arabic: Boolean, onPick: (SimplePicked) -> Unit) {
             cursorBrush = SolidColor(Concept.Blue),
             modifier = Modifier.weight(1f).testTag("dose-search"),
             decorationBox = { inner ->
-                if (query.isEmpty()) {
-                    Text(
-                        t("اسم الدواء...", "Medicine name..."),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = Concept.TextMuted,
-                        fontWeight = FontWeight.Bold,
-                    )
+                Box {
+                    if (query.isEmpty()) {
+                        Text(
+                            t("اسم الدواء...", "Medicine name..."),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = Concept.TextMuted,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                    inner()
                 }
-                inner()
             },
         )
         if (query.isNotEmpty()) {
@@ -807,7 +809,7 @@ private fun GateBlock(
                 .clickable { onCheck(!checked) }.padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Checkbox(checked, { onCheck(it) }, modifier = Modifier.testTag("dose-confirm"))
+            Checkbox(checked = checked, onCheckedChange = null, modifier = Modifier.testTag("dose-confirm"))
             Text(
                 t("أؤكد إن الوزن صحيح", "I confirm the weight"),
                 style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.ExtraBold,
