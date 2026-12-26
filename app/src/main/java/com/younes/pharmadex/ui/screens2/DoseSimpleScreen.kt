@@ -538,10 +538,12 @@ private fun SimpleCalculator(arabic: Boolean, picked: SimplePicked, onRemind: (S
 
     // The sheet's two field cards, side by side: the age with its years/months pill inside the card,
     // and the weight with the unit on its own.
-    // Equal heights: at a large font the age pill drops under the value and makes that card taller,
-    // so the row measures once and both cards take the tallest one.
+    // Equal heights at normal size. At a large font the age pill drops under the value and the
+    // intrinsic measure under-reports the card (an empty value field measured short and clipped the
+    // pill, 26 Dec 2026), so there each card takes its own content height and nothing is cut.
+    val bigFont = LocalDensity.current.fontScale > 1.2f
     Row(
-        Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+        Modifier.fillMaxWidth().then(if (bigFont) Modifier else Modifier.height(IntrinsicSize.Max)),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Box(Modifier.weight(1f)) {
