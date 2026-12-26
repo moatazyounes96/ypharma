@@ -63,6 +63,83 @@ def sha256_file(path):
     return h.hexdigest()
 
 
+def protected_rule_ids():
+    """The rule ids the app names by hand, read from its own source when this repo is the checkout."""
+    import re
+    from pathlib import Path
+
+    gate = Path(__file__).resolve().parent.parent / "app/src/main/java/com/younes/pharmadex/data/RenalHepaticGate.kt"
+    if not gate.is_file():
+        return set()
+    return set(re.findall(r'"(PD-[A-Z]*DOSE-\d+)"', gate.read_text(encoding="utf-8")))
+
+
+def tidy_rules(db_path):
+    """Clean and de-duplicate the dose rules before the pack is built.
+
+    Two things the owner asked for on 26 Dec 2026:
+
+    * the text must be clean at the source, not only on the screen: no space in front of a
+      semicolon ("impairment ; and" -> "impairment; and");
+    * two rules for the same product and indication with identical dose values are one row. The
+      duplicate pair showed up on the device as the same line twice under one indication
+      (دوكسيريف).
+
+    The duplicate key is every column the app uses to match or draw a rule (product, indication,
+    severity, population and its age/weight bounds, dose values, interval, caps, renal/hepatic
+    flags, clearance bounds, route, form, scores). Only the free-text source columns are left out
+    of the key, so a row is dropped only when it would draw exactly the same line; the kept row is
+    the one carrying the longest source note, which is where the provenance lives.
+    """
+    import re
+    import sqlite3
+
+    db = sqlite3.connect(db_path)
+    tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    if "dose_rule_engine" not in tables:
+        db.close()
+        return
+
+    semi = re.compile(r"\s*;\s*")
+    text_cols = [c for c in ("source_note", "source_dose_text", "source_freq_text")
+                 if c in {r[1] for r in db.execute("PRAGMA table_info(dose_rule_engine)")}]
+    cleaned = 0
+    for col in text_cols:
+        for rule_id, value in db.execute(
+                "SELECT rule_id, %s FROM dose_rule_engine WHERE %s LIKE '%%;%%'" % (col, col)).fetchall():
+            new = semi.sub("; ", value).strip()
+            if new != value:
+                db.execute("UPDATE dose_rule_engine SET %s = ? WHERE rule_id = ?" % col, (new, rule_id))
+                cleaned += 1
+    if cleaned:
+        print("pack text: %d value(s) cleaned of a space before a semicolon" % cleaned)
+
+    columns = [r[1] for r in db.execute("PRAGMA table_info(dose_rule_engine)")]
+    key = [c for c in columns if c not in {"rule_id", "audit_flags"} and c not in text_cols]
+    protected = protected_rule_ids()
+    rows = db.execute("SELECT rule_id, %s FROM dose_rule_engine" % ", ".join(key + text_cols)).fetchall()
+    groups = {}
+    for row in rows:
+        rule_id, rest = row[0], tuple(row[1:len(key) + 1])
+        notes = [v or "" for v in row[len(key) + 1:]]
+        groups.setdefault(rest, []).append((len("".join(notes)), rule_id))
+    drop = []
+    for members in groups.values():
+        if len(members) < 2:
+            continue
+        # A rule id the app names in its renal/hepatic gate must survive: the block is keyed by id,
+        # so dropping the gated twin in favour of an identical ungated one would silently lose it.
+        members.sort(key=lambda m: (m[1] not in protected, -m[0], m[1]))
+        drop.extend(rule_id for _, rule_id in members[1:])
+    if drop:
+        db.executemany("DELETE FROM dose_rule_engine WHERE rule_id = ?", [(r,) for r in drop])
+        print("dose rules: %d identical duplicate row(s) collapsed in %d group(s), %d left"
+              % (len(drop), sum(1 for m in groups.values() if len(m) > 1),
+                 db.execute("SELECT COUNT(*) FROM dose_rule_engine").fetchone()[0]))
+    db.commit()
+    db.close()
+
+
 def bump_meta(db_path, version):
     """Date the pack and keep its own row counter honest, whatever that pack calls it."""
     import sqlite3
@@ -135,6 +212,7 @@ def main():
     if not db.is_file():
         sys.exit("no database at %s" % db)
 
+    tidy_rules(db)
     bump_meta(db, args.version)
 
     work = Path(tempfile.mkdtemp(prefix="pack-%s-" % args.part))
