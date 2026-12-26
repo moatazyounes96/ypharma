@@ -196,7 +196,11 @@ internal fun EnginePatientSection(
             "age" -> if (arabic) "بيانات المريض (الحساب بالسن)" else "Patient details (by age)"
             "bsa" -> if (arabic) "حساب مسطح الجسم (BSA — Mosteller)" else "Body Surface Area (BSA — Mosteller)"
             "renal" -> if (arabic) "بيانات الوزن وتصفية الكرياتينين (CrCl)" else "Weight & Creatinine Clearance (CrCl)"
-            else -> if (arabic) "اختر دواعي الاستعمال (التشخيص)" else "Select indication"
+            "fixed" -> if (arabic) "بيانات المريض (جرعة ثابتة)" else "Patient details (fixed dose)"
+            // Any other method: this card holds the patient's inputs. It is not titled after the
+            // indication, which only some medicines have (QA round 2, 26 Dec 2026: the fixed-dose
+            // page carried a "Select indication" heading over a card with no indication in it).
+            else -> if (arabic) "بيانات المريض" else "Patient details"
         }
         DdCardTitle(sectionTitle, tokens)
         EnginePopulationBlock(
@@ -1709,8 +1713,12 @@ internal fun EngineIndicationCards(
 ) {
     if (indications.isEmpty()) return
     Column(Modifier.fillMaxWidth()) {
+        // The pack writes the indication in its own words, and those words are Arabic. Saying so
+        // beats an English heading over Arabic rows, which read as a screen that forgot to
+        // translate itself (QA round 2, 26 Dec 2026). The label goes when the pack gains English.
         Text(
-            if (arabic) "الاستطباب" else "Indication",
+            if (arabic) "الاستطباب (زي ما هو مكتوب في الباكدج)"
+            else "Indication (as printed in the pack)",
             style = ddSt(9.5f, FontWeight.ExtraBold, tokens.textSecondary),
         )
         Spacer(Modifier.height(5.dp))
@@ -1793,8 +1801,11 @@ internal fun EnginePopulationBlock(
         if (method != "age" && range != null && !range.weightStated) {
             Spacer(Modifier.height(4.dp))
             Text(
-                if (arabic) "المدى مش محدد في البيانات — راجع النشرة"
-                else "No stated range in the data - check the leaflet",
+                // The line names the weight band, because that is the band it is about. Under an
+                // age range that the line above states, a bare "no stated range" read as a
+                // contradiction of the population it sat under (QA round 2, 26 Dec 2026).
+                if (arabic) "نطاق الوزن مش محدد في البيانات — راجع النشرة"
+                else "Weight band: no stated range in the data - check the leaflet",
                 style = ddSt(9.5f, FontWeight.Bold, tokens.textSecondary),
                 modifier = Modifier.testTag("weight-band-unstated"),
             )
@@ -1830,9 +1841,17 @@ internal fun EngineRangeHint(
         // No band at all is said out loud, never left as a blank slot the screen can calculate from
         // (owner, 24 Dec 2026).
         Spacer(Modifier.height(8.dp))
+        // The line names the input it is about instead of saying "not enough data" and leaving the
+        // reader to guess which box is the problem (QA round 2, 26 Dec 2026: the same sentence sat
+        // unchanged above a filled age and weight, so it read as a status that never clears).
+        val what = when {
+            showAge && showWeight -> if (arabic) "العمر أو الوزن" else "age or weight"
+            showAge -> if (arabic) "العمر" else "age"
+            else -> if (arabic) "الوزن" else "weight"
+        }
         Text(
-            if (arabic) "مفيش بيانات كافية لحساب الجرعة"
-            else "Not enough data to calculate a dose",
+            if (arabic) "مفيش مدى مسموح للـ$what في البيانات — راجع النشرة"
+            else "No allowed $what range in the data - check the leaflet",
             style = ddSt(9.5f, FontWeight.Bold, tokens.textSecondary, lh = 13f),
         )
         return

@@ -37,6 +37,7 @@ import subprocess
 import sys
 import tempfile
 import urllib.request
+from datetime import date
 from pathlib import Path
 
 FIELDS = ["part", "version", "built", "file", "codec", "bytes", "db_bytes", "sha256", "db_sha256"]
@@ -143,7 +144,7 @@ def main():
     values = {
         "part": args.part,
         "version": args.version,
-        "built": "2026-12-25",
+        "built": date.today().isoformat(),
         "file": object_name,
         "codec": "xz",
         "bytes": sealed.stat().st_size,

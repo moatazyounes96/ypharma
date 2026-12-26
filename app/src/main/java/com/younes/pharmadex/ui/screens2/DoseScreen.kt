@@ -734,6 +734,21 @@ fun DoseScreen(
         DoseEngine.defaultMethodForForm(formForDefault, methodChoices)
     } else null
     val selectedMethod = chosenMethod?.takeIf { it in methodCounts } ?: defaultEngineMethod
+    // A method change starts a new patient. The age and weight typed for one method are not the
+    // other method's inputs, and carrying them across printed a 20-year-old under a children's
+    // population and a child's age under an adult-only one (QA round 2, 26 Dec 2026). The first
+    // method the screen settles on is not a change, so opening the page keeps nothing it never had.
+    var lastEngineMethodForInputs by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(selectedMethod) {
+        val m = selectedMethod
+        if (lastEngineMethodForInputs != null && m != lastEngineMethodForInputs) {
+            weightText = ""
+            ageYearsText = ""
+            ageMonthsText = ""
+            weightConfirmed = false
+        }
+        lastEngineMethodForInputs = m
+    }
     // The bounds the pack states for what is on screen: the chosen method's own bands, or, before a
     // method is chosen, the bands of the method the chosen input leads to.
     val enginePrimaryMethod = selectedMethod ?: "weight"
