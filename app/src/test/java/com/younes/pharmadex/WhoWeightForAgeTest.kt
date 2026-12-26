@@ -62,9 +62,12 @@ class WhoWeightForAgeTest {
     }
 
     @Test
-    fun nothingAboveTwoHundredAndFortyMonths() {
-        // No published weight-for-age standard is used above 20 years; the app must not invent one.
-        assertNull(WhoWeightForAge.standardWeight(ctx, 241.0, false))
-        assertNull(WhoWeightForAge.standardWeight(ctx, 480.0, true))
+    fun adultsUseTheNchsBandMediansAndKeepTheLastBand() {
+        // NCHS Series 3 No. 50, Table 3, 50th percentile: 20-29 and 30-39, then the 80+ band kept.
+        assertEquals(83.7, WhoWeightForAge.standardWeight(ctx, 241.0, false)!!.medianKg, 0.001)
+        assertEquals(68.9, WhoWeightForAge.standardWeight(ctx, 241.0, true)!!.medianKg, 0.001)
+        assertEquals(87.1, WhoWeightForAge.standardWeight(ctx, 400.0, false)!!.medianKg, 0.001)
+        assertEquals(79.9, WhoWeightForAge.standardWeight(ctx, 1000.0, false)!!.medianKg, 0.001)
+        assertEquals(65.7, WhoWeightForAge.standardWeight(ctx, 1200.0, true)!!.medianKg, 0.001)
     }
 }
