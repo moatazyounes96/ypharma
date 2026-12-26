@@ -402,6 +402,16 @@ private fun SimpleLine(
     val head = headline(d, product, arabic)
     Text(head, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
     Text(timingText(timing, arabic), style = MaterialTheme.typography.titleMedium)
+    // The source's own prohibition, in the source's words, under a dose that stays visible: the
+    // number is right for an ordinary patient (owner, 26 Dec 2026).
+    l.contraindication?.let {
+        Text(
+            (if (arabic) "ممنوع: " else "Contraindicated: ") + it,
+            color = MaterialTheme.colorScheme.error,
+            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }
     Text(span(fmt(d.low), fmt(d.high)) + " " + d.unit)
     if (d.highProduct is DoseConversion.Result.StrengthDoesNotFit) {
         Text(t("قوة المنتج دي مش مناسبة للجرعة.", "This strength does not fit the dose."))

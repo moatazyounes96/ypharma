@@ -78,6 +78,8 @@ data class PlanLine(
     /** Set by the planner: the rule's single-dose ceiling, and whether its figure is a day total. */
     val singleCap: Double? = null,
     val perDayTotal: Boolean = false,
+    /** The source's own contraindication sentence, shown open beside the dose. */
+    val contraindication: String? = null,
 )
 
 data class Alert(val kind: RenalAlert, val sourceText: String)
@@ -105,6 +107,23 @@ object DosePlanner {
     private fun source(r: MatchedEngineRule) =
         listOfNotNull(r.sourceDoseText, r.sourceFreqText).filter { it.isNotBlank() }.distinct()
             .joinToString("\n")
+
+    /**
+     * The source's own contraindication sentence, when it has one.
+     *
+     * The owner's decision (26 Dec 2026): a dose whose source prohibits it in severe impairment keeps
+     * its number, because that number is right for an ordinary patient, and the prohibition is shown
+     * as a line under it in his own words from the source. Blocking the row would take a correct dose
+     * away from everyone to protect one group.
+     */
+    fun contraindicationLine(r: MatchedEngineRule): String? =
+        listOfNotNull(r.sourceNote, r.sourceDoseText)
+            .flatMap { it.split(Regex("(?<=[.;])\\s+")) }
+            .filter { s ->
+                val l = s.lowercase()
+                "contraindicat" in l || "not for use" in l || "should not be used" in l
+            }
+            .map { it.trim() }.distinct().joinToString(" ").ifBlank { null }
 
     fun prohibition(r: MatchedEngineRule): RenalAlert? {
         val w = words(r)
@@ -309,6 +328,7 @@ object DosePlanner {
             timing = Timing(timesMin, timesMax, r.intervalHoursMin, r.intervalHoursMax, asNeeded, once),
             block = null, capped = false, maxDaily = dailyCap, maxTimesByCap = null,
             sourceText = source(r), singleCap = singleCap, perDayTotal = perDayBasis,
+            contraindication = contraindicationLine(r),
         )
     }
 

@@ -19,7 +19,8 @@ import org.junit.Test
  *
  * He read all 347 rules that say "times a day" and also mention renal, hepatic or CrCl, and marked
  * 48 as "no number", 102 as "keep with the caution line", 25 as "renal slot, wait for creatinine".
- * This test holds the list to exactly the 48 he marked - not 47, not 49 - and holds the two edges:
+ * This test holds the list to exactly what he marked, plus ropinirole PD-DOSE-09975 that he added
+ * on 26 Dec 2026, and holds the two edges:
  * a rule that merely carries a renal flag still shows its number, and a renal-slot rule is not in
  * the block list because it is already gated by needing a creatinine value.
  */
@@ -52,7 +53,7 @@ class RenalHepaticGateTest {
 
     @Test
     fun theListIsExactlyHisFortyEight() {
-        assertEquals(48, RenalHepaticGate.count())
+        assertEquals(49, RenalHepaticGate.count())
     }
 
     @Test
@@ -66,7 +67,7 @@ class RenalHepaticGateTest {
     @Test
     fun aRuleThatOnlyCarriesTheFlagStillShowsItsNumber() {
         // Praziquantel and the dorzolamide drops are the shape he named: a renal flag on an ordinary
-        // dose. Those keep their number; only his 48 are gated.
+        // dose. Those keep their number; only his list is gated.
         val l = lines(DosePlanner.plan(listOf(rule("PD-DOSE-99999", renalFlag = true)), adult, tablet)).single()
         assertNull(l.block)
         assertEquals(500.0, l.dose!!.low, 1e-9)

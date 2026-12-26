@@ -6,7 +6,9 @@ package com.younes.pharmadex.data
  * He classified the 347 rules that say "times a day" and also mention renal, hepatic or CrCl on
  * 26 Dec 2026: 48 must not show a number at all (47 with a product behind them), 102 stay visible
  * with the caution line, and 25 are renal-slot rules that must wait for a creatinine value.
- * Only the 48 are listed here, by id, exactly as he marked them. The condition is not widened by
+ * Only those are listed here, by id, exactly as he marked them, plus ropinirole PD-DOSE-09975
+ * that he added on 26 Dec 2026 (its indication says ESRD on haemodialysis and the stored dose is
+ * the ordinary starting dose). The condition is not widened by
  * a word match: a drug that merely carries a renal flag is not the same thing as a dose that
  * depends on the kidneys.
  *
@@ -16,6 +18,9 @@ internal object RenalHepaticGate {
 
     /** Rules whose number depends on kidney or liver function: text, never a figure. */
     private val GATED: Set<String> = setOf(
+        // Added on the owner's decision, relayed by main on 26 Dec 2026: the indication says ESRD on
+        // haemodialysis and the stored dose is the ordinary starting dose, so the row itself is wrong.
+        "PD-DOSE-09975",
         "PD-CDOSE-02610",
         "PD-CDOSE-02611",
         "PD-CDOSE-02614",

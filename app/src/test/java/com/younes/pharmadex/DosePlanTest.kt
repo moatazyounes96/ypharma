@@ -123,4 +123,13 @@ class DosePlanTest {
         val p = DosePlanner.plan(listOf(r), child, syrup)
         assertTrue(p.renalCaution && p.hepaticCaution)
     }
+
+    @Test fun contraindicationStaysBesideTheDose() {
+        val r = rule().let {
+            it.copy(rule = it.rule.copy(sourceNote = "Take after food. Contraindicated in severe renal impairment."))
+        }
+        val l = lines(DosePlanner.plan(listOf(r), child, syrup)).single()
+        assertTrue(l.dose != null)
+        assertEquals("Contraindicated in severe renal impairment.", l.contraindication)
+    }
 }
