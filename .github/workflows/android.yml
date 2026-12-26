@@ -506,6 +506,12 @@ jobs:
               --endpoint-url "https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com" \
               --content-type text/plain || true
           fi
+          if [ -f dose-tests.log ]; then
+            aws s3 cp dose-tests.log \
+              "s3://${{ secrets.R2_BUCKET }}/releases/diag/dose-tests.log" \
+              --endpoint-url "https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com" \
+              --content-type text/plain || true
+          fi
 
       - name: Published-file test output (only when it fails)
         if: failure()
