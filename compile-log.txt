@@ -1,77 +1,36 @@
-request: sign-up confirmation, detail price from the summary, pair source text named
-compile check 2026-12-21T20:40:35Z: crawl fixes + update sizes/deep-link/auto-check
-compile check 2026-12-21T20:41:11Z: banner auto-start
-compile check 2026-12-21T20:45:32Z: encryption line narrowed
-compile check 2026-12-21T20:52:50Z: lasa + form chips
-compile check 2026-12-21T20:53:57Z: lasa same-ingredient case
-compile check 2026-12-21T20:54:34Z: label-derived text marked
-compile check 2026-12-21T20:55:06Z: discard guard + first-run back
-compile check 2026-12-21T20:55:37Z: 200pct reflow
-compile check 2026-12-21T20:55:56Z: install permission note
-compile check 2026-12-21T20:56:29Z: talk offline states
-compile check 2026-12-21T20:57:54Z: update persistence
-compile check 2026-12-21T21:08:02Z: sign-out placement
-2026-12-22T00:24:39Z chip fade compile check
-2026-12-22T00:58:11Z db block compact
-2026-12-22T01:06:40Z fade band fix + 200% wrap
-2026-12-22T06:28:17Z 1.0.62 fixes compile
-2026-12-22T06:32:57Z paddingvalues fix + compile gate exits
-2026-12-22T07:21:40Z pair card above the list + search resume
-2026-12-22T07:47:38Z label-derived column + scrim fade + 200% detail
-2026-12-22T07:54:28Z label-derived frames: one render per test
-2026-12-22T11:24Z compile after legal class store, row strip and detail box + 2026b pin
-2026-12-22T11:29Z compile after the classification table fix
-2026-12-22T11:49Z compile: his DetailRedesign + classification card wiring
-2026-12-22T11:51Z compile after nullable fix
-2026-12-22T12:04Z compile after code maxLines fix
-2026-12-22T12:05Z compile+render: leaflet row stacks above 1.3x
-2026-12-22T12:15Z compile: his chip edit on 11c757d
-2026-12-22T12:24Z compile: classification header reflow
-2026-12-22T12:33Z compile+render: english reference without the arabic cell
-2026-12-22T12:37Z compile: prices+logos merged wiring
-2026-12-22T12:39Z compile: merged wiring, prefix threaded
-2026-12-22T13:57Z compile: v2 hero merged
-2026-12-22T13:58Z compile+render: v2 hero unpriced frame + merged price test
-2026-12-22T14:16Z compile: v2 tab switcher stacking + empty price slot
-compile 2026-12-22T12:48:44Z price lockup + dosage 3d + ingredient rows + leaflet collapsed + search grouping + classification invalidate
-compile 2026-12-22T12:51:51Z classification merged into the medicines pack; updates page list is four parts
-compile 2026-12-22T13:00:38Z price lockup block sizes to its lines
-compile 2026-12-22T13:09:30Z his four files onto afaed68
-compile 2026-12-22T13:53:45Z his four files: running -> PartStage.Active
-compile 2026-12-22T13:56:53Z his lockup revision: no divider, tighter block, larger integer
-retry 2026-12-22T14:29:54Z published-file step: CDN object now matches the manifest (67b350e9, 45,820,548 B)
-commit: b52fbe1
+request: dose rewrite 2026-12-26T08:05:05Z
+commit: 25f528c
 gradle exit: 0
 ---- errors ----
-BUILD SUCCESSFUL in 2m 22s
+BUILD SUCCESSFUL in 2m 28s
 ---- tail ----
-> Task :app:preBuild UP-TO-DATE
 > Task :app:preDebugBuild UP-TO-DATE
 > Task :app:generateDebugBuildConfig
 > Task :app:generateDebugResValues
-> Task :app:checkDebugAarMetadata
 > Task :app:processDebugGoogleServices
+> Task :app:checkDebugAarMetadata
 > Task :app:mapDebugSourceSetPaths
 > Task :app:generateDebugResources
 > Task :app:packageDebugResources
+> Task :app:mergeDebugResources
 > Task :app:createDebugCompatibleScreenManifests
 > Task :app:extractDeepLinksDebug
 > Task :app:parseDebugLocalResources
-> Task :app:mergeDebugResources
 > Task :app:processDebugMainManifest
 > Task :app:processDebugManifest
 > Task :app:processDebugManifestForPackage
 > Task :app:processDebugResources
 > Task :app:kspDebugKotlin
 > Task :app:compileDebugKotlin
-w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/AppUpdater.kt:448:27 'static field ACTION_INSTALL_PACKAGE: String' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/AppUpdater.kt:522:27 'static field ACTION_INSTALL_PACKAGE: String' is deprecated. Deprecated in Java.
 w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/reminders/ui/BatteryOptimizationGuideScreen.kt:48:55 'val LocalLifecycleOwner: ProvidableCompositionLocal<LifecycleOwner>' is deprecated. Moved to lifecycle-runtime-compose library in androidx.lifecycle.compose package.
-w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/DbUpdateBar.kt:157:55 Java type mismatch: inferred type is 'com.younes.pharmadex.data.DeviceDb.Part?', but 'com.younes.pharmadex.data.DeviceDb.Part' was expected.
-w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/DoseScreen.kt:3044:25 Condition is always 'true'.
-w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/SettingsScreen.kt:157:55 'val LocalLifecycleOwner: ProvidableCompositionLocal<LifecycleOwner>' is deprecated. Moved to lifecycle-runtime-compose library in androidx.lifecycle.compose package.
-w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/UpdatesScreen.kt:1493:23 Condition is always 'true'.
-w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/UpdatesScreen.kt:1519:31 Condition is always 'true'.
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1797949825140.json
+w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/CatalogResultCard.kt:1593:27 Condition is always 'true'.
+w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/DbUpdateBar.kt:211:55 Java type mismatch: inferred type is 'com.younes.pharmadex.data.DeviceDb.Part?', but 'com.younes.pharmadex.data.DeviceDb.Part' was expected.
+w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/DoseScreen.kt:3227:25 Condition is always 'true'.
+w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/SettingsScreen.kt:158:55 'val LocalLifecycleOwner: ProvidableCompositionLocal<LifecycleOwner>' is deprecated. Moved to lifecycle-runtime-compose library in androidx.lifecycle.compose package.
+w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/UpdatesScreen.kt:1639:23 Condition is always 'true'.
+w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/UpdatesScreen.kt:1665:31 Condition is always 'true'.
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798272603276.json
 
-BUILD SUCCESSFUL in 2m 22s
+BUILD SUCCESSFUL in 2m 28s
 17 actionable tasks: 17 executed
