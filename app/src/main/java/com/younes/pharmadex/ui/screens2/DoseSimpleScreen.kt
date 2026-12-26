@@ -5,9 +5,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.material3.Card
 import androidx.compose.material3.Text
@@ -41,10 +40,23 @@ private class SimpleDraft(
     val name: String, val amount: String, val unit: String, val form: DosageForm, val times: Int,
 )
 
+/** One search result as the concept's list draws it. */
+private class SimpleRow(
+    val pdMed: String?,
+    val row: Long,
+    val name: String,
+    val form: String,
+    val strength: String,
+    val company: String,
+    val source: String?,
+    val renal: Boolean,
+)
+
 /**
- * The owner's concept sheet, as colour and shape only (26 Dec 2026: «خد منه الكونسبت بس وخلينا بنظامنا
- * عادى»). The palette, the obsidian header gradient, the card edge and the rounded fields come from
- * it; the screens, their order and their behaviour stay ours.
+ * The owner's concept sheet, drawn as he drew it (26 Dec 2026: «لا عيد التصميم خالص زى ماهو عمله»).
+ * The palette, the obsidian header gradient, the field cards, the segmented pills, the dose card with
+ * its coloured edge and its three-up grid, the tinted blocks and the dock come from that sheet. Every
+ * figure and every rule is still ours: nothing on these screens is calculated or invented here.
  */
 private object Concept {
     val HeaderTop = Color(0xFF1B202A)
@@ -54,18 +66,33 @@ private object Concept {
     val BlueDeep = Color(0xFF0284C7)
     val Cyan = Color(0xFF14B8C4)
     val Danger = Color(0xFFEF4444)
+    val Amber = Color(0xFFF59E0B)
     val Surface = Color(0xFFFFFFFF)
     val SurfaceAlt = Color(0xFFF1F4F8)
     val Border = Color(0xFFE2E8F0)
+    val BorderStrong = Color(0xFFCBD5E1)
+    val TextPrimary = Color(0xFF111318)
+    val TextSecondary = Color(0xFF475569)
     val TextMuted = Color(0xFF64748B)
+    val AccentSoft = Color(0x1A0EA5E9)
+    val AccentBorder = Color(0x4D0EA5E9)
+    val AccentText = Color(0xFF0284C7)
+    val DangerBg = Color(0xFFFEF2F2)
+    val DangerBorder = Color(0xFFFECACA)
+    val DangerText = Color(0xFFB91C1C)
+    val WarnBg = Color(0xFFFFFBEB)
+    val WarnBorder = Color(0xFFFDE68A)
+    val WarnText = Color(0xFFB45309)
+    val InfoBg = Color(0xFFF0F9FF)
+    val InfoBorder = Color(0xFFBAE6FD)
+    val InfoText = Color(0xFF0369A1)
+    val SuccessBg = Color(0xFFECFDF5)
+    val SuccessBorder = Color(0xFFA7F3D0)
+    val SuccessText = Color(0xFF047857)
     val headerBrush = Brush.linearGradient(listOf(HeaderTop, Obsidian, HeaderBottom))
     val ctaBrush = Brush.linearGradient(listOf(Blue, BlueDeep))
 }
 
-/**
- * One page: the medicine, then age and weight, then every regimen that applies. Same parameters as
- * DoseScreen so the navigation swaps by name only.
- */
 @Composable
 fun DoseSimpleScreen(
     arabic: Boolean = false,
@@ -98,8 +125,8 @@ fun DoseSimpleScreen(
 
     CompositionLocalProvider(LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr) {
         // The calculator keeps the app's own chrome: the curved four-theme header with the wordmark
-        // and a back arrow, and the floating bottom bar (owner, 26 Dec 2026: the plain Column read as
-        // a page outside the app). The body is DdScreenFrame's own scrolling column.
+        // and a back arrow, and the floating bottom bar (owner, 26 Dec 2026). The body is
+        // DdScreenFrame's own scrolling column, and its end padding clears the dock.
         DdScreenFrame(
             tokens = tokens.copy(header = Concept.headerBrush, headerTop = Concept.HeaderTop),
             background = four.canvas,
@@ -109,7 +136,7 @@ fun DoseSimpleScreen(
                     ar = arabic,
                     title = picked?.name?.takeIf { it.isNotBlank() }
                         ?: t("حاسبة الجرعة", "Dose calculator"),
-                    subtitle = if (picked == null) t("اختار الدواء بالاسم", "Pick the medicine by name")
+                    subtitle = if (picked == null) t("اختر الدواء بالاسم أو المادة الفعالة", "Pick the medicine by name or ingredient")
                     else t("أدخل السن والوزن لعرض الجرعات", "Enter the age and weight to see the doses"),
                     onBack = { back() },
                 )
@@ -139,24 +166,26 @@ fun DoseSimpleScreen(
     }
 }
 
+// ---------------------------------------------------------------- state 1 and 2: the picker
+
 @Composable
 private fun SimpleSearch(arabic: Boolean, onPick: (SimplePicked) -> Unit) {
     val ctx = LocalContext.current
+    fun t(ar: String, en: String) = if (arabic) ar else en
     var query by remember { mutableStateOf("") }
-    var results by remember { mutableStateOf<List<SearchIdxRow>>(emptyList()) }
+    var rows by remember { mutableStateOf<List<SimpleRow>>(emptyList()) }
     var message by remember { mutableStateOf<String?>(null) }
+    var searched by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
 
-    OutlinedTextField(
-        value = query, onValueChange = { query = it }, singleLine = true,
-        label = { Text(if (arabic) "اسم الدواء" else "Medicine name") },
-        modifier = Modifier.fillMaxWidth().testTag("dose-search"),
-    )
     LaunchedEffect(query) {
-        results = emptyList()
+        rows = emptyList()
         message = null
+        searched = false
+        busy = false
         if (query.trim().length < 2) return@LaunchedEffect
         delay(300)
-        message = if (arabic) "جاري البحث…" else "Searching…"
+        busy = true
         val found = try {
             loadCatalogResults(query.trim(), null, localContext = ctx)
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -165,72 +194,281 @@ private fun SimpleSearch(arabic: Boolean, onPick: (SimplePicked) -> Unit) {
             Resource.Error(e.message ?: "", isOffline = true)
         }
         if (found is Resource.Success) {
-            results = found.data.filter { com.younes.pharmadex.CategoryLabels.isDrugDepartment(it.category) }
-            message = if (results.isEmpty()) (if (arabic) "مفيش نتائج" else "No results") else null
+            val picked = found.data
+                .filter { com.younes.pharmadex.CategoryLabels.isDrugDepartment(it.category) }
+                .take(30)
+            rows = withContext(Dispatchers.IO) { picked.map { rowOf(ctx, it, arabic) } }
+            searched = true
         } else {
-            message = if (arabic) "تعذّر البحث" else "Search failed"
+            message = t("تعذّر البحث", "Search failed")
+        }
+        busy = false
+    }
+
+    // The concept's search field: one card, the glyph, the text, and a clear button once there is text.
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Concept.Surface)
+            .border(1.5.dp, Concept.Blue, RoundedCornerShape(16.dp))
+            .padding(horizontal = 12.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SearchGlyph(Concept.AccentText)
+        Spacer(Modifier.width(8.dp))
+        BasicTextField(
+            value = query,
+            onValueChange = { query = it },
+            singleLine = true,
+            textStyle = MaterialTheme.typography.bodyLarge.copy(
+                fontWeight = FontWeight.Bold, color = Concept.TextPrimary,
+            ),
+            cursorBrush = SolidColor(Concept.Blue),
+            modifier = Modifier.weight(1f).testTag("dose-search"),
+            decorationBox = { inner ->
+                if (query.isEmpty()) {
+                    Text(
+                        t("اسم الدواء...", "Medicine name..."),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = Concept.TextMuted,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                inner()
+            },
+        )
+        if (query.isNotEmpty()) {
+            Box(
+                Modifier.size(24.dp).clip(RoundedCornerShape(12.dp))
+                    .background(Concept.SurfaceAlt).clickable { query = "" }.testTag("dose-clear"),
+                contentAlignment = Alignment.Center,
+            ) { Text("×", color = Concept.TextMuted, fontWeight = FontWeight.Bold) }
         }
     }
-    message?.let { Text(it) }
-    results.take(30).forEach { row ->
-        val name = (if (arabic) row.tradeNameAr ?: row.tradeNameEn else row.tradeNameEn).orEmpty()
-        Card(
-            Modifier.fillMaxWidth().clickable {
-                onPick(SimplePicked(row.productId?.takeIf { it.startsWith("PD-") }, row.rowNo, name))
-            },
-        ) { Text(name, Modifier.padding(14.dp)) }
+
+    // Counts on the left, the promise of the row on the right, exactly as the sheet has it.
+    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(
+            t("النتائج (${rows.size})", "Results (${rows.size})"),
+            style = MaterialTheme.typography.labelMedium, color = Concept.TextMuted, fontWeight = FontWeight.Bold,
+        )
+        Text(
+            t("تمييز الشكل والإصدار", "Form and source on every row"),
+            style = MaterialTheme.typography.labelSmall, color = Concept.TextMuted, fontWeight = FontWeight.SemiBold,
+        )
     }
-}
 
-private fun number(text: String): Double? =
-    normalizeDigits(text.trim()).replace('٫', '.').replace('،', '.').replace(',', '.').toDoubleOrNull()
-
-@Composable
-private fun SimpleField(label: String, value: String, tag: String, onValue: (String) -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    OutlinedTextField(
-        value = value, onValueChange = onValue, singleLine = true, label = { Text(label) },
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-        modifier = Modifier.fillMaxWidth().testTag(tag).onFocusChanged { focused = it.isFocused },
-        shape = RoundedCornerShape(15.dp),
-        textStyle = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = Concept.Surface,
-            unfocusedContainerColor = Concept.Surface,
-            focusedBorderColor = Concept.Blue,
-            unfocusedBorderColor = Concept.Border,
-            focusedLabelColor = Concept.BlueDeep,
-            unfocusedLabelColor = Concept.TextMuted,
-        ),
-    )
-}
-
-/** The concept's segmented toggle: a recessed track with the chosen option as a raised pill. */
-@Composable
-private fun Segmented(options: List<String>, selected: Int, tag: String, onSelect: (Int) -> Unit) {
-    Row(
-        Modifier.testTag(tag).clip(RoundedCornerShape(10.dp)).background(Concept.SurfaceAlt)
-            .border(1.dp, Concept.Border, RoundedCornerShape(10.dp)).padding(2.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        options.forEachIndexed { i, label ->
-            val active = i == selected
-            Box(
-                Modifier.clip(RoundedCornerShape(8.dp))
-                    .background(if (active) Concept.Surface else Color.Transparent)
-                    .clickable { onSelect(i) }
-                    .padding(horizontal = 12.dp, vertical = 5.dp),
+    when {
+        busy && rows.isEmpty() -> Text(t("جاري البحث…", "Searching…"), color = Concept.TextMuted)
+        message != null -> Text(message!!, color = Concept.DangerText)
+        searched && rows.isEmpty() -> EmptySearch(arabic) { query = "" }
+        else -> if (rows.isNotEmpty()) {
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Concept.Surface)
+                    .border(1.dp, Concept.Border, RoundedCornerShape(18.dp)),
             ) {
-                Text(
-                    label,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = if (active) Concept.BlueDeep else Concept.TextMuted,
-                )
+                rows.forEachIndexed { i, r ->
+                    ResultRow(arabic, r) { onPick(SimplePicked(r.pdMed, r.row, r.name)) }
+                    if (i < rows.lastIndex) HorizontalDivider(color = Concept.Border, thickness = 1.dp)
+                }
             }
         }
     }
 }
+
+/** State 2: the sheet's own empty state, with its own words and its clear-search action. */
+@Composable
+private fun EmptySearch(arabic: Boolean, onClear: () -> Unit) {
+    fun t(ar: String, en: String) = if (arabic) ar else en
+    Column(
+        Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(16.dp))
+            .background(Concept.Surface).border(1.dp, Concept.BorderStrong, RoundedCornerShape(16.dp))
+            .padding(horizontal = 20.dp, vertical = 32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            Modifier.size(56.dp).clip(RoundedCornerShape(16.dp)).background(Concept.SurfaceAlt),
+            contentAlignment = Alignment.Center,
+        ) { SearchGlyph(Concept.TextMuted, size = 26.dp) }
+        Spacer(Modifier.height(12.dp))
+        Text(
+            t("لا توجد نتائج مطابقة", "No matching results"),
+            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold,
+            color = Concept.TextPrimary,
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            t(
+                "جرّب البحث بالاسم العلمي بالإنجليزية أو اكتب أول 3 حروف من اسم الدواء.",
+                "Try the ingredient name in English, or the first 3 letters of the brand.",
+            ),
+            style = MaterialTheme.typography.bodySmall, color = Concept.TextMuted,
+        )
+        Spacer(Modifier.height(16.dp))
+        Box(
+            Modifier.clip(RoundedCornerShape(12.dp)).background(Concept.AccentSoft)
+                .border(1.dp, Concept.AccentBorder, RoundedCornerShape(12.dp))
+                .clickable { onClear() }.padding(horizontal = 16.dp, vertical = 8.dp),
+        ) {
+            Text(
+                t("مسح البحث", "Clear search"),
+                style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
+                color = Concept.AccentText,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ResultRow(arabic: Boolean, r: SimpleRow, onClick: () -> Unit) {
+    fun t(ar: String, en: String) = if (arabic) ar else en
+    Row(
+        Modifier.fillMaxWidth().clickable { onClick() }.padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // The sheet's colour bar on the row: blue for solids, teal for liquids, slate for the rest.
+        Box(
+            Modifier.width(4.dp).height(36.dp).clip(RoundedCornerShape(2.dp))
+                .background(if (r.form.contains("محلول") || r.form.contains("شراب")) Concept.Cyan else Concept.Blue),
+        )
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    r.name,
+                    style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.ExtraBold,
+                    color = Concept.TextPrimary, maxLines = 1,
+                )
+                r.source?.let { s ->
+                    Spacer(Modifier.width(6.dp))
+                    Box(
+                        Modifier.clip(RoundedCornerShape(4.dp)).background(Concept.SurfaceAlt)
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                    ) {
+                        Text(
+                            s, style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold, color = Concept.TextMuted,
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(2.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    listOf(r.form, r.strength, r.company).filter { it.isNotBlank() }.joinToString(" • "),
+                    style = MaterialTheme.typography.labelMedium, color = Concept.TextSecondary,
+                    fontWeight = FontWeight.SemiBold, maxLines = 1,
+                )
+                if (r.renal) {
+                    Spacer(Modifier.width(6.dp))
+                    TinyChip(
+                        t("تعديل كلوي", "Renal"),
+                        Concept.WarnBg, Concept.WarnBorder, Concept.WarnText,
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.width(6.dp))
+        Text("‹", color = Concept.TextMuted, fontWeight = FontWeight.Bold)
+    }
+}
+
+/** The row's own facts, read from the packs: form, strength, company, the rule's source and a renal flag. */
+private fun rowOf(ctx: android.content.Context, row: SearchIdxRow, arabic: Boolean): SimpleRow {
+    val pd = row.productId?.takeIf { it.startsWith("PD-") }
+    var form = if (arabic) row.shortFormAr ?: row.shortFormEn else row.shortFormEn ?: row.shortFormAr
+    var strength = if (arabic) row.sAr ?: row.sEn else row.sEn ?: row.sAr
+    var company = if (arabic) row.companyAr ?: row.companyEn else row.companyEn ?: row.companyAr
+    if (form.isNullOrBlank() || strength.isNullOrBlank() || company.isNullOrBlank()) {
+        try {
+            DeviceDb.open(ctx, DeviceDb.Part.Medicines)?.rawQuery(
+                "SELECT p.dosage_form_std_ar, p.dosage_form_std_en, p.strength_display, c.name_ar, c.name_en " +
+                    "FROM product p LEFT JOIN company c ON c.company_id = p.company_id WHERE p.pd_med = ? LIMIT 1",
+                arrayOf(pd ?: ""),
+            )?.use { c ->
+                if (c.moveToFirst()) {
+                    if (form.isNullOrBlank()) form = if (arabic) c.getString(0) ?: c.getString(1) else c.getString(1) ?: c.getString(0)
+                    if (strength.isNullOrBlank()) strength = c.getString(2)
+                    if (company.isNullOrBlank()) company = if (arabic) c.getString(3) ?: c.getString(4) else c.getString(4) ?: c.getString(3)
+                }
+            }
+        } catch (_: Exception) {
+        }
+    }
+    val facts = doseFacts(ctx, pd)
+    val name = (if (arabic) row.tradeNameAr ?: row.tradeNameEn else row.tradeNameEn).orEmpty()
+    return SimpleRow(
+        pdMed = pd,
+        row = row.rowNo,
+        name = name,
+        form = form.orEmpty(),
+        strength = strength.orEmpty(),
+        company = company.orEmpty(),
+        source = facts.second,
+        renal = facts.first,
+    )
+}
+
+/**
+ * What the product's own dose rules say about it: whether any teaches a renal adjustment, and the
+ * source those rules name. The pack carries no source column, so the name is read from the rule's own
+ * source text and only when that text names one; a product whose rules name none gets no badge at all.
+ */
+private fun doseFacts(ctx: android.content.Context, pdMed: String?): Pair<Boolean, String?> {
+    if (pdMed.isNullOrBlank()) return false to null
+    return try {
+        val cov = DoseEngine.loadCoverage(ctx, pdMed) ?: return false to null
+        val db = DeviceDb.dosesDb(ctx) ?: return false to null
+        var renal = false
+        val tokens = LinkedHashSet<String>()
+        db.rawQuery(
+            "SELECT renal_flag, source_dose_text, source_freq_text, source_note " +
+                "FROM dose_rule_engine WHERE key_code = ?",
+            arrayOf(cov.keyCode),
+        ).use { c ->
+            while (c.moveToNext()) {
+                if (c.getInt(0) != 0) renal = true
+                for (i in 1..3) {
+                    val text = if (c.isNull(i)) "" else c.getString(i)
+                    sourceToken(text)?.let { tokens += it }
+                }
+            }
+        }
+        val badge = when {
+            tokens.isEmpty() -> null
+            tokens.size == 1 -> tokens.first()
+            else -> tokens.first() + " +" + (tokens.size - 1)
+        }
+        renal to badge
+    } catch (_: Exception) {
+        false to null
+    }
+}
+
+private val SOURCE_TOKENS = listOf("MoH", "SmPC", "FDA", "WHO", "BNF", "Martindale")
+
+private fun sourceToken(text: String): String? {
+    if (text.isBlank()) return null
+    return SOURCE_TOKENS.firstOrNull { token ->
+        Regex("(?i)(?<![A-Za-z])" + Regex.escape(token) + "(?![A-Za-z])").containsMatchIn(text)
+    }
+}
+
+@Composable
+private fun SearchGlyph(color: Color, size: androidx.compose.ui.unit.Dp = 17.dp) {
+    androidx.compose.foundation.Canvas(Modifier.size(size)) {
+        val r = this.size.minDimension * 0.30f
+        val c = androidx.compose.ui.geometry.Offset(this.size.width * 0.42f, this.size.height * 0.42f)
+        drawCircle(color = color, radius = r, center = c, style = androidx.compose.ui.graphics.drawscope.Stroke(width = this.size.minDimension * 0.10f))
+        drawLine(
+            color = color,
+            start = androidx.compose.ui.geometry.Offset(c.x + r * 0.72f, c.y + r * 0.72f),
+            end = androidx.compose.ui.geometry.Offset(this.size.width * 0.88f, this.size.height * 0.88f),
+            strokeWidth = this.size.minDimension * 0.10f,
+            cap = androidx.compose.ui.graphics.StrokeCap.Round,
+        )
+    }
+}
+
+// ------------------------------------------------------- states 3 to 6: the calculator itself
 
 @Composable
 private fun SimpleCalculator(arabic: Boolean, picked: SimplePicked, onRemind: (SimpleDraft) -> Unit) {
@@ -274,7 +512,6 @@ private fun SimpleCalculator(arabic: Boolean, picked: SimplePicked, onRemind: (S
         loading = false
     }
 
-    if (picked.name.isNotBlank()) Text(picked.name, style = MaterialTheme.typography.titleMedium)
     val data = loaded
     if (loading) { CircularProgressIndicator(); return }
     if (failed) { Text(t("تعذّر قراءة بيانات الجرعات.", "The dose data could not be read.")); return }
@@ -289,67 +526,80 @@ private fun SimpleCalculator(arabic: Boolean, picked: SimplePicked, onRemind: (S
     val weightBad = weight.isNotBlank() && kg == null
     val child = ageMonths != null && ageMonths < 216.0
     val odd = kg != null && ClinicalReference.weightNeedsConfirmation(ageMonths, kg)
-
-    SimpleField(t("السن", "Age"), age, "dose-age") { age = it; edited() }
-    Segmented(
-        listOf(t("سنين", "Years"), t("شهور", "Months")),
-        if (inMonths) 1 else 0,
-        "dose-age-unit",
-    ) { i -> inMonths = i == 1; edited() }
-    SimpleField(t("الوزن (كجم)", "Weight (kg)"), weight, "dose-weight") { weight = it; edited() }
-    if (weightBad) Text(t("الوزن المقبول لحد 150 كجم.", "Weight must be up to 150 kg."))
-
-    // Extra inputs appear only when a rule for this age asks for them.
     val needs = ageMonths?.let {
         DosePlanner.plan(data.rules, PlanPatient(it, kg), data.product).needs
     }.orEmpty()
-    if (PlanNeed.HEIGHT in needs) SimpleField(t("الطول (سم)", "Height (cm)"), height, "dose-height") { height = it; edited() }
-    if (PlanNeed.CREATININE in needs) {
-        SimpleField(t("الكرياتينين mg/dL (اختياري)", "Creatinine mg/dL (optional)"), creatinine, "dose-scr") {
-            creatinine = it; edited()
+
+    // The sheet's two field cards, side by side: the age with its years/months pill inside the card,
+    // and the weight with the unit on its own.
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.weight(1f)) {
+            FieldCard(
+                label = t("السن", "Age"), value = age, tag = "dose-age", warn = odd,
+                onValue = { age = it; edited() },
+                trailing = {
+                    Segmented(
+                        listOf(t("سنين", "Years"), t("شهور", "Months")),
+                        if (inMonths) 1 else 0, "dose-age-unit",
+                    ) { i -> inMonths = i == 1; edited() }
+                },
+            )
         }
-        if (creatinine.isNotBlank()) Segmented(
-            listOf(t("ذكر", "Male"), t("أنثى", "Female")),
-            if (female == true) 1 else 0,
-            "dose-sex",
-        ) { i -> female = i == 1; edited() }
+        Box(Modifier.weight(1f)) {
+            FieldCard(
+                label = t("الوزن", "Weight"), value = weight, tag = "dose-weight", warn = odd,
+                suffix = "kg", onValue = { weight = it; edited() },
+            )
+        }
+    }
+    if (weightBad) Text(
+        t("الوزن المقبول لحد 150 كجم.", "Weight must be up to 150 kg."),
+        color = Concept.DangerText, style = MaterialTheme.typography.bodySmall,
+    )
+
+    // Extra inputs appear only when a rule for this age asks for them.
+    if (PlanNeed.HEIGHT in needs) {
+        FieldCard(
+            label = t("الطول (سم)", "Height (cm)"), value = height, tag = "dose-height",
+            suffix = "cm", onValue = { height = it; edited() },
+        )
+    }
+    if (PlanNeed.CREATININE in needs) {
+        RenalInputCard(
+            arabic = arabic,
+            creatinine = creatinine,
+            female = female,
+            onCreatinine = { creatinine = it; edited() },
+            onSex = { female = it; edited() },
+        )
+    }
+
+    // The sheet's safety gate: the mismatch is drawn where the numbers are, and the result stays shut
+    // until the owner of the phone confirms the weight.
+    if (odd) {
+        GateBlock(
+            arabic = arabic,
+            ageText = t("$age", "$age"),
+            unitText = if (inMonths) t("شهر", "months") else t("سنة", "years"),
+            weightText = "$weight kg",
+            checked = confirmed,
+            onCheck = { confirmed = it },
+        )
     }
 
     val ready = ageMonths != null && !weightBad && (!child || kg != null) &&
         (creatinine.isBlank() || (number(creatinine)?.let { it in 0.1..20.0 } == true && female != null))
-    if (odd && ready) Row(verticalAlignment = Alignment.CenterVertically) {
-        Checkbox(confirmed, { confirmed = it })
-        Text(t("أؤكد إن الوزن صحيح", "I confirm the weight"))
-    }
     val go = ready && (!odd || confirmed)
-    val show = {
+    CtaButton(
+        text = t("اعرض الجرعات", "Show doses"),
+        enabled = go,
+        tag = "dose-go",
+    ) {
         plan = DosePlanner.plan(
             data.rules,
             PlanPatient(ageMonths!!, kg, number(height), number(creatinine), female == true),
             data.product,
         )
-    }
-    if (go) {
-        // The concept's call to action: a blue gradient pill with its own lift.
-        Box(
-            Modifier.fillMaxWidth().testTag("dose-go").clip(RoundedCornerShape(15.dp))
-                .background(Concept.ctaBrush).clickable { show() }.padding(vertical = 14.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                t("اعرض الجرعات", "Show doses"),
-                color = Color.White,
-                fontWeight = FontWeight.Bold,
-                style = MaterialTheme.typography.titleMedium,
-            )
-        }
-    } else {
-        Button(
-            enabled = false,
-            onClick = {},
-            modifier = Modifier.fillMaxWidth().testTag("dose-go"),
-            shape = RoundedCornerShape(15.dp),
-        ) { Text(t("اعرض الجرعات", "Show doses")) }
     }
 
     plan?.let { pl ->
@@ -361,6 +611,605 @@ private fun SimpleCalculator(arabic: Boolean, picked: SimplePicked, onRemind: (S
     }
 }
 
+@Composable
+private fun CtaButton(text: String, enabled: Boolean, tag: String, onClick: () -> Unit) {
+    Box(
+        Modifier.fillMaxWidth().testTag(tag)
+            .clip(RoundedCornerShape(15.dp))
+            .background(if (enabled) Concept.ctaBrush else SolidColor(Concept.SurfaceAlt))
+            .border(
+                if (enabled) 0.dp else 1.dp,
+                if (enabled) Color.Transparent else Concept.Border,
+                RoundedCornerShape(15.dp),
+            )
+            .clickable(enabled = enabled) { onClick() }
+            .padding(vertical = 13.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text,
+            color = if (enabled) Color.White else Concept.TextMuted,
+            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.titleMedium,
+        )
+    }
+}
+
+/** One field of the sheet: a white card, a small label, the value in the reader's own digits. */
+@Composable
+private fun FieldCard(
+    label: String,
+    value: String,
+    tag: String,
+    onValue: (String) -> Unit,
+    warn: Boolean = false,
+    suffix: String? = null,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    var focused by remember { mutableStateOf(false) }
+    val border = when {
+        warn -> Concept.Amber
+        focused -> Concept.Blue
+        else -> Concept.Border
+    }
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(Concept.Surface)
+            .border(1.5.dp, border, RoundedCornerShape(15.dp))
+            .padding(horizontal = 11.dp, vertical = 9.dp),
+    ) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(label, style = MaterialTheme.typography.labelMedium, color = Concept.TextMuted, fontWeight = FontWeight.Bold)
+            when {
+                trailing != null -> trailing()
+                suffix != null -> Box(
+                    Modifier.clip(RoundedCornerShape(4.dp)).background(Concept.SurfaceAlt)
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                ) {
+                    Text(suffix, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Concept.TextMuted)
+                }
+            }
+        }
+        BasicTextField(
+            value = value,
+            onValueChange = onValue,
+            singleLine = true,
+            textStyle = MaterialTheme.typography.headlineSmall.copy(
+                fontWeight = FontWeight.Bold, color = Concept.TextPrimary,
+            ),
+            cursorBrush = SolidColor(Concept.Blue),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            modifier = Modifier.fillMaxWidth().padding(top = 2.dp).testTag(tag)
+                .onFocusChanged { focused = it.isFocused },
+        )
+    }
+}
+
+/** The sheet's segmented pill: a recessed track with the chosen option raised on it. */
+@Composable
+private fun Segmented(options: List<String>, selected: Int, tag: String, onSelect: (Int) -> Unit) {
+    Row(
+        Modifier.testTag(tag).clip(RoundedCornerShape(10.dp)).background(Concept.SurfaceAlt)
+            .border(1.dp, Concept.Border, RoundedCornerShape(10.dp)).padding(2.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        options.forEachIndexed { i, label ->
+            val active = i == selected
+            Box(
+                Modifier.clip(RoundedCornerShape(8.dp))
+                    .background(if (active) Concept.Surface else Color.Transparent)
+                    .clickable { onSelect(i) }
+                    .padding(horizontal = 8.dp, vertical = 3.dp),
+            ) {
+                Text(
+                    label,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = if (active) Concept.AccentText else Concept.TextMuted,
+                )
+            }
+        }
+    }
+}
+
+/** State 6's input card: creatinine and sex on one row, the pair CrCl needs. */
+@Composable
+private fun RenalInputCard(
+    arabic: Boolean,
+    creatinine: String,
+    female: Boolean?,
+    onCreatinine: (String) -> Unit,
+    onSex: (Boolean) -> Unit,
+) {
+    fun t(ar: String, en: String) = if (arabic) ar else en
+    var focused by remember { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Concept.Surface)
+            .border(1.5.dp, if (focused) Concept.Blue else Concept.AccentBorder, RoundedCornerShape(16.dp))
+            .padding(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                t("الكرياتينين (mg/dL)", "Creatinine (mg/dL)"),
+                style = MaterialTheme.typography.labelSmall, color = Concept.TextMuted, fontWeight = FontWeight.Bold,
+            )
+            BasicTextField(
+                value = creatinine,
+                onValueChange = onCreatinine,
+                singleLine = true,
+                textStyle = MaterialTheme.typography.titleLarge.copy(
+                    fontWeight = FontWeight.Bold, color = Concept.TextPrimary,
+                ),
+                cursorBrush = SolidColor(Concept.Blue),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp).testTag("dose-scr")
+                    .onFocusChanged { focused = it.isFocused },
+            )
+        }
+        Column(Modifier.weight(1f)) {
+            Text(
+                t("النوع", "Sex"),
+                style = MaterialTheme.typography.labelSmall, color = Concept.TextMuted, fontWeight = FontWeight.Bold,
+            )
+            Spacer(Modifier.height(4.dp))
+            Segmented(
+                listOf(t("ذكر", "Male"), t("أنثى", "Female")),
+                if (female == true) 1 else 0,
+                "dose-sex",
+            ) { i -> onSex(i == 1) }
+        }
+    }
+}
+
+/** The sheet's warning block with the confirm that unlocks the result. */
+@Composable
+private fun GateBlock(
+    arabic: Boolean,
+    ageText: String,
+    unitText: String,
+    weightText: String,
+    checked: Boolean,
+    onCheck: (Boolean) -> Unit,
+) {
+    fun t(ar: String, en: String) = if (arabic) ar else en
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Concept.WarnBg)
+            .border(1.5.dp, Concept.WarnBorder, RoundedCornerShape(16.dp)).padding(12.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(32.dp).clip(RoundedCornerShape(12.dp)).background(Color(0x2EF59E0B)),
+                contentAlignment = Alignment.Center,
+            ) { Text("!", color = Concept.WarnText, fontWeight = FontWeight.ExtraBold) }
+            Spacer(Modifier.width(8.dp))
+            Text(
+                t("الوزن غير متناسب مع السن", "The weight does not match the age"),
+                style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.ExtraBold,
+                color = Concept.WarnText,
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            t(
+                "أدخلت $weightText لعمر $ageText $unitText. راجع اختيار (شهور / سنين) أو أكد القيمة.",
+                "You entered $weightText for an age of $ageText $unitText. Check the years/months choice or confirm the value.",
+            ),
+            style = MaterialTheme.typography.bodySmall, color = Concept.TextSecondary,
+        )
+        Spacer(Modifier.height(8.dp))
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Concept.Surface)
+                .border(1.dp, Concept.WarnBorder, RoundedCornerShape(12.dp))
+                .clickable { onCheck(!checked) }.padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Checkbox(checked, { onCheck(it) }, modifier = Modifier.testTag("dose-confirm"))
+            Text(
+                t("أؤكد إن الوزن صحيح", "I confirm the weight"),
+                style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.ExtraBold,
+                color = Concept.TextPrimary,
+            )
+        }
+    }
+}
+
+/** The sheet's small chips: a pill with a tinted background and its own ink. */
+@Composable
+private fun TinyChip(text: String, bg: Color, border: Color, ink: Color) {
+    Box(
+        Modifier.clip(RoundedCornerShape(6.dp)).background(bg).border(1.dp, border, RoundedCornerShape(6.dp))
+            .padding(horizontal = 7.dp, vertical = 2.dp),
+    ) {
+        Text(text, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = ink)
+    }
+}
+
+@Composable
+private fun PillChip(text: String, bg: Color, border: Color, ink: Color) {
+    Box(
+        Modifier.clip(RoundedCornerShape(50)).background(bg).border(1.dp, border, RoundedCornerShape(50))
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+    ) {
+        Text(text, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = ink)
+    }
+}
+
+// ------------------------------------------------------------- the answer: cards and their lines
+
+@Composable
+private fun SimpleAnswers(
+    arabic: Boolean,
+    name: String,
+    plan: DosePlan,
+    product: PlanProduct,
+    onRemind: (SimpleDraft) -> Unit,
+) {
+    fun t(ar: String, en: String) = if (arabic) ar else en
+    val error = MaterialTheme.colorScheme.error
+
+    plan.alerts.forEach { a ->
+        val ink = when (a.kind) {
+            RenalAlert.CONTRAINDICATED -> Concept.DangerText
+            RenalAlert.NOT_RECOMMENDED -> Concept.WarnText
+            RenalAlert.CHECK_TEXT -> Concept.InfoText
+        }
+        val bg = when (a.kind) {
+            RenalAlert.CONTRAINDICATED -> Concept.DangerBg
+            RenalAlert.NOT_RECOMMENDED -> Concept.WarnBg
+            RenalAlert.CHECK_TEXT -> Concept.InfoBg
+        }
+        val bd = when (a.kind) {
+            RenalAlert.CONTRAINDICATED -> Concept.DangerBorder
+            RenalAlert.NOT_RECOMMENDED -> Concept.WarnBorder
+            RenalAlert.CHECK_TEXT -> Concept.InfoBorder
+        }
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(bg)
+                .border(1.dp, bd, RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 10.dp),
+        ) {
+            Text(
+                when (a.kind) {
+                    RenalAlert.CONTRAINDICATED -> t("ممنوع", "Contraindicated")
+                    RenalAlert.NOT_RECOMMENDED -> t("غير موصى به", "Not recommended")
+                    RenalAlert.CHECK_TEXT -> t("تنبيه كلوي", "Renal note")
+                },
+                color = ink, fontWeight = FontWeight.ExtraBold,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Text(a.sourceText, style = MaterialTheme.typography.bodySmall, color = Concept.TextSecondary)
+        }
+    }
+
+    // A renal rule exists and could not be applied: the sheet's own sentence, in its danger block.
+    if (plan.renalUnchecked) {
+        ConceptBlock(
+            ConceptBlockKind.DANGER,
+            t(
+                "يوجد تعديل كلوي لهذا الدواء ولم يتم تطبيقه",
+                "This medicine has a renal adjustment and it was not applied",
+            ),
+        )
+    }
+
+    // The CrCl the plan actually used, in the sheet's colour for its band.
+    plan.crcl?.let { CrClBadge(arabic, it) }
+
+    // Kidney and liver, as the sheet draws them: two chips, not two paragraphs.
+    if (plan.renalCaution || plan.hepaticCaution) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (plan.renalCaution) Box(Modifier.weight(1f)) {
+                ChipBlock(t("تعديل في قصور الكلى", "Renal adjustment"), Concept.DangerBg, Concept.DangerBorder, Concept.DangerText)
+            }
+            if (plan.hepaticCaution) Box(Modifier.weight(1f)) {
+                ChipBlock(t("تعديل في قصور الكبد", "Hepatic adjustment"), Concept.WarnBg, Concept.WarnBorder, Concept.WarnText)
+            }
+        }
+    }
+
+    val lines = plan.groups.values.sumOf { it.size }
+    val conversion = product.component
+    if (lines > 1 || conversion != null) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (lines > 1) PillChip(
+                t("السطور بدائل، لا تُجمع", "The lines are alternatives; do not add them up"),
+                Concept.Surface, Concept.Border, Concept.TextSecondary,
+            )
+            conversion?.let {
+                PillChip(
+                    t("التحويل على: $it", "Converted on: $it"),
+                    Concept.InfoBg, Concept.InfoBorder, Concept.InfoText,
+                )
+            }
+        }
+    }
+
+    if (plan.groups.isEmpty() && plan.alerts.isEmpty()) {
+        Text(t("لا توجد قاعدة موثقة لهذا السن والوزن.", "No documented rule for this age and weight."))
+        return
+    }
+
+    plan.groups.forEach { (indication, groupLines) ->
+        DoseCard(arabic, indication, groupLines, product, name, onRemind)
+    }
+}
+
+@Composable
+private fun ChipBlock(text: String, bg: Color, border: Color, ink: Color) {
+    Box(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(bg)
+            .border(1.dp, border, RoundedCornerShape(12.dp)).padding(vertical = 6.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = ink)
+    }
+}
+
+@Composable
+private fun CrClBadge(arabic: Boolean, crcl: Double) {
+    fun t(ar: String, en: String) = if (arabic) ar else en
+    val v = crcl.roundToInt()
+    val label: String
+    val bg: Color
+    val border: Color
+    val ink: Color
+    if (v >= 90) {
+        label = t("طبيعي", "Normal"); bg = Concept.SuccessBg; border = Concept.SuccessBorder; ink = Concept.SuccessText
+    } else if (v >= 60) {
+        label = t("انخفاض خفيف", "Mildly reduced"); bg = Concept.InfoBg; border = Concept.InfoBorder; ink = Concept.InfoText
+    } else if (v >= 30) {
+        label = t("قصور متوسط", "Moderate impairment"); bg = Concept.WarnBg; border = Concept.WarnBorder; ink = Concept.WarnText
+    } else {
+        label = t("قصور شديد", "Severe impairment"); bg = Concept.DangerBg; border = Concept.DangerBorder; ink = Concept.DangerText
+    }
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(bg)
+            .border(1.dp, border, RoundedCornerShape(12.dp))
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            t("وظائف الكلى: $label", "Kidney function: $label"),
+            style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = ink,
+        )
+        Box(
+            Modifier.clip(RoundedCornerShape(8.dp)).background(Color(0x66FFFFFF))
+                .padding(horizontal = 8.dp, vertical = 2.dp),
+        ) {
+            Text(
+                "CrCl ≈ $v mL/min",
+                style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.ExtraBold, color = ink,
+            )
+        }
+    }
+}
+
+/** The sheet's dose card: a header bar with the indication and its chip, then the dose and its grid. */
+@Composable
+private fun DoseCard(
+    arabic: Boolean,
+    indication: String,
+    lines: List<PlanLine>,
+    product: PlanProduct,
+    name: String,
+    onRemind: (SimpleDraft) -> Unit,
+) {
+    fun t(ar: String, en: String) = if (arabic) ar else en
+    val first = lines.first()
+    val edge = when {
+        lines.any { it.block != null || it.contraindication != null } -> Concept.Danger
+        first.population == "child" || first.population == "infant" || first.population == "neonate" -> Concept.Cyan
+        else -> Concept.Blue
+    }
+    val title = if (arabic) indication else first.indicationEn.ifBlank { indication }
+    val chip = when {
+        first.severity != "standard" -> Triple(
+            first.severity,
+            Concept.DangerBg, Concept.DangerBorder to Concept.DangerText,
+        )
+        else -> {
+            val pop = populationLabel(first.population, first.populationAr, arabic)
+            if (pop.isBlank()) null else Triple(pop, Concept.AccentSoft, Concept.AccentBorder to Concept.AccentText)
+        }
+    }
+    Row(
+        Modifier.fillMaxWidth().height(IntrinsicSize.Min).clip(RoundedCornerShape(18.dp))
+            .background(Concept.Surface)
+            .border(1.dp, Concept.Border, RoundedCornerShape(18.dp)),
+    ) {
+        // The sheet's coloured edge sits on the leading side, so it flips with the language.
+        Box(Modifier.width(4.dp).fillMaxHeight().background(edge))
+        Column(Modifier.weight(1f)) {
+            Row(
+                Modifier.fillMaxWidth().background(Concept.SurfaceAlt)
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.ExtraBold,
+                    color = Concept.TextPrimary, modifier = Modifier.weight(1f),
+                )
+                chip?.let { (text, bg, rest) ->
+                    Spacer(Modifier.width(6.dp))
+                    TinyChip(text, bg, rest.first, rest.second)
+                }
+            }
+            Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+                lines.forEachIndexed { i, l ->
+                    if (i > 0) {
+                        Spacer(Modifier.height(10.dp))
+                        HorizontalDivider(color = Concept.Border)
+                        Spacer(Modifier.height(10.dp))
+                    }
+                    SimpleLine(arabic, name, l, product, onRemind)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SimpleLine(
+    arabic: Boolean,
+    name: String,
+    l: PlanLine,
+    product: PlanProduct,
+    onRemind: (SimpleDraft) -> Unit,
+) {
+    fun t(ar: String, en: String) = if (arabic) ar else en
+    var open by remember(l) { mutableStateOf(false) }
+    val d = l.dose
+    val timing = l.timing
+
+    // Tiers that printed the same line are merged into this card; each keeps its own label, so a
+    // severe tier still reads "severe: same dose" instead of disappearing (owner, 26 Dec 2026).
+    if (l.severity != "standard") Text(
+        l.severity, style = MaterialTheme.typography.labelMedium, color = Concept.TextMuted,
+        fontWeight = FontWeight.Bold,
+    )
+    l.alsoAppliesTo.forEach { tier ->
+        Text(
+            t("$tier: نفس الجرعة", "$tier: same dose"),
+            style = MaterialTheme.typography.labelMedium, color = Concept.TextMuted,
+            fontWeight = FontWeight.Bold,
+        )
+    }
+
+    if (d == null || timing == null) {
+        Text(blockText(l.block ?: Block.TEXT_ONLY, arabic), color = MaterialTheme.colorScheme.error)
+        Text(l.sourceText, style = MaterialTheme.typography.bodySmall, color = Concept.TextSecondary)
+        return
+    }
+
+    // The sheet's headline: the dose for one unit, its number large and its unit on a chip.
+    val (amount, unit) = doseParts(d, product, arabic)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
+        Text(
+            t("الجرعة للواحدة", "Dose per unit"),
+            style = MaterialTheme.typography.labelMedium, color = Concept.TextMuted, fontWeight = FontWeight.Bold,
+        )
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(
+                amount,
+                style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold,
+                color = Concept.TextPrimary,
+            )
+            Spacer(Modifier.width(6.dp))
+            Box(
+                Modifier.clip(RoundedCornerShape(8.dp)).background(Concept.AccentSoft)
+                    .padding(horizontal = 8.dp, vertical = 2.dp),
+            ) {
+                Text(unit, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold, color = Concept.AccentText)
+            }
+        }
+    }
+
+    // The three-up grid: only the cells the rule actually answers, never an empty one.
+    val cells = mutableListOf<Pair<String, String>>()
+    timingText(timing, arabic).takeIf { it.isNotBlank() }?.let { cells += t("التكرار", "Frequency") to it }
+    l.maxDaily?.let { cells += t("أقصى يومي", "Daily maximum") to (fmt(it) + " " + d.unit) }
+    l.maxTimesByCap?.let { cells += t("الحد الأقصى", "Maximum") to t("$it مرات / يوم", "$it times / day") }
+    if (cells.isNotEmpty()) {
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            cells.forEach { (label, value) ->
+                Column(
+                    Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(Concept.SurfaceAlt)
+                        .border(1.dp, Concept.Border, RoundedCornerShape(12.dp))
+                        .padding(horizontal = 6.dp, vertical = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        label, style = MaterialTheme.typography.labelSmall,
+                        color = Concept.TextMuted, fontWeight = FontWeight.Bold, maxLines = 1,
+                    )
+                    Text(
+                        value, style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.ExtraBold, color = Concept.TextPrimary,
+                        maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    )
+                }
+            }
+        }
+    }
+
+    // The source's own prohibition, in the source's words, under a dose that stays visible.
+    l.contraindication?.let {
+        Spacer(Modifier.height(6.dp))
+        Text(
+            (if (arabic) "ممنوع: " else "Contraindicated: ") + it,
+            color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }
+    if (d.highProduct is DoseConversion.Result.StrengthDoesNotFit) Text(
+        t("قوة المنتج دي مش مناسبة للجرعة.", "This strength does not fit the dose."),
+        style = MaterialTheme.typography.bodySmall, color = Concept.TextSecondary,
+    )
+    if (l.capped) Text(
+        t("اتطبق الحد الأقصى.", "The maximum was applied."),
+        style = MaterialTheme.typography.bodySmall, color = Concept.TextSecondary,
+    )
+
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        TextButton(onClick = { open = !open }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) {
+            Text(t("نص المصدر", "Source"), style = MaterialTheme.typography.labelLarge, color = Concept.AccentText)
+        }
+        Spacer(Modifier.weight(1f))
+        // A reminder only for one unambiguous amount at one unambiguous frequency.
+        val times = timing.timesMin?.takeIf {
+            it == timing.timesMax && it == it.toLong().toDouble() && it in 1.0..6.0 &&
+                !timing.asNeeded && !timing.once && l.maxTimesByCap == null
+        }
+        val asAmount = d.highProduct as? DoseConversion.Result.Amount
+        val sameAmount = d.low == d.high
+        if (times != null && sameAmount) {
+            OutlinedButton(onClick = {
+                val (value, unitName, form) = when {
+                    asAmount?.count != null -> Triple("${asAmount.count}", t("قرص", "tablet"), DosageForm.TABLET)
+                    asAmount?.ml != null -> Triple(fmt(asAmount.ml), t("مل", "ml"), DosageForm.SYRUP)
+                    else -> Triple(fmt(d.high), d.unit, DosageForm.OTHER)
+                }
+                onRemind(SimpleDraft(name, value, unitName, form, times.toInt()))
+            }) { Text(t("ذكّرني", "Remind me")) }
+        }
+    }
+    if (open) Text(l.sourceText, style = MaterialTheme.typography.bodySmall, color = Concept.TextSecondary)
+}
+
+/** The population the rule names, in the reader's language, or blank when the pack names none. */
+private fun populationLabel(code: String, ar: String, arabic: Boolean): String {
+    if (arabic) {
+        if (ar.isNotBlank()) return ar
+        return when (code) {
+            "adult" -> "بالغين"
+            "child" -> "أطفال"
+            "infant" -> "رضع"
+            "neonate" -> "حديثي ولادة"
+            "adolescent" -> "مراهقين"
+            "elderly" -> "كبار سن"
+            "mixed" -> "أطفال"
+            else -> ""
+        }
+    }
+    return when (code) {
+        "adult" -> "Adults"
+        "child" -> "Children"
+        "infant" -> "Infants"
+        "neonate" -> "Neonates"
+        "adolescent" -> "Adolescents"
+        "elderly" -> "Elderly"
+        "mixed" -> "Mixed"
+        else -> ""
+    }
+}
+
 private fun fmt(v: Double): String {
     val r = (v * 100.0).roundToInt() / 100.0
     return if (r == r.toLong().toDouble()) r.toLong().toString() else r.toString()
@@ -368,15 +1217,15 @@ private fun fmt(v: Double): String {
 
 private fun span(a: String, b: String) = if (a == b) a else "$a - $b"
 
-/** The big line: tablets or ml when the product allows it, otherwise the rule's own unit. */
-private fun headline(d: Dose, product: PlanProduct, arabic: Boolean): String {
+/** The number on the card and its own unit, kept apart so the unit can sit on a chip. */
+private fun doseParts(d: Dose, product: PlanProduct, arabic: Boolean): Pair<String, String> {
     val lo = d.lowProduct as? DoseConversion.Result.Amount
     val hi = d.highProduct as? DoseConversion.Result.Amount
     return when {
         lo?.count != null && hi?.count != null ->
-            span("${lo.count}", "${hi.count}") + if (arabic) " قرص/كبسولة" else " tablet/capsule"
-        lo?.ml != null && hi?.ml != null -> span(fmt(lo.ml), fmt(hi.ml)) + if (arabic) " مل" else " ml"
-        else -> span(fmt(d.low), fmt(d.high)) + " " + d.unit
+            span("${lo.count}", "${hi.count}") to (if (arabic) "قرص/كبسولة" else "tablet/capsule")
+        lo?.ml != null && hi?.ml != null -> span(fmt(lo.ml), fmt(hi.ml)) to (if (arabic) "مل" else "ml")
+        else -> span(fmt(d.low), fmt(d.high)) to (d.unit)
     }
 }
 
@@ -413,171 +1262,26 @@ private fun blockText(b: Block, arabic: Boolean): String {
     }
 }
 
-/** The concept's tinted message blocks: danger, warning, information. */
+/** The sheet's tinted message block: danger, warning, information. */
 private enum class ConceptBlockKind { DANGER, WARN, INFO }
 
 @Composable
 private fun ConceptBlock(kind: ConceptBlockKind, text: String) {
     val (bg, border, ink) = when (kind) {
-        ConceptBlockKind.DANGER -> Triple(Color(0xFFFEF2F2), Color(0xFFFECACA), Color(0xFFB91C1C))
-        ConceptBlockKind.WARN -> Triple(Color(0xFFFFFBEB), Color(0xFFFDE68A), Color(0xFFB45309))
-        ConceptBlockKind.INFO -> Triple(Color(0xFFF0F9FF), Color(0xFFBAE6FD), Color(0xFF0369A1))
+        ConceptBlockKind.DANGER -> Triple(Concept.DangerBg, Concept.DangerBorder, Concept.DangerText)
+        ConceptBlockKind.WARN -> Triple(Concept.WarnBg, Concept.WarnBorder, Concept.WarnText)
+        ConceptBlockKind.INFO -> Triple(Concept.InfoBg, Concept.InfoBorder, Concept.InfoText)
     }
     Box(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(bg)
-            .border(1.dp, border, RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 10.dp),
-    ) { Text(text, color = ink, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold) }
-}
-
-@Composable
-private fun SimpleAnswers(
-    arabic: Boolean,
-    name: String,
-    plan: DosePlan,
-    product: PlanProduct,
-    onRemind: (SimpleDraft) -> Unit,
-) {
-    fun t(ar: String, en: String) = if (arabic) ar else en
-    val error = MaterialTheme.colorScheme.error
-
-    plan.alerts.forEach { a ->
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(14.dp)) {
-                Text(
-                    when (a.kind) {
-                        RenalAlert.CONTRAINDICATED -> t("ممنوع", "Contraindicated")
-                        RenalAlert.NOT_RECOMMENDED -> t("غير موصى به", "Not recommended")
-                        RenalAlert.CHECK_TEXT -> t("تنبيه كلوي", "Renal note")
-                    },
-                    color = error, fontWeight = FontWeight.Bold,
-                )
-                Text(a.sourceText)
-            }
-        }
-    }
-    if (plan.renalCaution) {
-        ConceptBlock(
-            ConceptBlockKind.DANGER,
-            t("تنبيه: الدواء له تعديل في قصور الكلى.", "Caution: dose may need adjustment in kidney impairment."),
-        )
-    }
-    if (plan.hepaticCaution) {
-        ConceptBlock(
-            ConceptBlockKind.DANGER,
-            t("تنبيه: الدواء له تعديل في قصور الكبد.", "Caution: dose may need adjustment in liver impairment."),
-        )
-    }
-    plan.crcl?.let { ConceptBlock(ConceptBlockKind.INFO, "CrCl ≈ ${it.roundToInt()} mL/min") }
-    if (plan.renalUnchecked) {
-        ConceptBlock(
-            ConceptBlockKind.DANGER,
-            t("يوجد تعديل كلوي لهذا الدواء ولم يتم تطبيقه.", "A renal adjustment exists and was not applied."),
-        )
-    }
-    if (plan.groups.isEmpty() && plan.alerts.isEmpty()) {
-        Text(t("لا توجد قاعدة موثقة لهذا السن والوزن.", "No documented rule for this age and weight."))
-        return
-    }
-    if (plan.groups.values.sumOf { it.size } > 1) {
-        ConceptBlock(
-            ConceptBlockKind.INFO,
-            t("السطور بدائل، لا تُجمع.", "The lines are alternatives; do not add them up."),
-        )
-    }
-    product.component?.let { Text(t("التحويل على: ", "Converted on: ") + it) }
-
-    plan.groups.forEach { (indication, lines) ->
-        // The concept's dose card: rounded, soft shadow, and a coloured edge that turns red when the
-        // card carries a block or the source's prohibition.
-        val accent = if (lines.any { it.block != null || it.contraindication != null }) Concept.Danger
-        else Concept.Blue
-        Card(
-            Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        ) {
-            Row(Modifier.height(IntrinsicSize.Min)) {
-                Box(Modifier.width(4.dp).fillMaxHeight().background(accent))
-                Column(
-                    Modifier.weight(1f).padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    if (indication.isNotBlank()) Text(indication, fontWeight = FontWeight.Bold)
-                    lines.forEach { l -> SimpleLine(arabic, name, l, product, onRemind) }
-                }
-            }
-        }
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(bg)
+            .border(1.dp, border, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 8.dp),
+    ) {
+        Text(text, color = ink, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
     }
 }
 
-@Composable
-private fun SimpleLine(
-    arabic: Boolean,
-    name: String,
-    l: PlanLine,
-    product: PlanProduct,
-    onRemind: (SimpleDraft) -> Unit,
-) {
-    fun t(ar: String, en: String) = if (arabic) ar else en
-    var open by remember(l) { mutableStateOf(false) }
-    HorizontalDivider()
-    if (l.severity != "standard") Text(l.severity, style = MaterialTheme.typography.labelMedium)
-    // Cards that printed the same line were merged into this one; each tier that differed keeps its
-    // own labelled sub-line, so nothing is lost and the repeat is gone (owner, 26 Dec 2026).
-    l.alsoAppliesTo.forEach { tier ->
-        Text(
-            t("$tier: نفس الجرعة", "$tier: same dose"),
-            style = MaterialTheme.typography.labelMedium,
-        )
-    }
-    val d = l.dose
-    val timing = l.timing
-    if (d == null || timing == null) {
-        Text(blockText(l.block ?: Block.TEXT_ONLY, arabic), color = MaterialTheme.colorScheme.error)
-        Text(l.sourceText, style = MaterialTheme.typography.bodySmall)
-        return
-    }
-    val head = headline(d, product, arabic)
-    Text(head, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-    Text(timingText(timing, arabic), style = MaterialTheme.typography.titleMedium)
-    // The source's own prohibition, in the source's words, under a dose that stays visible: the
-    // number is right for an ordinary patient (owner, 26 Dec 2026).
-    l.contraindication?.let {
-        Text(
-            (if (arabic) "ممنوع: " else "Contraindicated: ") + it,
-            color = MaterialTheme.colorScheme.error,
-            fontWeight = FontWeight.Bold,
-            style = MaterialTheme.typography.bodyMedium,
-        )
-    }
-    Text(span(fmt(d.low), fmt(d.high)) + " " + d.unit)
-    if (d.highProduct is DoseConversion.Result.StrengthDoesNotFit) {
-        Text(t("قوة المنتج دي مش مناسبة للجرعة.", "This strength does not fit the dose."))
-    }
-    l.maxDaily?.let { Text(t("أقصى جرعة في اليوم: ", "Daily maximum: ") + fmt(it) + " " + d.unit) }
-    l.maxTimesByCap?.let { Text(t("بحد أقصى $it مرة في اليوم", "No more than $it times a day")) }
-    if (l.capped) Text(t("اتطبق الحد الأقصى.", "The maximum was applied."))
-    TextButton(onClick = { open = !open }) { Text(t("نص المصدر", "Source")) }
-    if (open) Text(l.sourceText, style = MaterialTheme.typography.bodySmall)
-
-    // A reminder only for one unambiguous amount at one unambiguous frequency.
-    val times = timing.timesMin?.takeIf {
-        it == timing.timesMax && it == it.toLong().toDouble() && it in 1.0..6.0 &&
-            !timing.asNeeded && !timing.once && l.maxTimesByCap == null
-    }
-    val amount = d.highProduct as? DoseConversion.Result.Amount
-    val sameAmount = d.low == d.high
-    if (times != null && sameAmount) {
-        OutlinedButton(onClick = {
-            val (value, unit, form) = when {
-                amount?.count != null -> Triple("${amount.count}", t("قرص", "tablet"), DosageForm.TABLET)
-                amount?.ml != null -> Triple(fmt(amount.ml), t("مل", "ml"), DosageForm.SYRUP)
-                else -> Triple(fmt(d.high), d.unit, DosageForm.OTHER)
-            }
-            onRemind(SimpleDraft(name, value, unit, form, times.toInt()))
-        }) { Text(t("ذكّرني", "Remind me")) }
-    }
-}
+private fun number(text: String): Double? =
+    normalizeDigits(text.trim()).replace('٫', '.').replace('،', '.').replace(',', '.').toDoubleOrNull()
 
 /** The product's own leaflet directions for one product, or null when there is nothing to show. */
 private class SimpleLabel(val text: String, val brand: String, val source: String)

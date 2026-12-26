@@ -89,6 +89,10 @@ data class PlanLine(
      * merged away in the data; only the drawing is.
      */
     val alsoAppliesTo: List<String> = emptyList(),
+    /** The indication in English and the rule's population, so a label can follow the UI language. */
+    val indicationEn: String = "",
+    val population: String = "",
+    val populationAr: String = "",
 )
 
 data class Alert(val kind: RenalAlert, val sourceText: String)
@@ -302,6 +306,8 @@ object DosePlanner {
         ruleId = p.rule.ruleId, indication = p.rule.indicationGroup, severity = p.rule.severityTier,
         dose = null, timing = null, block = block, capped = false, maxDaily = null,
         maxTimesByCap = null, sourceText = source(p.rule),
+        indicationEn = p.rule.indicationEn, population = p.rule.population,
+        populationAr = p.rule.populationAr,
     )
 
     private fun line(p: PlanRule, patient: PlanPatient, product: PlanProduct, needs: MutableSet<PlanNeed>): PlanLine {
@@ -386,6 +392,7 @@ object DosePlanner {
             block = null, capped = false, maxDaily = dailyCap, maxTimesByCap = null,
             sourceText = source(r), singleCap = singleCap, perDayTotal = perDayBasis,
             contraindication = contraindicationLine(r),
+            indicationEn = r.indicationEn, population = r.population, populationAr = r.populationAr,
         )
     }
 

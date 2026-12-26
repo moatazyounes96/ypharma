@@ -30,7 +30,7 @@ object DosePlanRepository {
                    renal_flag, hepatic_flag, rewritten_ar, rewritten_en,
                    source_dose_text, source_freq_text, source_note,
                    eff_age_min_m, eff_age_max_m, eff_weight_min_kg, eff_weight_max_kg,
-                   crcl_min, crcl_max, $textOnly
+                   crcl_min, crcl_max, $textOnly, indication_en, population_ar
             FROM dose_rule_engine
             WHERE key_code = ? AND route_norm = ? AND release_type = ?$hidden
             ORDER BY specificity_score DESC, is_default_rule DESC
@@ -52,6 +52,7 @@ object DosePlanRepository {
                                 num(20), c.getString(21), num(22), c.getString(23),
                                 c.getInt(24) != 0, c.getInt(25) != 0, c.getString(26), c.getString(27),
                                 c.getString(28), c.getString(29), c.getString(30),
+                                indicationEn = str(38), populationAr = str(39),
                             ),
                             ageMinM = num(31) ?: 0.0,
                             ageMaxM = num(32) ?: 1440.0,
