@@ -617,6 +617,11 @@ object DeviceDb {
         onPhase: (phase: String, done: Long, total: Long) -> Unit = { _, _, _ -> },
         /** Internal: false on the one clean retry that follows a resumed file that would not verify. */
         allowFreshRetry: Boolean = true,
+        /**
+         * Internal: false on the retry that follows a block set which assembled into the wrong
+         * database. That retry takes the whole-file path, which is the answer to every doubt here.
+         */
+        chunksAllowed: Boolean = true,
     ): Download = withContext(Dispatchers.IO) {
         // The signature is checked before anything is fetched: a file we cannot prove is ours is not
         // worth a single byte of the user's data, and refusing here means a tampered version file
@@ -850,6 +855,26 @@ object DeviceDb {
         val plain = File(ctx.filesDir, part.partName + ".plain")
         plain.delete()
         val dbDigest = MessageDigest.getInstance("SHA-256")
+        // Chunked delivery: when the build published a signed block index for this version, fetch
+        // only the blocks this phone does not already hold and assemble the database here. Every
+        // doubt - no index, a signature that does not verify, a block that fails its hash, a stop -
+        // answers false, and the whole-file path below then runs exactly as it always did.
+        val assembled = chunksAllowed && ChunkedFetch.assemble(
+            ctx = ctx,
+            part = part,
+            meta = meta,
+            manifest = manifest,
+            fileKey = fileKey,
+            out = plain,
+            digest = dbDigest,
+            onProgress = onProgress,
+            onPhase = onPhase,
+            shouldStop = shouldStop,
+        )
+        if (assembled) {
+            PdTrace.note("db.verify", "${part.key} assembled from blocks bytes=${plain.length()}")
+            onPhase("unpack", plain.length(), meta.dbBytes)
+        } else {
         try {
             val raw = partFile.inputStream()
             val opened = if (sealed && fileKey != null) {
@@ -908,12 +933,25 @@ object DeviceDb {
             plain.delete()
             return@withContext Download.Failed
         }
+        }
         // The sealed pack stays on disk until the copy on the phone is settled: a rekey that fails
         // can then be redone from the same bytes instead of a second download over the user's data.
         val gotDbSha = dbDigest.digest().joinToString("") { "%02x".format(it) }
         if (meta.dbSha256.isNotEmpty() && gotDbSha != meta.dbSha256.lowercase()) {
             plain.delete()
             partFile.delete()
+            // A block set that does not add up to the signed database is not the user's problem to
+            // see: the whole-file download is right there, and one clean try of it settles whether
+            // the blocks or the pack were at fault.
+            if (assembled && allowFreshRetry) {
+                PdTrace.note("db.verify", "${part.key} blocks did not assemble, falling back to the whole file")
+                return@withContext download(
+                    ctx = ctx, part = part, meta = meta, onProgress = onProgress,
+                    transport = transport, freeBytes = freeBytes, shouldStop = shouldStop,
+                    manifest = manifest, pinned = pinned, fileKey = fileKey, onPhase = onPhase,
+                    allowFreshRetry = false, chunksAllowed = false,
+                )
+            }
             return@withContext Download.HashMismatch
         }
         PdTrace.note("db.verify", "${part.key} db sha ok ${gotDbSha.take(12)}")

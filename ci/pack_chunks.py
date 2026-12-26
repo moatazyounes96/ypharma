@@ -30,6 +30,7 @@ seals to identical bytes, which is what makes "upload once, dedup everywhere" tr
 The version file is untouched by all of this: it keeps its own fields and signature, so a build
 that predates chunks keeps verifying and downloading whole files.
 """
+import gzip
 import hashlib
 import json
 import os
@@ -41,7 +42,7 @@ MAGIC = b"PDENC1"
 
 CHUNK = 4 * 1024 * 1024
 SCHEME = "pd-chunk-index-v1"
-FIELDS = ["part", "version", "chunk_size", "chunk_count", "db_bytes", "db_sha256", "chunks"]
+FIELDS = ["part", "version", "chunk_size", "chunk_count", "db_bytes", "db_sha256", "encoding", "chunks"]
 
 
 def sha256_bytes(b):
@@ -59,8 +60,12 @@ def seal_block(plain):
 
     key = bytes.fromhex(FILE_KEY_HEX)
     nonce = hashlib.sha256(plain).digest()[:12]
-    header = MAGIC + bytes([1, 1]) + nonce + struct.pack(">Q", len(plain))
-    return header + AESGCM(key).encrypt(nonce, plain, None)
+    # Compress first, then seal: a sealed block is ciphertext and compresses no further, so the other
+    # order would put six times the pack's size on the wire for a first, block-only download. The app
+    # unseals and then inflates, and checks the result against the block's own hash.
+    packed = gzip.compress(plain, 6)
+    header = MAGIC + bytes([1, 1]) + nonce + struct.pack(">Q", len(packed))
+    return header + AESGCM(key).encrypt(nonce, packed, None)
 
 
 def chunk_list(db_path, size=CHUNK):
@@ -83,6 +88,7 @@ def index_values(part, version, db_path, chunks, size=CHUNK):
         "chunk_count": len(chunks),
         "db_bytes": os.path.getsize(db_path),
         "db_sha256": sha256_file(db_path),
+        "encoding": "sealed+gzip",
         "chunks": ",".join(h for h, _ in chunks),
     }
 
