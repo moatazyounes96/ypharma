@@ -90,7 +90,15 @@ internal fun FirstRunSetupScreen(
             val out = LinkedHashMap<DeviceDb.Part, Long>()
             for (p in parts) {
                 val check = runCatching { DeviceDb.check(ctx.applicationContext, p) }.getOrNull()
-                if (check is DeviceDb.Check.Newer) out[p] = check.meta.bytes
+                if (check is DeviceDb.Check.Newer) {
+                    // The number on the card is the number that will be downloaded. When the build
+                    // published a block index and this phone already holds most of the blocks, that
+                    // is the missing blocks' own size, not the whole pack (26 Dec 2026).
+                    val planned = runCatching {
+                        com.younes.pharmadex.data.ChunkedFetch.plannedBytes(ctx.applicationContext, p, check.meta)
+                    }.getOrNull()
+                    out[p] = planned ?: check.meta.bytes
+                }
             }
             out
         }

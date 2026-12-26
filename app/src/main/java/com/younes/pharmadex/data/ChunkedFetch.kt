@@ -175,6 +175,23 @@ internal object ChunkedFetch {
     private fun cacheDir(ctx: Context): File = File(ctx.filesDir, "chunks").apply { mkdirs() }
 
     /**
+     * The bytes this part will actually download if it is installed now, for the card to quote.
+     *
+     * Null means "quote the pack size": either there is no usable index, or the phone holds too few
+     * blocks for blocks to be the cheaper route, so the whole file is what it will fetch.
+     */
+    fun plannedBytes(ctx: Context, part: DeviceDb.Part, meta: DeviceDb.Meta): Long? {
+        if (meta.dbBytes <= 0L) return null
+        val index = loadIndex(DeviceDb.WORKER_BASE, part, meta, DeviceDb.pinnedManifestKeys()) ?: return null
+        val sizes = index.sizes ?: return null
+        val cache = cacheDir(ctx)
+        val missing = index.chunks.indices.filter { !File(cache, index.chunks[it]).isFile }
+        if (missing.size * 2 > index.chunkCount) return null
+        val total = missing.sumOf { sizes[it] }
+        return if (total > 0L) total else null
+    }
+
+    /**
      * Assemble the database into [out] from blocks, fetching only what the cache lacks.
      *
      * @return true when [out] holds exactly [Index.dbBytes] bytes and [digest] was updated over them.
@@ -206,17 +223,21 @@ internal object ChunkedFetch {
 
         val missing = index.chunks.indices.filter { !File(cache, index.chunks[it]).isFile }
         val sizes = index.sizes
-        // What this download will really pull, and the unit the card quotes. The bar moves inside the
-        // quoted figure and lands on it exactly, whatever the blocks weigh.
-        val wireTotal = when {
-            sizes != null -> missing.sumOf { sizes[it] }.coerceAtLeast(1L)
-            else -> index.chunks.size.toLong().coerceAtLeast(1L)
+        // What this download will really pull. With a v2 index that is the sum of the missing
+        // blocks' sealed sizes - the same number plannedBytes() put on the card - so the bar and the
+        // card speak in one unit and the bar lands on the quoted figure.
+        val wireTotal = if (sizes != null) missing.sumOf { sizes[it] }.coerceAtLeast(1L) else 0L
+        val quoted = when {
+            wireTotal > 0L -> wireTotal
+            meta.bytes > 0L -> meta.bytes
+            else -> index.dbBytes
         }
-        val quoted = if (meta.bytes > 0L) meta.bytes else index.dbBytes
         var wireDone = 0L
         fun report() {
-            val shown = if (quoted <= 0L) 0L else (quoted * wireDone) / wireTotal
-            onPhase("download", shown.coerceAtMost(quoted), quoted)
+            val shown = if (wireTotal > 0L) wireDone
+            else if (quoted <= 0L) 0L
+            else (quoted * wireDone) / index.chunks.size.toLong().coerceAtLeast(1L)
+            onPhase("download", shown.coerceIn(0L, quoted), quoted)
         }
         report()
 
