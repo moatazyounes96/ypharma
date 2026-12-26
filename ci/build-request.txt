@@ -1,5 +1,5 @@
-version_code=1504
-version_name=1.0.196
+version_code=1505
+version_name=1.0.197
 commit=HEAD
 publish=true
 abis=universal

@@ -93,6 +93,11 @@ data class MedicationPlan(
     val notes: String? = null,
     val profileId: Long = 1L,
     val isActive: Boolean = true,
+    /**
+     * The dose behind this reminder was computed on a weight the app estimated from the age, not one
+     * the user measured. It stays on the reminder so the list can say so (owner, 26 Dec 2026).
+     */
+    val weightEstimated: Boolean = false,
     val createdAt: Long = System.currentTimeMillis()
 )
 

@@ -39,6 +39,8 @@ private class SimplePicked(val pdMed: String?, val row: Long, val name: String)
 
 private class SimpleDraft(
     val name: String, val amount: String, val unit: String, val form: DosageForm, val times: Int,
+    /** The dose was computed on a weight estimated from the age, not one the user measured. */
+    val weightEstimated: Boolean = false,
 )
 
 /** One search result as the concept's list draws it. */
@@ -161,6 +163,7 @@ fun DoseSimpleScreen(
         DoseReminderSheet(
             arabic = arabic, initialName = d.name, initialAmount = d.amount, initialUnit = d.unit,
             form = d.form, dosesPerDay = d.times, rangeNote = null,
+            weightEstimated = d.weightEstimated,
             onDismiss = { reminder = null },
             onSaved = { reminder = null; onOpenReminders() },
         )
@@ -641,7 +644,7 @@ private fun SimpleCalculator(arabic: Boolean, picked: SimplePicked, onRemind: (S
     }
 
     plan?.let { pl ->
-        SimpleAnswers(arabic, child, picked.name, pl, data.product, onRemind)
+        SimpleAnswers(arabic, child, picked.name, pl, data.product, estimate != null, onRemind)
         // Nothing was calculated: the leaflet's own directions are the only thing left to show, and
         // they are the product's own words, not a figure of ours.
         val answered = pl.groups.values.flatten().any { it.dose != null && it.timing != null }
@@ -908,6 +911,7 @@ private fun SimpleAnswers(
     name: String,
     plan: DosePlan,
     product: PlanProduct,
+    weightEstimated: Boolean,
     onRemind: (SimpleDraft) -> Unit,
 ) {
     fun t(ar: String, en: String) = if (arabic) ar else en
@@ -953,6 +957,17 @@ private fun SimpleAnswers(
             t(
                 "يوجد تعديل كلوي لهذا الدواء ولم يتم تطبيقه",
                 "This medicine has a renal adjustment and it was not applied",
+            ),
+        )
+    }
+
+    // A dose computed on a weight the app estimated must not read as if it were measured.
+    if (estimate != null) {
+        ConceptBlock(
+            ConceptBlockKind.WARN,
+            t(
+                "الجرعة محسوبة على وزن تقديري حسب العمر — اكتب الوزن الفعلي لدقة أعلى",
+                "This dose is based on a weight estimated from age — enter the measured weight for a better figure",
             ),
         )
     }
@@ -1263,7 +1278,7 @@ private fun SimpleLine(
                     asAmount?.ml != null -> Triple(fmt(asAmount.ml), t("مل", "ml"), DosageForm.SYRUP)
                     else -> Triple(fmt(d.high), d.unit, DosageForm.OTHER)
                 }
-                onRemind(SimpleDraft(name, value, unitName, form, times.toInt()))
+                onRemind(SimpleDraft(name, value, unitName, form, times.toInt(), weightEstimated))
             }) { Text(t("ذكّرني", "Remind me")) }
         }
     }

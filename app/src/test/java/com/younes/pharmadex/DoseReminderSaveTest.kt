@@ -101,6 +101,64 @@ class DoseReminderSaveTest {
     }
 
     @Test
+    fun theEstimatedWeightFlagTravelsOntoTheSavedReminder() {
+        rule.setContent {
+            PharmadexTheme {
+                DoseReminderSheetBody(
+                    arabic = true,
+                    initialName = "Augmentin",
+                    initialAmount = "5",
+                    initialUnit = "مل",
+                    form = com.younes.pharmadex.reminders.data.DosageForm.SYRUP,
+                    dosesPerDay = 2,
+                    rangeNote = null,
+                    // The dose was computed on a weight the app estimated from the age.
+                    weightEstimated = true,
+                    onSaved = { savedCallback = true },
+                    save = { plan, times -> repository.savePlan(plan, times) },
+                )
+            }
+        }
+
+        rule.onNodeWithText("احفظ التذكير").performClick()
+        rule.waitUntil(timeoutMillis = 10_000) { plansNow().isNotEmpty() }
+
+        assertTrue(
+            "the reminder keeps the flag it was created with",
+            plansNow().single().weightEstimated,
+        )
+    }
+
+    @Test
+    fun aMeasuredWeightSavesWithoutTheFlag() {
+        rule.setContent {
+            PharmadexTheme {
+                DoseReminderSheetBody(
+                    arabic = true,
+                    initialName = "Augmentin",
+                    initialAmount = "5",
+                    initialUnit = "مل",
+                    form = com.younes.pharmadex.reminders.data.DosageForm.SYRUP,
+                    dosesPerDay = 2,
+                    rangeNote = null,
+                    weightEstimated = false,
+                    onSaved = { savedCallback = true },
+                    save = { plan, times -> repository.savePlan(plan, times) },
+                )
+            }
+        }
+
+        rule.onNodeWithText("احفظ التذكير").performClick()
+        rule.waitUntil(timeoutMillis = 10_000) { plansNow().isNotEmpty() }
+
+        assertEquals(
+            "a measured weight leaves the flag off",
+            false,
+            plansNow().single().weightEstimated,
+        )
+    }
+
+    @Test
     fun anEmptyNameSavesNothing() {
         rule.setContent {
             PharmadexTheme {

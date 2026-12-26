@@ -18,7 +18,7 @@ import java.security.SecureRandom
         StockTracker::class,
         DoseInboxState::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = true
 )
 @TypeConverters(RemindersTypeConverters::class)
@@ -100,6 +100,12 @@ abstract class RemindersDatabase : RoomDatabase() {
          * and whether he dismissed it. Keeping it separate is the point - a dismissed row must not
          * be able to look like a dose that happened.
          */
+        internal val MIGRATION_4_5 = object : androidx.room.migration.Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE medication_plan ADD COLUMN weightEstimated INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         internal val MIGRATION_3_4 = object : androidx.room.migration.Migration(3, 4) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL(
@@ -228,7 +234,7 @@ abstract class RemindersDatabase : RoomDatabase() {
                                 )
                             }
                         })
-                        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                         // No fallbackToDestructiveMigration(): a missing migration must fail loudly
                         // instead of silently wiping the user's medication plans and dose history.
                         // Every new schema version needs its own Migration before version is bumped.

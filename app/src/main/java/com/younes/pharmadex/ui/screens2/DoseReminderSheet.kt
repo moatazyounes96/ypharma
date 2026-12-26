@@ -60,6 +60,7 @@ internal fun DoseReminderSheet(
     form: DosageForm,
     dosesPerDay: Int,
     rangeNote: String?,
+    weightEstimated: Boolean = false,
     onDismiss: () -> Unit,
     onSaved: () -> Unit,
     /** The write seam: the real repository unless a test hands in a temporary database. */
@@ -78,6 +79,7 @@ internal fun DoseReminderSheet(
             form = form,
             dosesPerDay = dosesPerDay,
             rangeNote = rangeNote,
+            weightEstimated = weightEstimated,
             onSaved = onSaved,
             save = save,
         )
@@ -94,6 +96,7 @@ internal fun DoseReminderSheetBody(
     form: DosageForm,
     dosesPerDay: Int,
     rangeNote: String?,
+    weightEstimated: Boolean = false,
     onSaved: () -> Unit = {},
     /**
      * Where the row goes. Null means the app's own reminders database; a test passes a temporary one
@@ -254,6 +257,7 @@ internal fun DoseReminderSheetBody(
                                         scheduleType = ScheduleType.FIXED_TIMES,
                                         profileId = 1L,
                                         isActive = true,
+                                        weightEstimated = weightEstimated,
                                     )
                                     if (save != null) {
                                         save(plan, cleanTimes)

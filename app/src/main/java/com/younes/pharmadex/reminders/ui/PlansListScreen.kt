@@ -195,6 +195,15 @@ fun PlanCardItem(
                             color = com.younes.pharmadex.ui.screens2.ddTokens().textSecondary
                         )
                     }
+                    // Saved from a dose computed on a weight estimated from age, so the reminder
+                    // keeps saying so instead of reading like a measured figure.
+                    if (plan.weightEstimated) {
+                        Text(
+                            text = if (arabic) "وزن تقديري حسب العمر" else "Weight estimated from age",
+                            fontSize = 11.sp,
+                            color = com.younes.pharmadex.ui.screens2.ddTokens().textSecondary
+                        )
+                    }
                 }
 
                 Switch(
