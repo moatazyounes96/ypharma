@@ -21,6 +21,12 @@ internal object RenalHepaticGate {
         // Added on the owner's decision, relayed by main on 26 Dec 2026: the indication says ESRD on
         // haemodialysis and the stored dose is the ordinary starting dose, so the row itself is wrong.
         "PD-DOSE-09975",
+        // The same shape, found by the sweep he asked for on 26 Dec 2026: the indication names
+        // dialysis or ESRD and the stored figure is the ordinary label dose, not a dialysis dose.
+        "PD-DOSE-09976",   // ropinirole ER 2 mg once a day, indication ESRD on haemodialysis
+        "PD-DOSE-09977",   // ropinirole 0.25 mg once a day, RLS, indication ESRD on haemodialysis
+        "PD-DOSE-21334",   // oxaprozin 600 mg once a day, indication "Dialysis"
+        "PD-DOSE-31260",   // rivaroxaban 15 mg once a day, indication "Dialysis: NVAF, ESRD"
         "PD-CDOSE-02610",
         "PD-CDOSE-02611",
         "PD-CDOSE-02614",
