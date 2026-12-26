@@ -1,8 +1,8 @@
-request: dose rewrite 2026-12-26T08:05:05Z
-commit: 25f528c
+request: dose rewrite v2 2026-12-26T12:30:30Z
+commit: b9ac6f0
 gradle exit: 0
 ---- errors ----
-BUILD SUCCESSFUL in 2m 28s
+BUILD SUCCESSFUL in 2m 18s
 ---- tail ----
 > Task :app:preDebugBuild UP-TO-DATE
 > Task :app:generateDebugBuildConfig
@@ -30,7 +30,7 @@ w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmad
 w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/SettingsScreen.kt:158:55 'val LocalLifecycleOwner: ProvidableCompositionLocal<LifecycleOwner>' is deprecated. Moved to lifecycle-runtime-compose library in androidx.lifecycle.compose package.
 w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/UpdatesScreen.kt:1639:23 Condition is always 'true'.
 w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/UpdatesScreen.kt:1665:31 Condition is always 'true'.
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798272603276.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798288272915.json
 
-BUILD SUCCESSFUL in 2m 28s
+BUILD SUCCESSFUL in 2m 18s
 17 actionable tasks: 17 executed
