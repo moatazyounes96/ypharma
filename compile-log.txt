@@ -4,13 +4,15 @@ weight-led band check 2026-12-26T17:40:10Z
 max font pill fit 2026-12-26T17:48:20Z
 max font empty card 2026-12-26T18:10:32Z
 who prefill 2026-12-26T18:27:40Z
-commit: f2e99c5
+cdc segment 2026-12-26T18:30:02Z
+nchs segment 2026-12-26T18:30:19Z
+commit: b7aac1d
 gradle exit: 1
 ---- errors ----
 > Task :app:compileDebugKotlin FAILED
 e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/FirstRunSetup.kt:175:32 Unresolved reference 'verticalScroll'.
 e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/FirstRunSetup.kt:175:47 Unresolved reference 'rememberScrollState'.
-BUILD FAILED in 1m 6s
+BUILD FAILED in 1m 8s
 ---- tail ----
 > Task :app:mergeDebugResources
 > Task :app:createDebugCompatibleScreenManifests
@@ -25,7 +27,7 @@ BUILD FAILED in 1m 6s
 > Task :app:compileDebugKotlin FAILED
 e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/FirstRunSetup.kt:175:32 Unresolved reference 'verticalScroll'.
 e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/FirstRunSetup.kt:175:47 Unresolved reference 'rememberScrollState'.
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798309701757.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798309844317.json
 
 FAILURE: Build failed with an exception.
 
@@ -40,5 +42,5 @@ Execution failed for task ':app:compileDebugKotlin'.
 > Run with --scan to get full insights.
 > Get more help at https://help.gradle.org.
 
-BUILD FAILED in 1m 6s
+BUILD FAILED in 1m 8s
 17 actionable tasks: 17 executed
