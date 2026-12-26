@@ -202,11 +202,17 @@ object DosePlanRepository {
         }
         val mg = value?.let { DoseEngine.toBaseMg(it, unit) }?.takeIf { it > 0 }
         val solid = DoseEngine.isSolidDoseForm(form)
-        val ml = when (perUnit?.trim()?.lowercase()) {
-            "ml" -> per
-            "l" -> per?.times(1000.0)
+        // The concentration the row prints in its strength text wins over the per-amount column, and a
+        // per-amount beyond a pharmacy measure is not trusted at all: acyclovir rows carry 400 mg per
+        // 80 ml, which is an eighth of the real concentration and would pour 56 ml (owner, 27 Dec 2026).
+        val statedMl = Regex("^\\s*mg\\s*/\\s*([0-9.]+)\\s*ml\\s*$", RegexOption.IGNORE_CASE)
+            .find(unit?.trim().orEmpty())?.groupValues?.get(1)?.toDoubleOrNull()?.takeIf { it > 0 }
+        val ml = when {
+            statedMl != null -> statedMl
+            perUnit?.trim()?.lowercase() == "ml" -> per?.takeIf { it in 0.5..10.0 }
+            perUnit?.trim()?.lowercase() == "l" -> per?.times(1000.0)?.takeIf { it in 0.5..10.0 }
             else -> null
-        }?.takeIf { it > 0 }
+        }
         // The giveable amount is only honest with the strength it came from, so the card can print
         // "1 tablet" together with "Tablet 200 mg" (owner, 27 Dec 2026).
         val strengthLabel = buildString {
