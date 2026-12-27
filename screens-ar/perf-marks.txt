@@ -1,0 +1,43 @@
+--------- beginning of kernel
+--------- beginning of system
+--------- beginning of main
+12-27 08:30:51.122  8288  8288 I PdPerf  : app-root-composed t=790
+12-27 08:30:51.122  8288  8288 I PdPerf  : value bundle-rows 0
+12-27 08:30:55.430  8288  8288 I PdPerf  : splash-brand-done t=5098
+12-27 08:30:55.430  8288  8288 I PdPerf  : splash-displayed-4294ms t=5098
+12-27 08:30:55.430  8288  8288 I PdPerf  : launch app-root-composed=790 splash-brand-done=5098 splash-displayed-4294ms=5098
+12-27 08:31:26.118  8547  8547 I PdPerf  : app-root-composed t=847
+12-27 08:31:26.118  8547  8547 I PdPerf  : value bundle-rows 0
+12-27 08:31:30.304  8547  8547 I PdPerf  : splash-brand-done t=5033
+12-27 08:31:30.304  8547  8547 I PdPerf  : splash-displayed-4180ms t=5033
+12-27 08:31:30.304  8547  8547 I PdPerf  : launch app-root-composed=847 splash-brand-done=5033 splash-displayed-4180ms=5033
+12-27 08:35:01.603 10010 10010 I PdPerf  : app-root-composed t=816
+12-27 08:35:01.603 10010 10010 I PdPerf  : value bundle-rows 0
+12-27 08:35:05.815 10010 10010 I PdPerf  : splash-brand-done t=5028
+12-27 08:35:05.815 10010 10010 I PdPerf  : splash-displayed-4201ms t=5029
+12-27 08:35:05.815 10010 10010 I PdPerf  : launch app-root-composed=816 splash-brand-done=5028 splash-displayed-4201ms=5029
+12-27 08:35:53.790 10325 10325 I PdPerf  : app-root-composed t=817
+12-27 08:35:53.790 10325 10325 I PdPerf  : value bundle-rows 0
+12-27 08:35:57.977 10325 10325 I PdPerf  : splash-brand-done t=5004
+12-27 08:35:57.977 10325 10325 I PdPerf  : splash-displayed-4179ms t=5005
+12-27 08:35:57.978 10325 10325 I PdPerf  : launch app-root-composed=817 splash-brand-done=5004 splash-displayed-4179ms=5005
+12-27 08:36:21.414 10478 10478 I PdPerf  : app-root-composed t=868
+12-27 08:36:21.414 10478 10478 I PdPerf  : value bundle-rows 0
+12-27 08:36:25.584 10478 10478 I PdPerf  : splash-brand-done t=5039
+12-27 08:36:25.584 10478 10478 I PdPerf  : splash-displayed-4166ms t=5039
+12-27 08:36:25.585 10478 10478 I PdPerf  : launch app-root-composed=868 splash-brand-done=5039 splash-displayed-4166ms=5039
+12-27 08:37:12.884 10821 10821 I PdPerf  : app-root-composed t=884
+12-27 08:37:12.885 10821 10821 I PdPerf  : value bundle-rows 0
+12-27 08:37:17.198 10821 10821 I PdPerf  : splash-brand-done t=5198
+12-27 08:37:17.198 10821 10821 I PdPerf  : splash-displayed-4308ms t=5198
+12-27 08:37:17.198 10821 10821 I PdPerf  : launch app-root-composed=884 splash-brand-done=5198 splash-displayed-4308ms=5198
+12-27 08:37:45.322 11029 11029 I PdPerf  : app-root-composed t=839
+12-27 08:37:45.323 11029 11029 I PdPerf  : value bundle-rows 0
+12-27 08:37:49.536 11029 11029 I PdPerf  : splash-brand-done t=5053
+12-27 08:37:49.536 11029 11029 I PdPerf  : splash-displayed-4206ms t=5054
+12-27 08:37:49.537 11029 11029 I PdPerf  : launch app-root-composed=839 splash-brand-done=5053 splash-displayed-4206ms=5054
+12-27 08:38:03.231 11141 11141 I PdPerf  : app-root-composed t=846
+12-27 08:38:03.231 11141 11141 I PdPerf  : value bundle-rows 0
+12-27 08:38:07.433 11141 11141 I PdPerf  : splash-brand-done t=5048
+12-27 08:38:07.433 11141 11141 I PdPerf  : splash-displayed-4196ms t=5048
+12-27 08:38:07.433 11141 11141 I PdPerf  : launch app-root-composed=846 splash-brand-done=5048 splash-displayed-4196ms=5048
