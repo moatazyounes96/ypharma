@@ -345,6 +345,14 @@ fun SearchScreen(
                             val filtered = remember(dosageFiltered, filter, ar) {
                                 applyCatalogFilters(dosageFiltered, filter, ar)
                             }
+                            // The number in the strip and the cards under it come from one list. The
+                            // near part drops a medicine already drawn above it, so counting the rows
+                            // before that split counts a card the list never draws (owner's device,
+                            // 27 Dec 2026: 26 shown, two cards on screen).
+                            val drawnCount = remember(filtered) {
+                                val (literal, near) = com.younes.pharmadex.data.SearchIds.splitForDisplay(filtered)
+                                literal.size + near.size
+                            }
 
                             Column(Modifier.fillMaxSize()) {
                             if (facets.total > 0) {
@@ -361,7 +369,7 @@ fun SearchScreen(
                                     formFilters = dosageFiltersFor(selectedCategory),
                                     facets = facets,
                                     filterState = filter,
-                                    resultCount = filtered.size,
+                                    resultCount = drawnCount,
                                     onToggleStrength = { filter = filter.toggleStrength(it) },
                                     onToggleAvailability = { filter = filter.toggleAvailability(it) },
                                     onOpenSheet = { filterSheet = true },
@@ -406,7 +414,7 @@ fun SearchScreen(
                                     arabic = ar,
                                     facets = facets,
                                     state = filter,
-                                    resultCount = filtered.size,
+                                    resultCount = drawnCount,
                                     onDismiss = { filterSheet = false },
                                     onChange = { filter = it },
                                 )

@@ -162,6 +162,33 @@ internal object SearchIds {
         )
     }
 
+    /**
+     * The list as the screen draws it: the literal matches, then the near ones. One function so the
+     * header and the rows under it cannot come apart, and so a product that is already drawn above is
+     * not drawn again as a "similar name".
+     *
+     * A near row is dropped when the same medicine - same trade name, same strength, same company -
+     * is already in the literal part. That is the duplication he saw on his phone: a pack carries one
+     * row per pack size, so a medicine can reach the near band through a second row while its first
+     * row is a literal match (owner's device, 27 Dec 2026). A genuinely different strength or maker
+     * stays, because that is a different card to him.
+     */
+    fun splitForDisplay(rows: List<SearchIdxRow>): Pair<List<SearchIdxRow>, List<SearchIdxRow>> {
+        val literal = rows.filter { !it.nearMatch }
+        val seen = HashSet<String>(literal.size * 2)
+        for (r in literal) seen.add(sameMedicineKey(r))
+        val near = rows.filter { it.nearMatch }.filter { seen.add(sameMedicineKey(it)) }
+        return literal to near
+    }
+
+    /** The medicine a card shows, without the pack row it came from. */
+    private fun sameMedicineKey(r: SearchIdxRow): String =
+        listOf(
+            r.tradeNameEn.trim().lowercase(),
+            (r.sEn ?: "").trim().lowercase(),
+            (r.companyEn ?: "").trim().lowercase(),
+        ).joinToString("|")
+
     /** The card's price as a number, or null when it has none: null sorts last, as the card does. */
     private fun priceOf(r: SearchIdxRow): Double? =
         r.finalPrice?.let { p -> Regex("""[0-9]+(?:[.,][0-9]+)?""").find(p)?.value?.replace(',', '.')?.toDoubleOrNull() }

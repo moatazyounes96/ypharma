@@ -235,6 +235,40 @@ class SearchIdsTest {
         assertEquals(listOf("unavailable", "norecord"), SearchIds.sortForDisplay(rows).map { it.productId })
     }
 
+    // ---- the list the screen draws: nothing lost, nothing drawn twice ----
+
+    @Test
+    fun theSplitKeepsEveryRowAndPutsItInExactlyOnePart() {
+        val rows = listOf(
+            row("a", band = 0), row("b", band = 1), row("c", band = 3),
+        ).onEach { if (it.matchBand == 3) it.nearMatch = true }
+        val (literal, near) = SearchIds.splitForDisplay(rows)
+        assertEquals(listOf("a", "b"), literal.map { it.productId })
+        assertEquals(listOf("c"), near.map { it.productId })
+        assertEquals("nothing lost", rows.size, literal.size + near.size)
+    }
+
+    @Test
+    fun aMedicineAlreadyDrawnAboveIsNotDrawnAgainAsASimilarName() {
+        // Two pack rows for one medicine: the first is a literal match, the second reached the near
+        // band. The card the person sees is the same medicine, so it is drawn once.
+        val literalRow = SearchIdxRow(
+            category = "drugs", rowNo = 1, productId = "aug-1",
+            tradeNameEn = "Augmentin suspension", sEn = "228.5 mg/5 ml", companyEn = "GSK",
+        )
+        val sameMedicine = SearchIdxRow(
+            category = "drugs", rowNo = 2, productId = "aug-2",
+            tradeNameEn = "Augmentin suspension", sEn = "228.5 mg/5 ml", companyEn = "GSK",
+        ).also { it.nearMatch = true }
+        val otherStrength = SearchIdxRow(
+            category = "drugs", rowNo = 3, productId = "aug-3",
+            tradeNameEn = "Augmentin suspension", sEn = "457 mg/5 ml", companyEn = "GSK",
+        ).also { it.nearMatch = true }
+        val (literal, near) = SearchIds.splitForDisplay(listOf(literalRow, sameMedicine, otherStrength))
+        assertEquals(listOf("aug-1"), literal.map { it.productId })
+        assertEquals("the second row of the same medicine is not drawn again", listOf("aug-3"), near.map { it.productId })
+    }
+
     @Test
     fun theScreensOwnAvailabilitySortCannotLiftALowerBandAboveAHigherOne() {
         // This is the phone result of 27 Dec 2026: an exact "Augmentin" first, and the second exact
