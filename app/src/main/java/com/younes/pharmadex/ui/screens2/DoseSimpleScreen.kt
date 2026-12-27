@@ -652,7 +652,7 @@ private fun SimpleCalculator(arabic: Boolean, picked: SimplePicked, onRemind: (S
     }
 
     plan?.let { pl ->
-        SimpleAnswers(arabic, child, picked.name, pl, data.product, estimate != null, onRemind)
+        SimpleAnswers(arabic, child, picked.name, pl, data.product, estimate != null, picked.pdMed, onRemind)
         // Nothing was calculated: the leaflet's own directions are the only thing left to show, and
         // they are the product's own words, not a figure of ours.
         val answered = pl.groups.values.flatten().any { it.dose != null && it.timing != null }
@@ -920,6 +920,7 @@ private fun SimpleAnswers(
     plan: DosePlan,
     product: PlanProduct,
     weightEstimated: Boolean,
+    pdMed: String?,
     onRemind: (SimpleDraft) -> Unit,
 ) {
     fun t(ar: String, en: String) = if (arabic) ar else en
@@ -1046,7 +1047,7 @@ private fun SimpleAnswers(
     }
 
     plan.groups.forEach { (indication, groupLines) ->
-        DoseCard(arabic, child, indication, groupLines, product, name, weightEstimated, picked.pdMed, onRemind)
+        DoseCard(arabic, child, indication, groupLines, product, name, weightEstimated, pdMed, onRemind)
     }
 }
 
