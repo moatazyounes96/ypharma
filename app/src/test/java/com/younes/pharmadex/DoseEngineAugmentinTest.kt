@@ -63,6 +63,14 @@ class DoseEngineAugmentinTest {
         File(ctx.filesDir, DeviceDb.Part.Doses.dbName).delete()
     }
 
+    /**
+     * The indication PD-CDOSE-00004 itself carries. Since the 25 Dec guard, an input with no
+     * indication is refused with indication_required before any rule is compared, so every case
+     * that is about a dose, an age or a weight limit has to pass the indication its rule carries.
+     * The guard keeps its own case below, which passes none on purpose.
+     */
+    private val AUGMENTIN_MIDDLE_EAR = "التهاب الأذن الوسطى، التهاب الجيوب الأنفية، عدوى الجهاز التنفسي السفلي، والعدوى الأشد"
+
     /** The three weight rules the pack carries for Augmentin, with the pack's own values. */
     private fun installPack() {
         val f = File(ctx.filesDir, DeviceDb.Part.Doses.dbName)
@@ -128,14 +136,18 @@ class DoseEngineAugmentinTest {
         DeviceDb.close()
     }
 
-    private fun input(ageMonths: Double?, weightKg: Double?) = PatientCalcInput(
+    private fun input(
+        ageMonths: Double?,
+        weightKg: Double?,
+        indication: String? = AUGMENTIN_MIDDLE_EAR,
+    ) = PatientCalcInput(
         method = "weight",
         ageMonths = ageMonths,
         weightKg = weightKg,
         heightCm = null,
         serumCreatinine = null,
         isFemale = false,
-        indicationGroup = null,
+        indicationGroup = indication,
         severityTier = "standard",
         hasRenalImpairment = false,
         hasHepaticImpairment = false,
@@ -162,6 +174,22 @@ class DoseEngineAugmentinTest {
             "a missing age must be reported as missing, not answered with a dose",
             SingleDoseResult.MissingAge,
             res,
+        )
+    }
+
+    /**
+     * The 25 Dec guard, kept as its own case: with no indication chosen the engine refuses and says
+     * why, instead of comparing the patient against a rule that belongs to another indication.
+     */
+    @Test
+    fun withoutAnIndicationTheEngineRefusesAndSaysWhy() {
+        installPack()
+        val res = DoseEngine.matchAndCalculate(ctx, cov, input(ageMonths = 60.0, weightKg = 20.0, indication = null))
+        assertTrue("an input with no indication must be refused: $res", res is SingleDoseResult.OutOfCoverage)
+        assertEquals(
+            "the refusal must name the indication guard, not hide behind 'sources do not cover this age'",
+            "indication_required",
+            (res as SingleDoseResult.OutOfCoverage).reason,
         )
     }
 
