@@ -441,6 +441,23 @@ internal object OfflineBundle {
      *
      * Returns null when the statement was cancelled, so the caller can say which one it was.
      */
+    /**
+     * The statements a search has running right now, so the screen can stop the one it no longer
+     * wants. Cancelling the coroutine does not stop a statement that is already inside SQLite: the
+     * statement returns when it returns, and until then the next keystroke queues behind it (his
+     * 23 Dec 2026 trace). This is the handle that actually interrupts it.
+     */
+    private val liveStatements: MutableSet<android.os.CancellationSignal> =
+        java.util.Collections.newSetFromMap(
+            java.util.concurrent.ConcurrentHashMap<android.os.CancellationSignal, Boolean>(),
+        )
+
+    /** Cancels every search statement in flight. The screen calls this before starting a new one. */
+    fun cancelSearches() {
+        for (s in liveStatements) runCatching { s.cancel() }
+        liveStatements.clear()
+    }
+
     private inline fun <T> boundedStatement(
         label: String,
         capMs: Long,
@@ -460,9 +477,11 @@ internal object OfflineBundle {
         }
         timer.isDaemon = true
         timer.start()
+        liveStatements.add(signal)
         return try {
             body(signal)
         } finally {
+            liveStatements.remove(signal)
             timer.interrupt()
         }
     }
@@ -470,7 +489,18 @@ internal object OfflineBundle {
     /** How long one search statement may run before it is interrupted. */
     private const val STATEMENT_CAP_MS = 2_500L
 
-    fun searchFromDb(ctx: Context, query: String, dept: String?, limit: Int = 80): List<SearchIdxRow>? {
+    /**
+     * [availabilityOrder] makes the owner's order the whole answer: a wide candidate list is cut
+     * after the ordering, so availability decides inside a band instead of after the cut. The card
+     * passes true; the other callers keep the plain tier order they had.
+     */
+    fun searchFromDb(
+        ctx: Context,
+        query: String,
+        dept: String?,
+        limit: Int = 80,
+        availabilityOrder: Boolean = false,
+    ): List<SearchIdxRow>? {
         val tSearch = System.currentTimeMillis()
         // The search index and nothing else. The medicines pack is read when a product page opens;
         // a search never touches it, so a search cannot be slowed down by a 286 MB file or by
@@ -541,10 +571,18 @@ internal object OfflineBundle {
                 android.util.Log.w("PdPackRead", "catalogue search $stage failed: ${e.message}")
             }
             PdTrace.note("search.sql", "$stage ${System.currentTimeMillis() - tStage}ms rows=$n")
+            // The trigram stage now runs on every query of three characters or more, so its cost is
+            // reported by name: a device session can say what it adds instead of us guessing.
+            if (stage == "fts") {
+                PdTrace.note("search.fts", "rows=$n in ${System.currentTimeMillis() - tStage}ms limit=${args.lastOrNull()}")
+            }
         }
-        // Ids only, in stage order. No row is built until the stages are done.
-        val ids = SearchIds.collect(ql, target, limit, exec)
-        if (ids.isEmpty()) {
+        // Ids and the stage that found each one. No row is built until the stages are done.
+        // A wider window when availability decides inside the band: the cut comes after the
+        // ordering, so the candidates have to be more than the number of rows that will be drawn.
+        val candidateLimit = if (availabilityOrder) (limit * 3).coerceAtMost(240) else limit
+        val hits = SearchIds.collect(ql, target, candidateLimit, exec)
+        if (hits.isEmpty()) {
             if (searchIsUnreadable(0, failedTiers + timedOutTiers)) {
                 PdTrace.done("search", tSearch, "unreadable failedTiers=$failedTiers timedOut=$timedOutTiers")
                 return null
@@ -552,8 +590,10 @@ internal object OfflineBundle {
             PdTrace.done("search", tSearch, "rows=0 len=${query.length}")
             return emptyList()
         }
-        // One projection, for the rows that will be drawn: the ids the tiers chose, in their order.
-        val wanted = ids.take(limit.coerceAtMost(120))
+        val stageOf = HashMap<String, SearchIds.Stage>(hits.size * 2)
+        for (h in hits) stageOf[h.productId] = h.stage
+        // One projection, for the rows that may be drawn: the ids the stages chose.
+        val wanted = hits.map { it.productId }.take(candidateLimit.coerceAtMost(240))
         val tFetch = System.currentTimeMillis()
         val built = HashMap<String, Row>(wanted.size * 2)
         try {
@@ -581,12 +621,33 @@ internal object OfflineBundle {
             PdTrace.done("search", tSearch, "unreadable failedTiers=$failedTiers timedOut=$timedOutTiers")
             return null
         }
-        val out = wanted.mapNotNull { built[it] }
+        // The owner's order, then the cut: stage first, and inside a stage availability when the
+        // caller asked for it. Availability is read for the candidates, not for the drawn rows, or
+        // the ordering would only be able to reorder what the cut had already decided (27 Dec 2026).
+        val avail = if (availabilityOrder) {
+            StaticCatalog.availabilityBatch(ctx, wanted)
+        } else {
+            emptyMap()
+        }
+        val ordered = SearchIds.order(
+            hits = hits,
+            limit = limit,
+            availability = { id ->
+                avail[id]?.let { StaticCatalog.availabilityRank(it.status) to it.pct }
+            },
+            nameLength = { id -> built[id]?.nameEn?.length ?: Int.MAX_VALUE },
+            name = { id -> built[id]?.nameEn ?: "" },
+        )
+        val out = ordered.mapNotNull { built[it.productId] }
         PdTrace.done(
             "search", tSearch,
-            "rows=${out.size} failedTiers=$failedTiers timedOut=$timedOutTiers len=${query.length}",
+            "rows=${out.size} candidates=${wanted.size} failedTiers=$failedTiers timedOut=$timedOutTiers len=${query.length}",
         )
-        return out.map { toSearchIdxRow(it) }
+        // The stage travels to the card as the near-match flag: a typo is the only stage the card
+        // labels, and it is the same flag the in-memory path used to set for itself.
+        return out.map { row ->
+            toSearchIdxRow(row).also { if (stageOf[row.productId ?: ""] == SearchIds.Stage.NEAR) it.nearMatch = true }
+        }
     }
 
     /** The projection the in-memory loader uses, with a WHERE and a LIMIT the caller supplies. */
@@ -805,124 +866,61 @@ internal object OfflineBundle {
         if (rows.isEmpty()) return null
         val q = query.trim()
         // One character is a search. The owner, 16 Dec 2026: «متربطش البحث باول حرفين خليها من اول
-        // حرف عادى». A one-letter query scans the same rows as a two-letter one, so the cost is the
-        // same and the list is capped at [limit] either way.
+        // حرف عادى».
         if (q.isEmpty()) return null
         val ql = normalizeAr(q)
         val target = dept?.let { CategoryLabels.normalizeDepartment(it) }
-        val current = rows
-
-        // The exact and prefix tiers are answered by a binary search over two sorted arrays of row
-        // indices, one per language, so the common case - a name that starts with what he typed -
-        // never walks the catalogue. When that is enough to fill the list, the scan below is skipped
-        // entirely, and the result is the same list the scan produced: tiers 0 and 1 always come
-        // before every other tier (his 1.0.26 plan, 20 Dec 2026).
-        // The timing points carry the case, so a session on his phone tells us which kind of query
-        // was slow instead of only that something was (main, 20 Dec 2026).
-        // Perf carries numbers, so the case is two of them: the length and whether it is Arabic.
+        // The same stages as the SQL path, run through the same code. This path used to keep its own
+        // copy of the tier logic, and two copies of one policy is how a stage comes to hold on one
+        // path and not the other (27 Dec 2026). Nothing here decides which stage runs; SearchIds does.
+        val db = searchHandle ?: return null
         Perf.note("search-len", ql.length)
         Perf.note("search-ar", if (ql.any { it.code in 0x0600..0x06FF }) 1 else 0)
-        Perf.begin("search-prefix")
-        val prefix = prefixCandidates(ql, target, limit)
-        Perf.end("search-prefix")
-        if (prefix.size >= limit) {
-            Perf.note("search-rows", 0)
-            Perf.note("search-hits", prefix.size)
-            Perf.begin("search-build")
-            val built = prefix.take(limit).map { (t, r) -> toSearchIdxRow(r).apply { nearMatch = t >= 2 } }
-            Perf.end("search-build")
-            lastQuery = ql
-            lastCandidates = prefix
-            return built
-        }
-
-        Perf.begin("search-fts")
-        val ftsHit = ftsRows(ql, target, limit)
-        Perf.end("search-fts")
-        Perf.note("search-fts-rows", ftsHit.size)
-        Perf.begin("search-scan")
-        val scored = ArrayList<Pair<Int, Row>>()
-        // The trigram index answers every non-prefix case it can, so the scan below only runs for a
-        // pack without the table or a query shorter than three characters.
-        for (r in ftsHit) {
-            val t = tier(ql, r) ?: 4
-            scored += t to r
-        }
-        // Narrowing: the new query extends the previous one, so every row that matches it also
-        // matched the previous one. Re-tier only the rows that survived, instead of the catalogue.
-        val previous = lastCandidates
-        if (previous != null && ql.length > lastQuery.length && ql.startsWith(lastQuery)) {
-            for ((_, r) in previous) {
-                if (target != null && r.dept != target) continue
-                val t = tier(ql, r) ?: continue
-                scored += t to r
-            }
-        } else if (ftsHit.isEmpty()) {
-            for (r in current) {
-                if (target != null && r.dept != target) continue
-                val t = tier(ql, r) ?: continue
-                scored += t to r
-            }
-        }
-        Perf.end("search-scan")
-        Perf.note("search-rows", if (previous != null && ql.length > lastQuery.length && ql.startsWith(lastQuery)) previous.size else current.size)
-        Perf.note("search-hits", scored.size)
-        // The prefix pass may have found rows the scan also matched; keep one of each.
-        val seen = HashSet<String>(scored.size + prefix.size)
-        for ((_, r) in scored) seen.add(r.productId ?: r.rowNo.toString())
-        for ((t, r) in prefix) {
-            if (seen.add(r.productId ?: r.rowNo.toString())) scored += t to r
-        }
-        // A misspelling is not a prefix, so no literal tier can answer it. This runs only when the
-        // literal tiers left room under the limit, and every row it adds is tier 5: the card shows
-        // those as near matches, never as exact hits (his 20 Dec 2026 requirement). The candidate
-        // filter is a shared three-letter run plus a length window, so a typo in the first letters
-        // is found too.
-        if (scored.size < limit) {
-            Perf.begin("search-near")
-            val qs = ql.replace(" ", "")
-            if (qs.length >= 4) {
-                val grams = HashSet<String>(qs.length)
-                for (i in 0..qs.length - 3) grams.add(qs.substring(i, i + 3))
-                val cap = if (qs.length >= 5) 2 else 1
-                // Third value: 0 when the brand name carried the match, 1 when only an ingredient
-                // did. A paracetamol search should open with the products whose name says so before
-                // the ones that only list it in the composition, so the brand match sorts first.
-                val near = ArrayList<Triple<Int, Int, Row>>()
-                var scanned = 0
-                for (r in current) {
-                    if (target != null && r.dept != target) continue
-                    if (seen.contains(r.productId ?: r.rowNo.toString())) continue
-                    val tokens = r.nearTokens
-                    var shares = false
-                    for (t in tokens) if (sharesGram(t, grams)) { shares = true; break }
-                    if (!shares) continue
-                    if (++scanned > NEAR_SCAN_CAP) break
-                    var best = cap + 1
-                    var nameHit = 0
-                    for (t in tokens) {
-                        val d = nearDistance(qs, t, cap)
-                        if (d < best) {
-                            best = d
-                            nameHit = if (t === r.enSquash || t == r.arSquash) 0 else 1
+        var failedStages = 0
+        var timedOutStages = 0
+        val exec = SearchIds.Exec { stage, sql, args, onRow ->
+            val tStage = System.currentTimeMillis()
+            try {
+                // Bounded the same way as the SQL path, so a statement nobody wants any more is
+                // cancelled instead of holding the connection for the next keystroke.
+                val read = boundedStatement(stage, STATEMENT_CAP_MS) { signal ->
+                    var n = 0
+                    db.rawQuery(sql, args.toTypedArray(), signal).use { c ->
+                        while (c.moveToNext()) {
+                            onRow(List(c.columnCount) { c.getString(it) })
+                            n++
                         }
                     }
-                    if (best <= cap) near += Triple(best, nameHit, r)
+                    n
                 }
-                near.sortWith(compareBy({ it.first }, { it.second }, { it.third.nameEn.length }, { it.third.nameEn }))
-                for (n in near) scored += 5 to n.third
+                if (read == null) timedOutStages++
+                PdTrace.note("search.sql", "memory $stage ${System.currentTimeMillis() - tStage}ms rows=${read ?: -1}")
+            } catch (_: android.os.OperationCanceledException) {
+                timedOutStages++
+            } catch (e: Exception) {
+                failedStages++
+                android.util.Log.w("PdPackRead", "in-memory search $stage failed: ${e.message}")
             }
-            Perf.end("search-near")
         }
-        Perf.begin("search-sort")
-        scored.sortWith(compareBy({ it.first }, { it.second.nameEn.length }, { it.second.nameEn }, { it.second.productId ?: "" }))
-        Perf.end("search-sort")
-        lastQuery = ql
-        lastCandidates = scored.toList()
-        Perf.begin("search-build")
-        val built = scored.take(limit).map { (t, r) -> toSearchIdxRow(r).apply { nearMatch = t >= 2 } }
-        Perf.end("search-build")
-        return built
+        val hits = SearchIds.collect(ql, target, limit, exec)
+        Perf.note("search-hits", hits.size)
+        if (hits.isEmpty()) {
+            // The catalogue could not be read, which is not the same answer as "nothing matched".
+            return if (searchIsUnreadable(0, failedStages + timedOutStages)) null else emptyList()
+        }
+        // The rows are already in memory, so the ordering needs nothing from the pack: the stage is
+        // the only key on this path, and availability is ordered where the caller has a context.
+        val ordered = SearchIds.order(
+            hits = hits,
+            limit = limit,
+            availability = { null },
+            nameLength = { id -> rowFor(id)?.nameEn?.length ?: Int.MAX_VALUE },
+            name = { id -> rowFor(id)?.nameEn ?: "" },
+        )
+        val stageOf = HashMap<String, SearchIds.Stage>(hits.size * 2)
+        for (h in hits) stageOf[h.productId] = h.stage
+        return ordered.mapNotNull { h -> rowFor(h.productId)?.let { toSearchIdxRow(it) } }
+            .map { r -> r.also { if (stageOf[r.productId ?: ""] == SearchIds.Stage.NEAR) it.nearMatch = true } }
     }
 
     /** The previous query's matches, so a keystroke that extends it narrows instead of rescanning. */
@@ -968,88 +966,6 @@ internal object OfflineBundle {
         }
     }
 
-    /** The first position in [sorted] whose key is not less than [key]. */
-    private fun lowerBound(sorted: IntArray, key: String, arabic: Boolean): Int {
-        val current = rows
-        var lo = 0
-        var hi = sorted.size
-        while (lo < hi) {
-            val mid = (lo + hi) ushr 1
-            val s = if (arabic) current[sorted[mid]].nameArLower ?: "" else current[sorted[mid]].nameEnLower
-            if (s < key) lo = mid + 1 else hi = mid
-        }
-        return lo
-    }
-
-    /** Tier 0 (the name is the query) and tier 1 (the name starts with it), from the sorted arrays. */
-    /**
-     * Rows the trigram index matches for [ql], best first, with no ranking of its own.
-     *
-     * The index is FTS5 with the trigram tokenizer, so a quoted query is a substring search and a
-     * mid-word fragment matches: "cillin" finds Amoxycillin, which the scan tier only reached by
-     * walking all 97,639 rows. Queries shorter than three characters cannot use it at all, and a
-     * pack without the table answers an empty list so the caller keeps the scan.
-     */
-    private fun ftsRows(ql: String, target: String?, limit: Int): List<Row> {
-        if (!ftsReady) return emptyList()
-        val db = searchHandle ?: return emptyList()
-        val q = ql.trim()
-        if (q.replace(" ", "").length < 3) return emptyList()
-        val out = ArrayList<Row>(limit)
-        try {
-            db.rawQuery(
-                "SELECT pd_med, dept FROM product_fts WHERE product_fts MATCH ? LIMIT ?",
-                arrayOf("\"" + q.replace("\"", "") + "\"", (limit * 4).toString()),
-            ).use { c ->
-                while (c.moveToNext()) {
-                    val id = c.getString(0) ?: continue
-                    val r = rowFor(id) ?: continue
-                    if (target != null && r.dept != target) continue
-                    out.add(r)
-                    if (out.size >= limit * 4) break
-                }
-            }
-        } catch (e: Exception) {
-            // A malformed MATCH is not a reason to lose the search: fall back to the scan.
-            android.util.Log.w("PdSearch", "product_fts: ${e.message}")
-            return emptyList()
-        }
-        return out
-    }
-
-    /**
-     * The prefix candidates for the in-memory [search] path: the rows whose name starts with [ql],
-     * read from the two sorted arrays by binary search. This belongs to [search] and not to the SQL
-     * stages that moved to SearchIds, so it stays here; the rewrite dropped it while [search] still
-     * called it, which left the file not compiling (27 Dec 2026).
-     */
-    private fun prefixCandidates(ql: String, target: String?, limit: Int): List<Pair<Int, Row>> {
-        val current = rows
-        val (byEn, byAr) = sortedArrays()
-        val out = ArrayList<Pair<Int, Row>>(limit * 2)
-        val seen = HashSet<Int>(limit * 4)
-        fun walk(sorted: IntArray, arabic: Boolean) {
-            var i = lowerBound(sorted, ql, arabic)
-            val cap = limit * 50
-            while (i < sorted.size && out.size < cap) {
-                val idx = sorted[i]
-                val s = if (arabic) current[idx].nameArLower ?: "" else current[idx].nameEnLower
-                if (!s.startsWith(ql)) break
-                val r = current[idx]
-                if ((target == null || r.dept == target) && seen.add(idx)) {
-                    out += (if (s == ql) 0 else 1) to r
-                }
-                i++
-            }
-        }
-        walk(byEn, false)
-        walk(byAr, true)
-        // A stable order, so the same query gives the same list whether it came from here or from the
-        // scan below: tier, then the shorter name, then the name itself.
-        out.sortWith(compareBy({ it.first }, { it.second.nameEn.length }, { it.second.nameEn }, { it.second.productId ?: "" }))
-        return out
-    }
-
     internal fun tier(ql: String, r: Row): Int? {
         val en = r.nameEnLower
         val ar = r.nameArLower
@@ -1073,42 +989,6 @@ internal object OfflineBundle {
             qlFold != null && r.arFold?.contains(qlFold) == true -> 4
             else -> null
         }
-    }
-
-    /**
-     * How many rows the spelling tier may examine. A scan cap, not a hit cap: it stops a pathological
-     * query from walking the catalogue twice (host measurement, 20 Dec 2026: 97,639 rows, 2-11 ms per
-     * misspelling at this cap).
-     */
-    private const val NEAR_SCAN_CAP = 40000
-
-    /**
-     * The edit distance from [qs] to [cand], or to the front of it.
-     *
-     * A catalogue name carries its strength and form after the brand ("Panadol 500 mg Tablets"), so a
-     * length window over the whole string rejected every row whose name is longer than the query - and
-     * that is why "panadoll" found nothing on his phone (20 Dec 2026). The front of the name is the
-     * brand, so every prefix inside the same window is tried, and the best distance wins.
-     */
-    private fun nearDistance(qs: String, cand: String, cap: Int): Int {
-        if (cand.isEmpty()) return cap + 1
-        var best = NameIndex.editDistance(qs, cand, cap)
-        if (best <= cap) return best
-        val lo = maxOf(1, qs.length - cap)
-        val hi = minOf(cand.length, qs.length + cap)
-        for (n in lo..hi) {
-            val d = NameIndex.editDistance(qs, cand.substring(0, n), cap)
-            if (d < best) best = d
-        }
-        return best
-    }
-
-    /** True when [s] holds any of the query's three-letter runs; the filter before an edit distance. */
-    private fun sharesGram(s: String, grams: Set<String>): Boolean {
-        if (grams.isEmpty()) return false
-        if (s.length < 3) return grams.contains(s)
-        for (i in 0..s.length - 3) if (grams.contains(s.substring(i, i + 3))) return true
-        return false
     }
 
     /** The delimiters `split` breaks a name on for the third tier. */

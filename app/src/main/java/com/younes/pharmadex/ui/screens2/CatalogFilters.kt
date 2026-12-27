@@ -131,13 +131,12 @@ internal fun availabilityBucket(row: SearchIdxRow): String =
         else -> AVAIL_NODATA
     }
 
-/** Sorting rank: available, then scarce, then not found, then the products with no record at all. */
-internal fun availabilityRank(row: SearchIdxRow): Int = when (availabilityBucket(row)) {
-    AVAIL_AVAILABLE -> 0
-    AVAIL_SCARCE -> 1
-    AVAIL_UNAVAILABLE -> 2
-    else -> 3
-}
+/**
+ * Sorting rank: available, then scarce, then not found, then the products with no record at all.
+ * The mapping itself lives in StaticCatalog, because the search ordering needs the same four bands
+ * without a row in hand.
+ */
+internal fun availabilityRank(row: SearchIdxRow): Int = StaticCatalog.availabilityRank(row.availStatus)
 
 /**
  * Fills each row's availability from the prices pack, without reordering it.

@@ -1,10 +1,33 @@
 package com.younes.pharmadex.data
 
 /**
- * Which product ids a typed query finds, and in what order. No Android in here, so a JVM test can
- * run the same statements against a real SQLite. OfflineBundle runs them on the pack.
+ * Which product ids a typed query finds, in what order, and which stage found each one. No Android
+ * in here, so a JVM test can run the same statements against a real SQLite. OfflineBundle runs them
+ * on the pack.
+ *
+ * The order is the owner's (27 Dec 2026): an exact name first, then a name that starts with the
+ * query, then a product the query reaches through its name or its active ingredient, then a
+ * misspelling. Inside each of those, the caller orders by availability. One implementation, so the
+ * two entry points cannot drift apart again.
  */
 internal object SearchIds {
+
+    /** Which stage found an id. [rank] is the owner's order, and the only thing that decides it. */
+    enum class Stage(val rank: Int) {
+        /** The name is the query. */
+        EXACT(0),
+        /** The name starts with the query. */
+        PREFIX(1),
+        /** The query is inside the name or the active ingredient: the trigram index found it. */
+        INGREDIENT(2),
+        /** A misspelling, within two edits. */
+        NEAR(3),
+        /** One typed character: not a match, the first names in index order, for the suggestion list. */
+        SUGGEST(0),
+    }
+
+    /** One product the query found, and the stage that found it. */
+    data class Hit(val productId: String, val stage: Stage)
 
     /**
      * Runs one statement and hands every row to [onRow]. A statement that is cancelled, skipped or
@@ -14,37 +37,37 @@ internal object SearchIds {
         fun run(stage: String, sql: String, args: List<String>, onRow: (List<String?>) -> Unit)
     }
 
-    fun collect(ql: String, target: String?, limit: Int, exec: Exec): List<String> {
+    fun collect(ql: String, target: String?, limit: Int, exec: Exec): List<Hit> {
         val deptClause = if (target != null) " AND s.dept = ?" else ""
         val dept = listOfNotNull(target)
         val hi = ql + "\uFFFF"
         val qs = ql.replace(" ", "")
-        val ids = ArrayList<String>(limit * 2)
+        val hits = ArrayList<Hit>(limit * 2)
         val seen = HashSet<String>(limit * 4)
 
-        fun add(pd: String?) {
-            if (pd != null && seen.add(pd)) ids.add(pd)
+        fun add(pd: String?, stage: Stage) {
+            if (pd != null && seen.add(pd)) hits.add(Hit(pd, stage))
         }
 
         if (ql.length < 2) {
             val where = if (target != null) " WHERE dept = ?" else ""
             exec.run("suggest", "SELECT pd_med FROM search_row$where ORDER BY name_key LIMIT $limit", dept) {
-                add(it[0])
+                add(it[0], Stage.SUGGEST)
             }
-            return ids
+            return hits
         }
 
-        fun tier(stage: String, where: String, args: List<String>, cap: Int) {
-            if (ids.size >= limit) return
+        fun tier(stage: String, kind: Stage, where: String, args: List<String>, cap: Int) {
+            if (hits.size >= limit) return
             val sql = "SELECT s.pd_med FROM search_row s WHERE $where$deptClause LIMIT $cap"
-            exec.run(stage, sql, args + dept) { add(it[0]) }
+            exec.run(stage, sql, args + dept) { add(it[0], kind) }
         }
 
         // 0: the name is the query
-        tier("exact", "(s.name_key = ? OR s.name_key_ar = ?)", listOf(ql, ql), limit)
+        tier("exact", Stage.EXACT, "(s.name_key = ? OR s.name_key_ar = ?)", listOf(ql, ql), limit)
         // 1: the name starts with it - a range on the indexed key, never a LIKE
         tier(
-            "prefix",
+            "prefix", Stage.PREFIX,
             "((s.name_key >= ? AND s.name_key < ?) OR (s.name_key_ar >= ? AND s.name_key_ar < ?))",
             listOf(ql, hi, ql, hi),
             limit * 2,
@@ -57,10 +80,10 @@ internal object SearchIds {
                 "SELECT s.pd_med FROM product_fts f JOIN search_row s ON s.rowid = f.rowid " +
                     "WHERE product_fts MATCH ?$deptClause LIMIT ?",
                 listOf("\"" + ql.trim().replace("\"", "") + "\"") + dept + (limit * 4).toString(),
-            ) { add(it[0]) }
+            ) { add(it[0], Stage.INGREDIENT) }
         }
         // 3: near matches (the edit distance runs in memory over the candidates)
-        if (ids.size < 3 && qs.length >= 4) {
+        if (hits.size < 3 && qs.length >= 4) {
             val first = qs.substring(0, 1)
             val hiFirst = first + "\uFFFF"
             val near = ArrayList<Pair<Int, String>>()
@@ -81,10 +104,57 @@ internal object SearchIds {
                 if (best > 0) near.add(best to pd)
             }
             near.sortBy { it.first }
-            for ((_, pd) in near.take(limit)) add(pd)
+            for ((_, pd) in near) add(pd, Stage.NEAR)
         }
-        return ids
+        return hits
     }
+
+    /**
+     * The order the owner asked for, and the cut after it (27 Dec 2026): the stage decides the band,
+     * and inside a band availability decides, then the recorded percentage, then the shorter name,
+     * then the name itself.
+     *
+     * The cut is applied here, after the ordering, so a wide candidate list can be cut down to what
+     * the card draws without an unavailable exact match surviving over an available prefix match.
+     * [availability] returns the status rank and the recorded percentage for an id, or null when the
+     * pack has no record of it; a product with no record sorts last in its band, exactly as the card
+     * already treats it.
+     */
+    fun order(
+        hits: List<Hit>,
+        limit: Int,
+        availability: (String) -> Pair<Int, Double?>?,
+        nameLength: (String) -> Int,
+        name: (String) -> String,
+    ): List<Hit> {
+        if (hits.isEmpty() || limit <= 0) return emptyList()
+        val ranked = hits.map { h ->
+            val a = availability(h.productId)
+            Ranked(h, h.stage.rank, a?.first ?: NO_RECORD_RANK, a?.second ?: -1.0, nameLength(h.productId), name(h.productId))
+        }
+        // sortedWith is stable, so two products that agree on every key keep the stage order they
+        // arrived in, which is the order the statements returned them.
+        return ranked.sortedWith(
+            compareBy<Ranked> { it.stageRank }
+                .thenBy { it.availRank }
+                .thenByDescending { it.availPct }
+                .thenBy { it.nameLength }
+                .thenBy { it.name }
+                .thenBy { it.hit.productId },
+        ).take(limit).map { it.hit }
+    }
+
+    /** A product the pack has no availability record for sorts after one it records as unavailable. */
+    const val NO_RECORD_RANK = 3
+
+    private class Ranked(
+        val hit: Hit,
+        val stageRank: Int,
+        val availRank: Int,
+        val availPct: Double,
+        val nameLength: Int,
+        val name: String,
+    )
 
     /** Bounded edit distance, used by the near-match tier. */
     private fun editDistance(a: String, b: String, cap: Int = 2): Int {

@@ -373,6 +373,18 @@ internal object StaticCatalog {
         return out
     }
 
+    /**
+     * The sorting rank for a recorded status: available, then scarce, then not found, then the
+     * products the pack has no record of. One definition, used by the search ordering and by the
+     * card, so the two cannot disagree about where a product belongs (27 Dec 2026).
+     */
+    fun availabilityRank(status: String?): Int = when (status?.trim()?.lowercase()) {
+        "available" -> 0
+        "scarce" -> 1
+        "unavailable" -> 2
+        else -> 3
+    }
+
     /** The recorded market status, keyed by the same pd_med code used by the detail screen. */
     fun availabilityFor(ctx: Context, productId: String): String? {
         if (productId.isBlank()) return null
