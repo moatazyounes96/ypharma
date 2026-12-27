@@ -162,6 +162,10 @@ fun SearchScreen(
         SearchFetchCount++
         val gen = ++searchGen
         searchJob?.cancel()
+        // Cancelling the coroutine does not stop a statement already inside SQLite, so the previous
+        // search's statements are interrupted too: otherwise a slow keystroke keeps the connection
+        // and the next one waits for it (his 23 Dec 2026 trace).
+        com.younes.pharmadex.data.OfflineBundle.cancelSearches()
         searchJob = scope.launch {
             SearchPreviewOverride?.let { paint(Resource.Success(it)); return@launch }
             val q = text.trim()

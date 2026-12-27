@@ -118,7 +118,15 @@ internal suspend fun loadCatalogResults(
             // in that window queued behind it (his trace, 22 Dec 2026) - so it is gone from this path.
             PdTrace.note("ui.search.card", "begin len=${query.length}")
             val tCard = System.currentTimeMillis()
-            val rows = runCatching { local.searchFromDb(localContext.applicationContext, query, dept) }.getOrNull()
+            // The order the owner asked for is decided inside the search, before the cut: stage
+            // first, availability inside a stage. It used to be applied here, after the list had
+            // already been cut, so an available prefix match could not displace an unavailable exact
+            // match that arrived above it (27 Dec 2026).
+            val rows = runCatching {
+                local.searchFromDb(
+                    localContext.applicationContext, query, dept, availabilityOrder = true,
+                )
+            }.getOrNull()
             // The line that says whether the pack answered at all, and how many rows it gave: the
             // screen's own search, not the function's internal steps (his 1.0.86 trace had a begin
             // and an eight-second timeout with nothing in between).
@@ -130,10 +138,8 @@ internal suspend fun loadCatalogResults(
         }
     } else null
     if (fromDb != null) {
-        return Resource.Success(
-            if (localContext == null) fromDb
-            else withContext(Dispatchers.IO) { orderByAvailability(localContext.applicationContext, fromDb) }
-        )
+        // Already ordered and already cut, with availability read for the candidates.
+        return Resource.Success(fromDb)
     }
     // No in-memory catalogue is built from here, ever.
     //
