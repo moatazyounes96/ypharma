@@ -153,27 +153,25 @@ fun AlternativesScreen(
             peers = pov; peersLoading = false; peersLoaded = true
         } else {
             peersLoading = true; peersLoaded = false
+            // One read of the page, off the main thread. It used to be read a second time below, on
+            // the main thread, for the counts and the group names (owner's review, 27 Dec 2026).
             val outcome = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 if (pid == null) {
-                    Triple(null, false, false)
+                    com.younes.pharmadex.data.LocalDetail.AltOutcome(null, false, false)
                 } else {
-                    val page = com.younes.pharmadex.data.LocalDetail.altPage(
+                    com.younes.pharmadex.data.LocalDetail.altOutcome(
                         ctx, pid, detail.category, altClass, altSort,
                     )
-                    Triple(page?.rows, page == null, com.younes.pharmadex.data.LocalDetail.hasAlternativeBasis(ctx, pid))
                 }
             }
-            val page2 = pid?.let {
-                com.younes.pharmadex.data.LocalDetail.altPage(ctx, it, detail.category, altClass, altSort)
-            }
-            altCounts = page2?.counts ?: emptyMap()
-            refStrength = page2?.referenceStrength
-            atcNames = page2?.atcNames ?: emptyMap()
-            peersFailed = outcome.second
-            peersReferenceMissing = page2?.referenceMissing == true
-            peersNoBasis = outcome.third
+            altCounts = outcome.page?.counts ?: emptyMap()
+            refStrength = outcome.page?.referenceStrength
+            atcNames = outcome.page?.atcNames ?: emptyMap()
+            peersFailed = outcome.failed
+            peersReferenceMissing = outcome.page?.referenceMissing == true
+            peersNoBasis = outcome.noBasis
             peerBasis = pid?.let { com.younes.pharmadex.data.LocalDetail.alternativeBasis(ctx, it) }
-            peers = outcome.first ?: emptyList()
+            peers = outcome.page?.rows ?: emptyList()
             peersLoading = false; peersLoaded = true
         }
         val aov = AlternativesAtcOverride

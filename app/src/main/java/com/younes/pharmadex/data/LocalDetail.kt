@@ -275,7 +275,12 @@ internal object LocalDetail {
         // The same medicine in another pack is not an alternative to itself (owner, 24 Dec 2026:
         // "الدواء المرجعي بيظهر كأول بديل"): every stage skips the rows that carry the reference's own
         // trade name at its own company, and the count the screen prints leaves them out too.
-        val selfClause = " AND NOT (COALESCE(trade_name_en, '') = ? AND COALESCE(company_id, -1) = ?) "
+        // The company id is compared as text on both sides. COALESCE drops a column's affinity, so a
+        // pack that declared company_id as INTEGER would compare an integer against this string,
+        // find them unequal, and let the reference product list itself as its own alternative - with
+        // nothing failing (owner's review, 27 Dec 2026). The cast makes the comparison depend on the
+        // value, not on how the column happens to be declared.
+        val selfClause = " AND NOT (COALESCE(trade_name_en, '') = ? AND CAST(COALESCE(company_id, -1) AS TEXT) = ?) "
         // The order is the review's: the exact code first, then the level-3 group that code belongs
         // to, then the same active ingredient. Each stage fills only what the one before it left
         // empty, and the list stops at `limit`, so a product with many exact peers never pushes the
@@ -727,23 +732,35 @@ internal object LocalDetail {
      * The owner's rule of 24 Dec 2026: comparing the raw text matched 21 products where the real
      * number is 28. Everything lands in milligrams: a solid is its total mg, a liquid its mg per ml,
      * and a combination adds its parts (a salt's own mass is not in this file).
+     *
+     * The total is for reading a single figure. Equality is decided on [strengthParts], because two
+     * different ratios can add up to the same total (owner's review, 27 Dec 2026).
      */
-    fun strengthValue(text: String?): Pair<String, Double>? {
-        val raw = text?.lowercase()?.replace('µ', 'u')?.replace('μ', 'u')?.replace(',', '.')?.trim() ?: return null
-        val t = raw.replace(Regex("\\s+"), " ")
+    fun strengthValue(text: String?): Pair<String, Double>? =
+        strengthParts(text)?.let { (kind, parts) -> kind to parts.sum() }
+
+    /**
+     * A strength split into its parts, in milligrams (milligrams per millilitre for a liquid), one
+     * per ingredient: "400 mg + 57 mg" is two parts, "457 mg" is one.
+     *
+     * Summing them made 500 mg + 125 mg equal to 400 mg + 225 mg, and 1,000 mg read as 1 mg because
+     * every comma was turned into a decimal point (owner's review, 27 Dec 2026). A comma inside a
+     * number is a thousands mark unless it is followed by one or two digits.
+     */
+    fun strengthParts(text: String?): Pair<String, List<Double>>? {
+        val raw = text?.lowercase()?.replace('µ', 'u')?.replace('μ', 'u')?.trim() ?: return null
+        val t = thousandsRemoved(raw).replace(',', '.').replace(Regex("\\s+"), " ")
         fun mg(v: Double, u: String?): Double? = when ((u ?: "mg").trim()) {
             "mg" -> v
             "g" -> v * 1000.0
             "mcg", "ug" -> v / 1000.0
             else -> null
         }
-        // A combination is one strength: "1100 microgram + 99 mg + 25 mg" is 1124.1 mg of active
-        // substance, and "400 mg + 57 mg / 5 ml" is 91.4 mg per ml. Before this, every "+" row came
-        // back unreadable, so a combination could only ever match its own exact text (main, 24 Dec
-        // 2026). The unit words are spelled out as the pack writes them as well as abbreviated.
+        // A combination keeps its parts: "1100 microgram + 99 mg + 25 mg" is three of them, and
+        // "400 mg + 57 mg / 5 ml" is those parts per millilitre.
         if (t.contains('+')) {
             val part = Regex("^([0-9.]+)\\s*(mg|mcg|ug|µg|g|milligrams?|micrograms?|grams?)\\s*(?:/\\s*([0-9.]+)\\s*(?:ml|l))?$")
-            var total = 0.0
+            val parts = mutableListOf<Double>()
             var per: Double? = null
             var readAll = true
             for (chunk in t.split('+')) {
@@ -760,38 +777,52 @@ internal object LocalDetail {
                         else -> it
                     }
                 }
-                total += mg(v, u) ?: run { readAll = false; 0.0 }
+                parts.add(mg(v, u) ?: run { readAll = false; 0.0 })
                 m.groupValues[3].toDoubleOrNull()?.let { if (it > 0.0) per = it }
             }
-            if (readAll) return if (per != null) "liquid" to total / per!! else "solid" to total
+            if (readAll && parts.isNotEmpty()) {
+                return if (per != null) "liquid" to parts.map { it / per!! } else "solid" to parts
+            }
         }
         Regex("^([0-9.]+) ?(mg|g|mcg|ug)$").find(t)?.let { m ->
             val v = m.groupValues[1].toDoubleOrNull() ?: return null
-            return mg(v, m.groupValues[2])?.let { "solid" to it }
+            return mg(v, m.groupValues[2])?.let { "solid" to listOf(it) }
         }
         Regex("^([0-9.]+) ?(mg|g|mcg|ug) ?/ ?([0-9.]*)? ?(ml|l)?$").find(t)?.let { m ->
             val v = m.groupValues[1].toDoubleOrNull() ?: return null
             val per = m.groupValues[3].toDoubleOrNull() ?: 1.0
             if (per <= 0.0) return null
             val total = mg(v, m.groupValues[2]) ?: return null
-            return "liquid" to total / per
+            return "liquid" to listOf(total / per)
         }
         Regex("^([0-9.]+) ?/ ?([0-9.]+) ?(mg|g|mcg|ug) ?(?:/ ?([0-9.]*)? ?(ml|l)?)?$").find(t)?.let { m ->
             val a = m.groupValues[1].toDoubleOrNull() ?: return null
             val b = m.groupValues[2].toDoubleOrNull() ?: return null
-            val sum = (mg(a, m.groupValues[3]) ?: return null) + (mg(b, m.groupValues[3]) ?: return null)
+            val parts = listOf(
+                mg(a, m.groupValues[3]) ?: return null,
+                mg(b, m.groupValues[3]) ?: return null,
+            )
             val per = m.groupValues[4].toDoubleOrNull()
-            return if (per != null && per > 0.0) "liquid" to sum / per else "solid" to sum
+            return if (per != null && per > 0.0) "liquid" to parts.map { it / per } else "solid" to parts
         }
         return null
     }
 
+    /** "1,000" is a thousand, "0,5" is a half: a comma between digits is a thousands mark only
+     *  when exactly three digits follow it and no digit follows those. */
+    private fun thousandsRemoved(s: String): String =
+        s.replace(Regex("(?<=\\d),(?=\\d{3}(?!\\d))"), "")
+
     private fun sameStrength(a: String?, b: String?): Boolean {
-        val x = strengthValue(a) ?: return false
-        val y = strengthValue(b) ?: return false
+        val x = strengthParts(a) ?: return false
+        val y = strengthParts(b) ?: return false
         if (x.first != y.first) return false
-        val tol = maxOf(x.second * 0.02, 0.05)
-        return kotlin.math.abs(x.second - y.second) <= tol
+        // The same composition, part for part. A different ratio is a different strength even when
+        // the parts add up to the same total.
+        if (x.second.size != y.second.size) return false
+        return x.second.zip(y.second).all { (p, q) ->
+            kotlin.math.abs(p - q) <= maxOf(p * 0.02, 0.05)
+        }
     }
 
     /**
@@ -839,7 +870,17 @@ internal object LocalDetail {
         // alternative to them (owner's decision through main, 26 Dec 2026). The department flag is
         // the catalogue's own `is_drug`, so the rule lives in one place.
         val drugOnly = " AND p.department_id IN (SELECT department_id FROM department WHERE is_drug = 1) "
-        val self = " AND NOT (COALESCE(p.trade_name_en,'') = ? AND COALESCE(p.company_id,-1) = ?) " + drugOnly
+        // Text on both sides, for the reason given on selfClause above.
+        val self = " AND NOT (COALESCE(p.trade_name_en,'') = ? AND CAST(COALESCE(p.company_id,-1) AS TEXT) = ?) " + drugOnly
+        // The reference's ingredients, widened to the pack codes that carry the same substance.
+        val family = ingredientFamily(db, productId)
+        val familyMarks = if (family.isEmpty()) "NULL" else family.joinToString(",") { "?" }
+        // The form, route and strength classes are this medicine in another pack, not the whole
+        // therapeutic group. Searching the group returned other substances under a label that reads
+        // like a like-for-like match (owner's review, 27 Dec 2026). The group keeps its own
+        // classification, ATC 3, where the label says what it is.
+        val sameIngredient = " AND p.pd_med IN (SELECT pi2.pd_med FROM product_ingredient pi2 " +
+            "WHERE pi2.pd_ing IN ($familyMarks)) "
         val selfArgs = arrayOf(selfName, selfCompany.toString())
         fun prefixRange(prefix: String): Array<String>? {
             val upper = prefixUpperBound(prefix) ?: return null
@@ -848,8 +889,12 @@ internal object LocalDetail {
         val atc3 = if (atc.length >= 4) prefixRange(atc.take(4)) else null
         val atc4 = if (atc.length >= 5) prefixRange(atc.take(5)) else null
 
-        fun ids(sql: String, args: Array<String>, limitN: Int = limit): List<String> = try {
-            db.rawQuery(sql, args + limitN.toString()).use { c ->
+        // No LIMIT here. The order this page shows is decided from values the pack does not hold in
+        // one place (the price is in the prices pack, availability in a sentence), so cutting the
+        // list before ordering made "cheapest" the cheapest of an arbitrary 60 rows
+        // (owner's review, 27 Dec 2026). Every candidate is read, ordered, and only then cut.
+        fun ids(sql: String, args: Array<String>): List<String> = try {
+            db.rawQuery(sql, args).use { c ->
                 buildList { while (c.moveToNext()) c.getString(0)?.let { add(it) } }
             }
         } catch (_: Exception) {
@@ -861,16 +906,16 @@ internal object LocalDetail {
             0
         }
 
-        val combinationSql = "SELECT p.pd_med FROM product p WHERE p.pd_med IN (" +
-            "SELECT pi.pd_med FROM product_ingredient pi WHERE pi.pd_ing IN (" +
-            "SELECT pd_ing FROM product_ingredient WHERE pd_med = ?) GROUP BY pi.pd_med " +
-            "HAVING COUNT(DISTINCT pi.pd_ing) = (SELECT COUNT(DISTINCT pd_ing) FROM product_ingredient WHERE pd_med = ?)) " +
-            "AND p.pd_med <> ?" + self
-        val combinationArgs = arrayOf(productId, productId, productId, selfName, selfCompany.toString())
+        // "Same composition" means the same set of ingredients, not "contains everything the
+        // reference contains": counting only the rows that matched made paracetamol + codeine a
+        // composition match for paracetamol, and it led the list (owner's review, 27 Dec 2026).
+        val combination = sameCompositionQuery(productId, selfName, selfCompany, self, family)
+        val combinationSql = combination.sql
+        val combinationArgs = combination.args
 
         val substanceSql = "SELECT DISTINCT p.pd_med FROM product_ingredient pi JOIN product p ON p.pd_med = pi.pd_med " +
-            "WHERE pi.pd_ing IN (SELECT pd_ing FROM product_ingredient WHERE pd_med = ?) AND pi.pd_med <> ?" + self
-        val substanceArgs = arrayOf(productId, productId, selfName, selfCompany.toString())
+            "WHERE pi.pd_ing IN ($familyMarks) AND pi.pd_med <> ?" + self
+        val substanceArgs = (family + listOf(productId, selfName, selfCompany.toString())).toTypedArray()
 
         val counts = LinkedHashMap<AltClass, Int>()
         counts[AltClass.COMBINATION] = countOf(
@@ -893,12 +938,12 @@ internal object LocalDetail {
                 arrayOf(it[0], it[1], productId, selfName, selfCompany.toString()),
             )
             if (form.isNotBlank()) counts[AltClass.FORM] = countOf(
-                "SELECT COUNT(*) FROM product p WHERE p.atc_code >= ? AND p.atc_code < ? AND p.pd_med <> ? AND p.dosage_form_std_en = ?" + self,
-                arrayOf(it[0], it[1], productId, form, selfName, selfCompany.toString()),
+                "SELECT COUNT(*) FROM product p WHERE p.atc_code >= ? AND p.atc_code < ? AND p.pd_med <> ? AND p.dosage_form_std_en = ?" + sameIngredient + self,
+                (listOf(it[0], it[1], productId, form) + family + listOf(selfName, selfCompany.toString())).toTypedArray(),
             )
             if (route.isNotBlank()) counts[AltClass.ROUTE] = countOf(
-                "SELECT COUNT(*) FROM product p WHERE p.atc_code >= ? AND p.atc_code < ? AND p.pd_med <> ? AND p.route_std_en = ?" + self,
-                arrayOf(it[0], it[1], productId, route, selfName, selfCompany.toString()),
+                "SELECT COUNT(*) FROM product p WHERE p.atc_code >= ? AND p.atc_code < ? AND p.pd_med <> ? AND p.route_std_en = ?" + sameIngredient + self,
+                (listOf(it[0], it[1], productId, route) + family + listOf(selfName, selfCompany.toString())).toTypedArray(),
             )
         }
 
@@ -907,8 +952,8 @@ internal object LocalDetail {
         val strengthCandidates = if (atc3 != null) {
             try {
                 db.rawQuery(
-                    "SELECT p.pd_med, p.strength_display FROM product p WHERE p.atc_code >= ? AND p.atc_code < ? AND p.pd_med <> ?" + self,
-                    arrayOf(atc3[0], atc3[1], productId, selfName, selfCompany.toString()),
+                    "SELECT p.pd_med, p.strength_display FROM product p WHERE p.atc_code >= ? AND p.atc_code < ? AND p.pd_med <> ?" + sameIngredient + self,
+                    (listOf(atc3[0], atc3[1], productId) + family + listOf(selfName, selfCompany.toString())).toTypedArray(),
                 ).use { c ->
                     buildList { while (c.moveToNext()) add(c.getString(0) to c.getString(1)) }
                 }
@@ -920,32 +965,59 @@ internal object LocalDetail {
         if (strengthIds.isNotEmpty()) counts[AltClass.STRENGTH] = strengthIds.size
 
         val chosenIds: List<String> = when (cls) {
-            AltClass.COMBINATION -> ids(combinationSql + " LIMIT ?", combinationArgs)
-            AltClass.SUBSTANCE -> ids(substanceSql + " LIMIT ?", substanceArgs)
+            AltClass.COMBINATION -> ids(combinationSql, combinationArgs)
+            AltClass.SUBSTANCE -> ids(substanceSql, substanceArgs)
             AltClass.ATC5 -> if (atc.isEmpty()) emptyList() else ids(
-                "SELECT p.pd_med FROM product p WHERE p.atc_code = ? AND p.pd_med <> ?" + self + " LIMIT ?",
+                "SELECT p.pd_med FROM product p WHERE p.atc_code = ? AND p.pd_med <> ?" + self,
                 arrayOf(atc, productId, selfName, selfCompany.toString()),
             )
             AltClass.ATC4 -> if (atc4 == null) emptyList() else ids(
-                "SELECT p.pd_med FROM product p WHERE p.atc_code >= ? AND p.atc_code < ? AND p.pd_med <> ?" + self + " LIMIT ?",
+                "SELECT p.pd_med FROM product p WHERE p.atc_code >= ? AND p.atc_code < ? AND p.pd_med <> ?" + self,
                 arrayOf(atc4[0], atc4[1], productId, selfName, selfCompany.toString()),
             )
             AltClass.ATC3 -> if (atc3 == null) emptyList() else ids(
-                "SELECT p.pd_med FROM product p WHERE p.atc_code >= ? AND p.atc_code < ? AND p.pd_med <> ?" + self + " LIMIT ?",
+                "SELECT p.pd_med FROM product p WHERE p.atc_code >= ? AND p.atc_code < ? AND p.pd_med <> ?" + self,
                 arrayOf(atc3[0], atc3[1], productId, selfName, selfCompany.toString()),
             )
             AltClass.FORM -> if (atc3 == null || form.isBlank()) emptyList() else ids(
-                "SELECT p.pd_med FROM product p WHERE p.atc_code >= ? AND p.atc_code < ? AND p.pd_med <> ? AND p.dosage_form_std_en = ?" + self + " LIMIT ?",
-                arrayOf(atc3[0], atc3[1], productId, form, selfName, selfCompany.toString()),
+                "SELECT p.pd_med FROM product p WHERE p.atc_code >= ? AND p.atc_code < ? AND p.pd_med <> ? AND p.dosage_form_std_en = ?" + sameIngredient + self,
+                (listOf(atc3[0], atc3[1], productId, form) + family + listOf(selfName, selfCompany.toString())).toTypedArray(),
             )
             AltClass.ROUTE -> if (atc3 == null || route.isBlank()) emptyList() else ids(
-                "SELECT p.pd_med FROM product p WHERE p.atc_code >= ? AND p.atc_code < ? AND p.pd_med <> ? AND p.route_std_en = ?" + self + " LIMIT ?",
-                arrayOf(atc3[0], atc3[1], productId, route, selfName, selfCompany.toString()),
+                "SELECT p.pd_med FROM product p WHERE p.atc_code >= ? AND p.atc_code < ? AND p.pd_med <> ? AND p.route_std_en = ?" + sameIngredient + self,
+                (listOf(atc3[0], atc3[1], productId, route) + family + listOf(selfName, selfCompany.toString())).toTypedArray(),
             )
-            AltClass.STRENGTH -> strengthIds.take(limit)
+            AltClass.STRENGTH -> strengthIds
         }
 
-        val rows = chosenIds.mapNotNull { id ->
+        // A guard, not a limit that changes an answer: no ATC group in the pack holds thousands of
+        // products, and building a row for every one of a runaway list would stall the page. The
+        // real cut is applied to the ordered list at the end.
+        val candidates = if (chosenIds.size > 2000) chosenIds.take(2000) else chosenIds
+        // The badge is a price claim about THIS medicine, so it needs the peer to agree with the
+        // reference on ingredient, strength, form and route and to come from another maker. Every
+        // local path hardcoded it false, so the badge could never appear at all (owner's review,
+        // 27 Dec 2026). Route and maker are not on the catalogue row, so they are read for the
+        // candidates in one pass, in chunks small enough for the statement's parameter limit.
+        val peerMeta = HashMap<String, Pair<String, String>>()
+        candidates.chunked(400).forEach { chunk ->
+            val marks = chunk.joinToString(",") { "?" }
+            try {
+                db.rawQuery(
+                    "SELECT pd_med, COALESCE(route_std_en, ''), CAST(COALESCE(company_id, '') AS TEXT) " +
+                        "FROM product WHERE pd_med IN ($marks)",
+                    chunk.toTypedArray(),
+                ).use { c ->
+                    while (c.moveToNext()) {
+                        val id = c.getString(0) ?: continue
+                        peerMeta[id] = (c.getString(1) ?: "") to (c.getString(2) ?: "")
+                    }
+                }
+            } catch (_: Exception) {
+                // No route or maker column on this pack: no badge, which is the safe answer.
+            }
+        }
+        val rows = candidates.mapNotNull { id ->
             val row = StaticCatalog.rowFor(ctx, id) ?: return@mapNotNull null
             CloudCatalogRepository.AltRow(
                 rowNo = legacyRowFor(ctx, id) ?: 0L,
@@ -958,7 +1030,12 @@ internal object LocalDetail {
                 sameForm = row.formEn != null && row.formEn.equals(form, true),
                 strengthEn = row.strength,
                 strengthAr = row.strength,
-                badge = false,
+                badge = peerMeta[id]?.let { (peerRoute, peerCompany) ->
+                    route.isNotBlank() && peerRoute.equals(route, true) &&
+                        selfCompany >= 0 && peerCompany.isNotBlank() &&
+                        peerCompany != selfCompany.toString() &&
+                        sameStrength(row.strength, strength)
+                } ?: false,
                 productId = id,
             )
         }
@@ -1003,7 +1080,110 @@ internal object LocalDetail {
         if (atc.length >= 5) atcNames[AltClass.ATC4] = groupOf(atc.take(5))
         if (atc.length >= 4) atcNames[AltClass.ATC3] = groupOf(atc.take(4))
 
-        return AltPage(counts = counts, rows = sorted, referenceStrength = strength, atcNames = atcNames)
+        // The cut is applied to the ordered list, not before it.
+        return AltPage(
+            counts = counts, rows = sorted.take(limit), referenceStrength = strength, atcNames = atcNames,
+        )
+    }
+
+    /** One read of an alternatives page, with the two answers that are not "no rows". */
+    data class AltOutcome(val page: AltPage?, val failed: Boolean, val noBasis: Boolean)
+
+    /**
+     * The page the screen shows, read once.
+     *
+     * [noBasis] is the negation of having anything to compare on. A product with an ingredient and a
+     * code but no peers is an answer of none; a product with neither is the other sentence. The
+     * screen had the flag the wrong way round, so it said a product had no basis when it had one
+     * (owner's review, 27 Dec 2026).
+     */
+    fun altOutcome(
+        ctx: Context,
+        productId: String,
+        category: String,
+        cls: AltClass,
+        sort: AltSort,
+        limit: Int = 60,
+    ): AltOutcome {
+        val page = altPage(ctx, productId, category, cls, sort, limit)
+        return AltOutcome(page, page == null, !hasAlternativeBasis(ctx, productId))
+    }
+
+    /**
+     * The reference's own ingredient codes, widened to every code in the pack that carries the same
+     * substance key.
+     *
+     * The catalogue keeps a salt and its base under different codes ("Amoxicillin" and "Amoxicillin
+     * trihydrate"), and comparing the raw codes split one medicine into several groups - the same
+     * defect IngredientKey was written to fix on the cloud path, still present here because this path
+     * compared pd_ing (owner's review, 27 Dec 2026). The ingredient table is a few thousand small
+     * rows, so reading it once per page and matching on the key is cheap.
+     */
+    private fun ingredientFamily(db: DeviceDb.DbHandle, productId: String): List<String> {
+        val mine = try {
+            db.rawQuery(
+                "SELECT pi.pd_ing, COALESCE(i.inn_name, '') FROM product_ingredient pi " +
+                    "LEFT JOIN ingredient i ON i.pd_ing = pi.pd_ing WHERE pi.pd_med = ?",
+                arrayOf(productId),
+            ).use { c ->
+                buildList { while (c.moveToNext()) c.getString(0)?.let { add(it to (c.getString(1) ?: "")) } }
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+        if (mine.isEmpty()) return emptyList()
+        val keys = mine.map { IngredientKey.of(it.second) }.filter { it.isNotBlank() }.toSet()
+        val family = mine.map { it.first }.toMutableSet()
+        if (keys.isNotEmpty()) {
+            try {
+                db.rawQuery("SELECT pd_ing, COALESCE(inn_name, '') FROM ingredient", null).use { c ->
+                    while (c.moveToNext()) {
+                        val code = c.getString(0) ?: continue
+                        if (IngredientKey.of(c.getString(1)) in keys) family.add(code)
+                    }
+                }
+            } catch (_: Exception) {
+                // A pack without the ingredient table still compares the codes it has.
+            }
+        }
+        return family.toList()
+    }
+
+    /** A statement and its arguments, kept together so a caller can append a LIMIT or wrap a COUNT. */
+    internal class SqlArgs(val sql: String, val args: Array<String>)
+
+    /**
+     * The products whose own set of active ingredients is exactly this product's set.
+     *
+     * The count of every ingredient row has to equal the reference's ingredient count, and the count
+     * of the rows that are among the reference's ingredients has to equal it too. Filtering first and
+     * counting after - which is what this did until 27 Dec 2026 - counted only the match, so any
+     * product that contained the reference's ingredients and more passed: paracetamol + codeine was
+     * listed as the same composition as paracetamol. This is the shape [sameIngredientIds] uses.
+     *
+     * [self] is the caller's own exclusion clause (the reference's own packs, and non-drug
+     * departments), written against the alias `p`.
+     */
+    internal fun sameCompositionQuery(
+        productId: String,
+        selfName: String,
+        selfCompany: Int,
+        self: String,
+        family: List<String> = emptyList(),
+    ): SqlArgs {
+        val refCount = "(SELECT COUNT(DISTINCT pd_ing) FROM product_ingredient WHERE pd_med = ?)"
+        val marks = if (family.isEmpty()) "NULL" else family.joinToString(",") { "?" }
+        val sql = "SELECT p.pd_med FROM product p " +
+            "JOIN product_ingredient pi ON pi.pd_med = p.pd_med " +
+            "WHERE p.pd_med <> ?" + self +
+            " GROUP BY p.pd_med " +
+            "HAVING COUNT(DISTINCT pi.pd_ing) = $refCount " +
+            "AND COUNT(DISTINCT CASE WHEN pi.pd_ing IN ($marks) THEN pi.pd_ing END) = $refCount"
+        return SqlArgs(
+            sql,
+            (listOf(productId, selfName, selfCompany.toString(), productId) + family + productId)
+                .toTypedArray(),
+        )
     }
 
     /**
