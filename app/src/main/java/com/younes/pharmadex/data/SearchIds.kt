@@ -16,12 +16,18 @@ internal object SearchIds {
     enum class Stage(val rank: Int) {
         /** The name is the query. */
         EXACT(0),
-        /** The name starts with the query. */
+        /** The name starts with the query, or with it after one extra letter inside it. */
         PREFIX(1),
-        /** The query is inside the name or the active ingredient: the trigram index found it. */
-        INGREDIENT(2),
-        /** A misspelling, within two edits. */
-        NEAR(3),
+        /**
+         * The name contains the query without starting with it. A name match outranks an ingredient
+         * match, which is the order the owner wrote; the trigram index cannot tell the two apart, so
+         * this band is decided by reading the name (27 Dec 2026).
+         */
+        NAME_SUBSTRING(2),
+        /** The query is only in the active ingredient: "long" finding "longum" in a composition. */
+        INGREDIENT(3),
+        /** A misspelling, within one or two edits depending on the word. */
+        NEAR(4),
         /** One typed character: not a match, the first names in index order, for the suggestion list. */
         SUGGEST(0),
     }
@@ -107,6 +113,14 @@ internal object SearchIds {
             fun consider(row: List<String?>) {
                 val pd = row[0] ?: return
                 if (!scored.add(pd)) return
+                // A name that is the query with one extra letter inside it is the name he typed, so
+                // it is a prefix match and it is not offered as "did you mean".
+                for (w in ((row[1] ?: "") + " " + (row[2] ?: "")).split(' ')) {
+                    if (prefixWithOneGap(qs, w)) {
+                        add(pd, Stage.PREFIX)
+                        return
+                    }
+                }
                 var best = 0
                 for (w in ((row[1] ?: "") + " " + (row[2] ?: "")).split(' ')) {
                     if (w.length < 4 || kotlin.math.abs(w.length - qs.length) > 2) continue
@@ -228,6 +242,41 @@ internal object SearchIds {
         val nameLength: Int,
         val name: String,
     )
+
+    /**
+     * True when [word] starts with [query] once one extra letter is ignored inside it.
+     *
+     * A pharmacist typing six correct letters of a name should not get nothing because the catalogue
+     * spells it with one more letter in the middle: the Arabic index carries "اوجمينتين" with a ي
+     * after the م, so "اوجمنت" is not a prefix of it at all and landed nowhere on his phone (owner's
+     * device, 27 Dec 2026). One ignored letter is the tolerance; two would start matching different
+     * names.
+     */
+    fun prefixWithOneGap(query: String, word: String): Boolean {
+        if (query.isEmpty()) return false
+        if (word.startsWith(query)) return true
+        if (word.length <= query.length) return false
+        val limit = minOf(word.length, query.length + 1)
+        for (i in 0 until limit) {
+            val without = word.removeRange(i, i + 1)
+            if (without.startsWith(query)) return true
+        }
+        return false
+    }
+
+    /**
+     * Which band a trigram hit belongs in. The index matches a name and an ingredient the same way,
+     * so the name is read here: a row whose name carries every word of the query is a name match and
+     * belongs above the ones that only carry it in the composition (owner's device, 27 Dec 2026:
+     * "acc long" put a probiotic and a cream above the name it was typed for).
+     */
+    fun refine(stage: Stage, nameEn: String?, nameAr: String?, ql: String): Stage {
+        if (stage != Stage.INGREDIENT) return stage
+        val words = ql.lowercase().split(' ', '\t', '\n').filter { it.isNotBlank() }
+        if (words.isEmpty()) return stage
+        val name = ((nameEn ?: "") + " " + (nameAr ?: "")).lowercase()
+        return if (words.all { name.contains(it) }) Stage.NAME_SUBSTRING else stage
+    }
 
     /**
      * How many edits a word of [length] may differ by and still be the same name misspelled. One
