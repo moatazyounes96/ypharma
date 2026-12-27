@@ -1,5 +1,5 @@
-version_code=1517
-version_name=1.0.209
+version_code=1518
+version_name=1.0.210
 commit=HEAD
-publish=false
+publish=true
 abis=arm
