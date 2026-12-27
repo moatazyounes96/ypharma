@@ -101,3 +101,71 @@ jobs:
             alternatives-defects.log
             app/build/test-results/
           if-no-files-found: warn
+
+  # The whole suite, with every failing test named. The shared unit-test job reports one name through
+  # its annotations and stops there, so a stale-test sweep is guesswork without this.
+  full-suite:
+    name: Full unit suite, every failure named
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Configure the build
+        run: bash ci/write-local-properties.sh
+
+      - name: Cache Gradle modules
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: gradle-deps-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle.properties') }}
+          restore-keys: |
+            gradle-deps-${{ runner.os }}-
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Run the whole unit-test task
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon testDebugUnitTest -PskipScreenshotMatrix=true --stacktrace 2>&1 | tee full-suite.log
+
+      - name: Every failing test, one line each
+        if: always()
+        run: |
+          set +e
+          total=0; failed=0
+          for f in $(find app/build/test-results -name 'TEST-*.xml' 2>/dev/null | sort); do
+            python3 - "$f" <<'PY'
+          import sys, xml.etree.ElementTree as ET
+          t = ET.parse(sys.argv[1]).getroot()
+          for case in t.iter('testcase'):
+              bad = case.findall('failure') + case.findall('error')
+              if bad:
+                  msg = (bad[0].get('message') or '').splitlines()[0][:240]
+                  print('FAILED %s.%s :: %s' % (case.get('classname'), case.get('name'), msg))
+          PY
+          done
+          echo "----- compile errors, if any -----"
+          grep -E '^e: ' full-suite.log | head -30 || true
+
+      - name: One annotation per failure
+        if: always()
+        run: |
+          set +e
+          for f in $(find app/build/test-results -name 'TEST-*.xml' 2>/dev/null | sort); do
+            python3 - "$f" <<'PY'
+          import sys, xml.etree.ElementTree as ET
+          t = ET.parse(sys.argv[1]).getroot()
+          for case in t.iter('testcase'):
+              for b in case.findall('failure') + case.findall('error'):
+                  msg = (b.get('message') or '').splitlines()[0][:240]
+                  print('::error title=suite::%s.%s :: %s' % (case.get('classname'), case.get('name'), msg))
+          PY
+          done

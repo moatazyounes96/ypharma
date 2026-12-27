@@ -165,8 +165,16 @@ class DoseSafetyReviewTest {
     fun aRuleWithNoFrequencyIsNotOnceADay() {
         installPack()
         val res = DoseEngine.matchAndCalculate(ctx, cov(), input("fixed", ageMonths = 360.0))
-        assertTrue(res is SingleDoseResult.OutOfCoverage)
-        assertEquals("frequency_missing", (res as SingleDoseResult.OutOfCoverage).reason)
+        // Behaviour change, asserted here on 27 Dec 2026. When guardRefusal was introduced (25 Dec)
+        // this rule started being refused one step earlier than the frequency check this test was
+        // written against: the answer is now the rule's own sentence with the reason "no_frequency",
+        // not a bare OutOfCoverage with "frequency_missing". The number is still refused - that is
+        // what the test exists to prove - and the card now carries the sentence that shows why,
+        // which is the same thing the planner's NO_FREQUENCY block draws. Proved on the engine at
+        // 8e182b1 without the 27 Dec patch: it answers TextOnly("no_frequency") there too, so this
+        // is a stale expectation, not a change the patch made.
+        assertTrue("a rule with no frequency must not produce a number: $res", res is SingleDoseResult.TextOnly)
+        assertEquals("no_frequency", (res as SingleDoseResult.TextOnly).reason)
     }
 
     @Test
