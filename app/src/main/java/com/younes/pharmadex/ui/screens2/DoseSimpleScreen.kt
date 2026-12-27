@@ -26,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import kotlin.math.abs
 import com.younes.pharmadex.DoseConversion
 import com.younes.pharmadex.data.*
 import com.younes.pharmadex.reminders.data.DosageForm
@@ -1013,19 +1014,23 @@ private fun SimpleAnswers(
 
     val lines = plan.groups.values.sumOf { it.size }
     val conversion = product.component
-    if (lines > 1 || conversion != null) {
+    if (lines > 1) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (lines > 1) PillChip(
+            PillChip(
                 t("السطور بدائل، لا تُجمع", "The lines are alternatives; do not add them up"),
                 Concept.Surface, Concept.Border, Concept.TextSecondary,
             )
-            conversion?.let {
-                PillChip(
-                    t("التحويل على: $it", "Converted on: $it"),
-                    Concept.InfoBg, Concept.InfoBorder, Concept.InfoText,
-                )
-            }
         }
+    }
+    // The conversion note is a line, not a bubble: as a chip beside the alternatives chip it broke
+    // "Sulfamethoxazole" across three lines and overlapped the row (owner, 27 Dec 2026).
+    conversion?.let {
+        Spacer(Modifier.height(6.dp))
+        Text(
+            t("التحويل على: $it", "Converted on: $it"),
+            style = MaterialTheme.typography.bodySmall, color = Concept.InfoText,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 
     if (plan.groups.isEmpty() && plan.alerts.isEmpty()) {
@@ -1334,11 +1339,23 @@ private fun SimpleLine(
 }
 
 private fun fmt(v: Double): String {
-    val r = (v * 100.0).roundToInt() / 100.0
+    // One rule for every number on the card: a whole unit, or one decimal once it is a unit or more,
+    // and two only below one, where a tenth would erase the dose (owner, 27 Dec 2026).
+    val scale = if (v != 0.0 && abs(v) < 1.0) 100.0 else 10.0
+    val r = (v * scale).roundToInt() / scale
     return if (r == r.toLong().toDouble()) r.toLong().toString() else r.toString()
 }
 
 private fun span(a: String, b: String) = if (a == b) a else "$a - $b"
+
+/** One spelling per unit on the card: the pack writes both "ml" and "mL". */
+private fun unitLabel(unit: String, arabic: Boolean): String = when (unit.trim().lowercase()) {
+    "ml" -> if (arabic) "مل" else "ml"
+    "mg" -> if (arabic) "مجم" else "mg"
+    "mcg", "µg" -> if (arabic) "ميكروجرام" else "mcg"
+    "g" -> if (arabic) "جم" else "g"
+    else -> unit
+}
 
 /** The number on the card and its own unit, kept apart so the unit can sit on a chip. */
 private fun doseParts(d: Dose, product: PlanProduct, arabic: Boolean): Pair<String, String> {
@@ -1348,7 +1365,7 @@ private fun doseParts(d: Dose, product: PlanProduct, arabic: Boolean): Pair<Stri
         lo?.count != null && hi?.count != null ->
             span("${lo.count}", "${hi.count}") to (if (arabic) "قرص/كبسولة" else "tablet/capsule")
         lo?.ml != null && hi?.ml != null -> span(fmt(lo.ml), fmt(hi.ml)) to (if (arabic) "مل" else "ml")
-        else -> span(fmt(d.low), fmt(d.high)) to (d.unit)
+        else -> span(fmt(d.low), fmt(d.high)) to unitLabel(d.unit, arabic)
     }
 }
 
