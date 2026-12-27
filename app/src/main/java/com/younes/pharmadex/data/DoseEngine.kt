@@ -505,17 +505,38 @@ internal object DoseEngine {
         if (cov.needsSeverityPick && input.severityTier.isNullOrBlank()) {
             return SingleDoseResult.OutOfCoverage(cov, reason = "severity_required")
         }
-        val wKg = input.weightKg ?: 70.0
-        val bsa = if (input.method == "bsa") mostellerBsa(input.heightCm!!, wKg) else null
+        // No invented patient. A weight the screen did not send is not 70 kg and a body surface it
+        // did not send is not 1 m2: the rule is chosen from the patient's own weight, and a rule that
+        // states a weight band cannot be read without one (the owner's list, 27 Dec 2026).
+        val wKg = input.weightKg?.takeIf { it > 0.0 }
+        val bsa = if (input.method == "bsa") {
+            mostellerBsa(input.heightCm!!, wKg ?: return SingleDoseResult.MissingWeight)
+        } else null
         val crcl = if (input.method == "renal") {
-            cockcroftGaultCrCl(ageM / 12.0, wKg, input.serumCreatinine!!, input.isFemale)
+            cockcroftGaultCrCl(
+                ageM / 12.0,
+                wKg ?: return SingleDoseResult.MissingWeight,
+                input.serumCreatinine!!,
+                input.isFemale,
+            )
         } else null
 
         val args = arrayListOf(
             cov.keyCode, cov.routeNorm, cov.releaseType, input.method,
-            ageM.toString(), wKg.toString(),
+            ageM.toString(),
         )
         val extraWhere = StringBuilder()
+        // A rule that states no weight band does not depend on the weight. One that does cannot be
+        // read without it, and is not selected on an assumed 70 kg: the screen asks for the weight.
+        if (wKg != null) {
+            extraWhere.append(" AND ? BETWEEN eff_weight_min_kg AND eff_weight_max_kg")
+            args.add(wKg.toString())
+        } else {
+            extraWhere.append(
+                " AND (eff_weight_min_kg IS NULL OR eff_weight_min_kg <= 0.0)" +
+                    " AND (eff_weight_max_kg IS NULL OR eff_weight_max_kg >= 299.5)",
+            )
+        }
         if (!input.indicationGroup.isNullOrBlank()) {
             extraWhere.append(" AND indication_group = ?")
             args.add(input.indicationGroup)
@@ -530,19 +551,10 @@ internal object DoseEngine {
             args.add(crcl.toString())
         }
 
+        // A severity the reader picked is part of the patient. When no rule carries it, the answer is
+        // that nothing is documented for that patient - never another tier's dose, which would print a
+        // figure the source never gave for this severity (the owner's list, 27 Dec 2026).
         val rule = queryTopRule(doses, extraWhere.toString(), args)
-            ?: if (crcl == null && extraWhere.isNotEmpty() && !input.severityTier.isNullOrBlank() && input.severityTier != "standard") {
-                // Only relax non-default severity_tier when NOT performing renal dosing.
-                // Never drop CrCl constraints: a renal patient outside defined bands must get OutOfCoverage.
-                queryTopRule(
-                    doses,
-                    if (!input.indicationGroup.isNullOrBlank()) " AND indication_group = ?" else "",
-                    arrayListOf(
-                        cov.keyCode, cov.routeNorm, cov.releaseType, input.method,
-                        ageM.toString(), wKg.toString(),
-                    ).apply { if (!input.indicationGroup.isNullOrBlank()) add(input.indicationGroup) },
-                )
-            } else null
 
         if (rule == null) {
             // Why it refused matters as much as the refusal: a renal rule can exist for this age and
@@ -589,14 +601,16 @@ internal object DoseEngine {
         val rawHigh: Double
         when (rule.calcBasis) {
             "per_kg" -> {
-                rawLow = dLowBase * wKg
-                rawHigh = dHighBase * wKg
+                val w = wKg ?: return SingleDoseResult.MissingWeight
+                rawLow = dLowBase * w
+                rawHigh = dHighBase * w
                 val rangeStr = if (dHighBase != dLowBase) "${fmtClean(dLowBase)}–${fmtClean(dHighBase)}" else fmtClean(dLowBase)
-                stepsAr += "${fmtClean(wKg)} كجم × $rangeStr $unit/كجم = ${fmtClean(rawLow)}${if (rawHigh != rawLow) "–${fmtClean(rawHigh)}" else ""} $unit"
-                stepsEn += "${fmtClean(wKg)} kg × $rangeStr $unit/kg = ${fmtClean(rawLow)}${if (rawHigh != rawLow) "–${fmtClean(rawHigh)}" else ""} $unit"
+                stepsAr += "${fmtClean(w)} كجم × $rangeStr $unit/كجم = ${fmtClean(rawLow)}${if (rawHigh != rawLow) "–${fmtClean(rawHigh)}" else ""} $unit"
+                stepsEn += "${fmtClean(w)} kg × $rangeStr $unit/kg = ${fmtClean(rawLow)}${if (rawHigh != rawLow) "–${fmtClean(rawHigh)}" else ""} $unit"
             }
             "per_m2" -> {
-                val b = bsa ?: 1.0
+                // No invented body surface: a per-m2 rule without a height is refused, not times one.
+                val b = bsa ?: return SingleDoseResult.MissingHeight
                 rawLow = dLowBase * b
                 rawHigh = dHighBase * b
                 val rangeStr = if (dHighBase != dLowBase) "${fmtClean(dLowBase)}–${fmtClean(dHighBase)}" else fmtClean(dLowBase)
@@ -721,7 +735,6 @@ internal object DoseEngine {
               AND release_type = ?
               AND calc_method_slot = ?
               AND ? BETWEEN eff_age_min_m AND eff_age_max_m
-              AND ? BETWEEN eff_weight_min_kg AND eff_weight_max_kg
               $extraWhere
             ORDER BY specificity_score DESC, is_default_rule DESC
             LIMIT 1
