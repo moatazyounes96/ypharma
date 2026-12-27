@@ -51,8 +51,10 @@ internal object SearchIds {
 
         if (ql.length < 2) {
             val where = if (target != null) " WHERE dept = ?" else ""
-            exec.run("suggest", "SELECT pd_med FROM search_row$where ORDER BY name_key LIMIT $limit", dept) {
-                add(it[0], Stage.SUGGEST)
+            runCatching {
+                exec.run("suggest", "SELECT pd_med FROM search_row$where ORDER BY name_key LIMIT $limit", dept) {
+                    add(it[0], Stage.SUGGEST)
+                }
             }
             return hits
         }
@@ -60,7 +62,7 @@ internal object SearchIds {
         fun tier(stage: String, kind: Stage, where: String, args: List<String>, cap: Int) {
             if (hits.size >= limit) return
             val sql = "SELECT s.pd_med FROM search_row s WHERE $where$deptClause LIMIT $cap"
-            exec.run(stage, sql, args + dept) { add(it[0], kind) }
+            runCatching { exec.run(stage, sql, args + dept) { add(it[0], kind) } }
         }
 
         // 0: the name is the query
@@ -81,12 +83,16 @@ internal object SearchIds {
         // that can be indexed on its own is required, and none of them has to be adjacent (27 Dec 2026).
         val words = ql.trim().split(' ', '\t', '\n').map { it.trim().replace("\"", "") }.filter { it.length >= 3 }
         if (qs.length >= 3 && words.isNotEmpty()) {
-            exec.run(
-                "fts",
-                "SELECT s.pd_med FROM product_fts f JOIN search_row s ON s.rowid = f.rowid " +
-                    "WHERE product_fts MATCH ?$deptClause LIMIT ?",
-                listOf(words.joinToString(" AND ") { "\"" + it + "\"" }) + dept + (limit * 4).toString(),
-            ) { add(it[0], Stage.INGREDIENT) }
+            // A pack without the trigram table throws here; that is an empty ingredient stage, not a
+            // failed search, so nothing it does is allowed to leave this function.
+            runCatching {
+                exec.run(
+                    "fts",
+                    "SELECT s.pd_med FROM product_fts f JOIN search_row s ON s.rowid = f.rowid " +
+                        "WHERE product_fts MATCH ?$deptClause LIMIT ?",
+                    listOf(words.joinToString(" AND ") { "\"" + it + "\"" }) + dept + (limit * 4).toString(),
+                ) { add(it[0], Stage.INGREDIENT) }
+            }
         }
         // 3: near matches (the edit distance runs in memory over the candidates)
         //
@@ -104,35 +110,53 @@ internal object SearchIds {
                 var best = 0
                 for (w in ((row[1] ?: "") + " " + (row[2] ?: "")).split(' ')) {
                     if (w.length < 4 || kotlin.math.abs(w.length - qs.length) > 2) continue
-                    val d = editDistance(qs, w)
-                    if (d <= 2 && (best == 0 || d < best)) best = d
+                    // Two edits on a six-letter word is a different word, not a misspelling of it:
+                    // "اوجمنت" and "ارجنت" are two edits apart and have nothing to do with each
+                    // other, which is how Argent creams came back for an Augmentin query. The budget
+                    // is one edit until the word is long enough for two to be a typo (owner's device,
+                    // 27 Dec 2026).
+                    val budget = editBudget(w.length)
+                    val d = editDistance(qs, w, budget)
+                    if (d <= budget && (best == 0 || d < best)) best = d
                 }
                 if (best > 0) near.add(best to pd)
             }
-            val runs = (0..qs.length - 3).map { qs.substring(it, it + 3) }.distinct().take(6)
+            // A run is handed to FTS5 inside double quotes, so a quote of its own would end the
+            // phrase and the MATCH would throw. Nothing here may throw: an empty near set is not an
+            // error, and a malformed one must not reach the person as a database failure.
+            val runs = (0..qs.length - 3)
+                .map { qs.substring(it, it + 3) }
+                .map { it.replace("\"", "").trim() }
+                .filter { it.length >= 3 }
+                .distinct()
+                .take(6)
             for (run in runs) {
-                exec.run(
-                    "near",
-                    "SELECT s.pd_med, s.name_key, s.name_key_ar FROM product_fts f " +
-                        "JOIN search_row s ON s.rowid = f.rowid " +
-                        "WHERE product_fts MATCH ?$deptClause LIMIT 4000",
-                    listOf("\"" + run + "\"") + dept,
-                    ::consider,
-                )
+                runCatching {
+                    exec.run(
+                        "near",
+                        "SELECT s.pd_med, s.name_key, s.name_key_ar FROM product_fts f " +
+                            "JOIN search_row s ON s.rowid = f.rowid " +
+                            "WHERE product_fts MATCH ?$deptClause LIMIT 4000",
+                        listOf("\"" + run + "\"") + dept,
+                        ::consider,
+                    )
+                }
             }
             if (near.isEmpty()) {
                 // A pack without the trigram index still answers a misspelling, exactly as before: the
                 // range of names sharing the first letter, capped.
                 val first = qs.substring(0, 1)
                 val hiFirst = first + "\uFFFF"
-                exec.run(
-                    "near",
-                    "SELECT pd_med, name_key, name_key_ar FROM search_row " +
-                        "WHERE ((name_key >= ? AND name_key < ?) OR (name_key_ar >= ? AND name_key_ar < ?))" +
-                        (if (target != null) " AND dept = ?" else "") + " LIMIT 4000",
-                    listOf(first, hiFirst, first, hiFirst) + dept,
-                    ::consider,
-                )
+                runCatching {
+                    exec.run(
+                        "near",
+                        "SELECT pd_med, name_key, name_key_ar FROM search_row " +
+                            "WHERE ((name_key >= ? AND name_key < ?) OR (name_key_ar >= ? AND name_key_ar < ?))" +
+                            (if (target != null) " AND dept = ?" else "") + " LIMIT 4000",
+                        listOf(first, hiFirst, first, hiFirst) + dept,
+                        ::consider,
+                    )
+                }
             }
             near.sortBy { it.first }
             for ((_, pd) in near) add(pd, Stage.NEAR)
@@ -162,6 +186,33 @@ internal object SearchIds {
         )
     }
 
+    /**
+     * The list as the screen draws it: the literal matches, then the near ones. One function so the
+     * header and the rows under it cannot come apart, and so a product that is already drawn above is
+     * not drawn again as a "similar name".
+     *
+     * A near row is dropped when the same medicine - same trade name, same strength, same company -
+     * is already in the literal part. That is the duplication he saw on his phone: a pack carries one
+     * row per pack size, so a medicine can reach the near band through a second row while its first
+     * row is a literal match (owner's device, 27 Dec 2026). A genuinely different strength or maker
+     * stays, because that is a different card to him.
+     */
+    fun splitForDisplay(rows: List<SearchIdxRow>): Pair<List<SearchIdxRow>, List<SearchIdxRow>> {
+        val literal = rows.filter { !it.nearMatch }
+        val seen = HashSet<String>(literal.size * 2)
+        for (r in literal) seen.add(sameMedicineKey(r))
+        val near = rows.filter { it.nearMatch }.filter { seen.add(sameMedicineKey(it)) }
+        return literal to near
+    }
+
+    /** The medicine a card shows, without the pack row it came from. */
+    private fun sameMedicineKey(r: SearchIdxRow): String =
+        listOf(
+            r.tradeNameEn.trim().lowercase(),
+            (r.sEn ?: "").trim().lowercase(),
+            (r.companyEn ?: "").trim().lowercase(),
+        ).joinToString("|")
+
     /** The card's price as a number, or null when it has none: null sorts last, as the card does. */
     private fun priceOf(r: SearchIdxRow): Double? =
         r.finalPrice?.let { p -> Regex("""[0-9]+(?:[.,][0-9]+)?""").find(p)?.value?.replace(',', '.')?.toDoubleOrNull() }
@@ -177,6 +228,13 @@ internal object SearchIds {
         val nameLength: Int,
         val name: String,
     )
+
+    /**
+     * How many edits a word of [length] may differ by and still be the same name misspelled. One
+     * until the word is eight characters, two from there: a single mistake is what a finger does,
+     * and two mistakes inside a short Arabic word usually describe a different word.
+     */
+    internal fun editBudget(length: Int): Int = if (length >= 8) 2 else 1
 
     /**
      * Bounded edit distance, used by the near-match tier.

@@ -148,6 +148,82 @@ class SearchIdsTest {
         assertEquals("the first letter wrong", listOf("pan"), typo("xanadol"))
     }
 
+    // ---- the near set cannot contain an unrelated product, and cannot throw ----
+
+    /** A pack with no trigram index, which is the shape his phone had when Argent creams came back. */
+    private fun packWithoutTrigram(rows: List<Triple<String, String, String>>): java.sql.Connection {
+        val c = DriverManager.getConnection("jdbc:sqlite::memory:")
+        c.createStatement().use {
+            it.execute("CREATE TABLE search_row(pd_med TEXT, dept TEXT, name_key TEXT, name_key_ar TEXT)")
+        }
+        for ((id, en, ar) in rows) {
+            c.prepareStatement("INSERT INTO search_row(rowid, pd_med, dept, name_key, name_key_ar) VALUES(?,?,?,?,?)").use {
+                it.setLong(1, id.hashCode().toLong()); it.setString(2, id); it.setString(3, "drugs")
+                it.setString(4, en); it.setString(5, ar)
+                it.executeUpdate()
+            }
+        }
+        return c
+    }
+
+    private fun searchOn(c: java.sql.Connection, query: String): List<String> =
+        SearchIds.collect(query, null, 80, SearchIds.Exec { _, sql, args, onRow ->
+            c.prepareStatement(sql).use { st ->
+                args.forEachIndexed { i, a -> st.setString(i + 1, a) }
+                st.executeQuery().use { rs ->
+                    val n = rs.metaData.columnCount
+                    while (rs.next()) onRow(List(n) { rs.getString(it + 1) })
+                }
+            }
+        }).map { it.productId }
+
+    @Test
+    fun anUnrelatedShortNameIsNotANearMatch() {
+        // His phone, 27 Dec 2026: "اوجمنت" returned Argent creams under "أسماء قريبة". Two edits on a
+        // six-letter word is a different word; the budget is one edit below eight characters.
+        packWithoutTrigram(
+            listOf(
+                Triple("aug", "augmentin", "اوجمنتين"),
+                Triple("argent", "argent cream", "ارجنت كريم"),
+                Triple("argentplus", "argent plus cream", "ارجنت بلس كريم"),
+            ),
+        ).use { c ->
+            val ids = searchOn(c, "اوجمنت")
+            assertTrue("Augmentin itself must still be found: $ids", "aug" in ids)
+            assertTrue("Argent is not a misspelling of Augmentin: $ids", "argent" !in ids)
+            assertTrue("and neither is its sibling: $ids", "argentplus" !in ids)
+        }
+    }
+
+    @Test
+    fun aOneEditMistakeOnAShortNameStillMatches() {
+        packWithoutTrigram(
+            listOf(
+                Triple("pan", "panadol", "بنادول"),
+                Triple("far", "farcol", "فاركول"),
+            ),
+        ).use { c ->
+            // One edit in the middle of a six-letter Arabic word is a misspelling, not a new word.
+            assertEquals(listOf("pan"), searchOn(c, "بنادو"))
+        }
+    }
+
+    @Test
+    fun theNearStageNeverThrowsOnAnyInput() {
+        // Every one of these used to be a chance to build a malformed MATCH and throw out of the
+        // search. A near set that finds nothing is an answer; an exception is not.
+        val hostile = listOf(
+            "", "a", "ab", "abc", "\"", "\"\"", "\"a", "a\"", "*", "%", "_", "'", "(", ")",
+            "a*", "a b", "  ", "أ", "اوجمنت", "اوجمنتين", "اموكسيسلين", "a".repeat(200),
+            "ا".repeat(200), "panadol\"", "\"panadol", "AND", "OR", "NOT", "NEAR(a b)",
+        )
+        packWithoutTrigram(listOf(Triple("pan", "panadol", "بنادول"))).use { plain ->
+            for (q in hostile) searchOn(plain, q)
+        }
+        // The same inputs against a pack that has the trigram index.
+        for (q in hostile) search(q)
+    }
+
     // ---- one implementation: the stage travels with the id ----
 
     @Test
@@ -233,6 +309,40 @@ class SearchIdsTest {
             row("unavailable", band = 0, status = "unavailable"),
         )
         assertEquals(listOf("unavailable", "norecord"), SearchIds.sortForDisplay(rows).map { it.productId })
+    }
+
+    // ---- the list the screen draws: nothing lost, nothing drawn twice ----
+
+    @Test
+    fun theSplitKeepsEveryRowAndPutsItInExactlyOnePart() {
+        val rows = listOf(
+            row("a", band = 0), row("b", band = 1), row("c", band = 3),
+        ).onEach { if (it.matchBand == 3) it.nearMatch = true }
+        val (literal, near) = SearchIds.splitForDisplay(rows)
+        assertEquals(listOf("a", "b"), literal.map { it.productId })
+        assertEquals(listOf("c"), near.map { it.productId })
+        assertEquals("nothing lost", rows.size, literal.size + near.size)
+    }
+
+    @Test
+    fun aMedicineAlreadyDrawnAboveIsNotDrawnAgainAsASimilarName() {
+        // Two pack rows for one medicine: the first is a literal match, the second reached the near
+        // band. The card the person sees is the same medicine, so it is drawn once.
+        val literalRow = SearchIdxRow(
+            category = "drugs", rowNo = 1, productId = "aug-1",
+            tradeNameEn = "Augmentin suspension", sEn = "228.5 mg/5 ml", companyEn = "GSK",
+        )
+        val sameMedicine = SearchIdxRow(
+            category = "drugs", rowNo = 2, productId = "aug-2",
+            tradeNameEn = "Augmentin suspension", sEn = "228.5 mg/5 ml", companyEn = "GSK",
+        ).also { it.nearMatch = true }
+        val otherStrength = SearchIdxRow(
+            category = "drugs", rowNo = 3, productId = "aug-3",
+            tradeNameEn = "Augmentin suspension", sEn = "457 mg/5 ml", companyEn = "GSK",
+        ).also { it.nearMatch = true }
+        val (literal, near) = SearchIds.splitForDisplay(listOf(literalRow, sameMedicine, otherStrength))
+        assertEquals(listOf("aug-1"), literal.map { it.productId })
+        assertEquals("the second row of the same medicine is not drawn again", listOf("aug-3"), near.map { it.productId })
     }
 
     @Test
