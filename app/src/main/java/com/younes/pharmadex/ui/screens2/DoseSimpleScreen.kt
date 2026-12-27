@@ -599,8 +599,15 @@ private fun SimpleCalculator(arabic: Boolean, picked: SimplePicked, onRemind: (S
         )
     }
 
-    // Extra inputs appear only when a rule for this age asks for them.
-    if (PlanNeed.HEIGHT in needs) {
+    // The height box appears only when a per-m² band can actually answer. It used to appear whenever
+    // one was in the running, and then a per-kg sibling took the answer, so a parent typed a height
+    // that changed nothing (owner, 27 Dec 2026). A probe plan at a mid height decides it.
+    val heightMatters = PlanNeed.HEIGHT in needs && ageMonths != null && run {
+        fun at(h: Double) = DosePlanner.plan(data.rules, PlanPatient(ageMonths, kg, heightCm = h), data.product)
+            .groups.values.flatten().map { Triple(it.dose?.low, it.dose?.high, it.dose?.unit) }
+        at(100.0) != at(140.0)
+    }
+    if (heightMatters) {
         FieldCard(
             label = t("الطول (سم)", "Height (cm)"), value = height, tag = "dose-height",
             suffix = "cm", onValue = { height = it; edited() },
