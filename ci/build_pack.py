@@ -115,13 +115,16 @@ def tidy_rules(db_path):
         print("pack text: %d value(s) cleaned of a space before a semicolon" % cleaned)
 
     columns = [r[1] for r in db.execute("PRAGMA table_info(dose_rule_engine)")]
-    key = [c for c in columns if c not in {"rule_id", "audit_flags"} and c not in text_cols]
+    # A row is only a duplicate when its source sentence is the duplicate too: collapsing two rows
+    # whose numbers match but whose sentences differ loses one of the two reasons a number exists
+    # (owner, 27 Dec 2026). The text columns are part of the identity, not only of the tie-break.
+    key = [c for c in columns if c not in {"rule_id", "audit_flags"}]
     protected = protected_rule_ids()
-    rows = db.execute("SELECT rule_id, %s FROM dose_rule_engine" % ", ".join(key + text_cols)).fetchall()
+    rows = db.execute("SELECT rule_id, %s FROM dose_rule_engine" % ", ".join(key)).fetchall()
     groups = {}
     for row in rows:
         rule_id, rest = row[0], tuple(row[1:len(key) + 1])
-        notes = [v or "" for v in row[len(key) + 1:]]
+        notes = []
         groups.setdefault(rest, []).append((len("".join(notes)), rule_id))
     drop = []
     for members in groups.values():

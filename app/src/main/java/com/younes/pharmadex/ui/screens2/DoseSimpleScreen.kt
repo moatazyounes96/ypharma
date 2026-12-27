@@ -1512,10 +1512,20 @@ private fun loadSimpleLabel(ctx: android.content.Context, pd: String?, arabic: B
     } catch (_: Exception) {
         level = null
     }
-    val body = LocalLeaflet.load(ctx, id, if (arabic) "ar" else "en")
-        ?.firstOrNull { it.code == "dosage" }
+    val sections = LocalLeaflet.load(ctx, id, if (arabic) "ar" else "en").orEmpty()
+    val dosage = sections.firstOrNull { it.code == "dosage" }
         ?.blocks?.joinToString("\n") { it.text }?.trim()
-    if (body.isNullOrBlank()) return null
+    // The leaflet's renal paragraph belongs in the Source view even when no rule of this product
+    // repeats it: the card stays clean and the information is one tap away (owner, 27 Dec 2026).
+    val renal = sections.filter { it.code != "dosage" }.filter { sec ->
+        sec.code.contains("renal", true) || sec.blocks.any { b ->
+            val t = b.text.lowercase()
+            t.contains("renal") || t.contains("kidney") || t.contains("creatinine") || b.text.contains("الكلى")
+        }
+    }.joinToString("\n\n") { sec -> sec.blocks.joinToString("\n") { it.text } }.trim()
+    val body = listOfNotNull(dosage?.takeIf { it.isNotBlank() }, renal.takeIf { it.isNotBlank() })
+        .joinToString("\n\n").trim()
+    if (body.isBlank()) return null
     if (level != "exact") {
         val named = listOfNotNull(nameEn, nameAr).any { n ->
             n.isNotBlank() && body.contains(n.trim(), ignoreCase = true)
