@@ -490,158 +490,60 @@ internal object OfflineBundle {
         if (q.isEmpty()) return null
         val ql = normalizeAr(q)
         val target = dept?.let { CategoryLabels.normalizeDepartment(it) }
-        val deptClause = if (target != null) " AND s.dept = ?" else ""
-        val hi = ql + "\uFFFF"
-        val qs = ql.replace(" ", "")
-        // The ids the tiers found, in tier order. No row is built until the tiers are done.
-        val ids = ArrayList<String>(limit * 2)
-        val seen = HashSet<String>(limit * 4)
-        var tier = 0
         var failedTiers = 0
         var timedOutTiers = 0
         var loggedPlan = false
         var firstFailure: String? = null
 
-        /** The id-only statement: one indexed table, no joins beyond the department filter. */
-        fun idSql(where: String): String =
-            "SELECT s.pd_med FROM search_row s WHERE " + where + deptClause + " /*LIMIT*/"
-
-        fun run(where: String, args: List<String>, cap: Int) {
-            val thisTier = tier++
-            if (ids.size >= limit) return
-            if (System.currentTimeMillis() > deadline) {
-                PdTrace.note("search", "tier $thisTier skipped, budget spent at ${System.currentTimeMillis() - tSearch}ms rows=${ids.size}")
-                return
+        // The stages and their SQL are in SearchIds; this only runs them, on a clock.
+        val exec = SearchIds.Exec { stage, sql, args, onRow ->
+            val indexed = stage == "exact" || stage == "prefix"
+            if ((indexed || stage == "fts") && System.currentTimeMillis() > deadline) {
+                PdTrace.note("search", "$stage skipped, budget spent at ${System.currentTimeMillis() - tSearch}ms")
+                return@Exec
             }
-            val tTier = System.currentTimeMillis()
-            val sql = idSql(where).replace("/*LIMIT*/", "LIMIT $cap")
-            val full = if (target != null) args + target else args
-            PdTrace.note("search.sql", "tier $thisTier start cap=${STATEMENT_CAP_MS}ms where=${where.take(70)}")
-            if (thisTier == 0 && !loggedPlan) {
+            // A pack without product_fts, or without the near-match columns, is not a failed search.
+            val counted = indexed || stage == "suggest"
+            val tStage = System.currentTimeMillis()
+            var n = 0
+            PdTrace.note("search.sql", "$stage start cap=${STATEMENT_CAP_MS}ms")
+            if (stage == "exact" && !loggedPlan) {
                 loggedPlan = true
                 runCatching {
                     boundedStatement("plan", 1_500L) { signal ->
-                        db.rawQuery("EXPLAIN QUERY PLAN " + sql, full.toTypedArray(), signal).use { c ->
+                        db.rawQuery("EXPLAIN QUERY PLAN " + sql, args.toTypedArray(), signal).use { c ->
                             val plan = StringBuilder()
                             while (c.moveToNext()) {
                                 plan.append(c.getString(c.columnCount - 1)).append(" | ")
                             }
-                            PdTrace.note("search.sql", "plan tier 0: ${plan.toString().take(400)}")
+                            PdTrace.note("search.sql", "plan exact: ${plan.toString().take(400)}")
                         }
                     }
                 }
             }
             try {
-                val read = boundedStatement("tier $thisTier", STATEMENT_CAP_MS) { signal ->
-                    var n = 0
-                    db.rawQuery(sql, full.toTypedArray(), signal).use { c ->
+                boundedStatement(stage, STATEMENT_CAP_MS) { signal ->
+                    db.rawQuery(sql, args.toTypedArray(), signal).use { c ->
                         while (c.moveToNext()) {
-                            val pd = c.getString(0) ?: continue
-                            if (seen.add(pd)) ids.add(pd)
+                            onRow(List(c.columnCount) { c.getString(it) })
                             n++
                         }
                     }
-                    n
-                }
-                if (read == null) {
-                    timedOutTiers++
-                    PdTrace.note("search.sql", "tier $thisTier cancelled at ${System.currentTimeMillis() - tTier}ms")
                 }
             } catch (e: android.os.OperationCanceledException) {
-                timedOutTiers++
-                PdTrace.note("search.sql", "tier $thisTier cancelled at ${System.currentTimeMillis() - tTier}ms")
+                if (counted) timedOutTiers++
+                PdTrace.note("search.sql", "$stage cancelled at ${System.currentTimeMillis() - tStage}ms")
             } catch (e: Exception) {
-                failedTiers++
-                if (firstFailure == null) firstFailure = e.message ?: e::class.java.simpleName
-                android.util.Log.w("PdPackRead", "catalogue search tier $thisTier failed: $firstFailure")
+                if (counted) {
+                    failedTiers++
+                    if (firstFailure == null) firstFailure = e.message ?: e::class.java.simpleName
+                }
+                android.util.Log.w("PdPackRead", "catalogue search $stage failed: ${e.message}")
             }
-            PdTrace.note("search.sql", "tier $thisTier ${System.currentTimeMillis() - tTier}ms ids=${ids.size}")
+            PdTrace.note("search.sql", "$stage ${System.currentTimeMillis() - tStage}ms rows=$n")
         }
-
-        if (ql.length < 2) {
-            // One character is a search (his rule, 16 Dec 2026), but it is not a prefix range: a
-            // single letter matches thousands of rows and the range reads every one of them before
-            // the LIMIT applies. The first names in index order are the useful answer, and the index
-            // gives them without touching the table (main, 23 Dec 2026: every single-character
-            // keystroke was cancelled at 2.5 s and returned nothing).
-            val tOne = System.currentTimeMillis()
-            try {
-                val read = boundedStatement("suggest", STATEMENT_CAP_MS) { signal ->
-                    val sql = "SELECT pd_med FROM search_row ORDER BY name_key LIMIT $limit"
-                    db.rawQuery(sql, null, signal).use { c ->
-                        while (c.moveToNext()) {
-                            val pd = c.getString(0) ?: continue
-                            if (seen.add(pd)) ids.add(pd)
-                        }
-                    }
-                }
-                if (read == null) timedOutTiers++
-            } catch (_: android.os.OperationCanceledException) {
-                timedOutTiers++
-            } catch (_: Exception) {
-                failedTiers++
-            }
-            PdTrace.note("search.sql", "suggest ${System.currentTimeMillis() - tOne}ms ids=${ids.size}")
-        } else {
-            // 0: the name is the query
-            run("(s.name_key = ? OR s.name_key_ar = ?)", listOf(ql, ql), limit)
-            // 1: the name starts with it - a range on the indexed key, never a LIKE
-            run("((s.name_key >= ? AND s.name_key < ?) OR (s.name_key_ar >= ? AND s.name_key_ar < ?))",
-                listOf(ql, hi, ql, hi), limit * 2)
-            // 1c: the trigram index, when the pack carries it
-            if (ids.size < 3) {
-                val fts = ftsIds(db, ql, limit * 4)
-                if (fts.isNotEmpty()) {
-                    val before = ids.size
-                    for (pd in fts) if (seen.add(pd)) ids.add(pd)
-                    PdTrace.note("search.sql", "fts ids=${ids.size - before}")
-                } else {
-                    PdTrace.note("search", "no trigram answer; indexed tiers only")
-                }
-            }
-            // 5: near matches, from an index (the edit distance runs in memory over the candidates)
-            if (ids.size < 3 && qs.length >= 4) {
-                val first = qs.substring(0, 1)
-                val hiFirst = first + "\uFFFF"
-                val cand = ArrayList<Pair<String, String>>()
-                try {
-                    val tNear = System.currentTimeMillis()
-                    PdTrace.note("search.sql", "near start cap=${STATEMENT_CAP_MS}ms")
-                    boundedStatement("near", STATEMENT_CAP_MS) { signal ->
-                        db.rawQuery(
-                            "SELECT pd_med, name_key, name_key_ar FROM search_row " +
-                                "WHERE (name_key >= ? AND name_key < ?) OR (name_key_ar >= ? AND name_key_ar < ?) " +
-                                "LIMIT 4000",
-                            arrayOf(first, hiFirst, first, hiFirst),
-                            signal,
-                        ).use { c ->
-                            while (c.moveToNext()) {
-                                val pd = c.getString(0) ?: continue
-                                cand.add(pd to ((c.getString(1) ?: "") + " " + (c.getString(2) ?: "")))
-                            }
-                        }
-                    }
-                    PdTrace.note("search.sql", "near ${System.currentTimeMillis() - tNear}ms cand=${cand.size}")
-                } catch (_: Exception) {
-                    // A pack without the table has no near-match tier; the literal tiers still answered.
-                }
-                val near = ArrayList<Pair<Int, String>>()
-                for ((pd, names) in cand) {
-                    var best = 0
-                    for (w in names.split(' ')) {
-                        if (w.length < 4 || kotlin.math.abs(w.length - qs.length) > 2) continue
-                        val d = editDistance(qs, w)
-                        if (d <= 2 && (best == 0 || d < best)) best = d
-                    }
-                    if (best > 0) near.add(best to pd)
-                }
-                if (near.isNotEmpty()) {
-                    near.sortBy { it.first }
-                    for ((_, pd) in near.take(limit)) if (seen.add(pd)) ids.add(pd)
-                    PdTrace.note("search", "near tier ${ids.size} candidates")
-                }
-            }
-        }
+        // Ids only, in stage order. No row is built until the stages are done.
+        val ids = SearchIds.collect(ql, target, limit, exec)
         if (ids.isEmpty()) {
             if (searchIsUnreadable(0, failedTiers + timedOutTiers)) {
                 PdTrace.done("search", tSearch, "unreadable failedTiers=$failedTiers timedOut=$timedOutTiers")
@@ -1116,58 +1018,11 @@ internal object OfflineBundle {
     }
 
     /**
-     * Product ids the pack's trigram index matches for [ql], best first, or an empty list when the pack
-     * has no such table or the query is too short for it (trigrams need three characters).
-     *
-     * The index is FTS5 with the trigram tokenizer, so a quoted query is a substring search: "cillin"
-     * finds Amoxycillin from the index, which the scan tier only reached by walking every row.
+     * The prefix candidates for the in-memory [search] path: the rows whose name starts with [ql],
+     * read from the two sorted arrays by binary search. This belongs to [search] and not to the SQL
+     * stages that moved to SearchIds, so it stays here; the rewrite dropped it while [search] still
+     * called it, which left the file not compiling (27 Dec 2026).
      */
-    /** Bounded edit distance, used by the near-match tier. */
-    private fun editDistance(a: String, b: String, cap: Int = 2): Int {
-        if (kotlin.math.abs(a.length - b.length) > cap) return cap + 1
-        var prev = IntArray(b.length + 1) { it }
-        for (i in 1..a.length) {
-            val cur = IntArray(b.length + 1)
-            cur[0] = i
-            var best = i
-            for (j in 1..b.length) {
-                val v = minOf(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + if (a[i - 1] == b[j - 1]) 0 else 1)
-                cur[j] = v
-                if (v < best) best = v
-            }
-            if (best > cap) return cap + 1
-            prev = cur
-        }
-        return prev[b.length]
-    }
-
-    private fun ftsIds(db: DeviceDb.DbHandle, ql: String, limit: Int): List<String> {
-        val q = ql.trim()
-        if (q.replace(" ", "").length < 3) return emptyList()
-        val out = ArrayList<String>(limit)
-        return try {
-            val t0 = System.currentTimeMillis()
-            PdTrace.note("search.sql", "fts start cap=${STATEMENT_CAP_MS}ms")
-            val read = boundedStatement("fts", STATEMENT_CAP_MS) { signal ->
-                db.rawQuery(
-                    "SELECT s.pd_med FROM product_fts f JOIN search_row s ON s.rowid = f.rowid " +
-                        "WHERE product_fts MATCH ? LIMIT ?",
-                    arrayOf("\"" + q.replace("\"", "") + "\"", limit.toString()),
-                    signal,
-                ).use { c ->
-                    while (c.moveToNext()) c.getString(0)?.let { out.add(it) }
-                }
-                out.size
-            }
-            PdTrace.note("search.sql", "fts ${System.currentTimeMillis() - t0}ms rows=${read ?: -1}")
-            out
-        } catch (e: Exception) {
-            // No index, or a MATCH the tokenizer refuses: the scan tiers still run, exactly as before.
-            android.util.Log.w("PdPackRead", "product_fts: ${e.message}")
-            emptyList()
-        }
-    }
-
     private fun prefixCandidates(ql: String, target: String?, limit: Int): List<Pair<Int, Row>> {
         val current = rows
         val (byEn, byAr) = sortedArrays()
@@ -1195,7 +1050,6 @@ internal object OfflineBundle {
         return out
     }
 
-    /** The same five literal tiers the name index uses, and nothing else. */
     internal fun tier(ql: String, r: Row): Int? {
         val en = r.nameEnLower
         val ar = r.nameArLower
