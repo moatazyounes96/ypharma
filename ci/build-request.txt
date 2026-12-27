@@ -1,5 +1,5 @@
 version_code=1521
 version_name=1.0.213
 commit=HEAD
-publish=false
+publish=true
 abis=arm
