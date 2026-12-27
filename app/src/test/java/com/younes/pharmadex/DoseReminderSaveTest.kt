@@ -2,6 +2,7 @@ package com.younes.pharmadex
 
 import android.content.Context
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.room.Room
@@ -176,9 +177,21 @@ class DoseReminderSaveTest {
             }
         }
         rule.onNodeWithText("احفظ التذكير").performClick()
-        rule.mainClock.advanceTimeBy(1_000)
-        assertTrue("nothing was written", plansNow().isEmpty())
+        // The blank-name branch runs inside the click handler itself: it sets the message and returns
+        // without starting the save coroutine, so there is no race in the sheet to fix here. What was
+        // flaky was this test: it advanced a frame clock and then asserted, which only holds if the
+        // recomposition that shows the message has already run. On a loaded runner it has not, and the
+        // last line failed on a tree it had passed earlier the same evening (27 Dec 2026).
+        // Waiting for the message is the signal that the click was handled at all, and it cannot pass
+        // by accident: that text is only set on this branch.
+        rule.waitUntil(timeoutMillis = 10_000) {
+            rule.onAllNodesWithText("اكتب اسم الدواء").fetchSemanticsNodes().isNotEmpty()
+        }
+        // Then let the frame settle before reading the database, so a save that somehow started has had
+        // its chance to land: an assertion that passes because nothing has run yet proves nothing.
+        rule.waitForIdle()
         assertTrue("the sheet did not claim a save", !savedCallback)
+        assertTrue("nothing was written", plansNow().isEmpty())
         rule.onNodeWithText("اكتب اسم الدواء").assertExists()
     }
 }
