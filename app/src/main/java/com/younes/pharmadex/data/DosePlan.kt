@@ -264,7 +264,10 @@ object DosePlanner {
         val alerts = mutableListOf<Alert>()
         val renalLines = mutableListOf<PlanLine>()
         var prohibited = false
-        var adjusts = false
+        // A renal rule that applies to this patient but whose own band does not contain the clearance
+        // is a refusal, not a reason to print the ordinary dose: the old engine refused here, and the
+        // planner printed the adult dose for a clearance no rule covers (the owner's list, 27 Dec 2026).
+        var adjusts = crcl != null && renal.isNotEmpty() && applied.isEmpty()
         for (p in applied) {
             val ban = prohibition(p.rule)
             val inverted = p.crclMin != null && p.crclMax != null && p.crclMin > p.crclMax
@@ -468,29 +471,39 @@ object DosePlanner {
         if (singleCap != null && high > singleCap) { high = singleCap; low = minOf(low, high); capped = true }
         val daily = l.maxDaily
         if (daily != null) {
-            val perDose = daily / (t.timesMin ?: 1.0)
+            // The cap has to hold at the highest frequency the patient may use: dividing it by the
+            // lowest one ("4 to 6 times a day" divided by 4) let six doses reach 1.5x the daily cap.
+            val timesUsed = maxOf(t.timesMax ?: 1.0, t.timesMin ?: 1.0)
+            val perDose = daily / timesUsed
             if (high > perDose) { high = perDose; low = minOf(low, high); capped = true }
         }
 
         val perUnit = DoseEngine.toBaseMg(1.0, d.unit)
-        fun convert(v: Double, ceiling: Double) = perUnit?.let {
+        // The ceiling in milligrams, carried into every conversion - including the one made on
+        // another product's pack, which used to round up past it (the owner's list, 27 Dec 2026).
+        val capMg = perUnit?.let { high * it * (1 + 1e-9) }
+        fun convert(v: Double) = perUnit?.let {
             DoseConversion.convert(
                 mg = v * it,
                 unitStrengthMg = product.unitStrengthMg,
                 concentrationMgPerMl = product.mgPerMl,
                 isSolid = product.isSolid,
-                capMg = ceiling * it * (1 + 1e-9),
+                capMg = capMg,
             )
         }
-        var lowP = convert(low, high)
-        var highP = convert(high, high)
+        var lowP = convert(low)
+        var highP = convert(high)
         // The picked product cannot carry the dose. Another product of the same substance can, so the
         // card pours the dose from that one instead of refusing (owner, 27 Dec 2026).
         var giveable: Giveable? = null
         if (highP is DoseConversion.Result.StrengthDoesNotFit && perUnit != null) {
             for (alt in product.alternatives) {
-                val altLow = DoseConversion.convert(low * perUnit, alt.unitStrengthMg, alt.mgPerMl, alt.isSolid)
-                val altHigh = DoseConversion.convert(high * perUnit, alt.unitStrengthMg, alt.mgPerMl, alt.isSolid)
+                val altLow = DoseConversion.convert(
+                    low * perUnit, alt.unitStrengthMg, alt.mgPerMl, alt.isSolid, capMg = capMg,
+                )
+                val altHigh = DoseConversion.convert(
+                    high * perUnit, alt.unitStrengthMg, alt.mgPerMl, alt.isSolid, capMg = capMg,
+                )
                 val lo = altLow as? DoseConversion.Result.Amount
                 val hi = altHigh as? DoseConversion.Result.Amount
                 if (lo?.ml != null && hi?.ml != null && alt.mgPerMl != null) {

@@ -128,6 +128,13 @@ class DoseEngineAugmentinTest {
         DeviceDb.close()
     }
 
+    /**
+     * The patient the screen hands the engine. The coverage row says this medicine needs an
+     * indication picked (needsIndicationPick), so the patient carries the pack's own indication for
+     * PD-CDOSE-00004; without it the engine stops at indication_required before it reads a rule and
+     * every test here would be asserting the refusal instead of the dose (27 Dec 2026). Severity
+     * stays "standard", which the engine treats as no severity filter.
+     */
     private fun input(ageMonths: Double?, weightKg: Double?) = PatientCalcInput(
         method = "weight",
         ageMonths = ageMonths,
@@ -135,7 +142,7 @@ class DoseEngineAugmentinTest {
         heightCm = null,
         serumCreatinine = null,
         isFemale = false,
-        indicationGroup = null,
+        indicationGroup = "التهاب الأذن الوسطى، التهاب الجيوب الأنفية، عدوى الجهاز التنفسي السفلي، والعدوى الأشد",
         severityTier = "standard",
         hasRenalImpairment = false,
         hasHepaticImpairment = false,

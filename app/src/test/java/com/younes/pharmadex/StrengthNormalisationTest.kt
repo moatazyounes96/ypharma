@@ -57,6 +57,32 @@ class StrengthNormalisationTest {
     }
 
     @Test
+    fun aDifferentRatioIsADifferentStrengthEvenWithTheSameTotal() {
+        // Both add up to 625 mg. They are not the same composition, and the comparison is on the
+        // parts now, not the total (owner's review, 27 Dec 2026).
+        assertNotEquals(
+            LocalDetail.strengthParts("500 mg + 125 mg"),
+            LocalDetail.strengthParts("400 mg + 225 mg"),
+        )
+        assertEquals(listOf(400.0, 57.0), LocalDetail.strengthParts("400 mg + 57 mg")?.second)
+        // A single figure is one part, so it never equals a two-part composition.
+        assertNotEquals(
+            LocalDetail.strengthParts("400 mg + 57 mg"),
+            LocalDetail.strengthParts("457 mg"),
+        )
+    }
+
+    @Test
+    fun aThousandsCommaIsNotADecimalPoint() {
+        // "1,000 mg" was read as 1 mg: every comma became a decimal point (owner's review, 27 Dec 2026).
+        assertEquals(1000.0, LocalDetail.strengthValue("1,000 mg")?.second ?: -1.0, 0.001)
+        assertEquals(LocalDetail.strengthParts("1000 mg"), LocalDetail.strengthParts("1,000 mg"))
+        // A decimal comma is still a decimal comma.
+        assertEquals(LocalDetail.strengthParts("0.5 g"), LocalDetail.strengthParts("0,5 g"))
+        assertEquals(500.0, LocalDetail.strengthValue("0,5 g")?.second ?: -1.0, 0.001)
+    }
+
+    @Test
     fun aDifferentStrengthIsNeverTheSameStrength() {
         assertNotEquals(value("457 mg/5 ml"), value("250 mg/5 ml"))
         assertNotEquals(value("500 mg"), value("250 mg"))
