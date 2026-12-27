@@ -274,12 +274,11 @@ internal fun applyCatalogFilters(
     return when (state.sort) {
         // Best match keeps the order the search produced, which is the relevance order.
         CatalogSortMode.MATCH -> kept
-        CatalogSortMode.AVAILABILITY -> kept.sortedWith(
-            compareBy<SearchIdxRow> { availabilityRank(it) }
-                .thenByDescending { it.availPct ?: -1.0 }
-                .thenBy { numericPriceOf(it) ?: Double.MAX_VALUE }
-                .thenBy { it.tradeNameEn.lowercase() }
-        )
+        // The band first, then availability inside it. This sort used to start at availability, so
+        // it lifted a prefix match above an exact one whenever the prefix match was on the shelf and
+        // the exact one was not - the search had already ordered by band, and this undid it (owner's
+        // device, 27 Dec 2026). One ordering function, shared with the search.
+        CatalogSortMode.AVAILABILITY -> com.younes.pharmadex.data.SearchIds.sortForDisplay(kept)
         CatalogSortMode.PRICE_ASC -> kept.sortedWith(
             compareBy<SearchIdxRow> { numericPriceOf(it) == null }
                 .thenBy { numericPriceOf(it) ?: Double.MAX_VALUE }

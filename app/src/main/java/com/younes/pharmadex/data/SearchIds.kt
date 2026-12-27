@@ -74,27 +74,33 @@ internal object SearchIds {
         )
         // 2: the trigram index, when the pack carries it (trigrams need three characters). Always: names
         // that merely start with the query must not hide the products that contain it as an ingredient.
-        if (qs.length >= 3) {
+        //
+        // The words are ANDed, not phrased. A phrase ("clavulanic acid") only matches when the two
+        // words sit next to each other in that order, so an ingredient list written with a comma, a
+        // plus or the other order answered nothing while the card showed the ingredient. Every word
+        // that can be indexed on its own is required, and none of them has to be adjacent (27 Dec 2026).
+        val words = ql.trim().split(' ', '\t', '\n').map { it.trim().replace("\"", "") }.filter { it.length >= 3 }
+        if (qs.length >= 3 && words.isNotEmpty()) {
             exec.run(
                 "fts",
                 "SELECT s.pd_med FROM product_fts f JOIN search_row s ON s.rowid = f.rowid " +
                     "WHERE product_fts MATCH ?$deptClause LIMIT ?",
-                listOf("\"" + ql.trim().replace("\"", "") + "\"") + dept + (limit * 4).toString(),
+                listOf(words.joinToString(" AND ") { "\"" + it + "\"" }) + dept + (limit * 4).toString(),
             ) { add(it[0], Stage.INGREDIENT) }
         }
         // 3: near matches (the edit distance runs in memory over the candidates)
+        //
+        // The candidates come from the trigram index, one three-character run of the query at a time.
+        // They used to come from the range of names sharing the query's FIRST letter, so a mistake in
+        // that letter could never match, and the range was capped at 4,000 rows, so a name that fell
+        // past the cap never matched either however close it was (27 Dec 2026). A single edit breaks
+        // at most three of the runs, so a query of six characters or more always leaves one intact.
         if (hits.size < 3 && qs.length >= 4) {
-            val first = qs.substring(0, 1)
-            val hiFirst = first + "\uFFFF"
             val near = ArrayList<Pair<Int, String>>()
-            exec.run(
-                "near",
-                "SELECT pd_med, name_key, name_key_ar FROM search_row " +
-                    "WHERE ((name_key >= ? AND name_key < ?) OR (name_key_ar >= ? AND name_key_ar < ?))" +
-                    (if (target != null) " AND dept = ?" else "") + " LIMIT 4000",
-                listOf(first, hiFirst, first, hiFirst) + dept,
-            ) { row ->
-                val pd = row[0] ?: return@run
+            val scored = HashSet<String>()
+            fun consider(row: List<String?>) {
+                val pd = row[0] ?: return
+                if (!scored.add(pd)) return
                 var best = 0
                 for (w in ((row[1] ?: "") + " " + (row[2] ?: "")).split(' ')) {
                     if (w.length < 4 || kotlin.math.abs(w.length - qs.length) > 2) continue
@@ -103,6 +109,31 @@ internal object SearchIds {
                 }
                 if (best > 0) near.add(best to pd)
             }
+            val runs = (0..qs.length - 3).map { qs.substring(it, it + 3) }.distinct().take(6)
+            for (run in runs) {
+                exec.run(
+                    "near",
+                    "SELECT s.pd_med, s.name_key, s.name_key_ar FROM product_fts f " +
+                        "JOIN search_row s ON s.rowid = f.rowid " +
+                        "WHERE product_fts MATCH ?$deptClause LIMIT 4000",
+                    listOf("\"" + run + "\"") + dept,
+                    ::consider,
+                )
+            }
+            if (near.isEmpty()) {
+                // A pack without the trigram index still answers a misspelling, exactly as before: the
+                // range of names sharing the first letter, capped.
+                val first = qs.substring(0, 1)
+                val hiFirst = first + "\uFFFF"
+                exec.run(
+                    "near",
+                    "SELECT pd_med, name_key, name_key_ar FROM search_row " +
+                        "WHERE ((name_key >= ? AND name_key < ?) OR (name_key_ar >= ? AND name_key_ar < ?))" +
+                        (if (target != null) " AND dept = ?" else "") + " LIMIT 4000",
+                    listOf(first, hiFirst, first, hiFirst) + dept,
+                    ::consider,
+                )
+            }
             near.sortBy { it.first }
             for ((_, pd) in near) add(pd, Stage.NEAR)
         }
@@ -110,39 +141,30 @@ internal object SearchIds {
     }
 
     /**
-     * The order the owner asked for, and the cut after it (27 Dec 2026): the stage decides the band,
-     * and inside a band availability decides, then the recorded percentage, then the shorter name,
-     * then the name itself.
+     * The order the owner asked for (27 Dec 2026): the band decides, and inside a band availability
+     * decides, then the recorded percentage, then the price, then the shorter name, then the name.
      *
-     * The cut is applied here, after the ordering, so a wide candidate list can be cut down to what
-     * the card draws without an unavailable exact match surviving over an available prefix match.
-     * [availability] returns the status rank and the recorded percentage for an id, or null when the
-     * pack has no record of it; a product with no record sorts last in its band, exactly as the card
-     * already treats it.
+     * One function, called twice: by the search before it cuts the list, and by the screen after the
+     * filters have been applied. Two sorts of one list is how an exact name came to sit below three
+     * prefix matches on his phone: the search ordered by band, and the screen then re-sorted the
+     * whole list by availability, lifting a lower band above a higher one.
      */
-    fun order(
-        hits: List<Hit>,
-        limit: Int,
-        availability: (String) -> Pair<Int, Double?>?,
-        nameLength: (String) -> Int,
-        name: (String) -> String,
-    ): List<Hit> {
-        if (hits.isEmpty() || limit <= 0) return emptyList()
-        val ranked = hits.map { h ->
-            val a = availability(h.productId)
-            Ranked(h, h.stage.rank, a?.first ?: NO_RECORD_RANK, a?.second ?: -1.0, nameLength(h.productId), name(h.productId))
-        }
-        // sortedWith is stable, so two products that agree on every key keep the stage order they
-        // arrived in, which is the order the statements returned them.
-        return ranked.sortedWith(
-            compareBy<Ranked> { it.stageRank }
-                .thenBy { it.availRank }
-                .thenByDescending { it.availPct }
-                .thenBy { it.nameLength }
-                .thenBy { it.name }
-                .thenBy { it.hit.productId },
-        ).take(limit).map { it.hit }
+    fun sortForDisplay(rows: List<SearchIdxRow>): List<SearchIdxRow> {
+        if (rows.size < 2) return rows
+        return rows.sortedWith(
+            compareBy<SearchIdxRow> { it.matchBand }
+                .thenBy { StaticCatalog.availabilityRank(it.availStatus) }
+                .thenByDescending { it.availPct ?: -1.0 }
+                .thenBy { priceOf(it) ?: Double.MAX_VALUE }
+                .thenBy { it.tradeNameEn.length }
+                .thenBy { it.tradeNameEn }
+                .thenBy { it.productId ?: "" },
+        )
     }
+
+    /** The card's price as a number, or null when it has none: null sorts last, as the card does. */
+    private fun priceOf(r: SearchIdxRow): Double? =
+        r.finalPrice?.let { p -> Regex("""[0-9]+(?:[.,][0-9]+)?""").find(p)?.value?.replace(',', '.')?.toDoubleOrNull() }
 
     /** A product the pack has no availability record for sorts after one it records as unavailable. */
     const val NO_RECORD_RANK = 3
@@ -156,20 +178,33 @@ internal object SearchIds {
         val name: String,
     )
 
-    /** Bounded edit distance, used by the near-match tier. */
+    /**
+     * Bounded edit distance, used by the near-match tier.
+     *
+     * A transposition counts as one edit, like a deletion, an insertion or a substitution: with plain
+     * Levenshtein, "paracetmol" for "paracetamol" is two edits and "augmentn" for "augmentin" is one,
+     * so the same kind of mistake behaved differently depending on where the finger landed (owner's
+     * device, 27 Dec 2026). The transposition test is the one line that makes them equal.
+     */
     private fun editDistance(a: String, b: String, cap: Int = 2): Int {
         if (kotlin.math.abs(a.length - b.length) > cap) return cap + 1
+        var prevPrev: IntArray? = null
         var prev = IntArray(b.length + 1) { it }
         for (i in 1..a.length) {
             val cur = IntArray(b.length + 1)
             cur[0] = i
             var best = i
             for (j in 1..b.length) {
-                val v = minOf(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + if (a[i - 1] == b[j - 1]) 0 else 1)
+                val cost = if (a[i - 1] == b[j - 1]) 0 else 1
+                var v = minOf(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost)
+                if (i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1]) {
+                    v = minOf(v, (prevPrev?.get(j - 2) ?: cap) + 1)
+                }
                 cur[j] = v
                 if (v < best) best = v
             }
             if (best > cap) return cap + 1
+            prevPrev = prev
             prev = cur
         }
         return prev[b.length]

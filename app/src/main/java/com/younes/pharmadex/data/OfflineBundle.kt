@@ -621,33 +621,27 @@ internal object OfflineBundle {
             PdTrace.done("search", tSearch, "unreadable failedTiers=$failedTiers timedOut=$timedOutTiers")
             return null
         }
-        // The owner's order, then the cut: stage first, and inside a stage availability when the
-        // caller asked for it. Availability is read for the candidates, not for the drawn rows, or
-        // the ordering would only be able to reorder what the cut had already decided (27 Dec 2026).
-        val avail = if (availabilityOrder) {
-            StaticCatalog.availabilityBatch(ctx, wanted)
-        } else {
-            emptyMap()
-        }
-        val ordered = SearchIds.order(
-            hits = hits,
-            limit = limit,
-            availability = { id ->
-                avail[id]?.let { StaticCatalog.availabilityRank(it.status) to it.pct }
+        // The owner's order, then the cut: band first, and inside a band availability when the caller
+        // asked for it. Availability is read for the candidates, not for the drawn rows, or the
+        // ordering would only be able to reorder what the cut had already decided (27 Dec 2026).
+        val avail = if (availabilityOrder) StaticCatalog.availabilityBatch(ctx, wanted) else emptyMap()
+        val out = SearchIds.sortForDisplay(
+            wanted.mapNotNull { built[it] }.map { row ->
+                val base = toSearchIdxRow(row)
+                val a = avail[row.productId ?: ""]
+                val r = if (a != null) base.copy(availStatus = a.status, availPct = a.pct) else base
+                // The band and the near-match flag ride on the row: the screen re-sorts the list when
+                // the filters are applied, and it has to be able to keep the bands apart.
+                r.matchBand = stageOf[row.productId ?: ""]?.rank ?: 0
+                r.nearMatch = stageOf[row.productId ?: ""] == SearchIds.Stage.NEAR
+                r
             },
-            nameLength = { id -> built[id]?.nameEn?.length ?: Int.MAX_VALUE },
-            name = { id -> built[id]?.nameEn ?: "" },
-        )
-        val out = ordered.mapNotNull { built[it.productId] }
+        ).take(limit)
         PdTrace.done(
             "search", tSearch,
             "rows=${out.size} candidates=${wanted.size} failedTiers=$failedTiers timedOut=$timedOutTiers len=${query.length}",
         )
-        // The stage travels to the card as the near-match flag: a typo is the only stage the card
-        // labels, and it is the same flag the in-memory path used to set for itself.
-        return out.map { row ->
-            toSearchIdxRow(row).also { if (stageOf[row.productId ?: ""] == SearchIds.Stage.NEAR) it.nearMatch = true }
-        }
+        return out
     }
 
     /** The projection the in-memory loader uses, with a WHERE and a LIMIT the caller supplies. */
@@ -908,19 +902,17 @@ internal object OfflineBundle {
             // The catalogue could not be read, which is not the same answer as "nothing matched".
             return if (searchIsUnreadable(0, failedStages + timedOutStages)) null else emptyList()
         }
-        // The rows are already in memory, so the ordering needs nothing from the pack: the stage is
+        // The rows are already in memory, so the ordering needs nothing from the pack: the band is
         // the only key on this path, and availability is ordered where the caller has a context.
-        val ordered = SearchIds.order(
-            hits = hits,
-            limit = limit,
-            availability = { null },
-            nameLength = { id -> rowFor(id)?.nameEn?.length ?: Int.MAX_VALUE },
-            name = { id -> rowFor(id)?.nameEn ?: "" },
-        )
         val stageOf = HashMap<String, SearchIds.Stage>(hits.size * 2)
         for (h in hits) stageOf[h.productId] = h.stage
-        return ordered.mapNotNull { h -> rowFor(h.productId)?.let { toSearchIdxRow(it) } }
-            .map { r -> r.also { if (stageOf[r.productId ?: ""] == SearchIds.Stage.NEAR) it.nearMatch = true } }
+        return SearchIds.sortForDisplay(
+            hits.mapNotNull { h -> rowFor(h.productId)?.let { toSearchIdxRow(it) } }.map { r ->
+                r.matchBand = stageOf[r.productId ?: ""]?.rank ?: 0
+                r.nearMatch = stageOf[r.productId ?: ""] == SearchIds.Stage.NEAR
+                r
+            },
+        ).take(limit)
     }
 
     /** The previous query's matches, so a keystroke that extends it narrows instead of rescanning. */

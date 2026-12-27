@@ -899,8 +899,15 @@ internal fun CatalogResultsList(
             // No header over a sorted list: the order is already named in the strip above, and the
             // line repeated it with a dot that meant nothing (owner's device, 24 Dec 2026). The count
             // lives in the strip too, so nothing is lost.
+            // A misspelling is labelled in every sort mode, not only under "best match". The band is
+            // already on the row and the near band sorts last, so the list splits cleanly: everything
+            // above the first near row is a literal match, and the near rows carry the same header the
+            // best-match mode uses (owner's device, 27 Dec 2026: a typo's results looked exactly like
+            // exact ones).
+            val literalRows = orderedRows.filter { !it.nearMatch }
+            val nearRowsHere = orderedRows.filter { it.nearMatch }
             itemsIndexed(
-                orderedRows,
+                literalRows,
                 key = { idx, r -> "sorted-${r.productId ?: r.rowNo}-$idx" },
             ) { idx, row ->
                 CatalogResultCard(
@@ -916,6 +923,46 @@ internal fun CatalogResultsList(
                     } else Modifier,
                     onClick = { onItemClick(row) },
                 )
+            }
+            if (nearRowsHere.isNotEmpty()) {
+                if (literalRows.isEmpty()) {
+                    item(key = "near-hint-sorted") {
+                        val top = nearRowsHere.first()
+                        val name = (if (arabic) (top.tradeNameAr ?: top.tradeNameEn) else top.tradeNameEn).trim()
+                        Text(
+                            text = if (arabic) "بتدوّر على «$name»؟" else "Looking for \"$name\"?",
+                            style = ddSt(11.5f, FontWeight.Bold, tokens.textSecondary),
+                            modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+                        )
+                    }
+                }
+                item(key = "hdr-near-sorted") {
+                    SearchGroupHeader(
+                        label = if (arabic) "أسماء قريبة" else "Similar names",
+                        count = nearRowsHere.size,
+                        dotColor = Color(0xFF0284C7),
+                        tokens = tokens,
+                        modifier = if (literalRows.isNotEmpty()) Modifier.padding(top = 6.dp) else Modifier,
+                    )
+                }
+                itemsIndexed(
+                    nearRowsHere,
+                    key = { idx, r -> "near-sorted-${r.productId ?: r.rowNo}-$idx" },
+                ) { idx, row ->
+                    CatalogResultCard(
+                        item = row,
+                        isArabicView = arabic,
+                        showCategory = false,
+                        first = literalRows.isEmpty() && idx == 0,
+                        modifier = if (literalRows.isEmpty() && idx == 0) Modifier.drawWithContent {
+                            drawContent()
+                            Perf.end("type-to-first-row")
+                            Perf.end("suggestion-to-results")
+                            Perf.end("results-to-row")
+                        } else Modifier,
+                        onClick = { onItemClick(row) },
+                    )
+                }
             }
         }
     }
