@@ -653,6 +653,28 @@ jobs:
             --content-type application/vnd.android.package-archive \
             --checksum-algorithm CRC32
 
+      # A request file that says publish=true must never survive the publish it was written for. Left
+      # on the release branch it publishes whatever is merged next, which is what nearly happened on
+      # 27 Dec 2026: a merge carried the previous release's request and the build started publishing
+      # 1.0.207 before it was caught at its checkout step. This puts the file back to publish=false in
+      # the same run, with [skip ci] so the reset does not start another build.
+      - name: Put the request file back to publish=false
+        if: steps.request.outputs.publish == 'true'
+        run: |
+          set -euo pipefail
+          git config user.name "pharmadex-ci"
+          git config user.email "ci@pharmadex.local"
+          {
+            echo "version_code=${VC}"
+            echo "version_name=${VN}"
+            echo "commit=HEAD"
+            echo "publish=false"
+            echo "abis=arm"
+          } > ci/build-request.txt
+          git add ci/build-request.txt
+          git commit -m "build: request file back to publish=false after publishing ${VN} [skip ci]"
+          git push origin HEAD:refs/heads/build/release
+
       # An unpublished build still has to reach the phone for the owner's own QA round (26 Dec 2026):
       # he tests before anything is published. This copies the same signed APK to a QA path that no
       # app reads. The updater only follows app_versions and versions.json, and this step never
