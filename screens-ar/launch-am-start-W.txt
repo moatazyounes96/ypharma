@@ -1,0 +1,7 @@
+Starting: Intent { cmp=com.pharmadex.app/com.younes.pharmadex.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.pharmadex.app/com.younes.pharmadex.MainActivity
+TotalTime: 1239
+WaitTime: 1241
+Complete
