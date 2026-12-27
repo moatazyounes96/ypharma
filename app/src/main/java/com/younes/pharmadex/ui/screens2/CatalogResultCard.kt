@@ -904,8 +904,7 @@ internal fun CatalogResultsList(
             // above the first near row is a literal match, and the near rows carry the same header the
             // best-match mode uses (owner's device, 27 Dec 2026: a typo's results looked exactly like
             // exact ones).
-            val literalRows = orderedRows.filter { !it.nearMatch }
-            val nearRowsHere = orderedRows.filter { it.nearMatch }
+            val (literalRows, nearRowsHere) = com.younes.pharmadex.data.SearchIds.splitForDisplay(orderedRows)
             itemsIndexed(
                 literalRows,
                 key = { idx, r -> "sorted-${r.productId ?: r.rowNo}-$idx" },

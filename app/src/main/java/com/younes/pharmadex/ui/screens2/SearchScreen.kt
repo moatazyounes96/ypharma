@@ -345,6 +345,14 @@ fun SearchScreen(
                             val filtered = remember(dosageFiltered, filter, ar) {
                                 applyCatalogFilters(dosageFiltered, filter, ar)
                             }
+                            // The number in the strip and the cards under it come from one list. The
+                            // near part drops a medicine already drawn above it, so counting the rows
+                            // before that split counts a card the list never draws (owner's device,
+                            // 27 Dec 2026: 26 shown, two cards on screen).
+                            val drawnCount = remember(filtered) {
+                                val (literal, near) = com.younes.pharmadex.data.SearchIds.splitForDisplay(filtered)
+                                literal.size + near.size
+                            }
 
                             Column(Modifier.fillMaxSize()) {
                             if (facets.total > 0) {
@@ -361,7 +369,7 @@ fun SearchScreen(
                                     formFilters = dosageFiltersFor(selectedCategory),
                                     facets = facets,
                                     filterState = filter,
-                                    resultCount = filtered.size,
+                                    resultCount = drawnCount,
                                     onToggleStrength = { filter = filter.toggleStrength(it) },
                                     onToggleAvailability = { filter = filter.toggleAvailability(it) },
                                     onOpenSheet = { filterSheet = true },
@@ -406,7 +414,7 @@ fun SearchScreen(
                                     arabic = ar,
                                     facets = facets,
                                     state = filter,
-                                    resultCount = filtered.size,
+                                    resultCount = drawnCount,
                                     onDismiss = { filterSheet = false },
                                     onChange = { filter = it },
                                 )
@@ -640,7 +648,9 @@ private fun SearchErrorState(
     val reportContext = LocalContext.current
     LaunchedEffect(message) {
         ErrorReporter.currentScreen = "search"
-        ErrorReporter.enqueue(reportContext, "search", "", "", "auto-error")
+        // The report carries what actually failed. It used to carry empty strings, so every one of
+        // these read "auto-error" with no detail and the reason was lost (27 Dec 2026).
+        ErrorReporter.enqueue(reportContext, "search", "", message.ifBlank { "search failed" }, "auto-error")
     }
     Column(
         Modifier
@@ -650,7 +660,11 @@ private fun SearchErrorState(
     ) {
         PdHonestStateCard(
             title = if (arabic) "تعذر جلب البيانات" else "Unable to load catalog",
-            message = dbFailureMessage(arabic),
+            // What actually went wrong, not a standing sentence about the database. The hardcoded
+            // line said "the database connection failed" for any failure at all, including a network
+            // one and a catalogue that was not open yet, which is what made a missing trigram table
+            // read as a broken database (owner's device, 27 Dec 2026).
+            message = message.ifBlank { dbFailureMessage(arabic) },
             arabic = arabic,
             actionLabel = if (arabic) "إعادة المحاولة" else "Retry",
             onAction = onRetry,

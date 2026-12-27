@@ -581,7 +581,15 @@ internal object OfflineBundle {
         // A wider window when availability decides inside the band: the cut comes after the
         // ordering, so the candidates have to be more than the number of rows that will be drawn.
         val candidateLimit = if (availabilityOrder) (limit * 3).coerceAtMost(240) else limit
-        val hits = SearchIds.collect(ql, target, candidateLimit, exec)
+        // Nothing the stages do may reach the screen as a failure: a stage that throws leaves the
+        // rows it already delivered, and a search that cannot answer says "no results", never
+        // "database connection failed" (owner's device, 27 Dec 2026).
+        val hits = try {
+            SearchIds.collect(ql, target, candidateLimit, exec)
+        } catch (e: Exception) {
+            PdTrace.note("search.error", "collect threw: ${e.message}")
+            emptyList()
+        }
         if (hits.isEmpty()) {
             if (searchIsUnreadable(0, failedTiers + timedOutTiers)) {
                 PdTrace.done("search", tSearch, "unreadable failedTiers=$failedTiers timedOut=$timedOutTiers")
@@ -896,7 +904,12 @@ internal object OfflineBundle {
                 android.util.Log.w("PdPackRead", "in-memory search $stage failed: ${e.message}")
             }
         }
-        val hits = SearchIds.collect(ql, target, limit, exec)
+        val hits = try {
+            SearchIds.collect(ql, target, limit, exec)
+        } catch (e: Exception) {
+            PdTrace.note("search.error", "memory collect threw: ${e.message}")
+            emptyList()
+        }
         Perf.note("search-hits", hits.size)
         if (hits.isEmpty()) {
             // The catalogue could not be read, which is not the same answer as "nothing matched".
