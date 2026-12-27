@@ -1046,7 +1046,7 @@ private fun SimpleAnswers(
     }
 
     plan.groups.forEach { (indication, groupLines) ->
-        DoseCard(arabic, child, indication, groupLines, product, name, weightEstimated, onRemind)
+        DoseCard(arabic, child, indication, groupLines, product, name, weightEstimated, picked.pdMed, onRemind)
     }
 }
 
@@ -1111,6 +1111,7 @@ private fun DoseCard(
     product: PlanProduct,
     name: String,
     weightEstimated: Boolean,
+    pdMed: String?,
     onRemind: (SimpleDraft) -> Unit,
 ) {
     fun t(ar: String, en: String) = if (arabic) ar else en
@@ -1166,7 +1167,7 @@ private fun DoseCard(
                         HorizontalDivider(color = Concept.Border)
                         Spacer(Modifier.height(10.dp))
                     }
-                    SimpleLine(arabic, name, l, product, weightEstimated, lines.size > 1, onRemind)
+                    SimpleLine(arabic, name, l, product, weightEstimated, lines.size > 1, pdMed, onRemind)
                 }
             }
         }
@@ -1182,6 +1183,7 @@ private fun SimpleLine(
     weightEstimated: Boolean,
     /** The card holds more than one line, so each line's tier has to be named under the header. */
     showSeverityLabel: Boolean,
+    pdMed: String?,
     onRemind: (SimpleDraft) -> Unit,
 ) {
     fun t(ar: String, en: String) = if (arabic) ar else en
@@ -1357,7 +1359,17 @@ private fun SimpleLine(
             }) { Text(t("ذكّرني", "Remind me")) }
         }
     }
-    if (open) Text(l.sourceText, style = MaterialTheme.typography.bodySmall, color = Concept.TextSecondary)
+    if (open) {
+        Text(l.sourceText, style = MaterialTheme.typography.bodySmall, color = Concept.TextSecondary)
+        // The leaflet's own renal paragraph, one tap away under the source, so a caution that is not a
+        // dose adjustment never sits on the card itself (owner, 27 Dec 2026).
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        val leafletRenal = remember(l.ruleId, arabic) { loadLeafletRenal(ctx, pdMed, arabic) }
+        leafletRenal?.let {
+            Spacer(Modifier.height(4.dp))
+            Text(it, style = MaterialTheme.typography.bodySmall, color = Concept.TextSecondary)
+        }
+    }
 }
 
 private fun fmt(v: Double): String {
@@ -1486,6 +1498,20 @@ private class SimpleLabel(val text: String, val brand: String, val source: Strin
  * link level stands in for it: a row linked as "exact" is this product's leaflet by construction, and
  * any other row is shown only when its own text names this product. Nothing here calculates a dose.
  */
+/** The renal paragraph of this product's leaflet, if it has one, in the UI language. */
+private fun loadLeafletRenal(ctx: android.content.Context, pdMed: String?, arabic: Boolean): String? {
+    val id = pdMed?.trim().orEmpty()
+    if (id.isEmpty()) return null
+    val sections = LocalLeaflet.load(ctx, id, if (arabic) "ar" else "en").orEmpty()
+    val text = sections.filter { sec ->
+        sec.code.contains("renal", true) || sec.blocks.any { b ->
+            val t = b.text.lowercase()
+            t.contains("renal") || t.contains("kidney") || t.contains("creatinine") || b.text.contains("الكلى")
+        }
+    }.joinToString("\n\n") { sec -> sec.blocks.joinToString("\n") { it.text } }.trim()
+    return text.takeIf { it.isNotBlank() }
+}
+
 private fun loadSimpleLabel(ctx: android.content.Context, pd: String?, arabic: Boolean): SimpleLabel? {
     val id = pd?.trim().orEmpty()
     if (id.isEmpty()) return null
@@ -1535,6 +1561,20 @@ private fun loadSimpleLabel(ctx: android.content.Context, pd: String?, arabic: B
     val brand = (if (arabic) nameAr ?: nameEn else nameEn ?: nameAr).orEmpty().trim()
     if (brand.isBlank()) return null
     return SimpleLabel(body, brand, if (arabic) "نشرة المستحضر" else "the product's leaflet")
+}
+
+/** The renal paragraph of this product's leaflet, if it has one, in the UI language. */
+private fun loadLeafletRenal(ctx: android.content.Context, pdMed: String?, arabic: Boolean): String? {
+    val id = pdMed?.trim().orEmpty()
+    if (id.isEmpty()) return null
+    val sections = LocalLeaflet.load(ctx, id, if (arabic) "ar" else "en").orEmpty()
+    val text = sections.filter { sec ->
+        sec.code.contains("renal", true) || sec.blocks.any { b ->
+            val t = b.text.lowercase()
+            t.contains("renal") || t.contains("kidney") || t.contains("creatinine") || b.text.contains("الكلى")
+        }
+    }.joinToString("\n\n") { sec -> sec.blocks.joinToString("\n") { it.text } }.trim()
+    return text.takeIf { it.isNotBlank() }
 }
 
 @Composable
