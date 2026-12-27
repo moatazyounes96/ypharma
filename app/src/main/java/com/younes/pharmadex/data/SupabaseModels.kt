@@ -57,6 +57,15 @@ data class SearchIdxRow(
      * literal name or ingredient match. The search screen must show it as a near match.
      */
     var nearMatch: Boolean = false
+
+    /**
+     * The band the search put this row in: 0 the name is the query, 1 the name starts with it,
+     * 2 the query reaches the name or an ingredient, 3 a misspelling, and 0 again for the one-letter
+     * suggestion list. It rides on the row so that any later sort - the screen sorts the list by
+     * availability when the filters are applied - cannot lift a lower band above a higher one
+     * (owner's device, 27 Dec 2026: an exact name sat below three prefix matches).
+     */
+    var matchBand: Int = 0
 }
 
 /**

@@ -89,6 +89,65 @@ class SearchIdsTest {
         assertEquals(setOf("drug", "cream"), search("cillin").toSet())
     }
 
+    // ---- item 1: a second and a third ingredient of one product are searchable ----
+
+    @Test
+    fun aSecondAndThirdIngredientOfACombinationAreSearchable() {
+        // The card lists every ingredient, so the search has to reach every ingredient. The words are
+        // ANDed rather than phrased: a phrase only matches when they sit next to each other, and an
+        // ingredient list is written with commas, plus signs and the two names in either order.
+        product("aug", "augmentin 1 g", ing = "amoxicillin, clavulanic acid")
+        product("tri", "triple combo", ing = "amoxicillin, clavulanic acid, tazobactam")
+        assertEquals("the second ingredient", setOf("aug", "tri"), search("clavulanic").toSet())
+        assertEquals("two words of one ingredient", setOf("aug", "tri"), search("clavulanic acid").toSet())
+        assertEquals("the third ingredient", setOf("tri"), search("tazobactam").toSet())
+        assertEquals("the words in the other order", setOf("aug", "tri"), search("acid clavulanic").toSet())
+    }
+
+    // ---- item 2: one edit behaves the same whatever kind of edit it is ----
+
+    private fun typo(query: String): List<String> {
+        product("pan", "panadol 500")
+        return search(query)
+    }
+
+    @Test
+    fun aDeletionInTheNameFindsIt() {
+        assertEquals("one missing letter", listOf("pan"), typo("panadl"))
+    }
+
+    @Test
+    fun anInsertionInTheNameFindsIt() {
+        assertEquals("one extra letter", listOf("pan"), typo("pannadol"))
+    }
+
+    @Test
+    fun aSubstitutionInTheNameFindsIt() {
+        assertEquals("one wrong letter", listOf("pan"), typo("panadxl"))
+    }
+
+    @Test
+    fun aTranspositionInTheNameFindsIt() {
+        assertEquals("two letters swapped", listOf("pan"), typo("pandaol"))
+    }
+
+    @Test
+    fun aNameBehindFourThousandOtherNamesIsStillFound() {
+        // His device, 27 Dec 2026: "augmentn" returned nothing while "paracetmol" returned 38 results.
+        // The candidates were the first 4,000 names sharing the query's first letter, so a name that
+        // sat past that window could never match however close the spelling was. The candidates now
+        // come from the trigram index, so where the row sits in the table does not matter.
+        for (i in 1..5000) product("filler-$i", "aaa filler $i")
+        product("aug", "augmentin 1 g")
+        assertEquals(listOf("aug"), search("augmentn"))
+    }
+
+    @Test
+    fun aMistakeInTheFirstLetterFindsIt() {
+        // The candidates used to be the names sharing the first letter, so this one could never match.
+        assertEquals("the first letter wrong", listOf("pan"), typo("xanadol"))
+    }
+
     // ---- one implementation: the stage travels with the id ----
 
     @Test
@@ -111,22 +170,34 @@ class SearchIdsTest {
         assertEquals(SearchIds.Stage.SUGGEST, only[0].stage)
     }
 
-    // ---- his ordering: stage first, availability inside a stage, the cut after ----
+    // ---- his ordering: band first, availability inside a band, and no later sort may cross a band ----
+
+    private fun row(
+        id: String,
+        band: Int,
+        status: String? = null,
+        pct: Double? = null,
+        name: String = id,
+        price: String? = null,
+    ) = SearchIdxRow(
+        category = "drugs",
+        rowNo = 1,
+        productId = id,
+        tradeNameEn = name,
+        availStatus = status,
+        availPct = pct,
+        finalPrice = price,
+    ).also { it.matchBand = band }
 
     @Test
     fun aBandBeatsAvailability() {
         // The exact match is out of stock and the prefix match is on the shelf. The owner's order
         // puts the exact name first all the same: the band is the order, availability is inside it.
-        val hits = listOf(
-            SearchIds.Hit("prefix", SearchIds.Stage.PREFIX),
-            SearchIds.Hit("exact", SearchIds.Stage.EXACT),
+        val rows = listOf(
+            row("prefix", band = 1, status = "available", pct = 90.0),
+            row("exact", band = 0, status = "unavailable"),
         )
-        val ordered = SearchIds.order(
-            hits = hits, limit = 2,
-            availability = { id -> if (id == "exact") 2 to null else 0 to 90.0 },
-            nameLength = { 10 }, name = { it },
-        )
-        assertEquals(listOf("exact", "prefix"), ordered.map { it.productId })
+        assertEquals(listOf("exact", "prefix"), SearchIds.sortForDisplay(rows).map { it.productId })
     }
 
     @Test
@@ -134,34 +205,51 @@ class SearchIdsTest {
         // Four exact matches, and the two that are on the shelf are last alphabetically. A list cut
         // to two before the ordering would keep the two that are out of stock, which is the defect
         // the owner found: the cut ran before the order.
-        val hits = listOf("a", "b", "c", "d").map { SearchIds.Hit(it, SearchIds.Stage.EXACT) }
-        val ordered = SearchIds.order(
-            hits = hits, limit = 2,
-            availability = { id -> if (id == "c" || id == "d") 0 to 40.0 else 2 to null },
-            nameLength = { 1 }, name = { it },
+        val rows = listOf(
+            row("a", band = 0, status = "unavailable"),
+            row("b", band = 0, status = "unavailable"),
+            row("c", band = 0, status = "available", pct = 40.0),
+            row("d", band = 0, status = "available", pct = 40.0),
         )
-        assertEquals(listOf("c", "d"), ordered.map { it.productId })
+        assertEquals(
+            listOf("c", "d"),
+            SearchIds.sortForDisplay(rows).take(2).map { it.productId },
+        )
     }
 
     @Test
     fun theHigherRecordedPercentageComesFirstInsideAStatus() {
-        val hits = listOf("low", "high").map { SearchIds.Hit(it, SearchIds.Stage.EXACT) }
-        val ordered = SearchIds.order(
-            hits = hits, limit = 2,
-            availability = { id -> 0 to if (id == "high") 90.0 else 10.0 },
-            nameLength = { 4 }, name = { it },
+        val rows = listOf(
+            row("low", band = 0, status = "available", pct = 10.0),
+            row("high", band = 0, status = "available", pct = 90.0),
         )
-        assertEquals(listOf("high", "low"), ordered.map { it.productId })
+        assertEquals(listOf("high", "low"), SearchIds.sortForDisplay(rows).map { it.productId })
     }
 
     @Test
     fun aProductWithNoRecordSortsAfterOneRecordedAsUnavailable() {
-        val hits = listOf("norecord", "unavailable").map { SearchIds.Hit(it, SearchIds.Stage.EXACT) }
-        val ordered = SearchIds.order(
-            hits = hits, limit = 2,
-            availability = { id -> if (id == "unavailable") 2 to null else null },
-            nameLength = { 9 }, name = { it },
+        val rows = listOf(
+            row("norecord", band = 0),
+            row("unavailable", band = 0, status = "unavailable"),
         )
-        assertEquals(listOf("unavailable", "norecord"), ordered.map { it.productId })
+        assertEquals(listOf("unavailable", "norecord"), SearchIds.sortForDisplay(rows).map { it.productId })
+    }
+
+    @Test
+    fun theScreensOwnAvailabilitySortCannotLiftALowerBandAboveAHigherOne() {
+        // This is the phone result of 27 Dec 2026: an exact "Augmentin" first, and the second exact
+        // match at position five, under three prefix matches. The search ordered by band; the screen
+        // then sorted the whole list by availability and lifted the prefix matches up. The band now
+        // rides on the row, so the same sort keeps them apart.
+        val rows = listOf(
+            row("exact-2", band = 0, status = "scarce"),
+            row("prefix-1", band = 1, status = "available", pct = 80.0),
+            row("prefix-2", band = 1, status = "available", pct = 70.0),
+            row("prefix-3", band = 1, status = "available", pct = 60.0),
+        )
+        assertEquals(
+            listOf("exact-2", "prefix-1", "prefix-2", "prefix-3"),
+            SearchIds.sortForDisplay(rows).map { it.productId },
+        )
     }
 }
