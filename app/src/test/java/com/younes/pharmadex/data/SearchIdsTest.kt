@@ -2,6 +2,7 @@ package com.younes.pharmadex.data
 
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.sql.DriverManager
@@ -146,6 +147,72 @@ class SearchIdsTest {
     fun aMistakeInTheFirstLetterFindsIt() {
         // The candidates used to be the names sharing the first letter, so this one could never match.
         assertEquals("the first letter wrong", listOf("pan"), typo("xanadol"))
+    }
+
+    // ---- a name with one extra letter inside it is still the name he typed ----
+
+    @Test
+    fun aPrefixWithOneExtraLetterIsAPrefixNotATypo() {
+        // The index carries "اوجمينتين" with a ي after the م. Six correct letters typed by a
+        // pharmacist must still find it, and it must not be offered as "did you mean".
+        assertTrue(SearchIds.prefixWithOneGap("اوجمنت", "اوجمينتين"))
+        assertTrue(SearchIds.prefixWithOneGap("اوجمنتين", "اوجمينتين"))
+        assertTrue("an exact prefix is a prefix", SearchIds.prefixWithOneGap("اوجمنت", "اوجمنتين"))
+        assertTrue("a Latin example", SearchIds.prefixWithOneGap("acc", "accc long"))
+        assertFalse("a different name is not", SearchIds.prefixWithOneGap("اوجمنت", "ارجنت"))
+        assertFalse("two extra letters are two", SearchIds.prefixWithOneGap("اوجمنت", "اوجميينتين"))
+    }
+
+    @Test
+    fun aNameWithOneExtraLetterIsFoundInThePrefixBand() {
+        packWithoutTrigram(
+            listOf(Triple("aug", "augmentin", "اوجمينتين")),
+        ).use { c ->
+            val hits = SearchIds.collect("اوجمنت", null, 80, SearchIds.Exec { _, sql, args, onRow ->
+                c.prepareStatement(sql).use { st ->
+                    args.forEachIndexed { i, a -> st.setString(i + 1, a) }
+                    st.executeQuery().use { rs ->
+                        val n = rs.metaData.columnCount
+                        while (rs.next()) onRow(List(n) { rs.getString(it + 1) })
+                    }
+                }
+            })
+            assertEquals(1, hits.size)
+            assertEquals(
+                "not a near match: the name is the query with one letter more",
+                SearchIds.Stage.PREFIX, hits[0].stage,
+            )
+        }
+    }
+
+    // ---- a name match outranks an ingredient match ----
+
+    @Test
+    fun aTrigramHitIsPutInItsBandByReadingTheName() {
+        // "acc long": a name that carries both words is a name match; a product that only carries
+        // "longum" in its composition is an ingredient match and belongs below it.
+        assertEquals(
+            SearchIds.Stage.NAME_SUBSTRING,
+            SearchIds.refine(SearchIds.Stage.INGREDIENT, "Acc Long 600", null, "acc long"),
+        )
+        assertEquals(
+            SearchIds.Stage.INGREDIENT,
+            SearchIds.refine(SearchIds.Stage.INGREDIENT, "Kids Probiotic", "Lactobacillus longum", "acc long"),
+        )
+        assertEquals(
+            "a name band is not touched",
+            SearchIds.Stage.PREFIX,
+            SearchIds.refine(SearchIds.Stage.PREFIX, "Acc Long 600", null, "acc long"),
+        )
+    }
+
+    @Test
+    fun aNameSubstringRowOutranksAnIngredientRowWhateverItsAvailability() {
+        val rows = listOf(
+            row("ingredient", band = SearchIds.Stage.INGREDIENT.rank, status = "available", pct = 90.0),
+            row("name", band = SearchIds.Stage.NAME_SUBSTRING.rank, status = "unavailable"),
+        )
+        assertEquals(listOf("name", "ingredient"), SearchIds.sortForDisplay(rows).map { it.productId })
     }
 
     // ---- the near set cannot contain an unrelated product, and cannot throw ----

@@ -639,9 +639,15 @@ internal object OfflineBundle {
                 val a = avail[row.productId ?: ""]
                 val r = if (a != null) base.copy(availStatus = a.status, availPct = a.pct) else base
                 // The band and the near-match flag ride on the row: the screen re-sorts the list when
-                // the filters are applied, and it has to be able to keep the bands apart.
-                r.matchBand = stageOf[row.productId ?: ""]?.rank ?: 0
-                r.nearMatch = stageOf[row.productId ?: ""] == SearchIds.Stage.NEAR
+                // the filters are applied, and it has to be able to keep the bands apart. A trigram
+                // hit is put in its band by reading the name, so a name that contains the query is
+                // not ranked with the ingredients (27 Dec 2026).
+                val stage = SearchIds.refine(
+                    stageOf[row.productId ?: ""] ?: SearchIds.Stage.EXACT,
+                    row.nameEn, row.nameAr, ql,
+                )
+                r.matchBand = stage.rank
+                r.nearMatch = stage == SearchIds.Stage.NEAR
                 r
             },
         ).take(limit)
@@ -920,9 +926,13 @@ internal object OfflineBundle {
         val stageOf = HashMap<String, SearchIds.Stage>(hits.size * 2)
         for (h in hits) stageOf[h.productId] = h.stage
         return SearchIds.sortForDisplay(
-            hits.mapNotNull { h -> rowFor(h.productId)?.let { toSearchIdxRow(it) } }.map { r ->
-                r.matchBand = stageOf[r.productId ?: ""]?.rank ?: 0
-                r.nearMatch = stageOf[r.productId ?: ""] == SearchIds.Stage.NEAR
+            hits.mapNotNull { h -> rowFor(h.productId)?.let { it to toSearchIdxRow(it) } }.map { (row, r) ->
+                val stage = SearchIds.refine(
+                    stageOf[r.productId ?: ""] ?: SearchIds.Stage.EXACT,
+                    row.nameEn, row.nameAr, ql,
+                )
+                r.matchBand = stage.rank
+                r.nearMatch = stage == SearchIds.Stage.NEAR
                 r
             },
         ).take(limit)
