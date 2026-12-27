@@ -1563,19 +1563,6 @@ private fun loadSimpleLabel(ctx: android.content.Context, pd: String?, arabic: B
     return SimpleLabel(body, brand, if (arabic) "نشرة المستحضر" else "the product's leaflet")
 }
 
-/** The renal paragraph of this product's leaflet, if it has one, in the UI language. */
-private fun loadLeafletRenal(ctx: android.content.Context, pdMed: String?, arabic: Boolean): String? {
-    val id = pdMed?.trim().orEmpty()
-    if (id.isEmpty()) return null
-    val sections = LocalLeaflet.load(ctx, id, if (arabic) "ar" else "en").orEmpty()
-    val text = sections.filter { sec ->
-        sec.code.contains("renal", true) || sec.blocks.any { b ->
-            val t = b.text.lowercase()
-            t.contains("renal") || t.contains("kidney") || t.contains("creatinine") || b.text.contains("الكلى")
-        }
-    }.joinToString("\n\n") { sec -> sec.blocks.joinToString("\n") { it.text } }.trim()
-    return text.takeIf { it.isNotBlank() }
-}
 
 @Composable
 private fun SimpleLabelCard(label: SimpleLabel, arabic: Boolean) {
