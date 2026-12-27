@@ -848,8 +848,12 @@ internal object LocalDetail {
         val atc3 = if (atc.length >= 4) prefixRange(atc.take(4)) else null
         val atc4 = if (atc.length >= 5) prefixRange(atc.take(5)) else null
 
-        fun ids(sql: String, args: Array<String>, limitN: Int = limit): List<String> = try {
-            db.rawQuery(sql, args + limitN.toString()).use { c ->
+        // No LIMIT here. The order this page shows is decided from values the pack does not hold in
+        // one place (the price is in the prices pack, availability in a sentence), so cutting the
+        // list before ordering made "cheapest" the cheapest of an arbitrary 60 rows
+        // (owner's review, 27 Dec 2026). Every candidate is read, ordered, and only then cut.
+        fun ids(sql: String, args: Array<String>): List<String> = try {
+            db.rawQuery(sql, args).use { c ->
                 buildList { while (c.moveToNext()) c.getString(0)?.let { add(it) } }
             }
         } catch (_: Exception) {
@@ -861,12 +865,12 @@ internal object LocalDetail {
             0
         }
 
-        val combinationSql = "SELECT p.pd_med FROM product p WHERE p.pd_med IN (" +
-            "SELECT pi.pd_med FROM product_ingredient pi WHERE pi.pd_ing IN (" +
-            "SELECT pd_ing FROM product_ingredient WHERE pd_med = ?) GROUP BY pi.pd_med " +
-            "HAVING COUNT(DISTINCT pi.pd_ing) = (SELECT COUNT(DISTINCT pd_ing) FROM product_ingredient WHERE pd_med = ?)) " +
-            "AND p.pd_med <> ?" + self
-        val combinationArgs = arrayOf(productId, productId, productId, selfName, selfCompany.toString())
+        // "Same composition" means the same set of ingredients, not "contains everything the
+        // reference contains": counting only the rows that matched made paracetamol + codeine a
+        // composition match for paracetamol, and it led the list (owner's review, 27 Dec 2026).
+        val combination = sameCompositionQuery(productId, selfName, selfCompany, self)
+        val combinationSql = combination.sql
+        val combinationArgs = combination.args
 
         val substanceSql = "SELECT DISTINCT p.pd_med FROM product_ingredient pi JOIN product p ON p.pd_med = pi.pd_med " +
             "WHERE pi.pd_ing IN (SELECT pd_ing FROM product_ingredient WHERE pd_med = ?) AND pi.pd_med <> ?" + self
@@ -920,32 +924,36 @@ internal object LocalDetail {
         if (strengthIds.isNotEmpty()) counts[AltClass.STRENGTH] = strengthIds.size
 
         val chosenIds: List<String> = when (cls) {
-            AltClass.COMBINATION -> ids(combinationSql + " LIMIT ?", combinationArgs)
-            AltClass.SUBSTANCE -> ids(substanceSql + " LIMIT ?", substanceArgs)
+            AltClass.COMBINATION -> ids(combinationSql, combinationArgs)
+            AltClass.SUBSTANCE -> ids(substanceSql, substanceArgs)
             AltClass.ATC5 -> if (atc.isEmpty()) emptyList() else ids(
-                "SELECT p.pd_med FROM product p WHERE p.atc_code = ? AND p.pd_med <> ?" + self + " LIMIT ?",
+                "SELECT p.pd_med FROM product p WHERE p.atc_code = ? AND p.pd_med <> ?" + self,
                 arrayOf(atc, productId, selfName, selfCompany.toString()),
             )
             AltClass.ATC4 -> if (atc4 == null) emptyList() else ids(
-                "SELECT p.pd_med FROM product p WHERE p.atc_code >= ? AND p.atc_code < ? AND p.pd_med <> ?" + self + " LIMIT ?",
+                "SELECT p.pd_med FROM product p WHERE p.atc_code >= ? AND p.atc_code < ? AND p.pd_med <> ?" + self,
                 arrayOf(atc4[0], atc4[1], productId, selfName, selfCompany.toString()),
             )
             AltClass.ATC3 -> if (atc3 == null) emptyList() else ids(
-                "SELECT p.pd_med FROM product p WHERE p.atc_code >= ? AND p.atc_code < ? AND p.pd_med <> ?" + self + " LIMIT ?",
+                "SELECT p.pd_med FROM product p WHERE p.atc_code >= ? AND p.atc_code < ? AND p.pd_med <> ?" + self,
                 arrayOf(atc3[0], atc3[1], productId, selfName, selfCompany.toString()),
             )
             AltClass.FORM -> if (atc3 == null || form.isBlank()) emptyList() else ids(
-                "SELECT p.pd_med FROM product p WHERE p.atc_code >= ? AND p.atc_code < ? AND p.pd_med <> ? AND p.dosage_form_std_en = ?" + self + " LIMIT ?",
+                "SELECT p.pd_med FROM product p WHERE p.atc_code >= ? AND p.atc_code < ? AND p.pd_med <> ? AND p.dosage_form_std_en = ?" + self,
                 arrayOf(atc3[0], atc3[1], productId, form, selfName, selfCompany.toString()),
             )
             AltClass.ROUTE -> if (atc3 == null || route.isBlank()) emptyList() else ids(
-                "SELECT p.pd_med FROM product p WHERE p.atc_code >= ? AND p.atc_code < ? AND p.pd_med <> ? AND p.route_std_en = ?" + self + " LIMIT ?",
+                "SELECT p.pd_med FROM product p WHERE p.atc_code >= ? AND p.atc_code < ? AND p.pd_med <> ? AND p.route_std_en = ?" + self,
                 arrayOf(atc3[0], atc3[1], productId, route, selfName, selfCompany.toString()),
             )
-            AltClass.STRENGTH -> strengthIds.take(limit)
+            AltClass.STRENGTH -> strengthIds
         }
 
-        val rows = chosenIds.mapNotNull { id ->
+        // A guard, not a limit that changes an answer: no ATC group in the pack holds thousands of
+        // products, and building a row for every one of a runaway list would stall the page. The
+        // real cut is applied to the ordered list at the end.
+        val candidates = if (chosenIds.size > 2000) chosenIds.take(2000) else chosenIds
+        val rows = candidates.mapNotNull { id ->
             val row = StaticCatalog.rowFor(ctx, id) ?: return@mapNotNull null
             CloudCatalogRepository.AltRow(
                 rowNo = legacyRowFor(ctx, id) ?: 0L,
@@ -1003,7 +1011,68 @@ internal object LocalDetail {
         if (atc.length >= 5) atcNames[AltClass.ATC4] = groupOf(atc.take(5))
         if (atc.length >= 4) atcNames[AltClass.ATC3] = groupOf(atc.take(4))
 
-        return AltPage(counts = counts, rows = sorted, referenceStrength = strength, atcNames = atcNames)
+        // The cut is applied to the ordered list, not before it.
+        return AltPage(
+            counts = counts, rows = sorted.take(limit), referenceStrength = strength, atcNames = atcNames,
+        )
+    }
+
+    /** One read of an alternatives page, with the two answers that are not "no rows". */
+    data class AltOutcome(val page: AltPage?, val failed: Boolean, val noBasis: Boolean)
+
+    /**
+     * The page the screen shows, read once.
+     *
+     * [noBasis] is the negation of having anything to compare on. A product with an ingredient and a
+     * code but no peers is an answer of none; a product with neither is the other sentence. The
+     * screen had the flag the wrong way round, so it said a product had no basis when it had one
+     * (owner's review, 27 Dec 2026).
+     */
+    fun altOutcome(
+        ctx: Context,
+        productId: String,
+        category: String,
+        cls: AltClass,
+        sort: AltSort,
+        limit: Int = 60,
+    ): AltOutcome {
+        val page = altPage(ctx, productId, category, cls, sort, limit)
+        return AltOutcome(page, page == null, !hasAlternativeBasis(ctx, productId))
+    }
+
+    /** A statement and its arguments, kept together so a caller can append a LIMIT or wrap a COUNT. */
+    internal class SqlArgs(val sql: String, val args: Array<String>)
+
+    /**
+     * The products whose own set of active ingredients is exactly this product's set.
+     *
+     * The count of every ingredient row has to equal the reference's ingredient count, and the count
+     * of the rows that are among the reference's ingredients has to equal it too. Filtering first and
+     * counting after - which is what this did until 27 Dec 2026 - counted only the match, so any
+     * product that contained the reference's ingredients and more passed: paracetamol + codeine was
+     * listed as the same composition as paracetamol. This is the shape [sameIngredientIds] uses.
+     *
+     * [self] is the caller's own exclusion clause (the reference's own packs, and non-drug
+     * departments), written against the alias `p`.
+     */
+    internal fun sameCompositionQuery(
+        productId: String,
+        selfName: String,
+        selfCompany: Int,
+        self: String,
+    ): SqlArgs {
+        val refCount = "(SELECT COUNT(DISTINCT pd_ing) FROM product_ingredient WHERE pd_med = ?)"
+        val sql = "SELECT p.pd_med FROM product p " +
+            "JOIN product_ingredient pi ON pi.pd_med = p.pd_med " +
+            "WHERE p.pd_med <> ?" + self +
+            " GROUP BY p.pd_med " +
+            "HAVING COUNT(DISTINCT pi.pd_ing) = $refCount " +
+            "AND COUNT(DISTINCT CASE WHEN pi.pd_ing IN (" +
+            "SELECT pd_ing FROM product_ingredient WHERE pd_med = ?) THEN pi.pd_ing END) = $refCount"
+        return SqlArgs(
+            sql,
+            arrayOf(productId, selfName, selfCompany.toString(), productId, productId, productId),
+        )
     }
 
     /**
