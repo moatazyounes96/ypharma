@@ -63,6 +63,9 @@ class DoseEngineAugmentinTest {
         File(ctx.filesDir, DeviceDb.Part.Doses.dbName).delete()
     }
 
+    /** The indication PD-CDOSE-00004 itself carries; the 25 Dec guard refuses an input without one. */
+    private val AUGMENTIN_MIDDLE_EAR = "التهاب الأذن الوسطى، التهاب الجيوب الأنفية، عدوى الجهاز التنفسي السفلي، والعدوى الأشد"
+
     /** The three weight rules the pack carries for Augmentin, with the pack's own values. */
     private fun installPack() {
         val f = File(ctx.filesDir, DeviceDb.Part.Doses.dbName)
@@ -128,14 +131,14 @@ class DoseEngineAugmentinTest {
         DeviceDb.close()
     }
 
-    private fun input(ageMonths: Double?, weightKg: Double?) = PatientCalcInput(
+    private fun input(ageMonths: Double?, weightKg: Double?, indication: String? = null) = PatientCalcInput(
         method = "weight",
         ageMonths = ageMonths,
         weightKg = weightKg,
         heightCm = null,
         serumCreatinine = null,
         isFemale = false,
-        indicationGroup = null,
+        indicationGroup = indication,
         severityTier = "standard",
         hasRenalImpairment = false,
         hasHepaticImpairment = false,
@@ -144,7 +147,9 @@ class DoseEngineAugmentinTest {
     @Test
     fun aFiveYearOldAt20kgGetsANumber() {
         installPack()
-        val res = DoseEngine.matchAndCalculate(ctx, cov, input(ageMonths = 60.0, weightKg = 20.0))
+        val res = DoseEngine.matchAndCalculate(
+            ctx, cov, input(ageMonths = 60.0, weightKg = 20.0, indication = AUGMENTIN_MIDDLE_EAR),
+        )
         assertTrue("the engine did not compute for Augmentin at 20 kg and 5 years: $res", res is SingleDoseResult.Computed)
         val computed = res as SingleDoseResult.Computed
         assertEquals("PD-CDOSE-00004", computed.rule.ruleId)
