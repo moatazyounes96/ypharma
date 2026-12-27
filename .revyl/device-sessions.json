@@ -1,0 +1,26 @@
+{
+  "active": -1,
+  "next_index": 1,
+  "org_id": "51438cb8-04f7-412f-b746-bc33d5986615",
+  "user_email": "moatazjon@gmail.com",
+  "sessions": [
+    {
+      "index": 0,
+      "session_id": "c321e186-f438-4b58-9928-8fe6d0246d77",
+      "workflow_run_id": "abf6c966-78da-4433-9279-373ed383ccf8",
+      "trace_id": "c5bc5f87165a81f7a43f2e494ecad557",
+      "worker_base_url": "https://cog-own-01a2b4f33e1578d3a566d89f84f05980.revyl.ai",
+      "viewer_url": "https://app.revyl.ai/sessions/c321e186-f438-4b58-9928-8fe6d0246d77",
+      "whep_url": "https://revyl-realtime-bridge.revyl.workers.dev/play/07da1a4dda244299",
+      "platform": "android",
+      "device_model": "Pixel 7",
+      "os_version": "Android 14",
+      "screen_width": 1080,
+      "screen_height": 2400,
+      "started_at": "2026-12-27T00:43:01.517456Z",
+      "last_activity": "2026-12-27T02:55:38.62447286+02:00",
+      "idle_timeout": 900000000000,
+      "backend_origin": "https://backend.revyl.ai"
+    }
+  ]
+}

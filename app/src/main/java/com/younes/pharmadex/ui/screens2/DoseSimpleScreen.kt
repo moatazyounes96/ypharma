@@ -1290,6 +1290,21 @@ private fun SimpleLine(
         }
     }
 
+    // A liquid whose label states no concentration can only be given in milligrams, and the card says
+    // so in one line rather than leaving a silent gap where the millilitres would be (owner, 27 Dec 2026).
+    if (!product.isSolid && product.mgPerMl == null &&
+        d.highProduct is DoseConversion.Result.MilligramsOnly && d.unit.lowercase().startsWith("mg")
+    ) {
+        Spacer(Modifier.height(4.dp))
+        Text(
+            t(
+                "ملصق المنتج مش بيقول تركيز المحلول، فالجرعة بالملليجرام بس.",
+                "The label states no concentration, so this dose is in milligrams only.",
+            ),
+            style = MaterialTheme.typography.bodySmall, color = Concept.TextSecondary,
+        )
+    }
+
     // The source's own prohibition, in the source's words, under a dose that stays visible.
     l.contraindication?.let {
         Spacer(Modifier.height(6.dp))
