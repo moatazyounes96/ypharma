@@ -1,0 +1,103 @@
+# One class, on its own: the five dose-engine defects the owner found reading our engine beside the
+# reference engine (27 Dec 2026). The shared unit-test job runs the whole suite, so a stale assertion
+# anywhere else decides the outcome before this class is reached. This runs nothing but this class, and
+# prints each failing test by name in a step of its own, so the answer cannot collapse into one name.
+name: Alternatives defects proof
+
+on:
+  push:
+    branches: [ 'fix/alternatives-defects-*' ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  alternatives-defects:
+    name: AlternativesDefectsTest
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Configure the build
+        run: bash ci/write-local-properties.sh
+
+      - name: Cache Gradle modules
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: gradle-deps-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle.properties') }}
+          restore-keys: |
+            gradle-deps-${{ runner.os }}-
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Run only the alternatives-defects class
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon testDebugUnitTest \
+            --tests "com.younes.pharmadex.AlternativesDefectsTest" \
+            --info 2>&1 | tee alternatives-defects.log
+
+      - name: Name every test and its verdict
+        if: always()
+        run: |
+          set +e
+          found=0
+          for f in $(find app/build/test-results -name 'TEST-*AlternativesDefectsTest*.xml' 2>/dev/null); do
+            found=1
+            echo "===== $f"
+            python3 - "$f" <<'PY'
+          import sys, xml.etree.ElementTree as ET
+          t = ET.parse(sys.argv[1]).getroot()
+          for case in t.iter('testcase'):
+              name = case.get('name')
+              bad = case.findall('failure') + case.findall('error')
+              skipped = case.findall('skipped')
+              if bad:
+                  for b in bad:
+                      msg = (b.get('message') or '')[:800]
+                      print('FAILED %s' % name)
+                      print('  ' + msg.replace(chr(10), chr(10) + '  '))
+                      body = (b.text or '').strip().splitlines()
+                      print(chr(10).join('  ' + l for l in body[:15]))
+              elif skipped:
+                  print('SKIPPED %s' % name)
+              else:
+                  print('PASSED %s' % name)
+          PY
+          done
+          [ "$found" = "1" ] || echo "no result XML for AlternativesDefectsTest (the class may not have compiled)"
+
+      - name: Lift each failure into an annotation
+        if: always()
+        run: |
+          set +e
+          for f in $(find app/build/test-results -name 'TEST-*AlternativesDefectsTest*.xml' 2>/dev/null); do
+            python3 - "$f" <<'PY'
+          import sys, xml.etree.ElementTree as ET
+          t = ET.parse(sys.argv[1]).getroot()
+          for case in t.iter('testcase'):
+              for b in case.findall('failure') + case.findall('error'):
+                  msg = (b.get('message') or '').splitlines()[0][:300]
+                  print('::error title=test::%s :: %s' % (case.get('name'), msg))
+          PY
+          done
+
+      - name: Keep the log and the XML
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: alternatives-defects-result
+          path: |
+            alternatives-defects.log
+            app/build/test-results/
+          if-no-files-found: warn
