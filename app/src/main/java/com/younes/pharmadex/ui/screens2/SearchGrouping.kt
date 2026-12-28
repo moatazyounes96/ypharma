@@ -98,12 +98,18 @@ internal fun familyLabelOf(row: SearchIdxRow, arabic: Boolean): String {
  */
 internal fun groupResults(rows: List<SearchIdxRow>, arabic: Boolean, query: String = ""): List<NameSection> {
     if (rows.isEmpty()) return emptyList()
+    val typed = FuzzyNames.fold(query)
     val byFamily = LinkedHashMap<String, MutableList<SearchIdxRow>>()
     for (row in rows) {
         byFamily.getOrPut(familyOf(familyLabelOf(row, arabic)).lowercase()) { mutableListOf() }.add(row)
     }
     val sections = ArrayList<NameSection>(byFamily.size)
+    val sectionDistance = HashMap<String, Double>()
     for ((_, familyRows) in byFamily) {
+        if (typed.isNotEmpty()) {
+            sectionDistance[familyLabelOf(familyRows.first(), arabic)] =
+                familyRows.minOf { familyDistance(typed, it, 4.0) }
+        }
         val byForm = LinkedHashMap<String, MutableList<SearchIdxRow>>()
         for (row in familyRows) {
             byForm.getOrPut(formLabelOf(row, arabic)) { mutableListOf() }.add(row)
@@ -126,13 +132,12 @@ internal fun groupResults(rows: List<SearchIdxRow>, arabic: Boolean, query: Stri
     }
     // The owner's order, approved 28 Dec 2026: the name closest to what was typed first, then the
     // one with more products, then alphabetical. Never the search's own ranking, which mixes names.
-    val typed = FuzzyNames.fold(query)
     return if (typed.isEmpty()) {
         sections.sortedWith(compareByDescending<NameSection> { it.productCount }.thenBy { it.familyLabel })
     } else {
         sections.sortedWith(
             compareBy(
-                { FuzzyNames.distance(typed, FuzzyNames.fold(it.familyLabel), 4.0) },
+                { sectionDistance[it.familyLabel] ?: 0.0 },
                 { -it.productCount },
                 { it.familyLabel },
             ),
@@ -158,20 +163,18 @@ internal fun familyChips(
     val typed = FuzzyNames.fold(query)
     if (typed.length < 2) return emptyList()
     val counts = LinkedHashMap<String, Int>()
+    val closeness = HashMap<String, Double>()
+    val limit = FuzzyNames.allowance(typed)
     for (row in rows) {
         val label = familyLabelOf(row, arabic)
         if (label.isBlank()) continue
         counts[label] = (counts[label] ?: 0) + 1
+        val d = familyDistance(typed, row, limit + 1)
+        val seen = closeness[label]
+        if (seen == null || d < seen) closeness[label] = d
     }
-    val limit = FuzzyNames.allowance(typed)
     return counts.entries
-        .map { (label, count) ->
-            val folded = FuzzyNames.fold(label)
-            FamilyChip(label, count) to (
-                if (folded.startsWith(typed)) 0.0
-                else FuzzyNames.distance(typed, folded, limit + 1)
-                )
-        }
+        .map { (label, count) -> FamilyChip(label, count) to (closeness[label] ?: Double.MAX_VALUE) }
         .filter { it.second <= limit + 1 }
         .sortedWith(compareBy({ it.second }, { -it.first.count }, { it.first.label }))
         .take(take)
@@ -181,6 +184,27 @@ internal fun familyChips(
 /** True when the row belongs to the family a chip stands for. */
 internal fun rowInFamily(row: SearchIdxRow, familyLabel: String, arabic: Boolean): Boolean =
     familyLabelOf(row, arabic).equals(familyLabel, ignoreCase = true)
+
+/**
+ * How far a family name sits from what was typed, whichever script either side is written in.
+ *
+ * The owner types "augram" on the Arabic screen (device, 29 Dec 2026: the strip never appeared
+ * because the Arabic label was compared with Latin letters, which is never close enough). A family
+ * is one name in two scripts, so the closer of the two decides - and the chip still prints the
+ * name in the language the screen is in.
+ */
+internal fun familyDistance(typed: String, row: SearchIdxRow, limit: Double = 3.0): Double {
+    if (typed.isEmpty()) return 0.0
+    var best = Double.MAX_VALUE
+    for (arabic in booleanArrayOf(true, false)) {
+        val label = familyLabelOf(row, arabic)
+        if (label.isBlank()) continue
+        val folded = FuzzyNames.fold(label)
+        val d = if (folded.startsWith(typed)) 0.0 else FuzzyNames.distance(typed, folded, limit)
+        if (d < best) best = d
+    }
+    return best
+}
 
 /**
  * The same fold, keeping the order it is handed: a family and a form appear where their first
