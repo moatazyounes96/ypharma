@@ -30,40 +30,69 @@ object ProductImageStore {
     private val reported = java.util.Collections.synchronizedSet(HashSet<String>())
 
     /**
-     * The full-size photo for the preview window, or null when it cannot be had.
+     * What became of the big photo for the preview window.
      *
-     * The pack carries a 300px thumbnail - enough for a card, blurred when it fills a preview (his
-     * word, 23 Dec 2026). The CDN serves the original 1024px photo at `img/full/<pd_med>.webp`; this
-     * fetches it once, keeps it in filesDir/product_images_full and returns it from there afterwards.
-     * Blocking (disk and network): call from Dispatchers.IO.
+     * The offline pack carries a 50px thumbnail now (his choice, 28 Dec 2026), so the preview opens
+     * on the small photo and the big one arrives a moment later. Which failure it was matters: a
+     * product the CDN holds no big photo for is ordinary and stays silent, while a phone with no
+     * connection has to say so and offer a retry (his ask, 28 Dec 2026).
      */
-    fun fullFor(ctx: Context, productId: String?): Bitmap? {
-        val id = productId?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    sealed interface FullPhoto {
+        data class Ok(val bitmap: Bitmap) : FullPhoto
+        /** The CDN answered 404: this product has no big photo. The thumbnail stays, with no message. */
+        object Missing : FullPhoto
+        /** No connection, a timeout, or a server that could not answer: say so, and let him retry. */
+        object Offline : FullPhoto
+    }
+
+    /**
+     * The full-size photo for the preview window.
+     *
+     * The CDN serves the original 1024px photo at `img/full/<pd_med>.webp`; this fetches it once,
+     * keeps it in filesDir/product_images_full and returns it from there afterwards. Blocking (disk
+     * and network): call from Dispatchers.IO.
+     */
+    fun fullFor(ctx: Context, productId: String?): FullPhoto {
+        val id = productId?.trim()?.takeIf { it.isNotEmpty() } ?: return FullPhoto.Missing
         val dir = File(ctx.filesDir, "product_images_full").apply { mkdirs() }
         val f = File(dir, "$id.webp")
         if (f.isFile) {
             val cached = runCatching { BitmapFactory.decodeFile(f.absolutePath) }.getOrNull()
-            if (cached != null) return cached
+            if (cached != null) return FullPhoto.Ok(cached)
             f.delete()
         }
         val url = DeviceDb.WORKER_BASE + "/img/full/$id.webp"
-        val bytes = runCatching {
-            val c = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {
+        val c = runCatching {
+            (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {
                 connectTimeout = 15_000
                 readTimeout = 20_000
                 setRequestProperty("Cache-Control", "no-cache")
             }
-            try {
-                if (c.responseCode != 200) return@runCatching null
-                c.inputStream.use { it.readBytes() }
-            } finally {
-                c.disconnect()
+        }.getOrNull() ?: return FullPhoto.Offline
+        val bytes = try {
+            val code = c.responseCode
+            // 404 is the CDN answering, not the network failing: no big photo exists for this code.
+            if (code == 404 || code == 410) {
+                PdTrace.note("preview.image", "pd_med=$id full missing (HTTP $code)")
+                return FullPhoto.Missing
             }
-        }.getOrNull() ?: return null
-        val bmp = runCatching { BitmapFactory.decodeByteArray(bytes, 0, bytes.size) }.getOrNull() ?: return null
+            if (code != 200) {
+                PdTrace.note("preview.image", "pd_med=$id full failed (HTTP $code)")
+                return FullPhoto.Offline
+            }
+            c.inputStream.use { it.readBytes() }
+        } catch (e: java.io.IOException) {
+            // No connection, a connect or read timeout, a dropped socket: all retryable.
+            PdTrace.note("preview.image", "pd_med=$id full offline (${e.javaClass.simpleName})")
+            return FullPhoto.Offline
+        } finally {
+            runCatching { c.disconnect() }
+        }
+        val bmp = runCatching { BitmapFactory.decodeByteArray(bytes, 0, bytes.size) }.getOrNull()
+            ?: return FullPhoto.Missing
         runCatching { f.writeBytes(bytes) }
         PdTrace.note("preview.image", "pd_med=$id full ${bmp.width}x${bmp.height} bytes=${bytes.size}")
-        return bmp
+        return FullPhoto.Ok(bmp)
     }
 
     /**

@@ -1532,7 +1532,7 @@ internal fun DdObsidianDrugHero(
                             )
                         }
                         if (previewOpen) {
-                            ProductPhotoPreview(productImage, photoProductId) { previewOpen = false }
+                            ProductPhotoPreview(productImage, photoProductId, ar) { previewOpen = false }
                         }
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1727,6 +1727,7 @@ private fun RowScope.DdHeroSpecCell(
 private fun ProductPhotoPreview(
     bitmap: android.graphics.Bitmap,
     productId: String?,
+    ar: Boolean,
     onClose: () -> Unit,
 ) {
     Dialog(
@@ -1740,15 +1741,26 @@ private fun ProductPhotoPreview(
             decorFitsSystemWindows = false,
         ),
     ) {
-        // The pack holds a 300px thumbnail; the window shows the 1024px original, fetched once and
-        // cached. Until it arrives the thumbnail is drawn, so the window never opens empty.
+        // The pack holds a 50px thumbnail now (his choice, 28 Dec 2026), so the window opens on the
+        // photo the card already has, at once, and the 1024px original is fetched over it. A product
+        // with no big photo on the CDN keeps the thumbnail and says nothing; a phone that cannot
+        // reach the CDN says so and offers a retry (his ask, 28 Dec 2026).
         val ctx = androidx.compose.ui.platform.LocalContext.current
         var shown by remember(bitmap) { mutableStateOf(bitmap) }
-        LaunchedEffect(bitmap, productId) {
-            val full = withContext(Dispatchers.IO) {
-                runCatching { com.younes.pharmadex.data.ProductImageStore.fullFor(ctx.applicationContext, productId) }.getOrNull()
+        var offline by remember(bitmap, productId) { mutableStateOf(false) }
+        var attempt by remember(bitmap, productId) { mutableStateOf(0) }
+        LaunchedEffect(bitmap, productId, attempt) {
+            offline = false
+            val result = withContext(Dispatchers.IO) {
+                runCatching { com.younes.pharmadex.data.ProductImageStore.fullFor(ctx.applicationContext, productId) }
+                    .getOrNull()
             }
-            if (full != null) shown = full
+            when (result) {
+                is com.younes.pharmadex.data.ProductImageStore.FullPhoto.Ok -> shown = result.bitmap
+                com.younes.pharmadex.data.ProductImageStore.FullPhoto.Offline -> offline = true
+                // Missing: the CDN has no big photo for this code, and a thumbnail is what there is.
+                else -> Unit
+            }
         }
         var scale by remember { mutableStateOf(1f) }
         var offset by remember { mutableStateOf(Offset.Zero) }
@@ -1824,6 +1836,41 @@ private fun ProductPhotoPreview(
                 contentAlignment = Alignment.Center,
             ) {
                 PdIcon(PdIcons.Close, null, Color.White, size = 22.dp)
+            }
+            if (offline) {
+                // Only a failure to reach the CDN reaches this bar. A 404 never does: the thumbnail
+                // is the whole photo for that product, and a message would invent a fault.
+                Column(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 34.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(Color.White.copy(alpha = 0.10f))
+                        .padding(horizontal = 18.dp, vertical = 12.dp)
+                        .testTag("detail-photo-preview-offline"),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        if (ar) "الصورة الكبيرة محتاجة اتصال بالإنترنت"
+                        else "The big photo needs an internet connection",
+                        style = ddSt(12.5f, FontWeight.SemiBold, Color.White),
+                        textAlign = TextAlign.Center,
+                    )
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(Color.White.copy(alpha = 0.16f))
+                            .clickable { attempt++ }
+                            .padding(horizontal = 18.dp, vertical = 7.dp)
+                            .testTag("detail-photo-preview-retry"),
+                    ) {
+                        Text(
+                            if (ar) "إعادة المحاولة" else "Retry",
+                            style = ddSt(12f, FontWeight.Bold, Color.White),
+                        )
+                    }
+                }
             }
         }
     }
