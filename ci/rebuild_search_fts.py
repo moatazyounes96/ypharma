@@ -33,8 +33,15 @@ COLUMNS = ("name_key", "name_key_ar", "ing_key")
 WORD = "unicode61 remove_diacritics 2"
 TRIGRAM = "trigram"
 
-# An ingredient word that is in no product name, a second one, and two plain names that must keep
-# answering exactly as they did before the rebuild.
+# An ingredient word that is in no product name, a second one, and two plain names.
+#
+# 28 Dec 2026: the plain-name check used to assert an exact row count (16 each) taken from the 27 Dec
+# pack. That fails the moment the catalogue grows - the 28 Dec import carries 107,745 products and
+# "panadol" legitimately answers 23 - and an exact count says nothing about whether the index holds
+# the products the catalogue holds. So the number is now a floor (never fewer than the 27 Dec pack
+# answered) and the real check is against the catalogue itself: every row whose name contains the
+# word must come back from the index. A product the index cannot answer is what this is guarding
+# against, and that check gets stricter as the catalogue grows, not looser.
 INGREDIENT_QUERIES = ("clavulanic", "trimethoprim")
 NAME_QUERIES = {"panadol": 16, "augmentin": 16}
 
@@ -138,11 +145,22 @@ def main(path, tokenize):
         print("  ingredient %-16s %6d rows (was %s)" % (q, n, was))
         if n == 0:
             failed.append(q)
-    for q, expected in NAME_QUERIES.items():
+    for q, floor in NAME_QUERIES.items():
         n = count(db, q)
-        print("  name       %-16s %6d rows (expected %d)" % (q, n, expected))
-        if n != expected:
-            failed.append("%s (%d rows, expected %d)" % (q, n, expected))
+        answered = {r[0] for r in db.execute(
+            "SELECT s.pd_med FROM product_fts f JOIN search_row s ON s.rowid = f.rowid "
+            "WHERE product_fts MATCH ?", (q,))}
+        in_catalogue = {r[0] for r in db.execute(
+            "SELECT pd_med FROM search_row WHERE IFNULL(name_key,'') LIKE ? "
+            "OR IFNULL(name_key_ar,'') LIKE ?", ('%' + q + '%', '%' + q + '%'))}
+        missing = sorted(in_catalogue - answered)
+        print("  name       %-16s %6d rows (floor %d, catalogue has %d carrying the word)"
+              % (q, n, floor, len(in_catalogue)))
+        if n < floor:
+            failed.append("%s (%d rows, the 27 Dec pack answered %d)" % (q, n, floor))
+        if missing:
+            failed.append("%s: %d product(s) carry the word and the index does not answer them (%s)"
+                          % (q, len(missing), ", ".join(missing[:5])))
 
     if tokenize == TRIGRAM:
         for q, must in TYPO_QUERIES:
