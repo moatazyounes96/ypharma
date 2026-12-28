@@ -1582,8 +1582,13 @@ private fun formatArabicPackUnits(raw: String): String = raw
     .replace(Regex("""\bml\b""", RegexOption.IGNORE_CASE), "مل")
 
 private val STRENGTH_RE = Regex(
-    """^\s*\d+(?:[.,]\d+)?\s*(?:[-–]\s*\d+(?:[.,]\d+)?\s*)?""" +
+    // A strength written as a ratio is still a strength: "125/31.25 mg/5 ml" is the amoxicillin
+    // suspension's own way of writing it, and the pattern used to read only the first number, find no
+    // unit behind it, and drop the badge. Two Augram tablets then drew identical cards at the same
+    // price with nothing to tell them apart (his screenshot, 28 Dec 2026).
+    """^\s*\d+(?:[.,]\d+)?(?:\s*/\s*\d+(?:[.,]\d+)?)*\s*(?:[-–]\s*\d+(?:[.,]\d+)?\s*)?""" +
         """(?:%|٪|(?:mg|mcg|µg|μg|gm|g|ml|l|iu|u|units?|meq|mmol|mol)\b""" +
+        """(?:\s*/\s*\d+(?:[.,]\d+)?\s*(?:ml|l|g|dose|tablet|tab|caps?)?)?""" +
         """|(?:ميكروجرام|ملجم|ملغ|مجم|كجم|جرام|جم|مل|لتر|وحدات|وحدة))""",
     RegexOption.IGNORE_CASE,
 )
