@@ -1,6 +1,7 @@
 package com.younes.pharmadex
 
 import com.younes.pharmadex.data.SearchIdxRow
+import com.younes.pharmadex.ui.screens2.familyChips
 import com.younes.pharmadex.ui.screens2.familyOf
 import com.younes.pharmadex.ui.screens2.groupResults
 import com.younes.pharmadex.ui.screens2.strengthSortKey
@@ -73,5 +74,21 @@ class SearchGroupingTest {
         val grouped = groupResults(rows, arabic = false, query = "augmentin")
         assertEquals("Augmentin", grouped.first().familyLabel)
         assertTrue(grouped.map { it.familyLabel }.indexOf("Augram") > 0)
+    }
+
+    @Test
+    fun `the strip offers families, closest to what was typed first`() {
+        val rows = listOf(
+            row("Augmentin", "Film-coated tablet", "625 mg", 1),
+            row("Augmentin", "Film-coated tablet", "1 g", 2),
+            row("Augmentin Duo", "Powder for oral suspension", "228.5 mg/5 ml", 3),
+            row("Augram", "Film-coated tablet", "1 g", 4),
+            row("Ketofan", "Tablet", "500 mg", 5),
+        )
+        val chips = familyChips(rows, "augm", arabic = false)
+        assertEquals("Augmentin", chips.first().label)
+        assertEquals(3, chips.first().count)
+        assertTrue(chips.none { it.label == "Ketofan" })
+        assertTrue(familyChips(rows, "a", arabic = false).isEmpty())
     }
 }

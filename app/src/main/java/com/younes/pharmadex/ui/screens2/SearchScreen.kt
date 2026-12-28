@@ -103,6 +103,9 @@ fun SearchScreen(
     // the list can never read two different answers. The default order is availability first (his
     // decision, 24 Dec 2026), and relevance stays as a choice in the sort list.
     var filter by remember { mutableStateOf(CatalogFilterState()) }
+    // The family a chip stands for, when one is picked: the results narrow to it until it is tapped
+    // again (owner, 28 Dec 2026: tapping a suggestion opens that family's products).
+    var familyPick by remember { mutableStateOf<String?>(null) }
     var filterSheet by remember { mutableStateOf(false) }
     var selectedCategory by rememberSaveable { mutableStateOf<String?>(initialCategory) }
 
@@ -342,8 +345,16 @@ fun SearchScreen(
                             // The chips are built from what the results actually hold, before the
                             // filters are applied, so a count never shrinks under the person's hand.
                             val facets = remember(dosageFiltered, ar) { facetsOf(dosageFiltered, ar) }
-                            val filtered = remember(dosageFiltered, filter, ar) {
-                                applyCatalogFilters(dosageFiltered, filter, ar)
+                            val chips = remember(dosageFiltered, text, ar) {
+                                familyChips(dosageFiltered, text, ar)
+                            }
+                            val familyRows = remember(dosageFiltered, familyPick, ar) {
+                                val pick = familyPick
+                                if (pick == null) dosageFiltered
+                                else dosageFiltered.filter { rowInFamily(it, pick, ar) }
+                            }
+                            val filtered = remember(familyRows, filter, ar) {
+                                applyCatalogFilters(familyRows, filter, ar)
                             }
                             // The number in the strip and the cards under it come from one list. The
                             // near part drops a medicine already drawn above it, so counting the rows
@@ -355,6 +366,15 @@ fun SearchScreen(
                             }
 
                             Column(Modifier.fillMaxSize()) {
+                            if (chips.isNotEmpty() && text.trim().length >= 2) {
+                                val pick = familyPick
+                                FamilyChipsRow(
+                                    chips = if (pick == null) chips else listOf(FamilyChip(pick, 0)),
+                                    typed = text,
+                                    tokens = tokens,
+                                    onPick = { familyPick = if (pick == null) it.label else null },
+                                )
+                            }
                             if (facets.total > 0) {
                                 // One row for every control: the forms, the strengths, the availability
                                 // buckets, then the sort and the Filters button pinned at the trailing

@@ -87,7 +87,7 @@ private fun formLabelOf(row: SearchIdxRow, arabic: Boolean): String {
     return raw.orEmpty()
 }
 
-private fun familyLabelOf(row: SearchIdxRow, arabic: Boolean): String {
+internal fun familyLabelOf(row: SearchIdxRow, arabic: Boolean): String {
     val raw = if (arabic) row.tradeNameAr?.takeIf { it.isNotBlank() } ?: row.tradeNameEn else row.tradeNameEn
     return familyOf(raw ?: "").ifBlank { raw ?: "" }
 }
@@ -139,3 +139,45 @@ internal fun groupResults(rows: List<SearchIdxRow>, arabic: Boolean, query: Stri
         )
     }
 }
+
+/** One suggestion in the strip: the family's name and how many products it stands for. */
+internal data class FamilyChip(val label: String, val count: Int)
+
+/**
+ * The families to offer under the search box, closest to what was typed first (owner, 28 Dec 2026).
+ * Only names - no counts are printed on the chip - and never a bare name that matches nothing: the
+ * list is built from the rows the search actually returned, so every chip opens onto real products.
+ */
+internal fun familyChips(
+    rows: List<SearchIdxRow>,
+    query: String,
+    arabic: Boolean,
+    take: Int = 6,
+): List<FamilyChip> {
+    if (rows.isEmpty()) return emptyList()
+    val typed = FuzzyNames.fold(query)
+    if (typed.length < 2) return emptyList()
+    val counts = LinkedHashMap<String, Int>()
+    for (row in rows) {
+        val label = familyLabelOf(row, arabic)
+        if (label.isBlank()) continue
+        counts[label] = (counts[label] ?: 0) + 1
+    }
+    val limit = FuzzyNames.allowance(typed)
+    return counts.entries
+        .map { (label, count) ->
+            val folded = FuzzyNames.fold(label)
+            FamilyChip(label, count) to (
+                if (folded.startsWith(typed)) 0.0
+                else FuzzyNames.distance(typed, folded, limit + 1)
+                )
+        }
+        .filter { it.second <= limit + 1 }
+        .sortedWith(compareBy({ it.second }, { -it.first.count }, { it.first.label }))
+        .take(take)
+        .map { it.first }
+}
+
+/** True when the row belongs to the family a chip stands for. */
+internal fun rowInFamily(row: SearchIdxRow, familyLabel: String, arabic: Boolean): Boolean =
+    familyLabelOf(row, arabic).equals(familyLabel, ignoreCase = true)
