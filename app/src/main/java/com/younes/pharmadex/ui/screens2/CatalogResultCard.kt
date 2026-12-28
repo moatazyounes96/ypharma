@@ -751,6 +751,7 @@ internal fun SearchGroupHeader(
  * 28 Dec 2026: the trade name reads at the size of a section, and the count beside it is what tells
  * him "Augmentin" here is seventeen products and not one.
  */
+@Composable
 internal fun NameSectionHeader(
     label: String,
     count: Int,
@@ -782,6 +783,7 @@ internal fun NameSectionHeader(
  * One dosage form inside a name. The header is only drawn when the form holds more than one product:
  * over a single card it would repeat the line that card already carries.
  */
+@Composable
 internal fun FormSectionHeader(
     label: String,
     count: Int,
