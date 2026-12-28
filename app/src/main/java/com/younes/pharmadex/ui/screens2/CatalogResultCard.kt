@@ -888,6 +888,20 @@ internal fun CatalogResultsList(
             orderedRows.filter { it.nearMatch || !literalNameMatch(query, it) }
         } else emptyList()
     }
+    // Every order keeps the headings (owner, 29 Dec 2026). Best match folds by distance; the other
+    // orders fold in their own order, so the sort decides which family and which form comes first
+    // and the rows inside a form stay in that sort instead of being re-sorted by strength.
+    val sortedSplit = remember(orderedRows, sortMode) {
+        if (sortMode == CatalogSortMode.MATCH) null
+        else com.younes.pharmadex.data.SearchIds.splitForDisplay(orderedRows)
+    }
+    val groupedLiteral = remember(sortedSplit, arabic) {
+        groupResultsKeepingOrder(sortedSplit?.first.orEmpty(), arabic)
+    }
+    val groupedNear = remember(sortedSplit, arabic) {
+        groupResultsKeepingOrder(sortedSplit?.second.orEmpty(), arabic)
+    }
+    val drawnSoFar = remember(sortedSplit) { intArrayOf(0) }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -1011,29 +1025,18 @@ internal fun CatalogResultsList(
             // above the first near row is a literal match, and the near rows carry the same header the
             // best-match mode uses (owner's device, 27 Dec 2026: a typo's results looked exactly like
             // exact ones).
-            val (literalRows, nearRowsHere) = com.younes.pharmadex.data.SearchIds.splitForDisplay(orderedRows)
-            itemsIndexed(
-                literalRows,
-                key = { idx, r -> "sorted-${r.productId ?: r.rowNo}-$idx" },
-            ) { idx, row ->
-                CatalogResultCard(
-                    item = row,
-                    isArabicView = arabic,
-                    showCategory = false,
-                    first = idx == 0,
-                    modifier = if (idx == 0) Modifier.drawWithContent {
-                        drawContent()
-                        Perf.end("type-to-first-row")
-                        Perf.end("suggestion-to-results")
-                        Perf.end("results-to-row")
-                    } else Modifier,
-                    onClick = { onItemClick(row) },
-                )
-            }
-            if (nearRowsHere.isNotEmpty()) {
-                if (literalRows.isEmpty()) {
+            drawGroupedRows(
+                sections = groupedLiteral,
+                arabic = arabic,
+                tokens = tokens,
+                keyPrefix = "sorted",
+                onItemClick = onItemClick,
+                drawnSoFar = drawnSoFar,
+            )
+            if (groupedNear.isNotEmpty()) {
+                if (groupedLiteral.isEmpty()) {
                     item(key = "near-hint-sorted") {
-                        val top = nearRowsHere.first()
+                        val top = sortedSplit!!.second.first()
                         val name = (if (arabic) (top.tradeNameAr ?: top.tradeNameEn) else top.tradeNameEn).trim()
                         Text(
                             text = if (arabic) "بتدوّر على «$name»؟" else "Looking for \"$name\"?",
@@ -1045,30 +1048,72 @@ internal fun CatalogResultsList(
                 item(key = "hdr-near-sorted") {
                     SearchGroupHeader(
                         label = if (arabic) "أسماء قريبة" else "Similar names",
-                        count = nearRowsHere.size,
+                        count = sortedSplit!!.second.size,
                         dotColor = Color(0xFF0284C7),
                         tokens = tokens,
-                        modifier = if (literalRows.isNotEmpty()) Modifier.padding(top = 6.dp) else Modifier,
+                        modifier = if (groupedLiteral.isNotEmpty()) Modifier.padding(top = 6.dp) else Modifier,
                     )
                 }
-                itemsIndexed(
-                    nearRowsHere,
-                    key = { idx, r -> "near-sorted-${r.productId ?: r.rowNo}-$idx" },
-                ) { idx, row ->
-                    CatalogResultCard(
-                        item = row,
-                        isArabicView = arabic,
-                        showCategory = false,
-                        first = literalRows.isEmpty() && idx == 0,
-                        modifier = if (literalRows.isEmpty() && idx == 0) Modifier.drawWithContent {
-                            drawContent()
-                            Perf.end("type-to-first-row")
-                            Perf.end("suggestion-to-results")
-                            Perf.end("results-to-row")
-                        } else Modifier,
-                        onClick = { onItemClick(row) },
-                    )
+                drawGroupedRows(
+                    sections = groupedNear,
+                    arabic = arabic,
+                    tokens = tokens,
+                    keyPrefix = "near-sorted",
+                    onItemClick = onItemClick,
+                    drawnSoFar = drawnSoFar,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Draws the folded list: a name header, then a form header when the form holds more than one card,
+ * then the cards in the order the chosen sort produced. Used by every order other than best match,
+ * so the headings are on screen whatever the sort (owner, 29 Dec 2026).
+ */
+private fun androidx.compose.foundation.lazy.LazyListScope.drawGroupedRows(
+    sections: List<NameSection>,
+    arabic: Boolean,
+    tokens: DdTokens,
+    keyPrefix: String,
+    onItemClick: (SearchIdxRow) -> Unit,
+    drawnSoFar: IntArray,
+) {
+    sections.forEachIndexed { si, section ->
+        item(key = "$keyPrefix-fam-$si") {
+            NameSectionHeader(
+                label = section.familyLabel,
+                count = section.productCount,
+                tokens = tokens,
+                arabic = arabic,
+            )
+        }
+        section.forms.forEachIndexed { fi, form ->
+            if (form.rows.size > 1) {
+                item(key = "$keyPrefix-form-$si-$fi") {
+                    FormSectionHeader(label = form.formLabel, count = form.rows.size, tokens = tokens)
                 }
+            }
+            itemsIndexed(
+                form.rows,
+                key = { idx, r -> "$keyPrefix-${r.productId ?: r.rowNo}-$idx" },
+            ) { _, row ->
+                val first = drawnSoFar[0] == 0
+                CatalogResultCard(
+                    item = row,
+                    isArabicView = arabic,
+                    showCategory = false,
+                    first = first,
+                    modifier = if (first) Modifier.drawWithContent {
+                        drawContent()
+                        Perf.end("type-to-first-row")
+                        Perf.end("suggestion-to-results")
+                        Perf.end("results-to-row")
+                    } else Modifier,
+                    onClick = { onItemClick(row) },
+                )
+                drawnSoFar[0]++
             }
         }
     }

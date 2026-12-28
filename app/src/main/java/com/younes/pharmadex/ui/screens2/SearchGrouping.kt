@@ -181,3 +181,33 @@ internal fun familyChips(
 /** True when the row belongs to the family a chip stands for. */
 internal fun rowInFamily(row: SearchIdxRow, familyLabel: String, arabic: Boolean): Boolean =
     familyLabelOf(row, arabic).equals(familyLabel, ignoreCase = true)
+
+/**
+ * The same fold, keeping the order it is handed: a family and a form appear where their first
+ * product appears, and the products inside a form are left exactly as the chosen order produced
+ * them. This is the list under every order other than best-match (owner, 29 Dec 2026: grouping has
+ * to work with every sort, so the order decides which family and which form comes first, and the
+ * headings never disappear).
+ */
+internal fun groupResultsKeepingOrder(rows: List<SearchIdxRow>, arabic: Boolean): List<NameSection> {
+    if (rows.isEmpty()) return emptyList()
+    val byFamily = LinkedHashMap<String, MutableList<SearchIdxRow>>()
+    for (row in rows) {
+        byFamily.getOrPut(familyOf(familyLabelOf(row, arabic)).lowercase()) { mutableListOf() }.add(row)
+    }
+    val sections = ArrayList<NameSection>(byFamily.size)
+    for ((_, familyRows) in byFamily) {
+        val byForm = LinkedHashMap<String, MutableList<SearchIdxRow>>()
+        for (row in familyRows) {
+            byForm.getOrPut(formLabelOf(row, arabic)) { mutableListOf() }.add(row)
+        }
+        sections.add(
+            NameSection(
+                familyLabel = familyLabelOf(familyRows.first(), arabic),
+                productCount = familyRows.size,
+                forms = byForm.map { (form, formRows) -> StrengthSection(formLabel = form, rows = formRows) },
+            ),
+        )
+    }
+    return sections
+}
