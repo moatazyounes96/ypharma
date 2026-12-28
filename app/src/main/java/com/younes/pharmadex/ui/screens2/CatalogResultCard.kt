@@ -746,6 +746,67 @@ internal fun SearchGroupHeader(
     }
 }
 
+/**
+ * The name a group of results belongs to, with how many products sit under it. His mockup of
+ * 28 Dec 2026: the trade name reads at the size of a section, and the count beside it is what tells
+ * him "Augmentin" here is seventeen products and not one.
+ */
+internal fun NameSectionHeader(
+    label: String,
+    count: Int,
+    tokens: DdTokens,
+    arabic: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 10.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = label,
+            style = ddSt(15f, FontWeight.ExtraBold, tokens.textPrimary),
+            maxLines = 1,
+        )
+        Text(
+            text = if (arabic) "$count منتج" else "$count products",
+            style = ddSt(10.5f, FontWeight.Medium, tokens.textSecondary),
+            maxLines = 1,
+        )
+        Spacer(Modifier.weight(1f))
+    }
+    Box(Modifier.fillMaxWidth().height(1.dp).background(tokens.divider.copy(alpha = 0.55f)))
+}
+
+/**
+ * One dosage form inside a name. The header is only drawn when the form holds more than one product:
+ * over a single card it would repeat the line that card already carries.
+ */
+internal fun FormSectionHeader(
+    label: String,
+    count: Int,
+    tokens: DdTokens,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 6.dp, bottom = 1.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(Modifier.size(6.dp).clip(CircleShape).background(tokens.brand.copy(alpha = 0.75f)))
+        Text(
+            text = label,
+            style = ddSt(11.5f, FontWeight.Bold, tokens.textSecondary),
+            maxLines = 1,
+        )
+        Text(
+            text = count.toString(),
+            style = ddSt(10f, FontWeight.Medium, tokens.textSecondary),
+            maxLines = 1,
+        )
+    }
+}
+
 // ---------------------------------------------------------------------------------------------
 // Shared Grouped Results List (used by both SearchScreen and HomeScreen)
 // ---------------------------------------------------------------------------------------------
@@ -812,6 +873,9 @@ internal fun CatalogResultsList(
             orderedRows.filter { !it.nearMatch && literalNameMatch(query, it) }
         } else emptyList()
     }
+    // The owner's grouping (28 Dec 2026): name, then form, then strength. Computed beside the
+    // rows, not inside the list builder, so it is worked out once per result set.
+    val groupedExact = remember(exactRows, arabic, query) { groupResults(exactRows, arabic, query) }
     val nearRows = remember(orderedRows, sortMode, query) {
         if (sortMode == CatalogSortMode.MATCH) {
             orderedRows.filter { it.nearMatch || !literalNameMatch(query, it) }
@@ -833,23 +897,47 @@ internal fun CatalogResultsList(
                         tokens = tokens,
                     )
                 }
-                itemsIndexed(
-                    exactRows,
-                    key = { idx, r -> "exact-${r.productId ?: r.rowNo}-$idx" },
-                ) { idx, row ->
-                    CatalogResultCard(
-                        item = row,
-                        isArabicView = arabic,
-                        showCategory = false,
-                        first = idx == 0,
-                        modifier = if (idx == 0) Modifier.drawWithContent {
-                            drawContent()
-                            Perf.end("type-to-first-row")
-                            Perf.end("suggestion-to-results")
-                            Perf.end("results-to-row")
-                        } else Modifier,
-                        onClick = { onItemClick(row) },
-                    )
+                var drawn = 0
+                groupedExact.forEach { section ->
+                    item(key = "fam-${section.familyLabel}") {
+                        NameSectionHeader(
+                            label = section.familyLabel,
+                            count = section.productCount,
+                            tokens = tokens,
+                            arabic = arabic,
+                        )
+                    }
+                    section.forms.forEach { form ->
+                        if (form.rows.size > 1) {
+                            item(key = "form-${section.familyLabel}-${form.formLabel}") {
+                                FormSectionHeader(
+                                    label = form.formLabel,
+                                    count = form.rows.size,
+                                    tokens = tokens,
+                                )
+                            }
+                        }
+                        itemsIndexed(
+                            form.rows,
+                            key = { idx, r -> "grp-${r.productId ?: r.rowNo}-$idx" },
+                        ) { idx, row ->
+                            val first = drawn == 0 && idx == 0
+                            CatalogResultCard(
+                                item = row,
+                                isArabicView = arabic,
+                                showCategory = false,
+                                first = first,
+                                modifier = if (first) Modifier.drawWithContent {
+                                    drawContent()
+                                    Perf.end("type-to-first-row")
+                                    Perf.end("suggestion-to-results")
+                                    Perf.end("results-to-row")
+                                } else Modifier,
+                                onClick = { onItemClick(row) },
+                            )
+                        }
+                        drawn += form.rows.size
+                    }
                 }
             }
             if (nearRows.isNotEmpty()) {
