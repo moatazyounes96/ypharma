@@ -1586,10 +1586,14 @@ private val STRENGTH_RE = Regex(
     // suspension's own way of writing it, and the pattern used to read only the first number, find no
     // unit behind it, and drop the badge. Two Augram tablets then drew identical cards at the same
     // price with nothing to tell them apart (his screenshot, 28 Dec 2026).
-    """^\s*\d+(?:[.,]\d+)?(?:\s*/\s*\d+(?:[.,]\d+)?)*\s*(?:[-–]\s*\d+(?:[.,]\d+)?\s*)?""" +
+    // An SPF is not a dose, but it is the one number a sunscreen's card has to carry, and the
+    // checker used to drop it, so every sunscreen drew a card with no strength at all (main,
+    // 28 Dec 2026: show it like any other strength).
+    """^\s*(?:spf\s*\d+(?:[.,]\d+)?\s*\+?""" +
+        """|\d+(?:[.,]\d+)?(?:\s*/\s*\d+(?:[.,]\d+)?)*\s*(?:[-–]\s*\d+(?:[.,]\d+)?\s*)?""" +
         """(?:%|٪|(?:mg|mcg|µg|μg|gm|g|ml|l|iu|u|units?|meq|mmol|mol)\b""" +
         """(?:\s*/\s*\d+(?:[.,]\d+)?\s*(?:ml|l|g|dose|tablet|tab|caps?)?)?""" +
-        """|(?:ميكروجرام|ملجم|ملغ|مجم|كجم|جرام|جم|مل|لتر|وحدات|وحدة))""",
+        """|(?:ميكروجرام|ملجم|ملغ|مجم|كجم|جرام|جم|مل|لتر|وحدات|وحدة)))""",
     RegexOption.IGNORE_CASE,
 )
 
