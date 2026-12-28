@@ -186,6 +186,14 @@ def main():
              "build whose pin is 2026b. Use this only when the part's own key is unavailable and "
              "that fallback has been checked in the code (25 Dec 2026).",
     )
+    ap.add_argument(
+        "--catalogue",
+        default=None,
+        help="medicines pack to check an images build against: every photo must belong to a product "
+             "the catalogue carries. Required for part=images (or set PHARMADEX_CATALOGUE_DB); the "
+             "build refuses without it, because an unchecked photo pack can ship photos no screen "
+             "can show (his check, 28 Dec 2026).",
+    )
     ap.add_argument("--dry-run", action="store_true", help="build and sign, do not upload")
     ap.add_argument(
         "--no-chunks",
@@ -216,6 +224,30 @@ def main():
         sys.exit("no database at %s" % db)
 
     tidy_rules(db)
+
+    # The reference gate, on every images build and before anything is sealed: a photo whose product
+    # code the catalogue does not carry can never be shown on any screen, so a pack that carries one
+    # is dead weight. It refuses rather than warns, and it names what is dangling so the fix is
+    # obvious (his check, 28 Dec 2026).
+    if args.part == "images":
+        import os as _os, sys as _sys
+        _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+        import check_image_refs
+        catalogue = args.catalogue or _os.environ.get("PHARMADEX_CATALOGUE_DB")
+        if not catalogue:
+            sys.exit("an images build needs the catalogue to check every photo against it: pass "
+                     "--catalogue <medicines.db> or set PHARMADEX_CATALOGUE_DB. Refusing to build a "
+                     "photo pack that cannot be checked.")
+        if not _os.path.isfile(catalogue):
+            sys.exit("catalogue not found: %s" % catalogue)
+        rows = check_image_refs.dangling(str(db), catalogue)
+        print("reference gate: %d photos, %d dangling against %s"
+              % (check_image_refs.count(str(db)), len(rows), _os.path.basename(catalogue)))
+        if rows:
+            for code, size in rows[:10]:
+                print("  dangling %s (%d bytes)" % (code, size))
+            sys.exit("refusing to build: %d photo(s) point at a product the catalogue does not carry"
+                     % len(rows))
 
     # The coverage gate, on every doses build and before anything is sealed. Its counts go into the
     # build output so a pack always carries its own coverage, and it refuses the seal when a rule
