@@ -582,6 +582,18 @@ fun HomeScreen(
                                 val filtered = remember(dosageFiltered, filter, ar) {
                                     applyCatalogFilters(dosageFiltered, filter, ar)
                                 }
+                                // The home box is where most people type, so it gets the same family
+                                // strip as the search screen (owner's device, 29 Dec 2026: the strip
+                                // never appeared here because this list was built without it).
+                                val chips = remember(dosageFiltered, term, ar) {
+                                    familyChips(dosageFiltered, term, ar)
+                                }
+                                var familyPick by remember(term) { mutableStateOf<String?>(null) }
+                                val familyRows = remember(filtered, familyPick, ar) {
+                                    val pick = familyPick
+                                    if (pick == null) filtered
+                                    else filtered.filter { rowInFamily(it, pick, ar) }
+                                }
                                 key(term, category, dosageFilter, filter) {
                                     Column(Modifier.fillMaxSize()) {
                                     if (facets.total > 0) {
@@ -655,12 +667,18 @@ fun HomeScreen(
                                         }
                                     } else {
                                         CatalogResultsList(
-                                            rows = filtered,
+                                            rows = familyRows,
                                             sortMode = filter.sort,
                                             selectedCategory = category,
                                             arabic = ar,
                                             tokens = tokens,
                                             query = term,
+                                            familyChips = chips,
+                                            pickedFamily = familyPick,
+                                            typed = term,
+                                            onPickFamily = { label ->
+                                                familyPick = if (familyPick == null) label else null
+                                            },
                                             // The dock is a sibling below this list, not an overlay:
                                             // reserving its height here left a dead white band under
                                             // the last card (owner's device, 24 Dec 2026). The list now
