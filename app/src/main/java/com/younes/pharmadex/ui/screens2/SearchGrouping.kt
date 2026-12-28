@@ -1,6 +1,7 @@
 package com.younes.pharmadex.ui.screens2
 
 import com.younes.pharmadex.data.SearchIdxRow
+import com.younes.pharmadex.ui.components.DosageForms
 
 /**
  * The search results, folded into the shape the owner approved on 28 Dec 2026: every trade name
@@ -80,8 +81,10 @@ internal fun strengthSortKey(value: String?): Double {
 
 /** The form label a section header prints, in the language the list is drawn in. */
 private fun formLabelOf(row: SearchIdxRow, arabic: Boolean): String {
+    val shown = DosageForms.display(row.shortFormEn, row.shortFormAr, arabic)
+    if (!shown.isNullOrBlank()) return shown
     val raw = if (arabic) row.shortFormAr?.takeIf { it.isNotBlank() } ?: row.shortFormEn else row.shortFormEn
-    return DosageForms.display(row.shortFormEn, row.shortFormAr, arabic).ifBlank { raw ?: "" }
+    return raw.orEmpty()
 }
 
 private fun familyLabelOf(row: SearchIdxRow, arabic: Boolean): String {
