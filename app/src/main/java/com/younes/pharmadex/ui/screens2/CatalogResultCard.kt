@@ -864,6 +864,11 @@ internal fun CatalogResultsList(
     query: String = "",
     /** Room at the end for a bar that floats over the list, so the last card is readable in full. */
     bottomInset: Dp = 14.dp,
+    /** The family strip, drawn as the first row of the list so it scrolls and is never clipped. */
+    familyChips: List<FamilyChip> = emptyList(),
+    pickedFamily: String? = null,
+    typed: String = "",
+    onPickFamily: (String) -> Unit = {},
 ) {
     // His ask of 22 Dec 2026: human and biological products come first, ahead of the other
     // departments (cosmetics and the rest stay in the list, below). A stable sort, so the relevance
@@ -889,6 +894,18 @@ internal fun CatalogResultsList(
         contentPadding = PaddingValues(top = 6.dp, bottom = bottomInset),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        // The family strip lives here, inside the list: above the list it was clipped away the
+        // moment the keyboard opened, which is exactly when a person is typing and wants it.
+        if (familyChips.isNotEmpty() && typed.trim().length >= 2) {
+            item(key = "family-strip") {
+                FamilyChipsRow(
+                    chips = if (pickedFamily == null) familyChips else listOf(FamilyChip(pickedFamily, 0)),
+                    typed = typed,
+                    tokens = tokens,
+                    onPick = { onPickFamily(it.label) },
+                )
+            }
+        }
         if (sortMode == CatalogSortMode.MATCH) {
             if (exactRows.isNotEmpty()) {
                 item(key = "hdr-exact") {

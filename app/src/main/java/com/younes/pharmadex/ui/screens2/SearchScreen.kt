@@ -366,15 +366,6 @@ fun SearchScreen(
                             }
 
                             Column(Modifier.fillMaxSize()) {
-                            if (chips.isNotEmpty() && text.trim().length >= 2) {
-                                val pick = familyPick
-                                FamilyChipsRow(
-                                    chips = if (pick == null) chips else listOf(FamilyChip(pick, 0)),
-                                    typed = text,
-                                    tokens = tokens,
-                                    onPick = { familyPick = if (pick == null) it.label else null },
-                                )
-                            }
                             if (facets.total > 0) {
                                 // One row for every control: the forms, the strengths, the availability
                                 // buckets, then the sort and the Filters button pinned at the trailing
@@ -420,6 +411,12 @@ fun SearchScreen(
                                     arabic = ar,
                                     tokens = tokens,
                                     query = text.trim(),
+                                    familyChips = chips,
+                                    pickedFamily = familyPick,
+                                    typed = text,
+                                    onPickFamily = { label ->
+                                        familyPick = if (familyPick == null) label else null
+                                    },
                                     modifier = Modifier.weight(1f).fillMaxWidth().testTag("search-results-list"),
                                     onItemClick = { row ->
                                         focusMgr.clearFocus()
