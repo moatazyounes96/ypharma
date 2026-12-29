@@ -687,7 +687,12 @@ fun HomeScreen(
                                             pickedFamily = familyPick,
                                             typed = term,
                                             onPickFamily = { label ->
-                                                familyPick = if (familyPick == null) label else null
+                                                // A chip is a suggestion he picks: the family's name goes
+                                                // into the search bar and the list filters on it, so the
+                                                // bar always says what is on screen (29 Dec 2026). The
+                                                // search itself is the filter now; the pick state stays
+                                                // empty so the bar and the list cannot disagree.
+                                                query = label
                                             },
                                             // The dock is a sibling below this list, not an overlay:
                                             // reserving its height here left a dead white band under

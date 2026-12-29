@@ -423,7 +423,9 @@ fun SearchScreen(
                                     pickedFamily = familyPick,
                                     typed = text,
                                     onPickFamily = { label ->
-                                        familyPick = if (familyPick == null) label else null
+                                        // The picked suggestion is written into the bar and the search
+                                        // runs on it (29 Dec 2026).
+                                        text = label
                                     },
                                     modifier = Modifier.weight(1f).fillMaxWidth().testTag("search-results-list"),
                                     onItemClick = { row ->
