@@ -70,15 +70,17 @@ private data class Sample(
 )
 
 private val samples = listOf(
-    // Real catalogue rows (trade name, strength, form, company in both languages). A brand with a
-    // compact mark carries it in the pill; a brand whose logo is only a wordmark shows the name
-    // alone, because a fragment of a letter at 15px reads as damage (29 Dec 2026).
+    // Real catalogue rows (trade name, strength, form, company in both languages). A brand whose
+    // logo carries a mark that is still recognisable at 15px shows it; everything else shows the
+    // name alone. Checked at 15px, not at 200: Bayer's cross reads as a dotted ring and Novartis's
+    // flame as a hook, so both are wordmarks here. A shape nobody can name is worse than no shape
+    // (main, 29 Dec 2026).
     Sample("Yaz", "ياز", "0.02 mg + 3 mg · Film-coated tablets", "٠٫٠٢ مجم + ٣ مجم · أقراص مغلفة",
-        "Bayer", "باير", "mark_bayer", ""),
+        "Bayer", "باير", "markc_bayer", ""),
     Sample("Slow K", "سلو كيه", "600 mg · Film-coated tablets", "٦٠٠ مجم · أقراص مغلفة",
-        "Novartis", "نوفارتس فارما", "mark_novartis", ""),
+        "Novartis", "نوفارتس فارما", "markc_novartis", ""),
     Sample("FSH", "اف اس اتش", "75 IU · Powder for injection", "٧٥ وحدة دولية · فيال للحقن",
-        "SEDICO", "سيديكو", "mark_sedico", ""),
+        "SEDICO", "سيديكو", "markc_sedico", ""),
     Sample("Alkanol", "الكانول", "Solution", "محلول",
         "Hikma", "حكمة فارما", "", ""),
     Sample("Esino", "اسينو", "Gel", "جل",
@@ -180,7 +182,9 @@ class LogoPillMockupTest {
                                 bitmap = bmp,
                                 contentDescription = null,
                                 contentScale = ContentScale.Fit,
-                                colorFilter = ColorFilter.tint(if (tokens.isDark) Color.White else Color(0xFF0F172A), BlendMode.SrcIn),
+                                // The mark keeps the brand's own colour: the pack stores a coloured
+                                // logo, and at 15px a coloured mark is recognisable where a grey
+                                // silhouette is a shape nobody can name (main, 29 Dec 2026).
                                 modifier = Modifier.size(15.dp),
                             )
                             Spacer(Modifier.width(5.dp))
