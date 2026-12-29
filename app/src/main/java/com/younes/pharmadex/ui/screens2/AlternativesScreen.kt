@@ -489,22 +489,43 @@ private fun localizedStrength(raw: String?, arabic: Boolean): String? {
 /** One row of either list: name, strength and form, price, and how much cheaper than the reference. */
 @Composable
 private fun AltPeerCard(a: CloudCatalogRepository.AltRow, refPrice: Double?, tokens: DdTokens, arabic: Boolean, onClick: (() -> Unit)? = null) {
+    // The result card at his approved numbers (29 Dec 2026): shell 17, padding 9/10, the name at
+    // 15.5 with the strength as a badge beside it instead of folded into the description line.
     DdCard(
         tokens = tokens,
-        modifier = if (onClick != null) Modifier.clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick) else Modifier,
-        radius = 16.dp,
-        padding = 14.dp,
+        modifier = if (onClick != null) Modifier.clip(RoundedCornerShape(17.dp)).clickable(onClick = onClick) else Modifier,
+        radius = 17.dp,
+        padding = 0.dp,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp)) {
             Column(Modifier.weight(1f)) {
-                Text(
-                    (if (arabic) a.nameAr ?: a.nameEn else a.nameEn ?: a.nameAr) ?: "—",
-                    style = ddSt(13f, FontWeight.Bold, tokens.textPrimary),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        (if (arabic) a.nameAr ?: a.nameEn else a.nameEn ?: a.nameAr) ?: "—",
+                        style = ddSt(15.5f, FontWeight.ExtraBold, tokens.textPrimary),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    localizedStrength(totalStrength(if (arabic) a.strengthAr ?: a.strengthEn else a.strengthEn ?: a.strengthAr), arabic)
+                        ?.takeIf { it.isNotBlank() }?.let { st ->
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                st,
+                                style = ddSt(10.5f, FontWeight.ExtraBold, tokens.textSecondary),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(7.dp))
+                                    .background(tokens.recessed)
+                                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                                maxLines = 1,
+                            )
+                        }
+                }
+                // The strength moved into the badge beside the name, so this line carries the form.
+                // The peer row does not carry the active ingredient: every row here shares it with
+                // the reference medicine by definition, so printing it on each one would repeat the
+                // same sentence down the list.
                 val line = listOfNotNull(
-                    localizedStrength(totalStrength(if (arabic) a.strengthAr ?: a.strengthEn else a.strengthEn ?: a.strengthAr), arabic),
                     if (arabic) a.formAr ?: a.formEn else a.formEn ?: a.formAr,
                 ).filter { it.isNotBlank() }.joinToString(" · ")
                 if (line.isNotBlank()) {

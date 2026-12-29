@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
@@ -109,9 +110,10 @@ internal fun CompanyListScreen(
                 Box(
                     Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
+                        // Every search field in the app is one shape (his 29 Dec 2026 approval).
+                        .clip(CircleShape)
                         .background(Color.White.copy(alpha = 0.08f))
-                        .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(14.dp))
+                        .border(1.dp, Color.White.copy(alpha = 0.12f), CircleShape)
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                 ) {
                     if (query.isEmpty()) {
@@ -155,35 +157,45 @@ internal fun CompanyListScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     items(shown, key = { it.companyId }) { row ->
-                        Row(
+                        // The result card, to the numbers he approved on 29 Dec 2026: the shell at 17
+                        // with 9/10 padding, the name at 15.5, the count in the trailing cell where a
+                        // product card puts its price, and the Latin name in the strip underneath.
+                        // A company with no product count shows no number rather than a zero.
+                        Column(
                             Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(16.dp))
+                                .clip(RoundedCornerShape(17.dp))
                                 .background(tokens.card)
-                                .border(1.dp, tokens.cardBorder, RoundedCornerShape(16.dp))
+                                .border(1.dp, tokens.cardBorder, RoundedCornerShape(17.dp))
                                 .clickable { onOpenCompany(row.routeKey, row.nameEn) }
-                                .padding(horizontal = 14.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+                                .padding(horizontal = 10.dp, vertical = 9.dp),
                         ) {
-                            Column(Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     if (arabic) (row.nameAr?.takeIf { it.isNotBlank() } ?: row.nameEn) else row.nameEn,
-                                    style = ddSt(13f, FontWeight.Bold, tokens.textPrimary),
+                                    style = ddSt(15.5f, FontWeight.ExtraBold, tokens.textPrimary),
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
                                 )
+                                if (row.products > 0) {
+                                    Spacer(Modifier.width(10.dp))
+                                    Text(
+                                        ArNum.digits("${row.products}", arabic),
+                                        style = ddSt(12f, FontWeight.ExtraBold, tokens.textPrimary),
+                                    )
+                                }
+                            }
+                            val latin = if (arabic) row.nameEn else (row.nameAr ?: "")
+                            if (latin.isNotBlank()) {
+                                Spacer(Modifier.height(4.dp))
                                 Text(
-                                    if (arabic) row.nameEn else (row.nameAr ?: ""),
+                                    latin,
                                     style = ddSt(10.5f, FontWeight.Medium, tokens.textSecondary),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
-                            Spacer(Modifier.width(10.dp))
-                            Text(
-                                ArNum.digits("${row.products}", arabic),
-                                style = ddSt(12f, FontWeight.ExtraBold, tokens.textPrimary),
-                            )
                         }
                     }
                 }

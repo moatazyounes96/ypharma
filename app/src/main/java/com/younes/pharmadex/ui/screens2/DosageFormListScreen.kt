@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
@@ -105,9 +106,10 @@ internal fun DosageFormListScreen(
                 Box(
                     Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
+                        // Every search field in the app is one shape (his 29 Dec 2026 approval).
+                        .clip(CircleShape)
                         .background(Color.White.copy(alpha = 0.08f))
-                        .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(14.dp))
+                        .border(1.dp, Color.White.copy(alpha = 0.12f), CircleShape)
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                 ) {
                     if (query.isEmpty()) {
@@ -151,35 +153,44 @@ internal fun DosageFormListScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     items(shown, key = { it.nameEn }) { row ->
-                        Row(
+                        // The result card at his approved numbers (29 Dec 2026): shell 17, padding
+                        // 9/10, name 15.5, the other language in the strip, the count in the trailing
+                        // cell. A form with no count shows no number.
+                        Column(
                             Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(16.dp))
+                                .clip(RoundedCornerShape(17.dp))
                                 .background(tokens.card)
-                                .border(1.dp, tokens.cardBorder, RoundedCornerShape(16.dp))
+                                .border(1.dp, tokens.cardBorder, RoundedCornerShape(17.dp))
                                 .clickable { onOpenForm(row.nameEn, row.nameEn, row.nameAr ?: "") }
-                                .padding(horizontal = 14.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+                                .padding(horizontal = 10.dp, vertical = 9.dp),
                         ) {
-                            Column(Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     if (arabic) (row.nameAr.takeIf { it.isNotBlank() } ?: row.nameEn) else row.nameEn,
-                                    style = ddSt(13f, FontWeight.Bold, tokens.textPrimary),
+                                    style = ddSt(15.5f, FontWeight.ExtraBold, tokens.textPrimary),
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
                                 )
+                                if (row.products > 0) {
+                                    Spacer(Modifier.width(10.dp))
+                                    Text(
+                                        ArNum.digits("${row.products}", arabic),
+                                        style = ddSt(12f, FontWeight.ExtraBold, tokens.textPrimary),
+                                    )
+                                }
+                            }
+                            val other = if (arabic) row.nameEn else row.nameAr
+                            if (!other.isNullOrBlank()) {
+                                Spacer(Modifier.height(4.dp))
                                 Text(
-                                    if (arabic) row.nameEn else row.nameAr,
+                                    other,
                                     style = ddSt(10.5f, FontWeight.Medium, tokens.textSecondary),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
-                            Spacer(Modifier.width(10.dp))
-                            Text(
-                                ArNum.digits("${row.products}", arabic),
-                                style = ddSt(12f, FontWeight.ExtraBold, tokens.textPrimary),
-                            )
                         }
                     }
                 }
