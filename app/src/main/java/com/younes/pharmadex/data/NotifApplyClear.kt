@@ -1,6 +1,7 @@
 package com.younes.pharmadex.data
 
 import android.content.Context
+import com.younes.pharmadex.ui.screens2.DATA_UPDATE_KINDS
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -23,15 +24,9 @@ internal suspend fun clearPackNotificationsAfterApply(
 ): NotifUpdateCleared {
     if (installedVersion <= 0L) return NotifUpdateCleared(0, 0)
 
-    var localDeleted = 0
-    var localUnread = 0
-    for (e in LocalPushInbox.list(ctx)) {
-        if (isSupersededDataUpdate(e.kind, e.title, e.body, installedVersion)) {
-            LocalPushInbox.delete(ctx, e.id)
-            localDeleted++
-            if (e.unread) localUnread++
-        }
-    }
+    val local = clearLocalDataUpdates(ctx, installedVersion)
+    val localDeleted = local.deleted
+    val localUnread = local.deletedUnread
 
     var serverDeleted = 0
     var serverUnread = 0
@@ -55,4 +50,31 @@ internal suspend fun clearPackNotificationsAfterApply(
         }
     }
     return total
+}
+
+/**
+ * The local half of the same rule, on its own: rows this app wrote for a data version the phone now
+ * holds. Called at start-up as well, because a pack can land through a path that never reaches the
+ * bar's completion callback, and a row that is only cleared on one path is a row that stays.
+ */
+internal fun clearLocalDataUpdates(ctx: Context, installedVersion: Long): NotifUpdateCleared {
+    if (installedVersion <= 0L) return NotifUpdateCleared(0, 0)
+    var deleted = 0
+    var unread = 0
+    for (e in LocalPushInbox.list(ctx)) {
+        // The row this app writes carries its version in its message id, and its text carries only a
+        // size, so the id is asked first. The text test stays for rows that came from elsewhere.
+        val fromId = dataUpdateVersionFromId(e.id)
+        val superseded = if (fromId != null) {
+            e.kind in DATA_UPDATE_KINDS && fromId <= installedVersion
+        } else {
+            isSupersededDataUpdate(e.kind, e.title, e.body, installedVersion)
+        }
+        if (superseded) {
+            LocalPushInbox.delete(ctx, e.id)
+            deleted++
+            if (e.unread) unread++
+        }
+    }
+    return NotifUpdateCleared(deleted, unread)
 }

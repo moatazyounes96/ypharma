@@ -583,6 +583,12 @@ private fun AppNavHost(
                         (body.optInt("unread", 0) - cleared.deletedUnread - dataCleared.deletedUnread)
                             .coerceAtLeast(0)
                     } else null
+                    // The rows this app wrote itself go by the same rule, at start-up too: their text
+                    // names a size and no version, so the version is read from the row's own id.
+                    com.younes.pharmadex.data.clearLocalDataUpdates(
+                        appCtx,
+                        com.younes.pharmadex.data.DeviceDb.storedVersion(appCtx),
+                    )
                     val localUnread = com.younes.pharmadex.data.LocalPushInbox.unreadCount(appCtx)
                     // The server count and the local inbox describe the same unread set from two
                     // sources, so adding them made the badge climb by one on every update he

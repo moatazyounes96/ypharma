@@ -42,6 +42,21 @@ private val UPDATE_KINDS = setOf("updates", "update", "app_update")
 /** A release version as the notification text spells it: 1.0.264. */
 private val VERSION_IN_TEXT = Regex("""\d+\.\d+\.\d+""")
 
+/**
+ * The data version a row written by this app carries in its own message id: "data_update_<version>".
+ *
+ * This is what the phone has always written (CatalogueAutoUpdate.notifyUpdate), and it is the only
+ * place that version appears: the row's text is "التفاعلات والجرعات · 240.4 ميجابايت · افتح التطبيق
+ * للتنزيل", which names a size and no version at all. The text test below therefore answered "names
+ * no version, leave it alone" for every data row this app ever wrote, so the rows were never cleared
+ * and each new version added another one on top (his screenshot, 29 Dec 2026: seven update rows and
+ * a card still offering an update for a pack the phone already held).
+ */
+private val DATA_UPDATE_ID = Regex("""data_update_(\d+)""")
+
+internal fun dataUpdateVersionFromId(id: String): Long? =
+    DATA_UPDATE_ID.find(id)?.groupValues?.getOrNull(1)?.toLongOrNull()
+
 /** The single version a row names, or null when it names none or several. */
 internal fun versionNamedBy(row: NotifUpdateRow): String? =
     VERSION_IN_TEXT.findAll(row.title + "\n" + row.body).map { it.value }.toSet().singleOrNull()
