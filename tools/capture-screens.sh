@@ -110,8 +110,8 @@ back() {
 
 swipe_up() {
   # In the device's own pixels, read from the device: 540/1800 was a 1080x1920 gesture.
-  SW=$(adb shell wm size | tr -d '\r' | sed -n 's/.*Physical size: \([0-9]*\)x.*/\1/p')
-  SH=$(adb shell wm size | tr -d '\r' | sed -n 's/.*Physical size: [0-9]*x\([0-9]*\).*/\2/p')
+  SSIZE=$(screen_size)
+  SW=${SSIZE%x*}; SH=${SSIZE#*x}
   adb shell input swipe "$((SW / 2))" "$((SH * 94 / 100))" "$((SW / 2))" "$((SH * 36 / 100))" 400
   sleep 2
 }
@@ -126,9 +126,9 @@ signin_by_coordinates() {
   # focus, the keyboard covered the form and the walk photographed the sign-in screen four times and
   # called it home and tools (run 52554413632, 29 Dec 2026). The fractions below are the positions
   # read off that run's frame (email y=195, password y=277, Sign In y=374 in a 640-tall screen).
-  W=$(adb shell wm size | tr -d '\r' | sed -n 's/.*Physical size: \([0-9]*\)x\([0-9]*\).*/\1/p')
-  H=$(adb shell wm size | tr -d '\r' | sed -n 's/.*Physical size: \([0-9]*\)x\([0-9]*\).*/\2/p')
-  DPI=$(adb shell wm density | tr -d '\r' | sed -n 's/.*Physical density: \([0-9]*\).*/\1/p')
+  SIZE=$(screen_size)
+  W=${SIZE%x*}; H=${SIZE#*x}
+  DPI=$(screen_dpi)
   [ -n "${W:-}" ] && [ -n "${H:-}" ] && [ -n "${DPI:-}" ] || { echo "could not read the device size"; exit 1; }
   echo "device ${W}x${H} at ${DPI} dpi" >> "$OUT/screen.txt"
   MID=$((W / 2))
@@ -153,22 +153,47 @@ signin_by_coordinates() {
   shot "$LANG_TAG-after-signin"
 }
 
+# The display the app actually draws on. With an override set, `wm size` prints two lines and the
+# second one is the one that applies; reading the first gave 320x640 on a 1080x1920 screen, so every
+# tap was computed for a screen that was not there and landed in the corner (run c3e52171, 29 Dec
+# 2026 - the frame was 1080x1920 and the walk never left the sign-in form).
+screen_size() { adb shell wm size | tr -d '\r' | grep -oE '[0-9]+x[0-9]+' | tail -1; }
+screen_dpi() { adb shell wm density | tr -d '\r' | grep -oE '[0-9]+' | tail -1; }
+
 # The app seals the seeded pack on its first run and shows "Securing your data · Preparing Medicine
 # data 51 MB / 217 MB" until it finishes. The walk screenshots that screen as "home" if it does not
 # wait, so it waits for the app's own trace line instead of guessing a duration (run 52564209528,
 # 29 Dec 2026: sign-in passed and the very next frame was the sealing screen at 23%).
 wait_for_pack() {
+  # Ten minutes, not five: on this emulator the preparation was still at 72% of 217 MB after two
+  # minutes of screenshots (main, 29 Dec 2026). A frame every 60s is kept, because the preparation
+  # screen is itself a real state of the app and worth having in the record.
   i=0
-  while [ "$i" -lt 30 ]; do
-    if adb logcat -d -s PdTrace -t 400 2>/dev/null | grep -qE "medicines (proved, installing|seeded|hash ok)"; then
-      echo "pack ready after $((i * 10))s" >> "$OUT/screen.txt"
+  while [ "$i" -lt 40 ]; do
+    if adb logcat -d -s PdTrace -t 600 2>/dev/null | grep -qE "medicines (proved, installing|seeded|hash ok)"; then
+      echo "pack ready after $((i * 15))s" >> "$OUT/screen.txt"
       return 0
     fi
-    sleep 10
+    if [ $((i % 4)) -eq 0 ]; then shot "$LANG_TAG-prep-$i" || true; fi
+    sleep 15
     i=$((i + 1))
   done
-  echo "PACK MISS: no pack trace line after 300s" >> "$OUT/misses.txt"
+  echo "PACK MISS: no pack trace line after 600s" >> "$OUT/misses.txt"
   return 1
+}
+
+# What the app did with the pack, read from the app's own trace rather than inferred: the block path
+# says "assembled from blocks", the fallback says "falling back to the whole file", and the seed says
+# how many blocks it took from the whole file. The cache is listed too, so the next run can tell a
+# warm cache from an empty one without guessing (29 Dec 2026).
+pack_probe() {
+  adb logcat -d -s PdTrace -t 4000 2>/dev/null | grep -i medicines > "$OUT/pack-trace.txt" 2>&1 || true
+  adb shell run-as $PKG ls -l files > "$OUT/pack-files.txt" 2>&1 || true
+  {
+    echo "chunks: $(adb shell run-as $PKG sh -c 'ls files/chunks 2>/dev/null | wc -l' 2>&1)"
+    echo "chunks bytes: $(adb shell run-as $PKG sh -c 'du -sk files/chunks 2>/dev/null' 2>&1)"
+  } > "$OUT/pack-chunks.txt" 2>&1
+  cat "$OUT/pack-trace.txt" "$OUT/pack-chunks.txt"
 }
 
 walk() {
@@ -186,6 +211,7 @@ walk() {
   # so every position is multiplied by 3.375).
   signin_by_coordinates
   wait_for_pack || true
+  pack_probe
   # First run: whatever the app asks before the home screen, answer it so the walk can start.
   for skip in "تخطي" "Skip" "متابعة" "Continue" "لاحقًا" "Later" "حسنًا" "OK"; do
     tap_label "$skip" || true
@@ -196,8 +222,8 @@ walk() {
   # reads the grid's coordinates from, so the walk does not have to guess twice.
   # The dock's five tabs: Tools is the fourth from the reading edge, so its centre is at 70% of the
   # width in English and at 30% in Arabic, where the dock is mirrored.
-  DW=$(adb shell wm size | tr -d '\r' | sed -n 's/.*Physical size: \([0-9]*\)x.*/\1/p')
-  DH=$(adb shell wm size | tr -d '\r' | sed -n 's/.*Physical size: [0-9]*x\([0-9]*\).*/\2/p')
+  DSIZE=$(screen_size)
+  DW=${DSIZE%x*}; DH=${DSIZE#*x}
   if [ "$LANG_TAG" = "ar" ]; then TOOLS_X=$((DW * 30 / 100)); else TOOLS_X=$((DW * 70 / 100)); fi
   adb shell input tap "$TOOLS_X" "$((DH * 937 / 1000))"; sleep 5
   shot "$LANG_TAG-tools"
