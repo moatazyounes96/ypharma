@@ -56,11 +56,17 @@ internal fun CompanyListScreen(
     val ctx = LocalContext.current
     var rows by remember { mutableStateOf<List<CompanyDirectory.Row>?>(null) }
     var query by remember { mutableStateOf("") }
+    // A read that failed is not a pack that is missing: they are different sentences and only one of
+    // them is the reader's to act on (main, 29 Dec 2026).
+    var failed by remember { mutableStateOf(false) }
+    var noPack by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        val got = withContext(Dispatchers.IO) { CompanyDirectory.rows(ctx.applicationContext) }
-        rows = got
-        onCount(got.size)
+        when (val st = withContext(Dispatchers.IO) { CompanyDirectory.rowsState(ctx.applicationContext) }) {
+            is CompanyDirectory.RowsState.Ready -> { rows = st.rows; onCount(st.rows.size) }
+            CompanyDirectory.RowsState.NoPack -> { rows = emptyList(); noPack = true; onCount(0) }
+            is CompanyDirectory.RowsState.Failed -> { rows = null; failed = true }
+        }
     }
 
     val all = rows
@@ -153,20 +159,37 @@ internal fun CompanyListScreen(
             }
 
             if (all == null) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(
-                        if (arabic) "جارٍ قراءة بيانات الشركات…" else "Reading the companies…",
-                        style = ddSt(12f, FontWeight.Medium, tokens.textSecondary),
-                    )
+                // Loading is the shape of what is coming, not a spinner in the middle of nothing.
+                Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 10.dp)) {
+                    if (failed) {
+                        ListStateCard(
+                            tokens = tokens,
+                            title = if (arabic) "تعذّر قراءة الشركات" else "The companies could not be read",
+                            line = if (arabic) "الملف موجود على الجهاز لكن القراءة فشلت. جرّب تاني."
+                            else "The file is on this phone but the read failed. Try again.",
+                            tone = ListTone.Failed,
+                        )
+                    } else {
+                        ListSkeleton(tokens)
+                    }
                 }
             } else if (all.isEmpty()) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(
-                        // An empty pack is not "no companies": it is a pack that is not on the phone.
-                        if (arabic) "بيانات الشركات غير موجودة على الجهاز. نزّل بيانات الأدوية الأول."
-                        else "The companies data is not on this phone. Download the medicines data first.",
-                        style = ddSt(12f, FontWeight.Medium, tokens.textSecondary),
-                        modifier = Modifier.padding(24.dp),
+                Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 10.dp)) {
+                    ListStateCard(
+                        tokens = tokens,
+                        title = if (arabic) "بيانات الشركات مش على الجهاز" else "The companies data is not on this phone",
+                        line = if (arabic) "نزّل بيانات الأدوية الأول." else "Download the medicines data first.",
+                        tone = ListTone.NeedsDownload,
+                    )
+                }
+            } else if (shown.isEmpty()) {
+                Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 10.dp)) {
+                    ListStateCard(
+                        tokens = tokens,
+                        title = if (arabic) "مفيش شركة بالاسم ده" else "No company matches that name",
+                        line = if (arabic) "جرّب أول حروف الاسم أو امسح البحث."
+                        else "Try the first letters of the name, or clear the search.",
+                        tone = ListTone.Empty,
                     )
                 }
             } else {

@@ -52,11 +52,15 @@ internal fun DosageFormListScreen(
     val ctx = LocalContext.current
     var rows by remember { mutableStateOf<List<DosageFormDirectory.Row>?>(null) }
     var query by remember { mutableStateOf("") }
+    // A read that failed is not a pack that is missing (main, 29 Dec 2026).
+    var failed by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        val got = withContext(Dispatchers.IO) { DosageFormDirectory.rows(ctx.applicationContext) }
-        rows = got
-        onCount(got.size)
+        when (val st = withContext(Dispatchers.IO) { DosageFormDirectory.rowsState(ctx.applicationContext) }) {
+            is DosageFormDirectory.RowsState.Ready -> { rows = st.rows; onCount(st.rows.size) }
+            DosageFormDirectory.RowsState.NoPack -> { rows = emptyList(); onCount(0) }
+            is DosageFormDirectory.RowsState.Failed -> { rows = null; failed = true }
+        }
     }
 
     val all = rows
@@ -149,20 +153,36 @@ internal fun DosageFormListScreen(
             }
 
             if (all == null) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(
-                        if (arabic) "جارٍ قراءة الأشكال…" else "Reading the forms…",
-                        style = ddSt(12f, FontWeight.Medium, tokens.textSecondary),
-                    )
+                Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 10.dp)) {
+                    if (failed) {
+                        ListStateCard(
+                            tokens = tokens,
+                            title = if (arabic) "تعذّر قراءة الأشكال" else "The forms could not be read",
+                            line = if (arabic) "الملف موجود على الجهاز لكن القراءة فشلت. جرّب تاني."
+                            else "The file is on this phone but the read failed. Try again.",
+                            tone = ListTone.Failed,
+                        )
+                    } else {
+                        ListSkeleton(tokens)
+                    }
                 }
             } else if (all.isEmpty()) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(
-                        // An empty pack is not "no companies": it is a pack that is not on the phone.
-                        if (arabic) "بيانات الأدوية غير موجودة على الجهاز. نزّلها الأول عشان نقدر نجمّع الأشكال."
-                        else "The medicines data is not on this phone. Download it so the forms can be grouped.",
-                        style = ddSt(12f, FontWeight.Medium, tokens.textSecondary),
-                        modifier = Modifier.padding(24.dp),
+                Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 10.dp)) {
+                    ListStateCard(
+                        tokens = tokens,
+                        title = if (arabic) "بيانات الأدوية مش على الجهاز" else "The medicines data is not on this phone",
+                        line = if (arabic) "نزّلها الأول عشان نقدر نجمّع الأشكال." else "Download it so the forms can be grouped.",
+                        tone = ListTone.NeedsDownload,
+                    )
+                }
+            } else if (shown.isEmpty()) {
+                Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 10.dp)) {
+                    ListStateCard(
+                        tokens = tokens,
+                        title = if (arabic) "مفيش شكل بالاسم ده" else "No dosage form matches that name",
+                        line = if (arabic) "جرّب أول حروف الاسم أو امسح البحث."
+                        else "Try the first letters of the name, or clear the search.",
+                        tone = ListTone.Empty,
                     )
                 }
             } else {

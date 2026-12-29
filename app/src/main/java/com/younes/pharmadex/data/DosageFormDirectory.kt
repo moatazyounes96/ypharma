@@ -36,10 +36,29 @@ internal object DosageFormDirectory {
     /** How many distinct classifications the app can draw. */
     val classificationCount: Int get() = FormKind.values().size
 
-    fun rows(ctx: Context): List<Row> {
-        val db = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: return emptyList()
+    /**
+     * Rows to draw, no pack on the phone, or a read that failed while the pack is there - the three
+     * the screen has to say different things about (main, 29 Dec 2026).
+     */
+    sealed interface RowsState {
+        data class Ready(val rows: List<Row>) : RowsState
+        object NoPack : RowsState
+        data class Failed(val reason: String?) : RowsState
+    }
+
+    fun rowsState(ctx: Context): RowsState {
+        val db = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: return RowsState.NoPack
         return try {
-            db.rawQuery(
+            RowsState.Ready(query(db))
+        } catch (e: Exception) {
+            RowsState.Failed(e.message)
+        }
+    }
+
+    fun rows(ctx: Context): List<Row> = (rowsState(ctx) as? RowsState.Ready)?.rows ?: emptyList()
+
+    private fun query(db: android.database.sqlite.SQLiteDatabase): List<Row> {
+        return db.rawQuery(
                 "SELECT COALESCE(NULLIF(TRIM(dosage_form_std_en),''),''), COUNT(*) " +
                     "FROM product GROUP BY 1",
                 null,
@@ -62,8 +81,5 @@ internal object DosageFormDirectory {
                     if (folded > 0) add(Row(null, OTHER_EN, OTHER_AR, folded))
                 }
             }
-        } catch (_: Exception) {
-            emptyList()
-        }
     }
 }

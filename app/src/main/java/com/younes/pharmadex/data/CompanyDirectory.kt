@@ -78,33 +78,47 @@ internal object CompanyDirectory {
     )
 
     /** Every company the screen lists, heaviest first. Empty when the pack is not on the phone. */
-    fun rows(ctx: Context, minProducts: Int = MIN_PRODUCTS): List<Row> {
-        val db = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: return emptyList()
+    /**
+     * What the screen needs to tell apart: rows to draw, no pack on the phone, or a read that failed
+     * while the pack is there. Before this, a failed read came back as an empty list, so the screen
+     * told the reader the pack was missing when it was not (main, 29 Dec 2026).
+     */
+    sealed interface RowsState {
+        data class Ready(val rows: List<Row>) : RowsState
+        object NoPack : RowsState
+        data class Failed(val reason: String?) : RowsState
+    }
+
+    fun rowsState(ctx: Context, minProducts: Int = MIN_PRODUCTS): RowsState {
+        val db = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: return RowsState.NoPack
         return try {
-            db.rawQuery(listSql(minProducts), null).use { c ->
-                buildList {
-                    while (c.moveToNext()) {
-                        val nameEn = c.getString(1).orEmpty()
-                        if (looksLikeACompanyName(nameEn)) continue
-                        val nameAr = if (c.isNull(2)) null else c.getString(2)
-                        add(
-                            Row(
-                                companyId = c.getLong(0),
-                                // The company page is opened by the catalogue's own key, the same one
-                                // the home rail uses, so the count and the page cannot disagree.
-                                routeKey = CompanyKey.routeKey(listOf(nameEn)),
-                                nameEn = nameEn,
-                                nameAr = nameAr,
-                                products = c.getInt(3),
+            RowsState.Ready(
+                db.rawQuery(listSql(minProducts), null).use { c ->
+                    buildList {
+                        while (c.moveToNext()) {
+                            val nameEn = c.getString(1).orEmpty()
+                            if (looksLikeACompanyName(nameEn)) continue
+                            val nameAr = if (c.isNull(2)) null else c.getString(2)
+                            add(
+                                Row(
+                                    companyId = c.getLong(0),
+                                    routeKey = CompanyKey.routeKey(listOf(nameEn)),
+                                    nameEn = nameEn,
+                                    nameAr = nameAr,
+                                    products = c.getInt(3),
+                                )
                             )
-                        )
+                        }
                     }
                 }
-            }
-        } catch (_: Exception) {
-            emptyList()
+            )
+        } catch (e: Exception) {
+            RowsState.Failed(e.message)
         }
     }
+
+    fun rows(ctx: Context, minProducts: Int = MIN_PRODUCTS): List<Row> =
+        (rowsState(ctx, minProducts) as? RowsState.Ready)?.rows ?: emptyList()
 
     /**
      * The rows the screen leaves out, for the owner's clean-up sheet: code, both names and the count.
