@@ -991,6 +991,32 @@ private fun DbPartTile(
             }
         }
 
+        // A pack the first-run choice left off said "Off by your choice" and offered nothing: the
+        // switch above is the only way back, and it reads as a setting rather than as a download.
+        // The owner asked for a download beside every locked pack (through main, 29 Dec 2026), so the
+        // button turns the pack on and starts it in one tap instead of sending him to another page.
+        if (!chosen) {
+            Spacer(Modifier.height(8.dp))
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(tokens.brand)
+                    .clickable {
+                        onToggleChosen?.invoke()
+                        onDownload()
+                    }
+                    .padding(vertical = 9.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = if (arabic) "تنزيل" else "Download",
+                    style = ddSt(12f, FontWeight.ExtraBold, Color.White),
+                    maxLines = 1,
+                )
+            }
+        }
+
         // The two numbers he asked to see beside every pack (through main, 23 Dec 2026): what the
         // phone holds and what is published. The row above says the state in words - up to date, an
         // update is available, not downloaded - and this line says which versions that state is
