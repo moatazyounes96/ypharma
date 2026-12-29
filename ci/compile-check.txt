@@ -1,1 +1,1 @@
-compile the redesign plus the catalogue-bound count (2026-12-29T20:57:54Z)
+compile again: imports and PdIcon contentDescription (2026-12-29T21:05:58Z)
