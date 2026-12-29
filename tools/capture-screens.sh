@@ -174,8 +174,11 @@ wait_for_pack() {
   # minutes of screenshots (main, 29 Dec 2026). A frame every 60s is kept, because the preparation
   # screen is itself a real state of the app and worth having in the record.
   i=0
-  while [ "$i" -lt 40 ]; do
-    if adb logcat -d -s PdTrace -t 600 2>/dev/null | grep -qE "medicines (proved, installing|seeded|hash ok|v[0-9]+ installed=true)|selfcheck.pack medicines"; then
+  while [ "$i" -lt 80 ]; do
+    # The line that means the app has finished with the pack: db.secure says it put the encrypted copy
+    # in place. selfcheck.pack fires before that, which is why the last walk signed in while the
+    # preparation screen was still at 4% and every tap landed on it (run 91e759dc, 29 Dec 2026).
+    if adb logcat -d -s PdTrace -t 800 2>/dev/null | grep -qE "db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)"; then
       echo "pack ready after $((i * 15))s" >> "$OUT/screen.txt"
       return 0
     fi
@@ -183,7 +186,7 @@ wait_for_pack() {
     sleep 15
     i=$((i + 1))
   done
-  echo "PACK MISS: no pack trace line after 600s" >> "$OUT/misses.txt"
+  echo "PACK MISS: no pack trace line after 1200s" >> "$OUT/misses.txt"
   return 1
 }
 
