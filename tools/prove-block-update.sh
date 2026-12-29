@@ -53,6 +53,12 @@ bounds_to_center() {
 class_centers() { dump | grep -F "class=\"$1\"" | bounds_to_center; }
 # Centre of every node whose text is exactly this, in document order.
 text_centers() { dump | grep -F "text=\"$1\"" | bounds_to_center; }
+# Centre of every node whose text contains this. Compose often draws a label and its size as separate
+# nodes, so an exact match on "Product photos" is not guaranteed.
+text_centers_sub() { dump | grep 'text="' | grep -F "$1" | bounds_to_center; }
+# What the text fields hold right now, in document order. A password field reports its masked text,
+# never the digits.
+field_texts() { dump | grep -F 'class="android.widget.EditText"' | sed -n 's/.*text="\([^"]*\)".*/\1/p'; }
 
 tap() { adb shell input tap "$1" "$2"; sleep 1; }
 
@@ -78,28 +84,52 @@ wait_text() {  # $1 text, $2 seconds, $3 which (head|tail)
   return 1
 }
 
-# Type into the field at $1/$2 and confirm the text arrived: the dump is the only honest check that
-# the keystrokes landed, and a lost first `input text` is exactly what broke the last run.
-type_into() {  # $1 x, $2 y, $3 text
-  tap "$1" "$2"; sleep 3
-  adb shell input text "$3"; sleep 2
-  dump | grep -qF "text=\"$3\"" && return 0
-  tap "$1" "$2"; sleep 2
-  adb shell input text "$3"; sleep 2
-  dump | grep -qF "text=\"$3\""
-}
-
+# Sign in. Two things were wrong with the earlier walk and both are fixed here.
+#   - The dump taken before the first tap describes a screen with the keyboard closed. Once the email
+#     is typed the keyboard opens and the form moves up, so the password box is read from the screen
+#     again rather than reused from that dump.
+#   - A password field reports its masked text, never the digits. Checking that it equals "123456"
+#     could never pass, so the run typed the password twice, tapped Sign In with a doubled password,
+#     and reported a miss that was not there (proof run 52603520528, 29 Dec 2026).
 signin() {
-  # The two EditTexts in document order: email, then password.
   EMAIL=$(class_centers android.widget.EditText | sed -n 1p)
+  if [ -z "$EMAIL" ]; then
+    echo "SIGN-IN MISS: no email field on screen" >> "$OUT/misses.txt"
+    dump > "$OUT/signin-dump.txt"
+    return 1
+  fi
+  tap $EMAIL; sleep 3
+  adb shell input text "test@pharmadex.app"; sleep 2
+  if ! dump | grep -qF 'text="test@pharmadex.app"'; then
+    tap $EMAIL; sleep 2
+    adb shell input text "test@pharmadex.app"; sleep 2
+    dump | grep -qF 'text="test@pharmadex.app"' || echo "SIGN-IN MISS: email field did not take the address" >> "$OUT/misses.txt"
+  fi
+
   PASS=$(class_centers android.widget.EditText | sed -n 2p)
-  [ -n "$EMAIL" ] && [ -n "$PASS" ] || { echo "SIGN-IN MISS: no email/password field on screen" >> "$OUT/misses.txt"; dump > "$OUT/signin-dump.txt"; return 1; }
-  type_into $EMAIL "test@pharmadex.app" || echo "SIGN-IN MISS: email did not take the text" >> "$OUT/misses.txt"
-  type_into $PASS "123456" || echo "SIGN-IN MISS: password did not take the text" >> "$OUT/misses.txt"
+  if [ -z "$PASS" ]; then
+    echo "SIGN-IN MISS: no password field on screen" >> "$OUT/misses.txt"
+    dump > "$OUT/signin-dump.txt"
+    return 1
+  fi
+  tap $PASS; sleep 2
+  adb shell input text "123456"; sleep 2
+  HELD=$(field_texts | sed -n 2p)
+  if [ ${#HELD} -lt 6 ]; then
+    tap $PASS; sleep 2
+    adb shell input text "123456"; sleep 2
+    HELD=$(field_texts | sed -n 2p)
+    [ ${#HELD} -ge 6 ] || echo "SIGN-IN MISS: password field stayed empty" >> "$OUT/misses.txt"
+  fi
+
   adb shell input keyevent 4; sleep 2
-  # "Sign In" is the tab and the button; the button is the lower one.
+  # "Sign In" is the tab and the button; the button is the lower of the two.
   BTN=$(text_centers "Sign In" | tail -1)
-  [ -n "$BTN" ] || { echo "SIGN-IN MISS: no Sign In button" >> "$OUT/misses.txt"; return 1; }
+  [ -n "$BTN" ] || BTN=$(text_centers_sub "Sign In" | tail -1)
+  if [ -z "$BTN" ]; then
+    echo "SIGN-IN MISS: no Sign In button on screen" >> "$OUT/misses.txt"
+    return 1
+  fi
   tap $BTN; sleep 10
 }
 
@@ -108,6 +138,7 @@ signin() {
 # is found by the label of its row: the checkable node whose vertical centre is nearest that label.
 switch_off_row() {  # $1 = row label
   LBL=$(text_centers "$1" | head -1)
+  [ -n "$LBL" ] || LBL=$(text_centers_sub "$1" | head -1)
   [ -n "$LBL" ] || { echo "SETUP MISS: no row labelled $1" >> "$OUT/misses.txt"; return 1; }
   LY=$(echo "$LBL" | awk '{print $2}')
   CHOSEN=$(dump | grep -F 'checkable="true"' | bounds_to_center | awk -v ly="$LY" '{d = $2 - ly; if (d < 0) d = -d; if (best == "" || d < best) { best = d; line = $0 } } END { print line }')
@@ -125,6 +156,7 @@ shot() { adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null || true; }
 
 start_download() {
   BTN=$(wait_text "Start the download" 60 head)
+  [ -n "$BTN" ] || BTN=$(dump | grep 'text="' | grep -iF "start the download" | bounds_to_center | head -1)
   if [ -z "$BTN" ]; then
     echo "SETUP MISS: no Start the download button on screen" >> "$OUT/misses.txt"
     dump > "$OUT/$1-dump.txt"
