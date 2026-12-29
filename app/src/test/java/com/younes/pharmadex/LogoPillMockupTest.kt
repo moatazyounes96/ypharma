@@ -70,12 +70,21 @@ private data class Sample(
 )
 
 private val samples = listOf(
-    Sample("Augmentin 1 gm", "اوجمنتين ١ جم", "1 gm · Film-coated tablets", "١ جم · أقراص مغلفة",
-        "Alza", "ألزا", "alza_pill", "180.00"),
-    Sample("Augmentin 625 mg", "اوجمنتين ٦٢٥ مجم", "625 mg · Film-coated tablets", "٦٢٥ مجم · أقراص مغلفة",
-        "Biophar", "بيوفار", "biophar_pill", "245.50"),
-    Sample("Augmentin 457", "اوجمنتين ٤٥٧", "457 mg / 5 ml · Oral suspension", "٤٥٧ مجم / ٥ مل · شراب معلق",
-        "Alrowad", "الرواد", "alrowad_pill", "96.00"),
+    // Real catalogue rows (trade name, strength, form, company in both languages). A brand with a
+    // compact mark carries it in the pill; a brand whose logo is only a wordmark shows the name
+    // alone, because a fragment of a letter at 15px reads as damage (29 Dec 2026).
+    Sample("Yaz", "ياز", "0.02 mg + 3 mg · Film-coated tablets", "٠٫٠٢ مجم + ٣ مجم · أقراص مغلفة",
+        "Bayer", "باير", "mark_bayer", ""),
+    Sample("Slow K", "سلو كيه", "600 mg · Film-coated tablets", "٦٠٠ مجم · أقراص مغلفة",
+        "Novartis", "نوفارتس فارما", "mark_novartis", ""),
+    Sample("Orly", "أورلي", "60 mg · Extended-release capsule", "٦٠ مجم · كبسولات ممتدة المفعول",
+        "EVA Pharma", "إيفا فارما", "mark_eva_pharma", ""),
+    Sample("Alkanol", "الكانول", "Solution", "محلول",
+        "Hikma", "حكمة فارما", "", ""),
+    Sample("Esino", "اسينو", "Gel", "جل",
+        "Sanofi", "سانوفي", "", ""),
+    Sample("Patrimac", "باتريماك", "20 mg · Tablet", "٢٠ مجم · أقراص",
+        "Alrowad", "ألرواد", "", ""),
 )
 
 @RunWith(AndroidJUnit4::class)
@@ -165,13 +174,13 @@ class LogoPillMockupTest {
                             .padding(start = 6.dp, end = 7.dp, top = 1.dp, bottom = 1.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        val bmp = mark(s.mark)
+                        val bmp = if (s.mark.isBlank()) null else mark(s.mark)
                         if (bmp != null) {
                             Image(
                                 bitmap = bmp,
                                 contentDescription = null,
                                 contentScale = ContentScale.Fit,
-                                colorFilter = ColorFilter.tint(Color(0xFF334155), BlendMode.SrcIn),
+                                colorFilter = ColorFilter.tint(if (tokens.isDark) Color.White else Color(0xFF0F172A), BlendMode.SrcIn),
                                 modifier = Modifier.size(15.dp),
                             )
                             Spacer(Modifier.width(5.dp))
@@ -183,13 +192,17 @@ class LogoPillMockupTest {
                         )
                     }
                 }
-                Spacer(Modifier.width(10.dp))
-                androidx.compose.material3.Text(
-                    text = s.price,
-                    style = ddSt(15f, FontWeight.ExtraBold, tokens.emerald),
-                    maxLines = 1,
-                    fontSize = 15.sp,
-                )
+                // No price is drawn when the catalogue has none: an empty slot, never a made-up
+                // figure (his rule, 29 Dec 2026).
+                if (s.price.isNotBlank()) {
+                    Spacer(Modifier.width(10.dp))
+                    androidx.compose.material3.Text(
+                        text = s.price,
+                        style = ddSt(15f, FontWeight.ExtraBold, tokens.emerald),
+                        maxLines = 1,
+                        fontSize = 15.sp,
+                    )
+                }
             }
         }
     }
