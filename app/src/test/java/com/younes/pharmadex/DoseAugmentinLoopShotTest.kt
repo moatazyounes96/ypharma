@@ -189,6 +189,12 @@ class DoseAugmentinLoopShotTest {
 
         // The arithmetic line must be on the card, whole. If a font or layout change ever stops it
         // fitting, the line removes itself and this assertion goes red rather than going quiet.
+        // The frame is taken before the assertion so a red run still shows what the screen actually
+        // drew after "احسب الجرعة الآن" (29 Dec 2026: the assertion failed with no picture, so the
+        // state that produced it could only be guessed at).
+        rule.settleForShot()
+        rule.onRoot().captureRoboImage("dose-augmentin-after-calculate.png")
+
         rule.onNode(hasScrollAction()).performScrollToNode(hasTestTag("dose-arith"))
         rule.onAllNodesWithTag("dose-arith").assertCountEquals(1)
 
