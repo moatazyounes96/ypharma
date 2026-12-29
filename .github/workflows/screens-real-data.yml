@@ -1,0 +1,99 @@
+name: Screens from the real app
+
+# Screenshots of screens that cannot be rendered by a shot test: they read the installed pack and
+# have no state parameter (DoseSimpleScreen, Alternatives, Interactions, Companies, Dosage forms).
+# This boots an emulator, seeds the live medicines pack into the app's own files, opens each screen
+# by its own label, and captures it in Arabic and English.
+#
+# Nothing here ships and nothing here publishes: it installs a debug APK, taps it and takes pictures.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/screens-real-data.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  capture:
+    name: Capture the runtime screens
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Make the Gradle wrapper executable
+        run: chmod +x gradlew
+
+      - name: Build the debug APK
+        run: ./gradlew :app:assembleDebug --stacktrace
+
+      - name: Python cryptography for the sealed pack
+        run: python3 -m pip install --quiet cryptography
+
+      # The pack the app itself would download, opened with the same key the app carries, so the
+      # screens show the real catalogue rather than a fixture.
+      - name: Fetch and open the live medicines pack
+        run: |
+          set -euo pipefail
+          curl -sL -A pharmadex-capture -o med.pdenc \
+            "https://cdn.pharmadex.workers.dev/pd_medicines.db.xz.pdenc"
+          curl -sL -A pharmadex-capture -o med.version \
+            "https://cdn.pharmadex.workers.dev/medicines.version.txt"
+          python3 - <<'PY'
+          import base64, lzma, struct
+          from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+          key = base64.b64decode("lzDk+mRW6P/YDEiP9mNAUkqljX8p9wDUf7a+f8xZim8=")
+          data = open('med.pdenc', 'rb').read()
+          assert data[:6] == b'PDENC1', data[:6]
+          nonce0 = data[8:20]
+          total = struct.unpack('>Q', data[20:28])[0]
+          body = data[28:]
+          out = bytearray(); i = 0; idx = 0; CH = 65536; TAG = 16
+          while len(out) < total:
+              plain = min(CH, total - len(out)); size = plain + TAG
+              chunk = body[i:i + size]; i += size
+              n = bytearray(nonce0)
+              n[8] ^= (idx >> 24) & 0xFF; n[9] ^= (idx >> 16) & 0xFF
+              n[10] ^= (idx >> 8) & 0xFF; n[11] ^= idx & 0xFF
+              out += AESGCM(key).decrypt(bytes(n), chunk, None)
+              idx += 1
+          raw = lzma.decompress(bytes(out))
+          open('medicines.v1.db', 'wb').write(raw)
+          print('pack db bytes', len(raw))
+          PY
+          V=$(python3 -c "import json;print(json.load(open('med.version'))['version'])")
+          echo "pack version $V"
+          echo "$V" > medicines.v1.version
+          chmod 644 medicines.v1.db medicines.v1.version
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Boot, seed the pack, walk the screens
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: sh tools/capture-screens.sh
+
+      - name: Upload the frames
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: runtime-screens
+          path: capture-out/
+          if-no-files-found: warn
