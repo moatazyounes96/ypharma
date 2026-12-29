@@ -36,7 +36,11 @@ jobs:
         run: ./gradlew :app:assembleDebug --stacktrace
 
       - name: Python cryptography for the sealed pack
-        run: python3 -m pip install --quiet cryptography
+        run: |
+          python3 -m pip install --quiet cryptography \
+            || python3 -m pip install --quiet --user cryptography \
+            || python3 -m pip install --quiet --break-system-packages cryptography
+          python3 -c "import cryptography; print('cryptography', cryptography.__version__)"
 
       # The pack the app itself would download, opened with the same key the app carries, so the
       # screens show the real catalogue rather than a fixture.
