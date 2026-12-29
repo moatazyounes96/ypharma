@@ -579,8 +579,13 @@ fun HomeScreen(
                                     applyDosageAndSort(rows, dosageFilter, CatalogSortMode.MATCH)
                                 }
                                 val facets = remember(dosageFiltered, ar) { facetsOf(dosageFiltered, ar) }
-                                val filtered = remember(dosageFiltered, filter, ar) {
-                                    applyCatalogFilters(dosageFiltered, filter, ar)
+                                val filtered = remember(dosageFiltered, filter, ar, term) {
+                                    applyCatalogFilters(dosageFiltered, filter, ar, term)
+                                }
+                                val hiddenMakeup = remember(dosageFiltered, familyPick, filter, term, ar) {
+                                    val base = if (familyPick == null) dosageFiltered
+                                    else dosageFiltered.filter { rowInFamily(it, familyPick, ar) }
+                                    hiddenMakeupCount(base, filter, term)
                                 }
                                 // The home box is where most people type, so it gets the same family
                                 // strip as the search screen (owner's device, 29 Dec 2026: the strip
@@ -589,10 +594,14 @@ fun HomeScreen(
                                     familyChips(dosageFiltered, term, ar)
                                 }
                                 var familyPick by remember(term) { mutableStateOf<String?>(null) }
-                                val familyRows = remember(filtered, familyPick, ar) {
+                                // A picked family is shown as it is, makeup or not: the person chose it.
+                                val familyRows = remember(dosageFiltered, familyPick, filter, ar, term) {
                                     val pick = familyPick
                                     if (pick == null) filtered
-                                    else filtered.filter { rowInFamily(it, pick, ar) }
+                                    else applyCatalogFilters(
+                                        dosageFiltered.filter { rowInFamily(it, pick, ar) },
+                                        filter.copy(showMakeup = true), ar, term,
+                                    )
                                 }
                                 key(term, category, dosageFilter, filter) {
                                     Column(Modifier.fillMaxSize()) {
@@ -703,6 +712,7 @@ fun HomeScreen(
                                             resultCount = filtered.size,
                                             onDismiss = { filterSheet = false },
                                             onChange = { filter = it },
+                                            hiddenMakeup = hiddenMakeup,
                                         )
                                     }
                                     }

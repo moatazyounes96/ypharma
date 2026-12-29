@@ -353,8 +353,16 @@ fun SearchScreen(
                                 if (pick == null) dosageFiltered
                                 else dosageFiltered.filter { rowInFamily(it, pick, ar) }
                             }
-                            val filtered = remember(familyRows, filter, ar) {
-                                applyCatalogFilters(familyRows, filter, ar)
+                            // A picked family is the person's own choice, so it is shown even when it
+                            // is makeup and the makeup switch is off.
+                            val effectiveFilter = remember(filter, familyPick) {
+                                if (familyPick != null) filter.copy(showMakeup = true) else filter
+                            }
+                            val filtered = remember(familyRows, effectiveFilter, ar, text) {
+                                applyCatalogFilters(familyRows, effectiveFilter, ar, text)
+                            }
+                            val hiddenMakeup = remember(familyRows, filter, text) {
+                                hiddenMakeupCount(familyRows, filter, text)
                             }
                             // The number in the strip and the cards under it come from one list. The
                             // near part drops a medicine already drawn above it, so counting the rows
@@ -434,6 +442,7 @@ fun SearchScreen(
                                     resultCount = drawnCount,
                                     onDismiss = { filterSheet = false },
                                     onChange = { filter = it },
+                                    hiddenMakeup = hiddenMakeup,
                                 )
                             }
                             }

@@ -48,7 +48,12 @@ data class SearchIdxRow(
     // it from the pack's product row by product id (StaticCatalog.cardExtras); these stay null there
     // and are used only when a payload does send them.
     @SerialName("route_std") val routeStd: String? = null,
-    @SerialName("route_std_ar") val routeStdAr: String? = null
+    @SerialName("route_std_ar") val routeStdAr: String? = null,
+    /**
+     * The pack's cosmetic bucket for this row: "makeup", "care" or "unknown"; null for anything that
+     * is not a cosmetic. The makeup filter reads this and nothing else.
+     */
+    @SerialName("bucket") val bucket: String? = null
 ) {
     val id: String get() = "$sourceDb-$category-${if (rowNo > 0L) rowNo.toString() else productId?.takeIf { it.isNotBlank() } ?: tradeNameEn}"
 

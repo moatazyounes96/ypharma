@@ -233,11 +233,18 @@ internal data class CatalogFilterState(
     val priceHi: Double? = null,
     val includeNoPrice: Boolean = true,
     val sort: CatalogSortMode = CatalogSortMode.AVAILABILITY,
+    /**
+     * Makeup is hidden unless this is on (owner, 28 Dec 2026). The pack marks a row's cosmetic
+     * bucket, so the split is the pack's and not a guess from the name. A search that names a makeup
+     * product still finds it: the row is kept when the query is literally in its name.
+     */
+    val showMakeup: Boolean = false,
 ) {
     val activeCount: Int
         get() = strengths.size + availability.size +
             (if (priceLo != null || priceHi != null) 1 else 0) +
-            (if (includeNoPrice) 0 else 1)
+            (if (includeNoPrice) 0 else 1) +
+            (if (showMakeup) 1 else 0)
 
     /** Clears the filters and keeps the chosen order: "Clear all" is not a sort reset. */
     fun cleared(): CatalogFilterState = CatalogFilterState(sort = sort)
@@ -248,6 +255,22 @@ internal data class CatalogFilterState(
     fun toggleAvailability(bucket: String): CatalogFilterState =
         copy(availability = if (availability.contains(bucket)) availability - bucket else availability + bucket)
 }
+
+/**
+ * Makeup is hidden by default, and a search that names it still finds it. The rule reads the pack's
+ * own bucket: only a row the pack calls "makeup" is ever hidden, so a medicine can never disappear
+ * behind this filter. When the query is literally in the row's name the person asked for that
+ * product by name, so the row is shown whatever the switch says.
+ */
+internal fun makeupPasses(row: SearchIdxRow, state: CatalogFilterState, query: String): Boolean {
+    if (state.showMakeup) return true
+    if (!row.bucket.equals("makeup", ignoreCase = true)) return true
+    return query.isNotBlank() && literalNameMatch(query, row)
+}
+
+/** How many rows in this list the makeup switch is hiding right now. */
+internal fun hiddenMakeupCount(rows: List<SearchIdxRow>, state: CatalogFilterState, query: String): Int =
+    if (state.showMakeup) 0 else rows.count { !makeupPasses(it, state, query) }
 
 private fun pricePasses(row: SearchIdxRow, state: CatalogFilterState): Boolean {
     val p = numericPriceOf(row)
@@ -264,12 +287,14 @@ internal fun applyCatalogFilters(
     rows: List<SearchIdxRow>,
     state: CatalogFilterState,
     arabic: Boolean,
+    query: String = "",
 ): List<SearchIdxRow> {
     if (rows.isEmpty()) return rows
     val kept = rows.filter { r ->
         (state.strengths.isEmpty() || state.strengths.contains(cardStrength(r, arabic))) &&
             (state.availability.isEmpty() || state.availability.contains(availabilityBucket(r))) &&
-            pricePasses(r, state)
+            pricePasses(r, state) &&
+            makeupPasses(r, state, query)
     }
     return when (state.sort) {
         // Best match keeps the order the search produced, which is the relevance order.
@@ -479,6 +504,8 @@ internal fun CatalogFilterSheet(
     resultCount: Int,
     onDismiss: () -> Unit,
     onChange: (CatalogFilterState) -> Unit,
+    /** Makeup rows this result set is holding back, so the switch can say how many. */
+    hiddenMakeup: Int = 0,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
@@ -575,6 +602,33 @@ internal fun CatalogFilterSheet(
                     bg = tokens.textSecondary.copy(alpha = if (tokens.isDark) 0.18f else 0.12f),
                     onClick = { onChange(state.copy(includeNoPrice = !state.includeNoPrice)) },
                     tag = "sheet-no-price",
+                )
+            }
+
+            // Makeup is hidden by default (owner, 28 Dec 2026). The switch says how many products
+            // it is holding back, so nothing disappears without a number beside it.
+            if (hiddenMakeup > 0 || state.showMakeup) {
+                SheetSectionTitle(
+                    if (arabic) "الأقسام" else "Sections",
+                    tokens,
+                    note = if (arabic) {
+                        isolateNumbers(
+                            if (state.showMakeup) "المكياج ظاهر في النتائج" else "$hiddenMakeup منتج مكياج مخفي",
+                        )
+                    } else {
+                        if (state.showMakeup) "makeup is shown in the results"
+                        else "$hiddenMakeup makeup products hidden"
+                    },
+                )
+                FilterChip(
+                    label = if (arabic) "إظهار المكياج" else "Show makeup",
+                    count = hiddenMakeup,
+                    active = state.showMakeup,
+                    tokens = tokens,
+                    ink = tokens.brand,
+                    bg = tokens.brand.copy(alpha = if (tokens.isDark) 0.22f else 0.12f),
+                    onClick = { onChange(state.copy(showMakeup = !state.showMakeup)) },
+                    tag = "sheet-makeup",
                 )
             }
 

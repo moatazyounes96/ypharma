@@ -54,6 +54,13 @@ internal object OfflineBundle {
         val packAr: String? = null,
         /** The canonical form code behind [formEn], so the glyph is chosen by code and not by text. */
         val formCode: String? = null,
+        /**
+         * Which cosmetic bucket the pack put this row in: "makeup", "care", or "unknown".
+         * Null for everything that is not a cosmetic. The pack computes it; the app never guesses
+         * from the name (owner, 28 Dec 2026: makeup is hidden by default, and a wrong guess would
+         * hide a real medicine).
+         */
+        val bucket: String? = null,
     ) {
         /**
          * The lowercase name and ingredient, computed once when the bundle is parsed.
@@ -380,6 +387,7 @@ internal object OfflineBundle {
             packEn = text("pack_size"),
             packAr = text("pack_size"),
             formCode = null,
+            bucket = text("bucket"),
         )
     }
 
@@ -401,6 +409,7 @@ internal object OfflineBundle {
         packSizeEn = r.packEn?.let { PackSize.of(it, r.formEn) },
         packSizeAr = r.packAr?.let { PackSize.of(it, r.formAr ?: r.formEn) },
         formCode = r.formCode,
+        bucket = r.bucket,
         // The card pulls the first number out of this string, so a plain two-decimal value is what it
         // wants. Null when the product has no current price, and the card shows none.
         price = r.priceEgp?.let { v ->
