@@ -749,10 +749,13 @@ fun DoseScreen(
     LaunchedEffect(selectedMethod) {
         val m = selectedMethod
         if (lastEngineMethodForInputs != null && m != lastEngineMethodForInputs) {
-            weightText = ""
+            // A method change starts a new patient for the AGE: a child's age must not stand under
+            // an adult-only method (QA round 2, 26 Dec 2026). The weight is not the old method's
+            // input - every per-kilogram rule needs it, and wiping it made a rule that needs both
+            // weight and age unreachable, which is the loop this screen was rebuilt to close
+            // (29 Dec 2026: typing a weight then tapping "by age" left the card with no dose).
             ageYearsText = ""
             ageMonthsText = ""
-            weightConfirmed = false
         }
         lastEngineMethodForInputs = m
     }
@@ -1466,7 +1469,10 @@ fun DoseScreen(
                                 if (engOutOfRange(
                                         engineRange,
                                         ageMonths = if (selectedMethod == "age") ageMonths else null,
-                                        weightKg = if (selectedMethod == "age") null else parsedW,
+                                        // The weight travels with every method: a per-kilogram
+                                        // rule cannot be read without it, and the reader typed it
+                                        // on this screen (29 Dec 2026).
+                                        weightKg = parsedW,
                                     )
                                 ) {
                                     // Outside the pack's own bounds: the screen refuses to compute and
