@@ -153,6 +153,24 @@ signin_by_coordinates() {
   shot "$LANG_TAG-after-signin"
 }
 
+# The app seals the seeded pack on its first run and shows "Securing your data · Preparing Medicine
+# data 51 MB / 217 MB" until it finishes. The walk screenshots that screen as "home" if it does not
+# wait, so it waits for the app's own trace line instead of guessing a duration (run 52564209528,
+# 29 Dec 2026: sign-in passed and the very next frame was the sealing screen at 23%).
+wait_for_pack() {
+  i=0
+  while [ "$i" -lt 30 ]; do
+    if adb logcat -d -s PdTrace -t 400 2>/dev/null | grep -qE "medicines (proved, installing|seeded|hash ok)"; then
+      echo "pack ready after $((i * 10))s" >> "$OUT/screen.txt"
+      return 0
+    fi
+    sleep 10
+    i=$((i + 1))
+  done
+  echo "PACK MISS: no pack trace line after 300s" >> "$OUT/misses.txt"
+  return 1
+}
+
 walk() {
   LANG_TAG="$1"        # ar or en
   COMPANIES="$2"       # the label that opens the companies list
@@ -167,6 +185,7 @@ walk() {
   # by coordinates read off the frame the first run captured (320x640 image of a 1080x1920 screen,
   # so every position is multiplied by 3.375).
   signin_by_coordinates
+  wait_for_pack || true
   # First run: whatever the app asks before the home screen, answer it so the walk can start.
   for skip in "تخطي" "Skip" "متابعة" "Continue" "لاحقًا" "Later" "حسنًا" "OK"; do
     tap_label "$skip" || true
