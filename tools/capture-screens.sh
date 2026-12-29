@@ -32,8 +32,10 @@ adb shell chmod 644 /data/local/tmp/medicines.v1.db /data/local/tmp/medicines.v1
   echo "files dir: $(adb shell run-as $PKG sh -c 'echo \$PWD/files' 2>&1)"
 } > "$OUT/seed-probe.txt" 2>&1
 adb shell run-as $PKG mkdir -p files > "$OUT/seed-mkdir.txt" 2>&1 || echo "mkdir failed" >> "$OUT/seed-mkdir.txt"
-adb shell run-as $PKG sh -c 'cat /data/local/tmp/medicines.v1.db > files/medicines.v1.db' || echo "seed db failed" >> "$OUT/seed-mkdir.txt"
-adb shell run-as $PKG sh -c 'cat /data/local/tmp/medicines.v1.version > files/medicines.v1.version' || echo "seed version failed" >> "$OUT/seed-mkdir.txt"
+# The app's own user cannot read /data/local/tmp (run-as pwd works, but the copy from there failed),
+# so the bytes are piped through adb's stdin into the app's own directory instead.
+adb shell run-as $PKG sh -c 'cat > files/medicines.v1.db' < medicines.v1.db || echo "seed db failed" >> "$OUT/seed-mkdir.txt"
+adb shell run-as $PKG sh -c 'cat > files/medicines.v1.version' < medicines.v1.version || echo "seed version failed" >> "$OUT/seed-mkdir.txt"
 adb shell run-as $PKG ls -l files > "$OUT/seeded.txt" 2>&1 || true
 cat "$OUT/seeded.txt"
 
@@ -97,12 +99,14 @@ swipe_up() {
 # The sign-in form, by position: email field, password field, the Sign In button. Each step is
 # screenshotted so a wrong coordinate shows itself instead of silently leaving the walk on a form.
 signin_by_coordinates() {
-  adb shell input tap 540 1232; sleep 2
+  adb shell wm size >> "$OUT/screen.txt" 2>&1 || true
+  adb shell wm density >> "$OUT/screen.txt" 2>&1 || true
+  adb shell input tap 160 365; sleep 2
   adb shell input text "test@pharmadex.app"; sleep 2
   shot "$LANG_TAG-signin-email"
-  adb shell input tap 540 1525; sleep 2
+  adb shell input tap 160 452; sleep 2
   adb shell input text "123456"; sleep 2
-  adb shell input tap 540 1890; sleep 10
+  adb shell input tap 160 561; sleep 10
   shot "$LANG_TAG-after-signin"
 }
 
@@ -128,7 +132,7 @@ walk() {
 
   # The dock's five tabs, by position: the fourth of five is Tools. Its frame is what the next pass
   # reads the grid's coordinates from, so the walk does not have to guess twice.
-  adb shell input tap 756 1830; sleep 5
+  adb shell input tap 224 600; sleep 5
   shot "$LANG_TAG-tools"
   back
 
