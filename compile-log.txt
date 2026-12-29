@@ -1,13 +1,12 @@
-request: compile the redesign plus the catalogue-bound count (2026-12-29T20:57:54Z)
-commit: a7108e9
+request: compile again: imports and PdIcon contentDescription (2026-12-29T21:05:58Z)
+commit: b10e9e7
 gradle exit: 1
 ---- errors ----
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/CommunityScreen.kt:507:71 No value passed for parameter 'contentDescription'.
 > Task :app:compileDebugKotlin FAILED
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/CommunityScreen.kt:506:25 Unresolved reference 'PdIcon'.
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/LoginScreen.kt:980:144 No value passed for parameter 'contentDescription'.
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/LoginScreen.kt:1057:162 No value passed for parameter 'contentDescription'.
-BUILD FAILED in 58s
+BUILD FAILED in 1m 27s
 ---- tail ----
+> Task :app:mergeDebugResources
 > Task :app:createDebugCompatibleScreenManifests
 > Task :app:extractDeepLinksDebug
 > Task :app:parseDebugLocalResources
@@ -16,12 +15,11 @@ BUILD FAILED in 58s
 > Task :app:processDebugManifestForPackage
 > Task :app:processDebugResources
 > Task :app:kspDebugKotlin
+> Task :app:compileDebugKotlin
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/CommunityScreen.kt:507:71 No value passed for parameter 'contentDescription'.
 
 > Task :app:compileDebugKotlin FAILED
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/CommunityScreen.kt:506:25 Unresolved reference 'PdIcon'.
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/LoginScreen.kt:980:144 No value passed for parameter 'contentDescription'.
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/LoginScreen.kt:1057:162 No value passed for parameter 'contentDescription'.
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798577911951.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798578423948.json
 
 FAILURE: Build failed with an exception.
 
@@ -36,5 +34,5 @@ Execution failed for task ':app:compileDebugKotlin'.
 > Run with --scan to get full insights.
 > Get more help at https://help.gradle.org.
 
-BUILD FAILED in 58s
+BUILD FAILED in 1m 27s
 17 actionable tasks: 17 executed
