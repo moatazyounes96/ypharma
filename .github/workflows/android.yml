@@ -653,6 +653,46 @@ jobs:
             --content-type application/vnd.android.package-archive \
             --checksum-algorithm CRC32
 
+      # The upload above puts the APK on the CDN; it does not write the app_versions row, and a run
+      # that ends there is a release nobody receives: the phone reads versions.json, finds the old
+      # head and never offers the update. That happened on 25 Dec 2026 (1.0.174/1.0.175) and again on
+      # 29 Dec 2026 (1.0.219) - both times the run was green and the update was invisible. This reads
+      # back through the same endpoints the app uses and fails the run instead of going quiet.
+      - name: Publish check - the manifest and the APK must name the version just uploaded
+        if: steps.request.outputs.publish == 'true'
+        run: |
+          set -euo pipefail
+          fail=0
+          echo "checking versions.json and the release file for ${VN} (${VC})"
+          HEAD_NAME=""; HEAD_CODE=""; HEAD_ACTIVE=""
+          for i in 1 2 3 4 5 6; do
+            BODY=$(curl -fsS -A pharmadex-ci "https://cdn.pharmadex.workers.dev/versions.json?cb=$(date +%s%N)" || true)
+            if [ -n "$BODY" ]; then
+              HEAD_NAME=$(printf '%s' "$BODY" | python3 -c "import json,sys; d=json.load(sys.stdin); print(d[0].get('version_name',''))" 2>/dev/null || true)
+              HEAD_CODE=$(printf '%s' "$BODY" | python3 -c "import json,sys; d=json.load(sys.stdin); print(d[0].get('version_code',''))" 2>/dev/null || true)
+              HEAD_ACTIVE=$(printf '%s' "$BODY" | python3 -c "import json,sys; d=json.load(sys.stdin); print(d[0].get('is_active',''))" 2>/dev/null || true)
+            fi
+            [ "$HEAD_NAME" = "$VN" ] && [ "$HEAD_CODE" = "$VC" ] && break
+            echo "  manifest head is '${HEAD_NAME:-unreadable}'/${HEAD_CODE:-?}, waiting for ${VN}/${VC}"
+            sleep 20
+          done
+          if [ "$HEAD_NAME" != "$VN" ] || [ "$HEAD_CODE" != "$VC" ]; then
+            echo "::error::versions.json does not name ${VN} (${VC}) after publishing - the app_versions row was never written, so no phone will see this release"
+            fail=1
+          fi
+          if [ "$HEAD_ACTIVE" != "True" ] && [ "$HEAD_ACTIVE" != "true" ]; then
+            echo "::error::the head row of versions.json is not the active one (is_active=${HEAD_ACTIVE:-none})"
+            fail=1
+          fi
+          SIZE_LOCAL=$(stat -c%s app-release-signed.apk)
+          SIZE_CDN=$(curl -fsS -A pharmadex-ci -o /dev/null -w '%{size_download}' -r 0-99999999             "https://cdn.pharmadex.workers.dev/releases/pharmadex-${VN}.apk" || echo 0)
+          if [ "$SIZE_CDN" -lt "$SIZE_LOCAL" ]; then
+            echo "::error::releases/pharmadex-${VN}.apk serves ${SIZE_CDN} bytes, the signed APK is ${SIZE_LOCAL}"
+            fail=1
+          fi
+          echo "manifest head ${HEAD_NAME}/${HEAD_CODE} active=${HEAD_ACTIVE}; release file ${SIZE_CDN} of ${SIZE_LOCAL} bytes"
+          exit $fail
+
       # A request file that says publish=true must never survive the publish it was written for. Left
       # on the release branch it publishes whatever is merged next, which is what nearly happened on
       # 27 Dec 2026: a merge carried the previous release's request and the build started publishing
