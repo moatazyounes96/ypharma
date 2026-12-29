@@ -23,8 +23,14 @@ echo "seeding the pack"
 adb push medicines.v1.db /data/local/tmp/medicines.v1.db >/dev/null
 adb push medicines.v1.version /data/local/tmp/medicines.v1.version >/dev/null
 adb shell chmod 644 /data/local/tmp/medicines.v1.db /data/local/tmp/medicines.v1.version
-# The app's own files directory does not exist until it has run once, so the walk starts the app
-# first and seeds after; run-as needs the package to be debuggable, which a CI debug build is.
+# Where the app actually keeps its files, asked of the device rather than assumed, and every error
+# kept verbatim: a seed that fails silently is a run that photographs empty screens and calls it data.
+{
+  echo "package: $(adb shell pm path $PKG 2>&1)"
+  echo "debuggable: $(adb shell dumpsys package $PKG 2>&1 | grep -i -m1 debuggable)"
+  echo "run-as pwd: $(adb shell run-as $PKG pwd 2>&1)"
+  echo "files dir: $(adb shell run-as $PKG sh -c 'echo \$PWD/files' 2>&1)"
+} > "$OUT/seed-probe.txt" 2>&1
 adb shell run-as $PKG mkdir -p files > "$OUT/seed-mkdir.txt" 2>&1 || echo "mkdir failed" >> "$OUT/seed-mkdir.txt"
 adb shell run-as $PKG sh -c 'cat /data/local/tmp/medicines.v1.db > files/medicines.v1.db' || echo "seed db failed" >> "$OUT/seed-mkdir.txt"
 adb shell run-as $PKG sh -c 'cat /data/local/tmp/medicines.v1.version > files/medicines.v1.version' || echo "seed version failed" >> "$OUT/seed-mkdir.txt"
@@ -88,6 +94,18 @@ swipe_up() {
   sleep 2
 }
 
+# The sign-in form, by position: email field, password field, the Sign In button. Each step is
+# screenshotted so a wrong coordinate shows itself instead of silently leaving the walk on a form.
+signin_by_coordinates() {
+  adb shell input tap 540 1232; sleep 2
+  adb shell input text "test@pharmadex.app"; sleep 2
+  shot "$LANG_TAG-signin-email"
+  adb shell input tap 540 1525; sleep 2
+  adb shell input text "123456"; sleep 2
+  adb shell input tap 540 1890; sleep 10
+  shot "$LANG_TAG-after-signin"
+}
+
 walk() {
   LANG_TAG="$1"        # ar or en
   COMPANIES="$2"       # the label that opens the companies list
@@ -98,21 +116,21 @@ walk() {
 
   launch
   # The app opens on its sign-in form on a fresh install, and nothing behind it is reachable until
-  # that is answered. The test account is the one the device passes use.
-  if tap_label "Email Address"; then
-    adb shell input text "test@pharmadex.app"; sleep 1
-    tap_label "Password" || true
-    adb shell input text "123456"; sleep 1
-    adb shell input keyevent 111 || true
-    tap_label "Sign In" || true
-    sleep 8
-    shot "$LANG_TAG-after-signin"
-  fi
+  # that is answered. The accessibility dump does not carry the Compose text, so the form is driven
+  # by coordinates read off the frame the first run captured (320x640 image of a 1080x1920 screen,
+  # so every position is multiplied by 3.375).
+  signin_by_coordinates
   # First run: whatever the app asks before the home screen, answer it so the walk can start.
   for skip in "تخطي" "Skip" "متابعة" "Continue" "لاحقًا" "Later" "حسنًا" "OK"; do
     tap_label "$skip" || true
   done
   shot "$LANG_TAG-home"
+
+  # The dock's five tabs, by position: the fourth of five is Tools. Its frame is what the next pass
+  # reads the grid's coordinates from, so the walk does not have to guess twice.
+  adb shell input tap 756 1830; sleep 5
+  shot "$LANG_TAG-tools"
+  back
 
   # Companies: the section's "View all" on home, then the list itself.
   swipe_up
