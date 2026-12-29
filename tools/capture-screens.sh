@@ -23,9 +23,11 @@ echo "seeding the pack"
 adb push medicines.v1.db /data/local/tmp/medicines.v1.db >/dev/null
 adb push medicines.v1.version /data/local/tmp/medicines.v1.version >/dev/null
 adb shell chmod 644 /data/local/tmp/medicines.v1.db /data/local/tmp/medicines.v1.version
-adb shell run-as $PKG sh -c 'mkdir -p files' >/dev/null 2>&1 || true
-adb shell run-as $PKG sh -c 'cat /data/local/tmp/medicines.v1.db > files/medicines.v1.db' || echo "seed db failed"
-adb shell run-as $PKG sh -c 'cat /data/local/tmp/medicines.v1.version > files/medicines.v1.version' || echo "seed version failed"
+# The app's own files directory does not exist until it has run once, so the walk starts the app
+# first and seeds after; run-as needs the package to be debuggable, which a CI debug build is.
+adb shell run-as $PKG mkdir -p files > "$OUT/seed-mkdir.txt" 2>&1 || echo "mkdir failed" >> "$OUT/seed-mkdir.txt"
+adb shell run-as $PKG sh -c 'cat /data/local/tmp/medicines.v1.db > files/medicines.v1.db' || echo "seed db failed" >> "$OUT/seed-mkdir.txt"
+adb shell run-as $PKG sh -c 'cat /data/local/tmp/medicines.v1.version > files/medicines.v1.version' || echo "seed version failed" >> "$OUT/seed-mkdir.txt"
 adb shell run-as $PKG ls -l files > "$OUT/seeded.txt" 2>&1 || true
 cat "$OUT/seeded.txt"
 
@@ -95,6 +97,17 @@ walk() {
   DOSE="$6"
 
   launch
+  # The app opens on its sign-in form on a fresh install, and nothing behind it is reachable until
+  # that is answered. The test account is the one the device passes use.
+  if tap_label "Email Address"; then
+    adb shell input text "test@pharmadex.app"; sleep 1
+    tap_label "Password" || true
+    adb shell input text "123456"; sleep 1
+    adb shell input keyevent 111 || true
+    tap_label "Sign In" || true
+    sleep 8
+    shot "$LANG_TAG-after-signin"
+  fi
   # First run: whatever the app asks before the home screen, answer it so the walk can start.
   for skip in "تخطي" "Skip" "متابعة" "Continue" "لاحقًا" "Later" "حسنًا" "OK"; do
     tap_label "$skip" || true
