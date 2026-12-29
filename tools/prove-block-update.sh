@@ -5,9 +5,14 @@
 # Why this shape (29 Dec 2026): the owner reports that every pack update re-downloads the whole file.
 # The measurement on the published indexes says the blocks never matched between versions, and the
 # fix cuts them by content. This run proves the other half on the device: that the phone keeps the
-# blocks it has, fills its cache when a pack lands whole, and assembles a 227 MB database out of that
-# cache without fetching new blocks. It is not a whole-version update - that needs two published
-# versions - but it is the mechanism the update depends on, measured rather than assumed.
+# blocks it has, fills its cache when a pack lands whole, and assembles the database out of that
+# cache without fetching new blocks.
+#
+# Every tap is found by reading the screen, not by a fraction of the display. Five runs were lost to
+# coordinates: a tap meant for the email box landed on a heading once the keyboard moved the form,
+# `input text` went nowhere because the field was not focused yet, and a "Start" tap at 0.937H typed
+# two letters into the email box instead (proof run 52598888755, 29 Dec 2026). uiautomator dump gives
+# the real bounds of the field or button that is on the screen, so the walk follows the screen.
 set -u
 set -x
 
@@ -24,30 +29,34 @@ sleep 3
 adb install -r app/build/outputs/apk/debug/app-debug.apk > "$OUT/install.txt" 2>&1
 grep -q Success "$OUT/install.txt" || { echo "install failed"; cat "$OUT/install.txt"; exit 1; }
 
-# No seed this time. The first run must download the pack the way a fresh install does, because that
-# is the run that fills the block cache: seed() cuts the whole file at the index's own block lengths
-# and keeps the blocks. The last attempt seeded the database into files/ instead, and the app found it
-# already installed (selfcheck.pack installed=true), so nothing was ever downloaded, no cache was
-# ever written, and the run proved nothing (proof run 52572090731, 29 Dec 2026).
-
-# No sign-in: the app prepares and installs the pack on launch, before the form. That is also why the
-# capture walk now waits for preparation before it types anything.
-
-# The sign-in form, by position on the display that is actually there: the override size, not the
-# physical one. The app does not download the pack before it is signed in - a run without this showed
-# selfcheck.pack installed=false, bytes=0, problem=not installed, and nothing downloaded at all.
-screen_size() { adb shell wm size | tr -d '\r' | grep -oE '[0-9]+x[0-9]+' | tail -1; }
-
-signin() {
-  SIZE=$(screen_size); W=${SIZE%x*}; H=${SIZE#*x}
-  MID=$((W / 2))
-  adb shell input tap "$MID" "$((H * 547 / 1000))"; sleep 2
-  adb shell input text "test@pharmadex.app"; sleep 2
-  adb shell input tap "$MID" "$((H * 677 / 1000))"; sleep 2
-  adb shell input text "123456"; sleep 2
-  adb shell input keyevent 4; sleep 2
-  adb shell input tap "$MID" "$((H * 844 / 1000))"; sleep 12
+# uiautomator writes the view tree; one node per line so shell can read it. It refuses to dump while
+# the screen is animating, so it is retried.
+dump() {
+  n=0
+  while [ "$n" -lt 4 ]; do
+    if adb shell uiautomator dump /sdcard/ui.xml 2>&1 | grep -q "dumped to"; then
+      adb shell cat /sdcard/ui.xml 2>/dev/null | tr '>' '\n'
+      return 0
+    fi
+    sleep 2
+    n=$((n + 1))
+  done
+  return 1
 }
+
+bounds_to_center() {
+  sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' \
+    | awk '{print int(($1 + $3) / 2) " " int(($2 + $4) / 2)}'
+}
+
+# Centre of every node whose class is this one, in document order.
+class_centers() { dump | grep -F "class=\"$1\"" | bounds_to_center; }
+# Centre of every node whose text is exactly this, in document order.
+text_centers() { dump | grep -F "text=\"$1\"" | bounds_to_center; }
+
+tap() { adb shell input tap "$1" "$2"; sleep 1; }
+
+screen_size() { adb shell wm size | tr -d '\r' | grep -oE '[0-9]+x[0-9]+' | tail -1; }
 
 launch() {
   adb shell am force-stop $PKG >/dev/null 2>&1 || true
@@ -57,83 +66,129 @@ launch() {
 
 trace() { adb logcat -d -s PdTrace -t 6000 2>/dev/null | grep -iE "medicines|search"; }
 
-wait_pack() {
+# Wait until the screen offers a node with this text, then print its centre.
+wait_text() {  # $1 text, $2 seconds, $3 which (head|tail)
   i=0
-  while [ "$i" -lt 40 ]; do
-    trace | grep -qE "(medicines|search) (proved, installing|seeded|assembled from blocks|hash ok)|db.secure (medicines|search) installed|selfcheck.pack (medicines|search)" && return 0
-    sleep 10
-    i=$((i + 1))
+  while [ "$i" -lt "$2" ]; do
+    c=$(text_centers "$1" | ${3:-head} -1)
+    if [ -n "$c" ]; then echo "$c"; return 0; fi
+    sleep 2
+    i=$((i + 2))
   done
   return 1
 }
 
+# Type into the field at $1/$2 and confirm the text arrived: the dump is the only honest check that
+# the keystrokes landed, and a lost first `input text` is exactly what broke the last run.
+type_into() {  # $1 x, $2 y, $3 text
+  tap "$1" "$2"; sleep 3
+  adb shell input text "$3"; sleep 2
+  dump | grep -qF "text=\"$3\"" && return 0
+  tap "$1" "$2"; sleep 2
+  adb shell input text "$3"; sleep 2
+  dump | grep -qF "text=\"$3\""
+}
+
+signin() {
+  # The two EditTexts in document order: email, then password.
+  EMAIL=$(class_centers android.widget.EditText | sed -n 1p)
+  PASS=$(class_centers android.widget.EditText | sed -n 2p)
+  [ -n "$EMAIL" ] && [ -n "$PASS" ] || { echo "SIGN-IN MISS: no email/password field on screen" >> "$OUT/misses.txt"; dump > "$OUT/signin-dump.txt"; return 1; }
+  type_into $EMAIL "test@pharmadex.app" || echo "SIGN-IN MISS: email did not take the text" >> "$OUT/misses.txt"
+  type_into $PASS "123456" || echo "SIGN-IN MISS: password did not take the text" >> "$OUT/misses.txt"
+  adb shell input keyevent 4; sleep 2
+  # "Sign In" is the tab and the button; the button is the lower one.
+  BTN=$(text_centers "Sign In" | tail -1)
+  [ -n "$BTN" ] || { echo "SIGN-IN MISS: no Sign In button" >> "$OUT/misses.txt"; return 1; }
+  tap $BTN; sleep 10
+}
+
+# The first-run page offers five parts and the search index is the required one. The optional ones are
+# switched off so the number this run reports is the search index alone (main, 29 Dec 2026). A switch
+# is found by the label of its row: the checkable node whose vertical centre is nearest that label.
+switch_off_row() {  # $1 = row label
+  LBL=$(text_centers "$1" | head -1)
+  [ -n "$LBL" ] || { echo "SETUP MISS: no row labelled $1" >> "$OUT/misses.txt"; return 1; }
+  LY=$(echo "$LBL" | awk '{print $2}')
+  CHOSEN=$(dump | grep -F 'checkable="true"' | bounds_to_center | awk -v ly="$LY" '{d = $2 - ly; if (d < 0) d = -d; if (best == "" || d < best) { best = d; line = $0 } } END { print line }')
+  [ -n "$CHOSEN" ] || { echo "SETUP MISS: no switch beside $1" >> "$OUT/misses.txt"; return 1; }
+  tap $CHOSEN; sleep 1
+}
+
 cache_state() {
-  adb shell run-as $PKG sh -c 'ls files/chunks 2>/dev/null | wc -l' > "$1" 2>&1 || true
-  adb shell run-as $PKG sh -c 'du -sk files/chunks 2>/dev/null' >> "$1" 2>&1 || true
-  adb shell run-as $PKG sh -c 'ls -l files 2>/dev/null' >> "$1" 2>&1 || true
+  adb shell run-as $PKG ls files/chunks 2>/dev/null | tr -d '\r' | wc -l > "$1" 2>&1 || true
+  adb shell run-as $PKG du -sk files/chunks 2>/dev/null >> "$1" 2>&1 || true
+  adb shell run-as $PKG ls -l files 2>/dev/null >> "$1" 2>&1 || true
 }
 
 shot() { adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null || true; }
 
-# The first-run page offers five parts and the search index is the required one. The optional three
-# are switched off so the number this run reports is the search index alone (main, 29 Dec 2026).
-setup_optional_off() {
-  SIZE=$(screen_size); W=${SIZE%x*}; H=${SIZE#*x}
-  X=$((W * 80 / 100))
-  adb shell input tap "$X" "$((H * 566 / 1000))"; sleep 1   # product photos
-  adb shell input tap "$X" "$((H * 654 / 1000))"; sleep 1   # interactions
-  adb shell input tap "$X" "$((H * 741 / 1000))"; sleep 1   # dose rules
-}
-
 start_download() {
-  SIZE=$(screen_size); W=${SIZE%x*}; H=${SIZE#*x}
-  adb shell input tap "$((W / 2))" "$((H * 937 / 1000))"; sleep 3
+  BTN=$(wait_text "Start the download" 60 head)
+  if [ -z "$BTN" ]; then
+    echo "SETUP MISS: no Start the download button on screen" >> "$OUT/misses.txt"
+    dump > "$OUT/$1-dump.txt"
+    return 1
+  fi
+  tap $BTN; sleep 3
 }
 
 echo "== first run: the search index is downloaded and the cache fills from it"
 adb logcat -c >/dev/null 2>&1 || true
 launch
+shot first-launch
 signin
-sleep 5
+sleep 3
 shot setup-before
-setup_optional_off
+switch_off_row "Product photos"
+switch_off_row "Interactions"
+switch_off_row "Dose rules"
 shot setup-optional-off
-start_download
+start_download setup-started
 shot setup-started
-wait_pack || echo "PACK MISS: no install trace on the first run" >> "$OUT/misses.txt"
+i=0
+while [ "$i" -lt 60 ]; do
+  trace | grep -qE "db.secure search installed|selfcheck.pack search v[0-9]+ installed=true" && break
+  sleep 10
+  i=$((i + 1))
+done
+trace | grep -qE "db.secure search installed|selfcheck.pack search v[0-9]+ installed=true" || echo "PACK MISS: the search part was not installed on the first run" >> "$OUT/misses.txt"
 trace > "$OUT/trace-1-first-install.txt"
 cache_state "$OUT/cache-1.txt"
 
 echo "== second run: the installed copy is removed, the block cache is kept"
-# The app keeps the installed pack as files/medicines.v1.db.part with a .part.sha beside it, and the
-# version it holds in a sidecar. All of those go; files/chunks stays, because the cache is the thing
-# under test.
-adb shell run-as $PKG sh -c 'rm -f files/search.v1.db.part files/search.v1.db.part.sha files/search.v1.db.plain files/search.v1.version' > "$OUT/removed.txt" 2>&1 || true
-adb shell run-as $PKG sh -c 'ls -l files' >> "$OUT/removed.txt" 2>&1 || true
+# The app keeps the installed pack in files/ and the blocks it fetched in files/chunks. Only the
+# installed copy goes; the cache is the thing under test.
+adb shell run-as $PKG rm -f files/search.v1.db.part files/search.v1.db.part.sha files/search.v1.db.plain files/search.v1.version > "$OUT/removed.txt" 2>&1 || true
+adb shell run-as $PKG ls -l files >> "$OUT/removed.txt" 2>&1 || true
 cache_state "$OUT/cache-2-before.txt"
 adb logcat -c >/dev/null 2>&1 || true
-# No sign-in here: "Keep me signed in" is on by default and the session survives the relaunch. Tapping
-# the form's positions on a screen that is already past the form would open something else entirely.
 launch
-sleep 8
+sleep 5
 shot second-before
-# The same setup page, or the Updates page it becomes once the first run is done; the button is in
-# the same place on both, and the frame taken here shows which one it was.
-start_download
+start_download second-started
 shot second-started
-wait_pack || echo "PACK MISS: no install trace on the second run" >> "$OUT/misses.txt"
+i=0
+while [ "$i" -lt 60 ]; do
+  trace | grep -qE "db.secure search installed|selfcheck.pack search v[0-9]+ installed=true" && break
+  sleep 10
+  i=$((i + 1))
+done
+trace | grep -qE "db.secure search installed|selfcheck.pack search v[0-9]+ installed=true" || echo "PACK MISS: the search part was not installed on the second run" >> "$OUT/misses.txt"
 trace > "$OUT/trace-2-after-removal.txt"
 cache_state "$OUT/cache-2-after.txt"
 
 echo "== verdict"
 {
-  echo "--- first run (whole file seeded, cache should fill)"
+  echo "--- first run (downloaded whole, cache fills)"
   cat "$OUT/trace-1-first-install.txt"
-  echo "--- second run (db removed, cache kept)"
+  echo "--- second run (installed copy removed, cache kept)"
   cat "$OUT/trace-2-after-removal.txt"
   echo "--- cache before the second run"
   cat "$OUT/cache-2-before.txt"
   echo "--- cache after the second run"
   cat "$OUT/cache-2-after.txt"
+  echo "--- misses"
+  cat "$OUT/misses.txt" 2>/dev/null || echo none
 } > "$OUT/verdict.txt" 2>&1
 cat "$OUT/verdict.txt"
