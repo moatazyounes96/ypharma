@@ -780,8 +780,8 @@ internal fun NameSectionHeader(
 }
 
 /**
- * One dosage form inside a name. The header is only drawn when the form holds more than one product:
- * over a single card it would repeat the line that card already carries.
+ * One dosage form inside a name. The header is drawn for every form, including one that holds a
+ * single product: without it the single card read as part of the section above (29 Dec 2026).
  */
 @Composable
 internal fun FormSectionHeader(
@@ -941,14 +941,15 @@ internal fun CatalogResultsList(
                         )
                     }
                     section.forms.forEach { form ->
-                        if (form.rows.size > 1) {
-                            item(key = "form-${section.familyLabel}-${form.formLabel}") {
-                                FormSectionHeader(
-                                    label = form.formLabel,
-                                    count = form.rows.size,
-                                    tokens = tokens,
-                                )
-                            }
+                        // Every form carries its header, a single-product form included. Without it the
+                        // one card sat under the family heading with no form of its own, so a tablet
+                        // read as part of the oral suspension above it (his report, 29 Dec 2026).
+                        item(key = "form-${section.familyLabel}-${form.formLabel}") {
+                            FormSectionHeader(
+                                label = form.formLabel,
+                                count = form.rows.size,
+                                tokens = tokens,
+                            )
                         }
                         itemsIndexed(
                             form.rows,
@@ -1090,10 +1091,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.drawGroupedRows(
             )
         }
         section.forms.forEachIndexed { fi, form ->
-            if (form.rows.size > 1) {
-                item(key = "$keyPrefix-form-$si-$fi") {
-                    FormSectionHeader(label = form.formLabel, count = form.rows.size, tokens = tokens)
-                }
+            // The header is drawn for every form, however many products it holds (29 Dec 2026).
+            item(key = "$keyPrefix-form-$si-$fi") {
+                FormSectionHeader(label = form.formLabel, count = form.rows.size, tokens = tokens)
             }
             itemsIndexed(
                 form.rows,
