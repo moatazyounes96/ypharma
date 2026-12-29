@@ -29,7 +29,7 @@ adb shell run-as $PKG mkdir -p files > "$OUT/seed.txt" 2>&1 || echo "mkdir faile
 adb shell "run-as $PKG sh -c 'cat > files/medicines.v1.db'" < medicines.v1.db || echo "seed db failed" >> "$OUT/seed.txt"
 adb shell "run-as $PKG sh -c 'cat > files/medicines.v1.version'" < medicines.v1.version || echo "seed version failed" >> "$OUT/seed.txt"
 adb shell run-as $PKG ls -l files > "$OUT/seeded.txt" 2>&1 || true
-adb shell run-as $PKG sh -c 'test -s files/medicines.v1.db' || { echo "seed did not land"; exit 1; }
+adb shell "run-as $PKG sh -c 'test -s files/medicines.v1.db'" || { echo "seed did not land"; exit 1; }
 
 launch() {
   adb shell am force-stop $PKG >/dev/null 2>&1 || true

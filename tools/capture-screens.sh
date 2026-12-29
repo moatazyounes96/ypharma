@@ -54,7 +54,7 @@ cat "$OUT/seeded.txt"
 # A seed that did not land is recorded as a miss and the walk carries on: a run that reaches the
 # screens without the pack still gives the loading and empty states, which are worth having (main,
 # 29 Dec 2026). What it must not do is call an empty list a result.
-adb shell run-as $PKG sh -c 'test -s files/medicines.v1.db' || echo "SEED MISS: files/medicines.v1.db is missing or empty" >> "$OUT/misses.txt"
+adb shell "run-as $PKG sh -c 'test -s files/medicines.v1.db'" || echo "SEED MISS: files/medicines.v1.db is missing or empty" >> "$OUT/misses.txt"
 
 launch() {
   adb shell am force-stop $PKG >/dev/null 2>&1 || true
