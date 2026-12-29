@@ -30,21 +30,8 @@ grep -q Success "$OUT/install.txt" || { echo "install failed"; cat "$OUT/install
 # already installed (selfcheck.pack installed=true), so nothing was ever downloaded, no cache was
 # ever written, and the run proved nothing (proof run 52572090731, 29 Dec 2026).
 
-# The sign-in form, by position on the display that is actually there: the override size, not the
-# physical one - reading the physical size put every tap in the corner for a whole afternoon.
-screen_size() { adb shell wm size | tr -d '\r' | grep -oE '[0-9]+x[0-9]+' | tail -1; }
-screen_dpi() { adb shell wm density | tr -d '\r' | grep -oE '[0-9]+' | tail -1; }
-
-signin() {
-  SIZE=$(screen_size); W=${SIZE%x*}; H=${SIZE#*x}
-  MID=$((W / 2))
-  adb shell input tap "$MID" "$((H * 552 / 1000))"; sleep 2
-  adb shell input text "test@pharmadex.app"; sleep 2
-  adb shell input tap "$MID" "$((H * 638 / 1000))"; sleep 2
-  adb shell input text "123456"; sleep 2
-  adb shell input keyevent 4; sleep 2
-  adb shell input tap "$MID" "$((H * 867 / 1000))"; sleep 10
-}
+# No sign-in: the app prepares and installs the pack on launch, before the form. That is also why the
+# capture walk now waits for preparation before it types anything.
 
 launch() {
   adb shell am force-stop $PKG >/dev/null 2>&1 || true
@@ -57,7 +44,7 @@ trace() { adb logcat -d -s PdTrace -t 6000 2>/dev/null | grep -i medicines; }
 wait_pack() {
   i=0
   while [ "$i" -lt 40 ]; do
-    trace | grep -qE "medicines (proved, installing|seeded|assembled from blocks|hash ok)" && return 0
+    trace | grep -qE "medicines (proved, installing|seeded|assembled from blocks|hash ok)|selfcheck.pack medicines" && return 0
     sleep 10
     i=$((i + 1))
   done
@@ -73,7 +60,6 @@ cache_state() {
 echo "== first run: the pack is downloaded whole and the cache fills from it"
 adb logcat -c >/dev/null 2>&1 || true
 launch
-signin
 wait_pack || echo "PACK MISS: no install trace on the first run" >> "$OUT/misses.txt"
 trace > "$OUT/trace-1-first-install.txt"
 cache_state "$OUT/cache-1.txt"

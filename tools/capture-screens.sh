@@ -170,7 +170,7 @@ wait_for_pack() {
   # screen is itself a real state of the app and worth having in the record.
   i=0
   while [ "$i" -lt 40 ]; do
-    if adb logcat -d -s PdTrace -t 600 2>/dev/null | grep -qE "medicines (proved, installing|seeded|hash ok)"; then
+    if adb logcat -d -s PdTrace -t 600 2>/dev/null | grep -qE "medicines (proved, installing|seeded|hash ok|v[0-9]+ installed=true)|selfcheck.pack medicines"; then
       echo "pack ready after $((i * 15))s" >> "$OUT/screen.txt"
       return 0
     fi
@@ -209,9 +209,13 @@ walk() {
   # that is answered. The accessibility dump does not carry the Compose text, so the form is driven
   # by coordinates read off the frame the first run captured (320x640 image of a 1080x1920 screen,
   # so every position is multiplied by 3.375).
-  signin_by_coordinates
+  # The app prepares the pack on launch, before the form: the frame taken right after the first tap
+  # of the previous run was the app's own "Securing your data - 9 MB / 217 MB - 4%" screen, so the
+  # taps were landing on the preparation screen and the form only appeared afterwards. Preparation
+  # first, then the form (run 52572090875, 29 Dec 2026).
   wait_for_pack || true
   pack_probe
+  signin_by_coordinates
   # First run: whatever the app asks before the home screen, answer it so the walk can start.
   for skip in "تخطي" "Skip" "متابعة" "Continue" "لاحقًا" "Later" "حسنًا" "OK"; do
     tap_label "$skip" || true
