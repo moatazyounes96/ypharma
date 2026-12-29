@@ -136,13 +136,18 @@ signin_by_coordinates() {
   # in the page): email 1060, password 1225, Sign In 1665. Fractions of the height, because on a
   # tall screen the form is centred rather than laid out from the top, which is what made the dp
   # offsets from the old 320x640 frame land in empty space above the fields.
-  EMAIL_Y=$((H * 552 / 1000))
-  PASS_Y=$((H * 638 / 1000))
-  SIGNIN_Y=$((H * 867 / 1000))
+  # Measured off the frame of run 86ca4c31: the email box at 0.547 of the height, the password box
+  # at 0.677, Sign In at 0.844. The password tap was at 0.638, which is above the box - so the
+  # password was typed into the email field and the address read test@pharmadex.appy123456.
+  EMAIL_Y=$((H * 547 / 1000))
+  PASS_Y=$((H * 677 / 1000))
+  SIGNIN_Y=$((H * 844 / 1000))
   adb shell input tap "$MID" "$EMAIL_Y"; sleep 2
   adb shell input text "test@pharmadex.app"; sleep 2
   shot "$LANG_TAG-signin-email"
-  adb shell input tap "$MID" "$PASS_Y"; sleep 2
+  # TAB moves focus from the email field to the password field, so the password cannot land in the
+  # email box even if the layout moves when the keyboard opens.
+  adb shell input keyevent 61; sleep 1
   adb shell input text "123456"; sleep 2
   # The keyboard opens with the password field and covers the button, which is what made the last
   # walk tap the keyboard instead of Sign In (run 52554413632, 29 Dec 2026). Back closes the
