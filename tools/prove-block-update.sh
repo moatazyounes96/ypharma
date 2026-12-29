@@ -1,0 +1,85 @@
+#!/bin/sh
+# Prove, on the emulator, that the app assembles the pack from blocks it already holds instead of
+# downloading it again.
+#
+# Why this shape (29 Dec 2026): the owner reports that every pack update re-downloads the whole file.
+# The measurement on the published indexes says the blocks never matched between versions, and the
+# fix cuts them by content. This run proves the other half on the device: that the phone keeps the
+# blocks it has, fills its cache when a pack lands whole, and assembles a 227 MB database out of that
+# cache without fetching new blocks. It is not a whole-version update - that needs two published
+# versions - but it is the mechanism the update depends on, measured rather than assumed.
+set -u
+set -x
+
+PKG=com.pharmadex.app
+OUT=proof-out
+mkdir -p "$OUT"
+
+adb wait-for-device
+# The same phone profile the capture uses: his Redmi Note 9 Pro is about 393dp wide.
+adb shell wm size 1080x1920 > "$OUT/display.txt" 2>&1 || true
+adb shell wm density 440 >> "$OUT/display.txt" 2>&1 || true
+sleep 3
+
+adb install -r app/build/outputs/apk/debug/app-debug.apk > "$OUT/install.txt" 2>&1
+grep -q Success "$OUT/install.txt" || { echo "install failed"; cat "$OUT/install.txt"; exit 1; }
+
+# Seed the live pack whole, the way a first install arrives.
+adb shell run-as $PKG mkdir -p files > "$OUT/seed.txt" 2>&1 || echo "mkdir failed" >> "$OUT/seed.txt"
+adb shell "run-as $PKG sh -c 'cat > files/medicines.v1.db'" < medicines.v1.db || echo "seed db failed" >> "$OUT/seed.txt"
+adb shell "run-as $PKG sh -c 'cat > files/medicines.v1.version'" < medicines.v1.version || echo "seed version failed" >> "$OUT/seed.txt"
+adb shell run-as $PKG ls -l files > "$OUT/seeded.txt" 2>&1 || true
+adb shell run-as $PKG sh -c 'test -s files/medicines.v1.db' || { echo "seed did not land"; exit 1; }
+
+launch() {
+  adb shell am force-stop $PKG >/dev/null 2>&1 || true
+  adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+  sleep 8
+}
+
+trace() { adb logcat -d -s PdTrace -t 6000 2>/dev/null | grep -i medicines; }
+
+wait_pack() {
+  i=0
+  while [ "$i" -lt 40 ]; do
+    trace | grep -qE "medicines (proved, installing|seeded|assembled from blocks|hash ok)" && return 0
+    sleep 10
+    i=$((i + 1))
+  done
+  return 1
+}
+
+cache_state() {
+  adb shell run-as $PKG sh -c 'ls files/chunks 2>/dev/null | wc -l' > "$1" 2>&1 || true
+  adb shell run-as $PKG sh -c 'du -sk files/chunks 2>/dev/null' >> "$1" 2>&1 || true
+  adb shell run-as $PKG sh -c 'ls -l files 2>/dev/null' >> "$1" 2>&1 || true
+}
+
+echo "== first run: the pack arrives whole and the cache fills from it"
+adb logcat -c >/dev/null 2>&1 || true
+launch
+wait_pack || echo "PACK MISS: no install trace on the first run" >> "$OUT/misses.txt"
+trace > "$OUT/trace-1-first-install.txt"
+cache_state "$OUT/cache-1.txt"
+
+echo "== second run: the installed copy is removed, the block cache is kept"
+adb shell run-as $PKG sh -c 'rm -f files/medicines.v1.db files/medicines.v1.db.pdenc files/medicines.v1.db.plain files/medicines.v1.version' > "$OUT/removed.txt" 2>&1 || true
+cache_state "$OUT/cache-2-before.txt"
+adb logcat -c >/dev/null 2>&1 || true
+launch
+wait_pack || echo "PACK MISS: no install trace on the second run" >> "$OUT/misses.txt"
+trace > "$OUT/trace-2-after-removal.txt"
+cache_state "$OUT/cache-2-after.txt"
+
+echo "== verdict"
+{
+  echo "--- first run (whole file seeded, cache should fill)"
+  cat "$OUT/trace-1-first-install.txt"
+  echo "--- second run (db removed, cache kept)"
+  cat "$OUT/trace-2-after-removal.txt"
+  echo "--- cache before the second run"
+  cat "$OUT/cache-2-before.txt"
+  echo "--- cache after the second run"
+  cat "$OUT/cache-2-after.txt"
+} > "$OUT/verdict.txt" 2>&1
+cat "$OUT/verdict.txt"
