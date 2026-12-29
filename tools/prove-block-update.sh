@@ -241,3 +241,5 @@ echo "== verdict"
   cat "$OUT/misses.txt" 2>/dev/null || echo none
 } > "$OUT/verdict.txt" 2>&1
 cat "$OUT/verdict.txt"
+
+# Re-triggered 2026-12-29T23:24:37Z: the previous run never started the emulator (no proof-out at all).
