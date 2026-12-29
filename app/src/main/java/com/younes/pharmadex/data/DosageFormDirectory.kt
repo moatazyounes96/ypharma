@@ -57,7 +57,7 @@ internal object DosageFormDirectory {
 
     fun rows(ctx: Context): List<Row> = (rowsState(ctx) as? RowsState.Ready)?.rows ?: emptyList()
 
-    private fun query(db: android.database.sqlite.SQLiteDatabase): List<Row> {
+    private fun query(db: DeviceDb.DbHandle): List<Row> {
         return db.rawQuery(
                 "SELECT COALESCE(NULLIF(TRIM(dosage_form_std_en),''),''), COUNT(*) " +
                     "FROM product GROUP BY 1",

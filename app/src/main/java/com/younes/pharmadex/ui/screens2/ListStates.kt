@@ -23,7 +23,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.younes.pharmadex.ui.components.PdIcon
 import com.younes.pharmadex.ui.components.PdIcons
-import com.younes.pharmadex.ui.theme.DdTokens
 
 /**
  * The three states a list of the pack's own rows can be in, drawn as the result card they sit in.
