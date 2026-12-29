@@ -608,7 +608,7 @@ private fun StepOne(
                 style = ddSt(11.5f, FontWeight.SemiBold, tokens.textPrimary, lh = 17f),
             )
             Spacer(Modifier.height(6.dp))
-            DdQuietButton(if (arabic) "فتح صفحة التحديثات" else "Open Updates", tokens, onClick = onOpenUpdates, ink = tokens.brand)
+            DdQuietButton(if (arabic) "فتح صفحة التحديثات" else "Open Updates", tokens, onClick = onOpenUpdates, ink = tokens.brand, minHeight = 34.dp, radius = 14.dp)
         }
         if (searchError != null) {
             Spacer(Modifier.height(10.dp))
@@ -821,7 +821,7 @@ private fun StepTwo(
                 style = ddSt(12f, FontWeight.SemiBold, tokens.textPrimary, lh = 18f),
             )
             Spacer(Modifier.height(8.dp))
-            DdQuietButton(if (arabic) "فتح صفحة التحديثات" else "Open Updates", tokens, onClick = onOpenUpdates, ink = tokens.brand)
+            DdQuietButton(if (arabic) "فتح صفحة التحديثات" else "Open Updates", tokens, onClick = onOpenUpdates, ink = tokens.brand, minHeight = 34.dp, radius = 14.dp)
         }
 
         profile is ProfileLookup.Failed -> DdCard(tokens = tokens, radius = 24.dp, padding = 16.dp) {

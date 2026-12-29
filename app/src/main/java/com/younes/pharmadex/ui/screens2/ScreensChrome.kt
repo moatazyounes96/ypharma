@@ -408,13 +408,17 @@ internal fun DdQuietButton(
     onClick: () -> Unit,
     ink: Color? = null,
     modifier: Modifier = Modifier,
+    // One action, one shape: the sheet draws the update action at 34 with a 14 radius, so a caller
+    // that offers that action asks for it here instead of drawing its own button (main, 29 Dec 2026).
+    minHeight: Dp = 32.dp,
+    radius: Dp = 10.dp,
 ) {
     Box(
         modifier
-            .heightIn(min = 32.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .heightIn(min = minHeight)
+            .clip(RoundedCornerShape(radius))
             .background(tokens.recessed)
-            .border(1.dp, tokens.recessedBorder, RoundedCornerShape(10.dp))
+            .border(1.dp, tokens.recessedBorder, RoundedCornerShape(radius))
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 7.dp),
         contentAlignment = Alignment.Center,

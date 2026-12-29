@@ -152,7 +152,17 @@ fun DoseSimpleScreen(
                 closed == null -> CircularProgressIndicator()
                 closed == true -> {
                     Text(t("الحاسبة غير متاحة حالياً.", "The calculator is not available."))
-                    Button(onClick = onOpenUpdates) { Text(t("التحديثات", "Updates")) }
+                    // The same action as the interactions screen draws, in the same shape: the
+                    // outline at 34 with a 14 radius. It was a filled Material button here and an
+                    // outline there (main, 29 Dec 2026).
+                    DdQuietButton(
+                        t("فتح صفحة التحديثات", "Open Updates"),
+                        tokens,
+                        onClick = onOpenUpdates,
+                        ink = tokens.brand,
+                        minHeight = 34.dp,
+                        radius = 14.dp,
+                    )
                 }
                 p == null -> SimpleSearch(arabic) { picked = it }
                 else -> key(p.row, p.pdMed) { SimpleCalculator(arabic, p) { reminder = it } }
