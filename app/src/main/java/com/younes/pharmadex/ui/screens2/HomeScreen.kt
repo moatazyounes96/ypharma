@@ -591,8 +591,9 @@ fun HomeScreen(
                                 var familyPick by remember(term) { mutableStateOf<String?>(null) }
                                 // A picked family is shown as it is, makeup or not: the person chose it.
                                 val hiddenMakeup = remember(dosageFiltered, familyPick, filter, term, ar) {
-                                    val base = if (familyPick == null) dosageFiltered
-                                    else dosageFiltered.filter { rowInFamily(it, familyPick, ar) }
+                                    val pick = familyPick
+                                    val base = if (pick == null) dosageFiltered
+                                    else dosageFiltered.filter { rowInFamily(it, pick, ar) }
                                     hiddenMakeupCount(base, filter, term)
                                 }
                                 val familyRows = remember(dosageFiltered, familyPick, filter, ar, term) {
