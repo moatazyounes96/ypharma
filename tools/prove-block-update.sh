@@ -55,12 +55,12 @@ launch() {
   sleep 8
 }
 
-trace() { adb logcat -d -s PdTrace -t 6000 2>/dev/null | grep -i medicines; }
+trace() { adb logcat -d -s PdTrace -t 6000 2>/dev/null | grep -iE "medicines|search"; }
 
 wait_pack() {
   i=0
   while [ "$i" -lt 40 ]; do
-    trace | grep -qE "medicines (proved, installing|seeded|assembled from blocks|hash ok)|selfcheck.pack medicines" && return 0
+    trace | grep -qE "(medicines|search) (proved, installing|seeded|assembled from blocks|hash ok)|db.secure (medicines|search) installed|selfcheck.pack (medicines|search)" && return 0
     sleep 10
     i=$((i + 1))
   done
@@ -73,10 +73,33 @@ cache_state() {
   adb shell run-as $PKG sh -c 'ls -l files 2>/dev/null' >> "$1" 2>&1 || true
 }
 
-echo "== first run: the pack is downloaded whole and the cache fills from it"
+shot() { adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null || true; }
+
+# The first-run page offers five parts and the search index is the required one. The optional three
+# are switched off so the number this run reports is the search index alone (main, 29 Dec 2026).
+setup_optional_off() {
+  SIZE=$(screen_size); W=${SIZE%x*}; H=${SIZE#*x}
+  X=$((W * 80 / 100))
+  adb shell input tap "$X" "$((H * 566 / 1000))"; sleep 1   # product photos
+  adb shell input tap "$X" "$((H * 654 / 1000))"; sleep 1   # interactions
+  adb shell input tap "$X" "$((H * 741 / 1000))"; sleep 1   # dose rules
+}
+
+start_download() {
+  SIZE=$(screen_size); W=${SIZE%x*}; H=${SIZE#*x}
+  adb shell input tap "$((W / 2))" "$((H * 937 / 1000))"; sleep 3
+}
+
+echo "== first run: the search index is downloaded and the cache fills from it"
 adb logcat -c >/dev/null 2>&1 || true
 launch
 signin
+sleep 5
+shot setup-before
+setup_optional_off
+shot setup-optional-off
+start_download
+shot setup-started
 wait_pack || echo "PACK MISS: no install trace on the first run" >> "$OUT/misses.txt"
 trace > "$OUT/trace-1-first-install.txt"
 cache_state "$OUT/cache-1.txt"
@@ -85,13 +108,19 @@ echo "== second run: the installed copy is removed, the block cache is kept"
 # The app keeps the installed pack as files/medicines.v1.db.part with a .part.sha beside it, and the
 # version it holds in a sidecar. All of those go; files/chunks stays, because the cache is the thing
 # under test.
-adb shell run-as $PKG sh -c 'rm -f files/medicines.v1.db files/medicines.v1.db.part files/medicines.v1.db.part.sha files/medicines.v1.db.plain files/medicines.v1.version files/build_info.json' > "$OUT/removed.txt" 2>&1 || true
+adb shell run-as $PKG sh -c 'rm -f files/search.v1.db.part files/search.v1.db.part.sha files/search.v1.db.plain files/search.v1.version' > "$OUT/removed.txt" 2>&1 || true
 adb shell run-as $PKG sh -c 'ls -l files' >> "$OUT/removed.txt" 2>&1 || true
 cache_state "$OUT/cache-2-before.txt"
 adb logcat -c >/dev/null 2>&1 || true
 # No sign-in here: "Keep me signed in" is on by default and the session survives the relaunch. Tapping
 # the form's positions on a screen that is already past the form would open something else entirely.
 launch
+sleep 8
+shot second-before
+# The same setup page, or the Updates page it becomes once the first run is done; the button is in
+# the same place on both, and the frame taken here shows which one it was.
+start_download
+shot second-started
 wait_pack || echo "PACK MISS: no install trace on the second run" >> "$OUT/misses.txt"
 trace > "$OUT/trace-2-after-removal.txt"
 cache_state "$OUT/cache-2-after.txt"
