@@ -513,6 +513,38 @@ internal fun CatalogFilterSheet(
         sheetState = sheetState,
         containerColor = tokens.card.flatColor(tokens.recessed),
     ) {
+        CatalogFilterSheetBody(
+            tokens = tokens,
+            arabic = arabic,
+            facets = facets,
+            state = state,
+            resultCount = resultCount,
+            onDismiss = onDismiss,
+            onChange = onChange,
+            hiddenMakeup = hiddenMakeup,
+        )
+    }
+}
+
+/**
+ * The sheet's own content, without the sheet around it.
+ *
+ * Split out on 29 Dec 2026 so the render tests can draw it: a ModalBottomSheet lives in its own
+ * window, which a Roborazzi capture of the root does not include, so the sections, the counts and
+ * the makeup switch could not be looked at without a device. The sheet and the test now draw the
+ * same composable.
+ */
+@Composable
+internal fun CatalogFilterSheetBody(
+    tokens: DdTokens,
+    arabic: Boolean,
+    facets: CatalogFacets,
+    state: CatalogFilterState,
+    resultCount: Int,
+    onDismiss: () -> Unit,
+    onChange: (CatalogFilterState) -> Unit,
+    hiddenMakeup: Int = 0,
+) {
         Column(
             Modifier
                 .fillMaxWidth()
@@ -664,7 +696,6 @@ internal fun CatalogFilterSheet(
                 )
             }
         }
-    }
 }
 
 @Composable
