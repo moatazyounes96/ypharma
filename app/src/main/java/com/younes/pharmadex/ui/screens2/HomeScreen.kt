@@ -582,11 +582,6 @@ fun HomeScreen(
                                 val filtered = remember(dosageFiltered, filter, ar, term) {
                                     applyCatalogFilters(dosageFiltered, filter, ar, term)
                                 }
-                                val hiddenMakeup = remember(dosageFiltered, familyPick, filter, term, ar) {
-                                    val base = if (familyPick == null) dosageFiltered
-                                    else dosageFiltered.filter { rowInFamily(it, familyPick, ar) }
-                                    hiddenMakeupCount(base, filter, term)
-                                }
                                 // The home box is where most people type, so it gets the same family
                                 // strip as the search screen (owner's device, 29 Dec 2026: the strip
                                 // never appeared here because this list was built without it).
@@ -595,6 +590,11 @@ fun HomeScreen(
                                 }
                                 var familyPick by remember(term) { mutableStateOf<String?>(null) }
                                 // A picked family is shown as it is, makeup or not: the person chose it.
+                                val hiddenMakeup = remember(dosageFiltered, familyPick, filter, term, ar) {
+                                    val base = if (familyPick == null) dosageFiltered
+                                    else dosageFiltered.filter { rowInFamily(it, familyPick, ar) }
+                                    hiddenMakeupCount(base, filter, term)
+                                }
                                 val familyRows = remember(dosageFiltered, familyPick, filter, ar, term) {
                                     val pick = familyPick
                                     if (pick == null) filtered
