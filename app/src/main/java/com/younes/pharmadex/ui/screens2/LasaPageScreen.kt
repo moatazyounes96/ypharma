@@ -194,6 +194,18 @@ fun LasaPageScreen(arabic: Boolean, onBack: () -> Unit, onSelectTab: (String) ->
                 ltr = true,
             )
             Spacer(Modifier.height(12.dp))
+            if (query.isBlank() && !loading) {
+                com.younes.pharmadex.ui.components.FusionToolIntroBanner(
+                    title = if (arabic) "فحص التشابه الإملائي (LASA)" else "Look-Alike Name Check (LASA)",
+                    subtitle = if (arabic) "اكتشف الأدوية المتشابهة في الاسم والمختلفة في المادة الفعالة لتجنّب أخطاء الصرف."
+                    else "Spot look-alike trade names with different active ingredients to prevent dispensing errors.",
+                    accent = Color(0xFFF59E0B),
+                    examples = listOf("Losec", "Celebrex", "Zantac"),
+                    examplesLabel = if (arabic) "أمثلة متشابهة:" else "Common LASA examples:",
+                    onPickExample = { query = it },
+                )
+                Spacer(Modifier.height(10.dp))
+            }
             DdNoticeCard(
                 icon = PdIcons.Check,
                 tint = tokens.emerald,

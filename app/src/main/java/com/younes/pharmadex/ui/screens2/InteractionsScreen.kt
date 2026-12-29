@@ -600,6 +600,23 @@ private fun StepOne(
             tokens = tokens,
             accent = tokens.brand,
         )
+        if (query.isBlank() && !searching && !indexMissing && !missingInteractionsDb) {
+            Spacer(Modifier.height(12.dp))
+            com.younes.pharmadex.ui.components.FusionToolIntroBanner(
+                title = if (arabic) "فحص التداخلات الدوائية الفوري" else "Instant Drug Interaction Check",
+                subtitle = if (arabic) "تحقق من شدة التداخلات والآلية السريرية بين الأدوية بدون إنترنت."
+                else "Verify interaction severity and clinical mechanism offline.",
+                accent = Color(0xFFF43F5E),
+                pills = listOf(
+                    (if (arabic) "خطير" else "Major") to Color(0xFFF43F5E),
+                    (if (arabic) "متوسط" else "Moderate") to Color(0xFFF59E0B),
+                    (if (arabic) "طفيف" else "Minor") to Color(0xFF10B981),
+                ),
+                examples = listOf("Warfarin", "Aspirin", "Omeprazole"),
+                examplesLabel = if (arabic) "جرّب البحث السريع:" else "Quick examples:",
+                onPickExample = onQuery,
+            )
+        }
         if (indexMissing || missingInteractionsDb) {
             Spacer(Modifier.height(10.dp))
             Text(

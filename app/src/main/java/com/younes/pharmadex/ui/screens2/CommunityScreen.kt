@@ -449,25 +449,44 @@ fun CommunityScreen(
                 }
             }
 
-            // TABS ROW (design: three equal tabs, active underlined)
-            Row(Modifier.fillMaxWidth().background(theme.bgSurface)) {
+            // REDESIGNED TALK PILL TABS (cyan-to-purple Talk brand identity)
+            val talkActiveGrad = androidx.compose.ui.graphics.Brush.horizontalGradient(
+                listOf(Color(0xFF00B4D8), Color(0xFF3B6BFF), Color(0xFF7C3AED))
+            )
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .background(theme.bgSurface)
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 CommunityTab.values().forEach { tab ->
                     val isSelected = selectedTab == tab
-                    Column(
-                        Modifier.weight(1f).clickable { selectedTab = tab },
-                        horizontalAlignment = Alignment.CenterHorizontally
+                    val pillShape = RoundedCornerShape(999.dp)
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .clip(pillShape)
+                            .then(
+                                if (isSelected) {
+                                    Modifier.background(talkActiveGrad)
+                                } else {
+                                    Modifier
+                                        .background(theme.bgPage)
+                                        .border(1.dp, theme.borderCard, pillShape)
+                                }
+                            )
+                            .clickable { selectedTab = tab }
+                            .padding(vertical = 8.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             text = if (arabic) tab.titleAr else tab.titleEn,
-                            color = if (isSelected) theme.accent else theme.textMuted,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            fontSize = 13.sp,
-                            modifier = Modifier.padding(top = 10.dp, bottom = 6.dp)
-                        )
-                        Box(
-                            Modifier.height(3.dp).fillMaxWidth(0.42f)
-                                .clip(RoundedCornerShape(topStart = 2.dp, topEnd = 2.dp))
-                                .background(if (isSelected) theme.accent else Color.Transparent)
+                            color = if (isSelected) Color.White else theme.textMuted,
+                            fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                            fontSize = 12.sp,
+                            maxLines = 1,
                         )
                     }
                 }
@@ -478,27 +497,52 @@ fun CommunityScreen(
             drugFilter?.let { df ->
                 Row(Modifier.fillMaxWidth().background(theme.accentTint).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text((if (arabic) "منشورات: " else "Posts about: ") + df.second, color = theme.accent, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                    Text(if (arabic) "إلغاء الفلتر ✕" else "Clear filter ✕", color = theme.textMuted, fontSize = 12.sp, modifier = Modifier.clickable { drugFilter = null })
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.clickable { drugFilter = null },
+                    ) {
+                        Text(if (arabic) "إلغاء الفلتر" else "Clear filter", color = theme.textMuted, fontSize = 12.sp)
+                        PdIcon(PdIcons.Close, tint = theme.textMuted, size = 13.dp)
+                    }
                 }
             }
-            // Inline composer row + hashtag chips (design)
+            // REDESIGNED TALK COMPOSER CARD
+            val compShape = RoundedCornerShape(22.dp)
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)
-                    .clip(RoundedCornerShape(16.dp)).background(theme.bgSurface)
-                    .border(1.dp, theme.borderCard, RoundedCornerShape(16.dp))
-                    .clickable { if (!offline) composeOpen = true else offlineNote() }.padding(12.dp),
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 10.dp)
+                    .clip(compShape)
+                    .background(theme.bgSurface)
+                    .border(1.25.dp, Color(0xFF3B6BFF).copy(alpha = if (theme.isDark) 0.30f else 0.18f), compShape)
+                    .clickable { if (!offline) composeOpen = true else offlineNote() }
+                    .padding(horizontal = 12.dp, vertical = 11.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                com.younes.pharmadex.ui.components.MyAvatar(34.dp)
+                com.younes.pharmadex.ui.components.MyAvatar(36.dp)
                 Text(
-                    if (arabic) "شارك فكرة، نقاش، أو استطلاع في Talk..." else "Share a thought, a discussion, or a poll in Talk...",
-                    color = theme.textMuted, fontSize = 12.sp, maxLines = 1,
+                    if (arabic) "شارك حالة سريرية، نقاش، أو استطلاع..." else "Share a clinical note, discussion, or poll...",
+                    color = theme.textMuted,
+                    fontSize = 12.sp,
+                    maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
                 )
-                Box(Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(theme.accentTint), contentAlignment = Alignment.Center) {
-                    com.younes.pharmadex.ui.components.PdGlyph(com.younes.pharmadex.ui.components.PdIcons.Chart, 16.dp, theme.accent)
+                Box(
+                    Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(talkActiveGrad)
+                        .padding(horizontal = 13.dp, vertical = 6.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = if (arabic) "نشر" else "Post",
+                        color = Color.White,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
                 }
             }
             if (tags.isNotEmpty()) {

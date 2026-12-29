@@ -974,6 +974,20 @@ fun DoseScreen(
                     },
                 )
                 if (query.trim().isEmpty()) {
+                    Spacer(Modifier.height(12.dp))
+                    com.younes.pharmadex.ui.components.FusionToolIntroBanner(
+                        title = if (arabic) "حاسبة الجرعات السريرية" else "Clinical Dose Calculator",
+                        subtitle = if (arabic) "احسب الجرعة الدقيقة بالوزن والعمر مع حدود الأمان اليومية والتركيزات المتاحة."
+                        else "Calculate exact weight- and age-based doses with daily safety limits and available strengths.",
+                        accent = Color(0xFF10B981),
+                        pills = listOf(
+                            (if (arabic) "بالوزن (كجم)" else "By weight (kg)") to Color(0xFF10B981),
+                            (if (arabic) "بالعمر" else "By age") to Color(0xFF0EA5E9),
+                        ),
+                        examples = listOf("Paracetamol", "Amoxicillin", "Ibuprofen"),
+                        examplesLabel = if (arabic) "أمثلة سريعة:" else "Quick examples:",
+                        onPickExample = { query = it },
+                    )
                     // The mockup puts the recently used medicines in a chip row, the current one filled.
                     val chips = DosePreviewOverride?.recent?.map {
                         DoseLastUsed.Entry(it.first, "drugs", nameEn = it.second, nameAr = it.second)

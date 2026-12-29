@@ -238,13 +238,19 @@ fun AlternativesScreen(
                 // that told a user who had just arrived nothing at all (device sweep, 13 Dec). The
                 // other two tools explain what to do when empty, and this one now does the same.
                 if (!loading && query.isBlank()) {
-                    Spacer(Modifier.height(14.dp))
-                    Text(
-                        if (arabic) "اكتب اسم الدواء لعرض بدائله من المجموعة العلاجية نفسها."
-                        else "Type a drug name to see its alternatives in the same therapeutic group.",
-                        style = ddSt(12f, FontWeight.Medium, tokens.textSecondary),
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp),
-                        textAlign = TextAlign.Center,
+                    Spacer(Modifier.height(12.dp))
+                    com.younes.pharmadex.ui.components.FusionToolIntroBanner(
+                        title = if (arabic) "المثائل والبدائل العلاجية" else "Equivalents & Therapeutic Alternatives",
+                        subtitle = if (arabic) "اعرض المثائل بنفس المادة الفعالة والتركيز، أو البدائل العلاجية مع مقارنة الأسعار والتوافر."
+                        else "Compare exact active-ingredient equivalents or therapeutic-class alternatives by price and availability.",
+                        accent = Color(0xFF0EA5E9),
+                        pills = listOf(
+                            (if (arabic) "نفس المادة" else "Same molecule") to Color(0xFF0EA5E9),
+                            (if (arabic) "بديل علاجي" else "Therapeutic") to Color(0xFF34D399),
+                        ),
+                        examples = listOf("Augmentin", "Panadol", "Concor"),
+                        examplesLabel = if (arabic) "أمثلة شائعة:" else "Common examples:",
+                        onPickExample = { query = it },
                     )
                 }
                 if (!loading && hitsFailed && query.trim().length >= 2) {

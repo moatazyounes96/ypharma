@@ -199,73 +199,21 @@ internal fun HomeTherapeuticSection(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     pair.forEach { cat ->
-                        val shape = RoundedCornerShape(18.dp)
-                        Box(
-                            Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                                .heightIn(min = 82.dp)
-                                .then(if (tokens.cardShadow > 0.dp) Modifier.shadow(tokens.cardShadow, shape, clip = false) else Modifier)
-                                .clip(shape)
-                                .background(tokens.card)
-                                .border(1.dp, tokens.cardBorder, shape)
-                                .clipToBounds()
-                                .clickable { onOpenDirectory(cat.groupId) },
-                        ) {
-                            // Leading accent bar
-                            Box(
-                                Modifier
-                                    .align(Alignment.CenterStart)
-                                    .padding(vertical = 13.dp)
-                                    .width(3.5.dp)
-                                    .fillMaxHeight()
-                                    .clip(RoundedCornerShape(4.dp))
-                                    .background(cat.accent)
-                            )
-                            // Watermark icon
-                            PdIcon(
-                                cat.icon,
-                                null,
-                                cat.accent.copy(alpha = if (tokens.isDark) 0.14f else 0.11f),
-                                size = 50.dp,
-                                modifier = Modifier
-                                    .align(Alignment.BottomEnd)
-                                    .offset(x = 6.dp, y = 8.dp)
-                                    .graphicsLayer { rotationZ = -12f },
-                            )
-                            Column(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .padding(start = 13.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
-                                verticalArrangement = Arrangement.spacedBy(7.dp),
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    Box(
-                                        Modifier
-                                            .size(32.dp)
-                                            .clip(RoundedCornerShape(11.dp))
-                                            .background(cat.accent.copy(alpha = 0.14f))
-                                            .border(1.dp, cat.accent.copy(alpha = 0.25f), RoundedCornerShape(11.dp)),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        PdIcon(cat.icon, null, cat.accent, size = 17.dp)
-                                    }
-                                    Text(
-                                        text = if (arabic) cat.ar else cat.en,
-                                        style = ddSt(12.5f, FontWeight.ExtraBold, tokens.textPrimary),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                                Text(
-                                    text = if (arabic) "${cat.count} صنف" else "${cat.count} items",
-                                    style = ddSt(11f, FontWeight.Bold, tokens.textSecondary),
-                                )
-                            }
-                        }
+                        val organ = com.younes.pharmadex.ui.components.organVisualForKey(
+                            key = cat.groupId,
+                            labelAr = cat.ar,
+                            labelEn = cat.en,
+                        )
+                        com.younes.pharmadex.ui.components.FusionOrganCategoryCard(
+                            title = if (arabic) cat.ar else cat.en,
+                            countText = if (arabic) "${cat.count} صنف" else "${cat.count} items",
+                            organ = organ,
+                            isDark = tokens.isDark,
+                            textPrimary = tokens.textPrimary,
+                            cardShadow = tokens.cardShadow,
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                            onClick = { onOpenDirectory(cat.groupId) },
+                        )
                     }
                 }
             }

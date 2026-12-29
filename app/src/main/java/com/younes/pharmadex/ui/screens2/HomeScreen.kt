@@ -351,24 +351,88 @@ fun HomeScreen(
                         Row(
                             Modifier
                                 .fillMaxWidth()
-                                .padding(top = 14.dp),
+                                .padding(top = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            Text(
-                                text = if (ar) "تبحث عن ماذا؟" else "What are you looking for?",
-                                style = ddSt(16.5f, FontWeight.ExtraBold, tokens.headerInk),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false),
-                            )
+                            Column(Modifier.weight(1f)) {
+                                Row(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(Color(0xFF34D399).copy(alpha = 0.14f))
+                                        .border(1.dp, Color(0xFF34D399).copy(alpha = 0.34f), RoundedCornerShape(999.dp))
+                                        .padding(horizontal = 9.dp, vertical = 3.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                ) {
+                                    Box(
+                                        Modifier
+                                            .size(6.dp)
+                                            .clip(androidx.compose.foundation.shape.CircleShape)
+                                            .background(Color(0xFF34D399))
+                                    )
+                                    Text(
+                                        text = if (ar) "أوفلاين · قاعدة الأدوية جاهزة" else "Offline · Catalog ready",
+                                        style = ddSt(10f, FontWeight.ExtraBold, Color(0xFF6EE7B7)),
+                                        maxLines = 1,
+                                    )
+                                }
+                                Spacer(Modifier.height(6.dp))
+                                val totalRegistered = remember(staticGeneration) {
+                                    val n = com.younes.pharmadex.data.OfflineBundle.all().size
+                                    if (n > 0) java.text.NumberFormat.getIntegerInstance(java.util.Locale.US).format(n) else "105,086"
+                                }
+                                Row(
+                                    verticalAlignment = Alignment.Bottom,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Text(
+                                        text = totalRegistered,
+                                        style = ddSt(24f, FontWeight.Black, Color.White),
+                                        maxLines = 1,
+                                    )
+                                    Text(
+                                        text = if (ar) "صنف مسجّل" else "registered items",
+                                        style = ddSt(11.5f, FontWeight.Bold, Color(0xFF94A3B8)),
+                                        modifier = Modifier.padding(bottom = 3.dp),
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
                             Spacer(Modifier.width(8.dp))
-                            SearchSectionDropdown(
-                                selectedCategory = category,
-                                arabic = ar,
-                                tokens = tokens,
-                                onSelect = { selectCategory(it) },
+                            Image(
+                                painter = androidx.compose.ui.res.painterResource(com.younes.pharmadex.R.drawable.img_hero_capsule),
+                                contentDescription = null,
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.size(62.dp),
                             )
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        // Same-row layout: emerald ECG wave + compact "كل الأقسام ▾" & "المتاح فقط" pills
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            com.younes.pharmadex.ui.components.FusionHeroEcgWave(
+                                modifier = Modifier.width(76.dp),
+                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                SearchSectionDropdown(
+                                    selectedCategory = category,
+                                    arabic = ar,
+                                    tokens = tokens,
+                                    onSelect = { selectCategory(it) },
+                                )
+                                com.younes.pharmadex.ui.components.FusionAvailableOnlyPill(
+                                    selected = filter.availability.contains(AVAIL_AVAILABLE),
+                                    arabic = ar,
+                                    onClick = { filter = filter.toggleAvailability(AVAIL_AVAILABLE) },
+                                )
+                            }
                         }
                     }
                     Box(

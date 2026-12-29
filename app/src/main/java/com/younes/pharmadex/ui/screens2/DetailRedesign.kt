@@ -695,41 +695,77 @@ internal fun DdToolsGrid(tools: List<DdTool>, tokens: DdTokens) {
 
 @Composable
 private fun DdToolCard(tool: DdTool, tokens: DdTokens, modifier: Modifier = Modifier) {
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(20.dp)
+    val cardBg = if (tokens.isDark) {
+        Brush.linearGradient(
+            listOf(
+                Color(0xFF1C212C),
+                Color(0xFF13171F),
+            )
+        )
+    } else {
+        Brush.linearGradient(
+            listOf(
+                Color.White,
+                tool.accent.copy(alpha = 0.09f),
+            )
+        )
+    }
+    val cardBorderColor = tool.accent.copy(alpha = if (tokens.isDark) 0.28f else 0.24f)
     Box(
         modifier
-            .heightIn(min = tool.minHeight)
-            .then(if (tokens.cardShadow > 0.dp) Modifier.shadow(tokens.cardShadow, shape, clip = false) else Modifier)
+            .heightIn(min = maxOf(tool.minHeight, 102.dp))
+            .then(if (tokens.cardShadow > 0.dp && !tokens.isDark) Modifier.shadow(tokens.cardShadow, shape, clip = false) else Modifier)
             .clip(shape)
-            .background(tokens.card)
-            .border(1.dp, tokens.cardBorder, shape)
+            .background(cardBg)
+            .border(1.25.dp, cardBorderColor, shape)
             .clipToBounds()
             .then(if (tool.tag.isNotEmpty()) Modifier.testTag(tool.tag) else Modifier)
             .clickable(onClick = tool.onClick),
     ) {
+        // Semantic top-start accent bar
+        Box(
+            Modifier
+                .align(Alignment.TopStart)
+                .padding(top = 13.dp)
+                .width(3.5.dp)
+                .height(22.dp)
+                .clip(RoundedCornerShape(topEnd = 99.dp, bottomEnd = 99.dp))
+                .background(tool.accent)
+        )
         PdIcon(
-            tool.icon, null, tool.accent.copy(alpha = 0.16f), size = tool.watermark,
-            // Flush with the corner: the 8dp offset pushed the glyph past the card's clip and it was
-            // drawn cut off (his design notes, 20 Dec 2026).
+            tool.icon, null, tool.accent.copy(alpha = if (tokens.isDark) 0.22f else 0.16f), size = tool.watermark,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .graphicsLayer { rotationZ = -12f },
+                .graphicsLayer { rotationZ = -10f },
         )
         Column(
-            Modifier.fillMaxWidth().align(Alignment.TopStart).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            Modifier.fillMaxSize().padding(start = 15.dp, end = 14.dp, top = 14.dp, bottom = 13.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(tool.title, style = ddSt(14f, FontWeight.ExtraBold, tokens.textPrimary), softWrap = true)
             Text(
-                tool.sub,
-                style = ddSt(11f, FontWeight.SemiBold, tool.accent),
+                tool.title,
+                style = ddSt(14f, FontWeight.Black, tokens.textPrimary),
                 softWrap = true,
-                // The card is three across on a phone, so at 200% the second line ran out of room and
-                // "24 similar medicines, same strength" was cut to "24 similar medicines, sa..." (his
-                // verdicts on 1.0.62, 22 Dec 2026). A third line is cheaper than a lost fact.
-                maxLines = 3,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
+            Spacer(Modifier.height(6.dp))
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(if (tokens.isDark) tool.accent.copy(alpha = 0.16f) else tool.accent.copy(alpha = 0.11f))
+                    .border(1.dp, cardBorderColor, RoundedCornerShape(999.dp))
+                    .padding(horizontal = 9.dp, vertical = 3.5.dp),
+            ) {
+                Text(
+                    tool.sub,
+                    style = ddSt(10.5f, FontWeight.ExtraBold, if (tokens.isDark) Color.White.copy(alpha = 0.92f) else tool.accent),
+                    softWrap = true,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }
