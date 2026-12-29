@@ -1684,21 +1684,29 @@ private fun PartnerRow(
 ) {
     val level = InteractionLevel.of(partner.severity)
     val spacing = statedSpacingHours(partner.management)
-    // The result card, to the numbers he approved on 29 Dec 2026: the shell at 17 with 9/10
-    // padding, the severity plate in the image slot, the severity pill in the trailing cell and the
-    // dose-spacing line in the strip underneath. The divider that used to sit between partners is
-    // gone - the gap between cards does that job now.
+    // The result card, to the sheet he approved on 29 Dec 2026: the severity plate in the image
+    // slot, the severity pill in the trailing cell, and the line in a strip across the bottom of the
+    // card. The card carries the grade at low strength the way the sheet draws it, so the list reads
+    // by severity before it reads by name, and the divider that used to sit between partners is gone
+    // because the gap between cards does that job now.
+    //
+    // The sheet also draws a strength badge and a "form | one active substance" line beside the
+    // name. Neither is on this row's data: a partner here is a substance, and the pack carries no
+    // strength and no dosage form for a substance. Those two are left out rather than invented.
     val bigFont = LocalDensity.current.fontScale > 1.3f
+    val tint = level.tint()
     Column(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(17.dp))
             .background(tokens.card)
-            .border(1.dp, tokens.cardBorder, RoundedCornerShape(17.dp))
-            .clickable(onClick = onOpen)
-            .padding(horizontal = 10.dp, vertical = 9.dp),
+            .border(1.dp, tint.copy(alpha = 0.22f), RoundedCornerShape(17.dp))
+            .clickable(onClick = onOpen),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Box(
                 Modifier.size(40.dp).clip(RoundedCornerShape(13.dp))
                     .background(Brush.linearGradient(level.gradient())),
@@ -1727,28 +1735,23 @@ private fun PartnerRow(
                 )
                 // At 200% font the pill and the name compete for one line and the name loses: it came
                 // out as "Amioda...". The pill lives in the trailing cell now, but a large font still
-                // cannot share that line with the name, so there it moves under the name and the
-                // trailing cell keeps only the chevron.
+                // cannot share that line with the name, so there it moves under the name instead.
                 if (bigFont) {
                     Spacer(Modifier.height(3.dp))
                     DdPill(
                         level.title(arabic),
-                        background = level.tint().copy(alpha = 0.14f),
-                        foreground = level.tint(),
+                        background = tint.copy(alpha = 0.14f),
+                        foreground = tint,
                     )
                 }
             }
-            Spacer(Modifier.width(8.dp))
-            Column(horizontalAlignment = Alignment.End) {
-                if (!bigFont) {
-                    DdPill(
-                        level.title(arabic),
-                        background = level.tint().copy(alpha = 0.14f),
-                        foreground = level.tint(),
-                    )
-                    Spacer(Modifier.height(4.dp))
-                }
-                PdIcon(if (arabic) PdIcons.ChevronLeft else PdIcons.ChevronRight, null, tokens.textSecondary, size = 14.dp)
+            if (!bigFont) {
+                Spacer(Modifier.width(8.dp))
+                DdPill(
+                    level.title(arabic),
+                    background = tint.copy(alpha = 0.14f),
+                    foreground = tint,
+                )
             }
         }
         val reason = partner.mechanism?.trim()?.takeIf { it.isNotEmpty() }
@@ -1785,12 +1788,20 @@ private fun PartnerRow(
             if (arabic) "النص الأصلي (" + (if (rowLang!!.startsWith("ar")) "عربي" else "إنجليزي") + ")"
             else "Original text (" + (if (rowLang!!.startsWith("ar")) "Arabic" else "English") + ")"
         } else null
-        Spacer(Modifier.height(6.dp))
-        if (langTag != null) {
-            Text(langTag, style = ddSt(9f, FontWeight.Bold, tokens.textSecondary))
-            Spacer(Modifier.height(1.dp))
+        Row(
+            Modifier.fillMaxWidth().background(tint.copy(alpha = 0.10f)).padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            PdIcon(PdIcons.Info, null, tint, size = 12.dp)
+            Spacer(Modifier.width(6.dp))
+            Column(Modifier.weight(1f)) {
+                if (langTag != null) {
+                    Text(langTag, style = ddSt(9f, FontWeight.Bold, tint))
+                    Spacer(Modifier.height(1.dp))
+                }
+                Text(line, style = ddSt(10f, FontWeight.Medium, tint, lh = 14f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
         }
-        Text(line, style = ddSt(10f, FontWeight.Medium, tokens.textSecondary, lh = 15f), maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
