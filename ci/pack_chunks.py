@@ -236,12 +236,14 @@ def publish(s3, bucket, part, version, db_path, key_path, key_id, cdn=None, dry_
     if not dry_run:
         # Read the file once, in order, uploading only the blocks the bucket does not hold.
         wanted = {h for h, _ in missing}
+        # Walk the same content-defined blocks the index names. Reading the file in fixed CHUNK-sized
+        # slices here would hash a different set of bytes and upload objects whose names do not match
+        # their contents (caught before the first CDC publish, 29 Dec 2026).
         with open(db_path, "rb") as f:
-            while True:
-                block = f.read(CHUNK)
-                if not block:
-                    break
-                h = sha256_bytes(block)
+            for h, n in chunks:
+                block = f.read(n)
+                if len(block) != n:
+                    raise SystemExit("short read: the file changed under the index")
                 if h in wanted:
                     s3.put_object(Bucket=bucket, Key="chunks/%s" % h, Body=seal_block(block),
                                   ContentType="application/octet-stream")
