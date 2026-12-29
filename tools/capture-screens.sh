@@ -49,12 +49,21 @@ adb shell run-as $PKG mkdir -p files > "$OUT/seed-mkdir.txt" 2>&1 || echo "mkdir
 # the run carried on photographing empty screens (run 52554413632, 29 Dec 2026).
 adb shell "run-as $PKG sh -c 'cat > files/medicines.v1.db'" < medicines.v1.db || echo "seed db failed" >> "$OUT/seed-mkdir.txt"
 adb shell "run-as $PKG sh -c 'cat > files/medicines.v1.version'" < medicines.v1.version || echo "seed version failed" >> "$OUT/seed-mkdir.txt"
+# The dose calculator reads its own part, not the medicines one (DeviceDb.hasDatabase(Part.Doses)), so
+# the doses part is seeded beside medicines or that screen can only ever say "not available".
+if [ -f doses.v1.db ] && [ -f doses.v1.version ]; then
+  adb shell "run-as $PKG sh -c 'cat > files/doses.v1.db'" < doses.v1.db || echo "seed doses db failed" >> "$OUT/seed-mkdir.txt"
+  adb shell "run-as $PKG sh -c 'cat > files/doses.v1.version'" < doses.v1.version || echo "seed doses version failed" >> "$OUT/seed-mkdir.txt"
+else
+  echo "SEED MISS: no doses part built, the calculator frame will show the unavailable card" >> "$OUT/misses.txt"
+fi
 adb shell run-as $PKG ls -l files > "$OUT/seeded.txt" 2>&1 || true
 cat "$OUT/seeded.txt"
 # A seed that did not land is recorded as a miss and the walk carries on: a run that reaches the
 # screens without the pack still gives the loading and empty states, which are worth having (main,
 # 29 Dec 2026). What it must not do is call an empty list a result.
 adb shell "run-as $PKG sh -c 'test -s files/medicines.v1.db'" || echo "SEED MISS: files/medicines.v1.db is missing or empty" >> "$OUT/misses.txt"
+adb shell "run-as $PKG sh -c 'test -s files/doses.v1.db'" || echo "SEED MISS: files/doses.v1.db is missing or empty" >> "$OUT/misses.txt"
 
 launch() {
   adb shell am force-stop $PKG >/dev/null 2>&1 || true
