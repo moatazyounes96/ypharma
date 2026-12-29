@@ -12,6 +12,7 @@ on:
   push:
     paths:
       - '.github/workflows/screens-real-data.yml'
+      - 'tools/capture-screens.sh'
 
 permissions:
   contents: write
