@@ -182,56 +182,58 @@ start_download() {
   tap $BTN; sleep 3
 }
 
-echo "== first run: the search index is downloaded and the cache fills from it"
+# The workflow seeds the sealed pack into the app's files before this runs, so the app installs it on
+# launch and, doing that, cuts it into the index's blocks and keeps them in files/chunks. That install
+# is the cache-filling run: the trace from run 52636373092 shows it plainly -
+#   db.verify search proved, installing
+#   db.verify search seeded 24 blocks from the whole file
+#   db.secure search installed encrypted 142655488B
+# - and the cache held 24 entries and 138,552 KB afterwards. There is no download button to press and
+# no optional part to switch off, which is why the earlier runs kept reporting "no Start the download
+# button": the app already had a pack.
+
+echo "== first run: the seeded pack installs and fills the block cache"
 adb logcat -c >/dev/null 2>&1 || true
 launch
+sleep 10
 shot first-launch
-signin
-sleep 3
-shot setup-before
-switch_off_row "Product photos"
-switch_off_row "Interactions"
-switch_off_row "Dose rules"
-shot setup-optional-off
-start_download setup-started
-shot setup-started
 i=0
 while [ "$i" -lt 60 ]; do
-  trace | grep -qE "db.secure search installed|selfcheck.pack search v[0-9]+ installed=true" && break
+  trace | grep -qE "db.secure search installed" && break
   sleep 10
   i=$((i + 1))
 done
-trace | grep -qE "db.secure search installed|selfcheck.pack search v[0-9]+ installed=true" || echo "PACK MISS: the search part was not installed on the first run" >> "$OUT/misses.txt"
+trace | grep -qE "db.secure search installed" || echo "PACK MISS: the search part did not install on the first run" >> "$OUT/misses.txt"
 trace > "$OUT/trace-1-first-install.txt"
 cache_state "$OUT/cache-1.txt"
 
 echo "== second run: the installed copy is removed, the block cache is kept"
-# The app keeps the installed pack in files/ and the blocks it fetched in files/chunks. Only the
-# installed copy goes; the cache is the thing under test.
-adb shell run-as $PKG rm -f files/search.v1.db.part files/search.v1.db.part.sha files/search.v1.db.plain files/search.v1.version > "$OUT/removed.txt" 2>&1 || true
+# The installed copy is files/search.v1.db with its meta and version sidecars; the block cache is
+# files/chunks. The earlier runs removed search.v1.db.part and search.v1.db.plain, which do not exist,
+# so the app still had its installed copy and the second run measured nothing.
+adb shell run-as $PKG ls -l files > "$OUT/files-before-remove.txt" 2>&1 || true
+adb shell run-as $PKG rm -f files/search.v1.db files/search.meta files/search.version.txt > "$OUT/removed.txt" 2>&1 || true
 adb shell run-as $PKG ls -l files >> "$OUT/removed.txt" 2>&1 || true
 cache_state "$OUT/cache-2-before.txt"
 adb logcat -c >/dev/null 2>&1 || true
 launch
 sleep 5
 shot second-before
-start_download second-started
-shot second-started
 i=0
 while [ "$i" -lt 60 ]; do
-  trace | grep -qE "db.secure search installed|selfcheck.pack search v[0-9]+ installed=true" && break
+  trace | grep -qE "db.secure search installed" && break
   sleep 10
   i=$((i + 1))
 done
-trace | grep -qE "db.secure search installed|selfcheck.pack search v[0-9]+ installed=true" || echo "PACK MISS: the search part was not installed on the second run" >> "$OUT/misses.txt"
+trace | grep -qE "db.secure search installed" || echo "PACK MISS: the search part did not install on the second run" >> "$OUT/misses.txt"
 trace > "$OUT/trace-2-after-removal.txt"
 cache_state "$OUT/cache-2-after.txt"
 
 echo "== verdict"
 {
-  echo "--- first run (downloaded whole, cache fills)"
+  echo "--- first run: seeded pack installed, cache filled"
   cat "$OUT/trace-1-first-install.txt"
-  echo "--- second run (installed copy removed, cache kept)"
+  echo "--- second run: installed copy removed, cache kept"
   cat "$OUT/trace-2-after-removal.txt"
   echo "--- cache before the second run"
   cat "$OUT/cache-2-before.txt"
@@ -241,5 +243,3 @@ echo "== verdict"
   cat "$OUT/misses.txt" 2>/dev/null || echo none
 } > "$OUT/verdict.txt" 2>&1
 cat "$OUT/verdict.txt"
-
-# Re-triggered 2026-12-29T23:24:37Z: the previous run never started the emulator (no proof-out at all).
