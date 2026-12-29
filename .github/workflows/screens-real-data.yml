@@ -32,6 +32,13 @@ jobs:
       - name: Make the Gradle wrapper executable
         run: chmod +x gradlew
 
+      # The emulator job in android.yml writes this too: without it Gradle looks for the SDK in a
+      # path that does not exist on the runner and the build dies before anything is captured.
+      - name: Point Gradle at the runner's SDK
+        run: |
+          echo "sdk.dir=${ANDROID_SDK_ROOT:-${ANDROID_HOME}}" > local.properties
+          cat local.properties
+
       - name: Build the debug APK
         run: ./gradlew :app:assembleDebug --stacktrace
 
