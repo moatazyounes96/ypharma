@@ -161,12 +161,17 @@ class LogoPillMockupTest {
                         maxLines = 1,
                     )
                     Spacer(Modifier.height(3.dp))
+                    // His note, 29 Dec 2026: the pill sits directly under the drug name and shares
+                    // that row with every detail, instead of taking a line of its own. One row:
+                    // the strength, the form and then the company pill, all on the name's second line.
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                     androidx.compose.material3.Text(
                         text = if (arabic) s.metaAr else s.metaEn,
                         style = ddSt(11f, FontWeight.Medium, tokens.textSecondary),
                         maxLines = 1,
+                        modifier = Modifier.weight(1f, fill = false),
                     )
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.width(6.dp))
                     // The pill, to his numbers: #f8fafc on #edf2f7, radius 7, 5dp gap, mark 15dp.
                     Row(
                         Modifier
@@ -194,6 +199,7 @@ class LogoPillMockupTest {
                             style = ddSt(11f, FontWeight.Bold, Color(0xFF334155)),
                             maxLines = 1,
                         )
+                    }
                     }
                 }
                 // No price is drawn when the catalogue has none: an empty slot, never a made-up
