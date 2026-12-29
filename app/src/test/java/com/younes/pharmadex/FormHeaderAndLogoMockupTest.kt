@@ -192,12 +192,15 @@ class FormHeaderAndLogoMockupTest {
     }
 
     @Test
-    fun companyLineAr() = companyLineFrame("card-logo-ar", arabic = true)
+    fun companyLineAr13() = companyLineFrame("card-logo-ar-13", arabic = true, logoHeight = 13)
 
     @Test
-    fun companyLineEn() = companyLineFrame("card-logo-en", arabic = false)
+    fun companyLineEn13() = companyLineFrame("card-logo-en-13", arabic = false, logoHeight = 13)
 
-    private fun companyLineFrame(name: String, arabic: Boolean) {
+    @Test
+    fun companyLineAr12() = companyLineFrame("card-logo-ar-12", arabic = true, logoHeight = 12)
+
+    private fun companyLineFrame(name: String, arabic: Boolean, logoHeight: Int) {
         rule.setContent {
             PharmadexTheme {
                 val tokens = ddTokens()
@@ -213,13 +216,13 @@ class FormHeaderAndLogoMockupTest {
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Text(
-                            if (arabic) "الشركة في سطر الكارت: اللوجو جانب الاسم، بنفس ارتفاع السطر وبعرضه الطبيعي"
-                            else "Company line: the logo beside the name, at the line's height, at its own width",
+                            if (arabic) "لوجو الشركة ${logoHeight}dp جنب الاسم على نفس السطر، بنسبته الطبيعية، من غير شفافية ولا خلفية"
+                            else "Company logo at ${logoHeight}dp beside the name on the same line, natural proportions, no transparency, no background",
                             tokens,
                         )
-                        cardWithLogo(tokens, arabic, "hikma", "Hikma", "حكمة", "Augmentin 1 gm", "اوجمنتين ١ جم")
-                        cardWithLogo(tokens, arabic, "novartis", "Novartis", "نوفارتس", "Augmentin 625 mg", "اوجمنتين ٦٢٥ مجم")
-                        cardWithLogo(tokens, arabic, "amoun", "Amoun", "أمون", "Augmentin 457", "اوجمنتين ٤٥٧")
+                        cardWithLogo(tokens, arabic, "hikma", "Hikma", "حكمة", "Augmentin 1 gm", "اوجمنتين ١ جم", logoHeight)
+                        cardWithLogo(tokens, arabic, "novartis", "Novartis", "نوفارتس", "Augmentin 625 mg", "اوجمنتين ٦٢٥ مجم", logoHeight)
+                        cardWithLogo(tokens, arabic, "amoun", "Amoun", "أمون", "Augmentin 457", "اوجمنتين ٤٥٧", logoHeight)
                     }
                 }
             }
@@ -247,6 +250,7 @@ class FormHeaderAndLogoMockupTest {
         companyAr: String,
         titleEn: String,
         titleAr: String,
+        logoHeight: Int,
     ) {
         val ink = if (tokens.isDark) Color.White else Color(0xFF0F172A)
         Box(
@@ -272,14 +276,16 @@ class FormHeaderAndLogoMockupTest {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     val bmp = logo(logoName)
                     if (bmp != null) {
-                        // The line's own height (14sp ≈ 18dp) is the logo's box; the width follows the
-                        // bitmap's proportions, so nothing is squashed or stretched.
+                        // His correction of 29 Dec 2026: the logo is smaller than the line, 12-13dp tall,
+                        // and its width follows the bitmap's own proportions, so nothing is squashed or
+                        // stretched. It sits on the company line, in ink, with no transparency.
+                        val h = logoHeight.dp
                         Image(
                             bitmap = bmp,
                             contentDescription = null,
                             contentScale = ContentScale.Fit,
                             colorFilter = ColorFilter.tint(ink, BlendMode.SrcIn),
-                            modifier = Modifier.height(18.dp).width(18.dp * (bmp.width.toFloat() / bmp.height.toFloat())),
+                            modifier = Modifier.height(h).width(h * (bmp.width.toFloat() / bmp.height.toFloat())),
                         )
                         Spacer(Modifier.width(6.dp))
                     }
