@@ -142,22 +142,50 @@ signin_by_coordinates() {
   EMAIL_Y=$((H * 547 / 1000))
   PASS_Y=$((H * 677 / 1000))
   SIGNIN_Y=$((H * 844 / 1000))
-  adb shell input tap "$MID" "$EMAIL_Y"; sleep 2
+  adb shell input tap "$MID" "$EMAIL_Y"; sleep 3
   adb shell input text "test@pharmadex.app"; sleep 2
   shot "$LANG_TAG-signin-email"
-  # The password box, measured at 0.677 on the frame. TAB was tried instead of this tap and it did not
-  # work on this form: the run that used it left one character in the email field and the keyboard's
-  # toolbar open (proof run 52595996102, 29 Dec 2026). The coordinate is the one that has worked.
-  adb shell input tap "$MID" "$PASS_Y"; sleep 2
+  # The password box is read from the screen now, because the keyboard has already moved the form and
+  # the fraction that worked with the keyboard closed lands above the box with it open.
+  PASS=$(class_centers android.widget.EditText | sed -n 2p)
+  [ -n "$PASS" ] || PASS="$MID $PASS_Y"
+  adb shell input tap $PASS; sleep 2
   adb shell input text "123456"; sleep 2
   # The keyboard opens with the password field and covers the button, which is what made the last
   # walk tap the keyboard instead of Sign In (run 52554413632, 29 Dec 2026). Back closes the
   # keyboard first; the frame taken here shows whether it did before the button is tapped.
   adb shell input keyevent 4; sleep 2
   shot "$LANG_TAG-signin-filled"
-  adb shell input tap "$MID" "$SIGNIN_Y"; sleep 10
+  BTN=$(text_centers "Sign In" | tail -1)
+  [ -n "$BTN" ] || BTN="$MID $SIGNIN_Y"
+  adb shell input tap $BTN; sleep 10
   shot "$LANG_TAG-after-signin"
 }
+
+# Reading the screen instead of guessing where a field is. The frame of run 52619837902 shows the
+# email box holding "test@pharmadex.apph123456": the password tap at 0.677 of the height landed above
+# the box once the keyboard had pushed the form up, and the six digits went into the email field. The
+# dump gives the field's real bounds at the moment of the tap (29 Dec 2026).
+ui_dump() {
+  n=0
+  while [ "$n" -lt 4 ]; do
+    if adb shell uiautomator dump /sdcard/ui.xml 2>&1 | grep -q "dumped to"; then
+      adb shell cat /sdcard/ui.xml 2>/dev/null | tr '>' '\n'
+      return 0
+    fi
+    sleep 2
+    n=$((n + 1))
+  done
+  return 1
+}
+
+bounds_to_center() {
+  sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' \
+    | awk '{print int(($1 + $3) / 2) " " int(($2 + $4) / 2)}'
+}
+
+class_centers() { ui_dump | grep -F "class=\"$1\"" | bounds_to_center; }
+text_centers() { ui_dump | grep -F "text=\"$1\"" | bounds_to_center; }
 
 # The display the app actually draws on. With an override set, `wm size` prints two lines and the
 # second one is the one that applies; reading the first gave 320x640 on a 1080x1920 screen, so every
