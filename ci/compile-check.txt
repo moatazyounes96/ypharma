@@ -1,1 +1,1 @@
-compile the source zip applied on 9fd2a713 (2026-12-29T20:56:53Z)
+compile the redesign plus the catalogue-bound count (2026-12-29T20:57:54Z)

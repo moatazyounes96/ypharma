@@ -378,25 +378,32 @@ fun HomeScreen(
                                     )
                                 }
                                 Spacer(Modifier.height(6.dp))
+                                // The count comes from the catalogue that is on the phone, never from a
+                                // constant. Before the pack is loaded there is no number to show, so the
+                                // line is not drawn at all rather than showing a figure nothing supports
+                                // (his answer, 29 Dec 2026). staticGeneration is in the key because a pack
+                                // that finishes installing is what makes the count exist.
                                 val totalRegistered = remember(staticGeneration) {
                                     val n = com.younes.pharmadex.data.OfflineBundle.all().size
-                                    if (n > 0) java.text.NumberFormat.getIntegerInstance(java.util.Locale.US).format(n) else "105,086"
+                                    if (n > 0) java.text.NumberFormat.getIntegerInstance(java.util.Locale.US).format(n) else null
                                 }
-                                Row(
-                                    verticalAlignment = Alignment.Bottom,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                ) {
-                                    Text(
-                                        text = totalRegistered,
-                                        style = ddSt(24f, FontWeight.Black, Color.White),
-                                        maxLines = 1,
-                                    )
-                                    Text(
-                                        text = if (ar) "صنف مسجّل" else "registered items",
-                                        style = ddSt(11.5f, FontWeight.Bold, Color(0xFF94A3B8)),
-                                        modifier = Modifier.padding(bottom = 3.dp),
-                                        maxLines = 1,
-                                    )
+                                if (totalRegistered != null) {
+                                    Row(
+                                        verticalAlignment = Alignment.Bottom,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        Text(
+                                            text = totalRegistered,
+                                            style = ddSt(24f, FontWeight.Black, Color.White),
+                                            maxLines = 1,
+                                        )
+                                        Text(
+                                            text = if (ar) "صنف مسجّل" else "registered items",
+                                            style = ddSt(11.5f, FontWeight.Bold, Color(0xFF94A3B8)),
+                                            modifier = Modifier.padding(bottom = 3.dp),
+                                            maxLines = 1,
+                                        )
+                                    }
                                 }
                             }
                             Spacer(Modifier.width(8.dp))
