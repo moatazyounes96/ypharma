@@ -34,10 +34,19 @@ adb shell chmod 644 /data/local/tmp/medicines.v1.db /data/local/tmp/medicines.v1
 adb shell run-as $PKG mkdir -p files > "$OUT/seed-mkdir.txt" 2>&1 || echo "mkdir failed" >> "$OUT/seed-mkdir.txt"
 # The app's own user cannot read /data/local/tmp (run-as pwd works, but the copy from there failed),
 # so the bytes are piped through adb's stdin into the app's own directory instead.
-adb shell run-as $PKG sh -c 'cat > files/medicines.v1.db' < medicines.v1.db || echo "seed db failed" >> "$OUT/seed-mkdir.txt"
-adb shell run-as $PKG sh -c 'cat > files/medicines.v1.version' < medicines.v1.version || echo "seed version failed" >> "$OUT/seed-mkdir.txt"
+#
+# The whole command is quoted for adb, so the device shell hands `sh -c 'cat > files/...'` to run-as
+# with its redirect inside. Written unquoted, the redirect was interpreted by the device's shell
+# before run-as ran, the write went to a path the shell user cannot touch, and the seed failed while
+# the run carried on photographing empty screens (run 52554413632, 29 Dec 2026).
+adb shell "run-as $PKG sh -c 'cat > files/medicines.v1.db'" < medicines.v1.db || echo "seed db failed" >> "$OUT/seed-mkdir.txt"
+adb shell "run-as $PKG sh -c 'cat > files/medicines.v1.version'" < medicines.v1.version || echo "seed version failed" >> "$OUT/seed-mkdir.txt"
 adb shell run-as $PKG ls -l files > "$OUT/seeded.txt" 2>&1 || true
 cat "$OUT/seeded.txt"
+# A seed that did not land is recorded as a miss and the walk carries on: a run that reaches the
+# screens without the pack still gives the loading and empty states, which are worth having (main,
+# 29 Dec 2026). What it must not do is call an empty list a result.
+adb shell run-as $PKG sh -c 'test -s files/medicines.v1.db' || echo "SEED MISS: files/medicines.v1.db is missing or empty" >> "$OUT/misses.txt"
 
 launch() {
   adb shell am force-stop $PKG >/dev/null 2>&1 || true
@@ -92,7 +101,10 @@ back() {
 }
 
 swipe_up() {
-  adb shell input swipe 540 1800 540 700 400
+  # In the device's own pixels, read from the device: 540/1800 was a 1080x1920 gesture.
+  SW=$(adb shell wm size | tr -d '\r' | sed -n 's/.*Physical size: \([0-9]*\)x.*/\1/p')
+  SH=$(adb shell wm size | tr -d '\r' | sed -n 's/.*Physical size: [0-9]*x\([0-9]*\).*/\2/p')
+  adb shell input swipe "$((SW / 2))" "$((SH * 94 / 100))" "$((SW / 2))" "$((SH * 36 / 100))" 400
   sleep 2
 }
 
@@ -101,12 +113,26 @@ swipe_up() {
 signin_by_coordinates() {
   adb shell wm size >> "$OUT/screen.txt" 2>&1 || true
   adb shell wm density >> "$OUT/screen.txt" 2>&1 || true
-  adb shell input tap 160 365; sleep 2
+  # Read the device's own size instead of assuming it. The emulator this workflow starts is 320x640
+  # at 160 dpi, and the first attempt tapped 1080x1920 coordinates on it: the email field never got
+  # focus, the keyboard covered the form and the walk photographed the sign-in screen four times and
+  # called it home and tools (run 52554413632, 29 Dec 2026). The fractions below are the positions
+  # read off that run's frame (email y=195, password y=277, Sign In y=374 in a 640-tall screen).
+  W=$(adb shell wm size | tr -d '\r' | sed -n 's/.*Physical size: \([0-9]*\)x\([0-9]*\).*/\1/p')
+  H=$(adb shell wm size | tr -d '\r' | sed -n 's/.*Physical size: \([0-9]*\)x\([0-9]*\).*/\2/p')
+  [ -n "${W:-}" ] && [ -n "${H:-}" ] || { echo "could not read the device size"; exit 1; }
+  echo "device ${W}x${H}" >> "$OUT/screen.txt"
+  MID=$((W / 2))
+  EMAIL_Y=$((H * 305 / 1000))
+  PASS_Y=$((H * 433 / 1000))
+  SIGNIN_Y=$((H * 584 / 1000))
+  adb shell input tap "$MID" "$EMAIL_Y"; sleep 2
   adb shell input text "test@pharmadex.app"; sleep 2
   shot "$LANG_TAG-signin-email"
-  adb shell input tap 160 452; sleep 2
+  adb shell input tap "$MID" "$PASS_Y"; sleep 2
   adb shell input text "123456"; sleep 2
-  adb shell input tap 160 561; sleep 10
+  # The button sits above the keyboard on this form, so it is tapped with the keyboard still up.
+  adb shell input tap "$MID" "$SIGNIN_Y"; sleep 10
   shot "$LANG_TAG-after-signin"
 }
 
@@ -132,7 +158,12 @@ walk() {
 
   # The dock's five tabs, by position: the fourth of five is Tools. Its frame is what the next pass
   # reads the grid's coordinates from, so the walk does not have to guess twice.
-  adb shell input tap 224 600; sleep 5
+  # The dock's five tabs: Tools is the fourth from the reading edge, so its centre is at 70% of the
+  # width in English and at 30% in Arabic, where the dock is mirrored.
+  DW=$(adb shell wm size | tr -d '\r' | sed -n 's/.*Physical size: \([0-9]*\)x.*/\1/p')
+  DH=$(adb shell wm size | tr -d '\r' | sed -n 's/.*Physical size: [0-9]*x\([0-9]*\).*/\2/p')
+  if [ "$LANG_TAG" = "ar" ]; then TOOLS_X=$((DW * 30 / 100)); else TOOLS_X=$((DW * 70 / 100)); fi
+  adb shell input tap "$TOOLS_X" "$((DH * 937 / 1000))"; sleep 5
   shot "$LANG_TAG-tools"
   back
 
