@@ -145,9 +145,10 @@ signin_by_coordinates() {
   adb shell input tap "$MID" "$EMAIL_Y"; sleep 2
   adb shell input text "test@pharmadex.app"; sleep 2
   shot "$LANG_TAG-signin-email"
-  # TAB moves focus from the email field to the password field, so the password cannot land in the
-  # email box even if the layout moves when the keyboard opens.
-  adb shell input keyevent 61; sleep 1
+  # The password box, measured at 0.677 on the frame. TAB was tried instead of this tap and it did not
+  # work on this form: the run that used it left one character in the email field and the keyboard's
+  # toolbar open (proof run 52595996102, 29 Dec 2026). The coordinate is the one that has worked.
+  adb shell input tap "$MID" "$PASS_Y"; sleep 2
   adb shell input text "123456"; sleep 2
   # The keyboard opens with the password field and covers the button, which is what made the last
   # walk tap the keyboard instead of Sign In (run 52554413632, 29 Dec 2026). Back closes the

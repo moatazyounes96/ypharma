@@ -43,7 +43,7 @@ signin() {
   MID=$((W / 2))
   adb shell input tap "$MID" "$((H * 547 / 1000))"; sleep 2
   adb shell input text "test@pharmadex.app"; sleep 2
-  adb shell input keyevent 61; sleep 1
+  adb shell input tap "$MID" "$((H * 677 / 1000))"; sleep 2
   adb shell input text "123456"; sleep 2
   adb shell input keyevent 4; sleep 2
   adb shell input tap "$MID" "$((H * 844 / 1000))"; sleep 12
