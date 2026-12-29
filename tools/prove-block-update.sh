@@ -33,6 +33,22 @@ grep -q Success "$OUT/install.txt" || { echo "install failed"; cat "$OUT/install
 # No sign-in: the app prepares and installs the pack on launch, before the form. That is also why the
 # capture walk now waits for preparation before it types anything.
 
+# The sign-in form, by position on the display that is actually there: the override size, not the
+# physical one. The app does not download the pack before it is signed in - a run without this showed
+# selfcheck.pack installed=false, bytes=0, problem=not installed, and nothing downloaded at all.
+screen_size() { adb shell wm size | tr -d '\r' | grep -oE '[0-9]+x[0-9]+' | tail -1; }
+
+signin() {
+  SIZE=$(screen_size); W=${SIZE%x*}; H=${SIZE#*x}
+  MID=$((W / 2))
+  adb shell input tap "$MID" "$((H * 552 / 1000))"; sleep 2
+  adb shell input text "test@pharmadex.app"; sleep 2
+  adb shell input tap "$MID" "$((H * 638 / 1000))"; sleep 2
+  adb shell input text "123456"; sleep 2
+  adb shell input keyevent 4; sleep 2
+  adb shell input tap "$MID" "$((H * 867 / 1000))"; sleep 12
+}
+
 launch() {
   adb shell am force-stop $PKG >/dev/null 2>&1 || true
   adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
@@ -60,6 +76,7 @@ cache_state() {
 echo "== first run: the pack is downloaded whole and the cache fills from it"
 adb logcat -c >/dev/null 2>&1 || true
 launch
+signin
 wait_pack || echo "PACK MISS: no install trace on the first run" >> "$OUT/misses.txt"
 trace > "$OUT/trace-1-first-install.txt"
 cache_state "$OUT/cache-1.txt"
