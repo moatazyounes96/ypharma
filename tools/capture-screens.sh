@@ -132,12 +132,13 @@ signin_by_coordinates() {
   [ -n "${W:-}" ] && [ -n "${H:-}" ] && [ -n "${DPI:-}" ] || { echo "could not read the device size"; exit 1; }
   echo "device ${W}x${H} at ${DPI} dpi" >> "$OUT/screen.txt"
   MID=$((W / 2))
-  # The form is laid out from the top in dp, so its fields are the dp offsets measured on the
-  # 160 dpi frame (email 195dp, password 277dp, Sign In 374dp) scaled by this device's density -
-  # not a fraction of the height, which moves when the screen gets taller.
-  EMAIL_Y=$((195 * DPI / 160))
-  PASS_Y=$((277 * DPI / 160))
-  SIGNIN_Y=$((374 * DPI / 160))
+  # Measured off the phone-profile frame this run produced (1080x1920 at 440 dpi, the form centred
+  # in the page): email 1060, password 1225, Sign In 1665. Fractions of the height, because on a
+  # tall screen the form is centred rather than laid out from the top, which is what made the dp
+  # offsets from the old 320x640 frame land in empty space above the fields.
+  EMAIL_Y=$((H * 552 / 1000))
+  PASS_Y=$((H * 638 / 1000))
+  SIGNIN_Y=$((H * 867 / 1000))
   adb shell input tap "$MID" "$EMAIL_Y"; sleep 2
   adb shell input text "test@pharmadex.app"; sleep 2
   shot "$LANG_TAG-signin-email"
