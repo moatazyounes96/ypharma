@@ -311,6 +311,9 @@ internal fun HomeCompaniesSection(
     arabic: Boolean,
     tokens: DdTokens,
     onSelectCompany: (HomeCompanyItem) -> Unit,
+    /** "View all" opens the companies list. It used to open the first company on the rail, so the
+     *  one control that says "all" opened a single page (reported by the owner, 29 Dec 2026). */
+    onSeeAllCompanies: () -> Unit = {},
 ) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     // Every number on this rail is measured, once, off the main thread (his rule of 23 Dec 2026: no
@@ -331,7 +334,7 @@ internal fun HomeCompaniesSection(
             actionLabel = if (arabic) "عرض الكل" else "View All",
             arabic = arabic,
             tokens = tokens,
-            onAction = { onSelectCompany(HOME_COMPANIES.first()) },
+            onAction = onSeeAllCompanies,
         )
         Spacer(Modifier.height(10.dp))
         Row(

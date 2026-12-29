@@ -803,6 +803,9 @@ private fun AppNavHost(
                                 "company/${Uri.encode(key)}?name=${Uri.encode(name)}&logo=${Uri.encode(logo)}"
                             )
                         },
+                        // The section's "View all" belongs to the companies list, not to the first
+                        // company on the rail (owner, 29 Dec 2026).
+                        onOpenCompanies = { nav.navigate("companies") { launchSingleTop = true } },
                         // The no-database prompt sends the user to the updates page, whose database
                         // card is the one place that starts a download and shows the three files with
                         // their versions and dates (owner, 14 Dec).

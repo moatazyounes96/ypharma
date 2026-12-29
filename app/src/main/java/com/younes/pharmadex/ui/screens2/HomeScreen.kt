@@ -129,6 +129,8 @@ fun HomeScreen(
     onOpenClass: (String, String, String) -> Unit = { _, _, _ -> },
     /** A company was tapped: (company key, English name, logo name). */
     onOpenCompany: (String, String, String) -> Unit = { _, _, _ -> },
+    /** The companies list behind "View all" in the companies section. */
+    onOpenCompanies: () -> Unit = {},
     /** Only for the visual fixtures: a field that already carries text. */
     initialQuery: String = "",
 ) {
@@ -777,6 +779,7 @@ fun HomeScreen(
                                 // company word answered with a handful of rows that carried the word
                                 // in their trade name, so the section never filtered by company (his
                                 // defect, 24 Dec 2026).
+                                onSeeAllCompanies = onOpenCompanies,
                                 onSelectCompany = { co ->
                                     // The page opens on every spelling the tile counted, so its
                                     // header number and its list are the same set of products.
