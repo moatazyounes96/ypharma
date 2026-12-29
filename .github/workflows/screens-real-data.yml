@@ -32,12 +32,40 @@ jobs:
       - name: Make the Gradle wrapper executable
         run: chmod +x gradlew
 
-      # The emulator job in android.yml writes this too: without it Gradle looks for the SDK in a
-      # path that does not exist on the runner and the build dies before anything is captured.
-      - name: Point Gradle at the runner's SDK
+      # The same properties the release build writes: app/build.gradle.kts refuses to configure
+      # without AUTH_URL ("Missing build property 'AUTH_URL'"), so a workflow that skips this cannot
+      # even build the APK it wants to photograph.
+      - name: Write local.properties
+        env:
+          SUPABASE_PRIMARY_URL: ${{ secrets.SUPABASE_PRIMARY_URL }}
+          SUPABASE_PRIMARY_ANON_KEY: ${{ secrets.SUPABASE_PRIMARY_ANON_KEY }}
+          SUPABASE_SECONDARY_URL: ${{ secrets.SUPABASE_SECONDARY_URL }}
+          SUPABASE_SECONDARY_ANON_KEY: ${{ secrets.SUPABASE_SECONDARY_ANON_KEY }}
+          AUTH_URL: ${{ secrets.AUTH_URL }}
+          AUTH_PUBLISHABLE_KEY: ${{ secrets.AUTH_PUBLISHABLE_KEY }}
+          CLINICAL_URL: ${{ vars.CLINICAL_URL }}
+          CLINICAL_ANON_KEY: ${{ secrets.CLINICAL_ANON_KEY }}
+          PD_API_URL: ${{ secrets.YP_API_URL }}
+          PD_API_KEY: ${{ secrets.YP_API_KEY }}
+          PD_LEAFLET_KEY: ${{ secrets.YP_LEAFLET_KEY }}
         run: |
-          echo "sdk.dir=${ANDROID_SDK_ROOT:-${ANDROID_HOME}}" > local.properties
-          cat local.properties
+          set -euo pipefail
+          {
+            echo "sdk.dir=${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+            echo "SUPABASE_PRIMARY_URL=${SUPABASE_PRIMARY_URL}"
+            echo "SUPABASE_PRIMARY_ANON_KEY=${SUPABASE_PRIMARY_ANON_KEY}"
+            echo "SUPABASE_SECONDARY_URL=${SUPABASE_SECONDARY_URL}"
+            echo "SUPABASE_SECONDARY_ANON_KEY=${SUPABASE_SECONDARY_ANON_KEY}"
+            echo "AUTH_URL=${AUTH_URL}"
+            echo "AUTH_PUBLISHABLE_KEY=${AUTH_PUBLISHABLE_KEY}"
+            echo "CLINICAL_URL=${CLINICAL_URL}"
+            echo "CLINICAL_ANON_KEY=${CLINICAL_ANON_KEY}"
+            echo "PD_API_URL=${PD_API_URL}"
+            echo "PD_API_KEY=${PD_API_KEY}"
+            echo "PD_LEAFLET_KEY=${PD_LEAFLET_KEY}"
+          } > local.properties
+          # The keys themselves are never printed; only which ones are present.
+          cut -d= -f1 local.properties
 
       - name: Build the debug APK
         run: |
