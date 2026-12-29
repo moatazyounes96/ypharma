@@ -1580,7 +1580,9 @@ private fun PartnerList(
     onToggleList: () -> Unit,
     onOpen: (InteractionPartner) -> Unit,
 ) {
-    DdCard(tokens = tokens, radius = 24.dp, padding = 14.dp) {
+    // The container at 18, as he approved on 29 Dec 2026, so it stays one step outside the 17 of
+    // the cards it holds.
+    DdCard(tokens = tokens, radius = 18.dp, padding = 14.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 if (arabic) "المواد المتداخلة" else "Interacting substances",
@@ -1657,7 +1659,9 @@ private fun PartnerList(
             // The key must be unique by construction: `partnerRows` folds on ingredient and
             // withinProduct together, so the same ingredient can appear twice with different flags.
             itemsIndexed(rows, key = { _, p -> p.ingredientId + "|" + p.withinProduct }) { index, partner ->
-                if (index > 0) DdDivider(tokens)
+                // Each partner is its own card now, so the divider between them is gone and the gap
+                // does the separating (his 29 Dec 2026 approval).
+                if (index > 0) Spacer(Modifier.height(6.dp))
                 PartnerRow(
                     tokens = tokens,
                     arabic = arabic,
@@ -1680,56 +1684,53 @@ private fun PartnerRow(
 ) {
     val level = InteractionLevel.of(partner.severity)
     val spacing = statedSpacingHours(partner.management)
-    Row(
-        Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    // The result card, to the numbers he approved on 29 Dec 2026: the shell at 17 with 9/10
+    // padding, the severity plate in the image slot, the severity pill in the trailing cell and the
+    // dose-spacing line in the strip underneath. The divider that used to sit between partners is
+    // gone - the gap between cards does that job now.
+    val bigFont = LocalDensity.current.fontScale > 1.3f
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(17.dp))
+            .background(tokens.card)
+            .border(1.dp, tokens.cardBorder, RoundedCornerShape(17.dp))
+            .clickable(onClick = onOpen)
+            .padding(horizontal = 10.dp, vertical = 9.dp),
     ) {
-        Box(
-            Modifier.size(40.dp).clip(RoundedCornerShape(13.dp))
-                .background(Brush.linearGradient(level.gradient())),
-            contentAlignment = Alignment.Center,
-        ) {
-            PdIcon(
-                when (level) {
-                    InteractionLevel.CONTRAINDICATED -> PdIcons.ShieldX
-                    InteractionLevel.MAJOR -> PdIcons.ShieldAlert
-                    InteractionLevel.MODERATE -> PdIcons.AlertCircle
-                    InteractionLevel.MINOR -> PdIcons.Info
-                    InteractionLevel.UNKNOWN -> PdIcons.ShieldQuestion
-                },
-                null,
-                Color.White,
-                size = 20.dp,
-            )
-        }
-        Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f)) {
-            // At 200% font the pill and the name compete for one line and the name loses: it came
-            // out as "Amioda...". A large font puts the pill on its own line under the name instead.
-            val bigFont = LocalDensity.current.fontScale > 1.3f
-            if (bigFont) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(40.dp).clip(RoundedCornerShape(13.dp))
+                    .background(Brush.linearGradient(level.gradient())),
+                contentAlignment = Alignment.Center,
+            ) {
+                PdIcon(
+                    when (level) {
+                        InteractionLevel.CONTRAINDICATED -> PdIcons.ShieldX
+                        InteractionLevel.MAJOR -> PdIcons.ShieldAlert
+                        InteractionLevel.MODERATE -> PdIcons.AlertCircle
+                        InteractionLevel.MINOR -> PdIcons.Info
+                        InteractionLevel.UNKNOWN -> PdIcons.ShieldQuestion
+                    },
+                    null,
+                    Color.White,
+                    size = 20.dp,
+                )
+            }
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
                 Text(
                     highlightMatch(partnerName(partner, arabic), query),
-                    style = ddSt(12f, FontWeight.Bold, tokens.textPrimary),
+                    style = ddSt(15.5f, FontWeight.ExtraBold, tokens.textPrimary),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(Modifier.height(3.dp))
-                DdPill(
-                    level.title(arabic),
-                    background = level.tint().copy(alpha = 0.14f),
-                    foreground = level.tint(),
-                )
-            } else {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        highlightMatch(partnerName(partner, arabic), query),
-                        style = ddSt(12f, FontWeight.Bold, tokens.textPrimary),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    Spacer(Modifier.width(6.dp))
+                // At 200% font the pill and the name compete for one line and the name loses: it came
+                // out as "Amioda...". The pill lives in the trailing cell now, but a large font still
+                // cannot share that line with the name, so there it moves under the name and the
+                // trailing cell keeps only the chevron.
+                if (bigFont) {
+                    Spacer(Modifier.height(3.dp))
                     DdPill(
                         level.title(arabic),
                         background = level.tint().copy(alpha = 0.14f),
@@ -1737,49 +1738,59 @@ private fun PartnerRow(
                     )
                 }
             }
-            val reason = partner.mechanism?.trim()?.takeIf { it.isNotEmpty() }
-            // A sentence lifted from one product's label can name that product: the aspirin row for
-            // Panadol Advance reads "Concomitant use of COMBOGESIC and analgesic doses of aspirin..."
-            // (his morning item, still there in 1.0.58, and still there in 1.0.61 behind a caveat line).
-            // A caveat above a sentence that names another product does not fix it: the row stops
-            // quoting the label entirely and says where the words come from instead. The sentence is
-            // not rewritten and is not lost - the detail sheet still carries it, with its source note
-            // (his verdicts on 1.0.61, 22 Dec 2026).
-            val labelText = partner.evidenceLevel?.equals("label-derived", ignoreCase = true) == true
-            val reasonLine = reason?.takeIf { !labelText }?.let { r ->
-                if (r.length > 90) r.take(90) + "…" else r
+            Spacer(Modifier.width(8.dp))
+            Column(horizontalAlignment = Alignment.End) {
+                if (!bigFont) {
+                    DdPill(
+                        level.title(arabic),
+                        background = level.tint().copy(alpha = 0.14f),
+                        foreground = level.tint(),
+                    )
+                    Spacer(Modifier.height(4.dp))
+                }
+                PdIcon(if (arabic) PdIcons.ChevronLeft else PdIcons.ChevronRight, null, tokens.textSecondary, size = 14.dp)
             }
-            val labelLine = if (labelText) {
-                if (arabic) "مسجّل من نشرة منتج — النص الكامل بالداخل" else "From a product label - the wording is inside"
-            } else null
-            val line = when {
-                spacing != null -> (if (arabic) "فصل " else "separate ") +
-                    spacing.toString() + (if (arabic) " ساعات على الأقل" else " hours at least")
-                labelLine != null -> labelLine
-                reasonLine != null -> reasonLine
-                partner.withinProduct -> if (arabic) "بين مكوّنات هذا المستحضر نفسه" else "Between this product's own substances"
-                else -> if (arabic) "مسجّل في الملف بدون سبب مذكور" else "Recorded, with no reason stated"
-            }
-            // A row whose sentence is in the other language says so on the list too, with the same
-            // words the detail card uses. Before this the Arabic paragraph appeared under an English
-            // name with no label at all, so it read as the app's own wording (QA round on 1.0.177,
-            // 26 Dec 2026).
-            val rowLang = partner.textLang?.lowercase()
-            val otherLang = !rowLang.isNullOrBlank() &&
-                (if (arabic) !rowLang.startsWith("ar") else rowLang.startsWith("ar"))
-            val langTag = if (otherLang) {
-                if (arabic) "النص الأصلي (" + (if (rowLang!!.startsWith("ar")) "عربي" else "إنجليزي") + ")"
-                else "Original text (" + (if (rowLang!!.startsWith("ar")) "Arabic" else "English") + ")"
-            } else null
-            Spacer(Modifier.height(2.dp))
-            if (langTag != null) {
-                Text(langTag, style = ddSt(9f, FontWeight.Bold, tokens.textSecondary))
-                Spacer(Modifier.height(1.dp))
-            }
-            Text(line, style = ddSt(10f, FontWeight.Medium, tokens.textSecondary, lh = 15f), maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
-        Spacer(Modifier.width(6.dp))
-        PdIcon(if (arabic) PdIcons.ChevronLeft else PdIcons.ChevronRight, null, tokens.textSecondary, size = 14.dp)
+        val reason = partner.mechanism?.trim()?.takeIf { it.isNotEmpty() }
+        // A sentence lifted from one product's label can name that product: the aspirin row for
+        // Panadol Advance reads "Concomitant use of COMBOGESIC and analgesic doses of aspirin..."
+        // (his morning item, still there in 1.0.58, and still there in 1.0.61 behind a caveat line).
+        // A caveat above a sentence that names another product does not fix it: the row stops
+        // quoting the label entirely and says where the words come from instead. The sentence is
+        // not rewritten and is not lost - the detail sheet still carries it, with its source note
+        // (his verdicts on 1.0.61, 22 Dec 2026).
+        val labelText = partner.evidenceLevel?.equals("label-derived", ignoreCase = true) == true
+        val reasonLine = reason?.takeIf { !labelText }?.let { r ->
+            if (r.length > 90) r.take(90) + "…" else r
+        }
+        val labelLine = if (labelText) {
+            if (arabic) "مسجّل من نشرة منتج — النص الكامل بالداخل" else "From a product label - the wording is inside"
+        } else null
+        val line = when {
+            spacing != null -> (if (arabic) "فصل " else "separate ") +
+                spacing.toString() + (if (arabic) " ساعات على الأقل" else " hours at least")
+            labelLine != null -> labelLine
+            reasonLine != null -> reasonLine
+            partner.withinProduct -> if (arabic) "بين مكوّنات هذا المستحضر نفسه" else "Between this product's own substances"
+            else -> if (arabic) "مسجّل في الملف بدون سبب مذكور" else "Recorded, with no reason stated"
+        }
+        // A row whose sentence is in the other language says so on the list too, with the same
+        // words the detail card uses. Before this the Arabic paragraph appeared under an English
+        // name with no label at all, so it read as the app's own wording (QA round on 1.0.177,
+        // 26 Dec 2026).
+        val rowLang = partner.textLang?.lowercase()
+        val otherLang = !rowLang.isNullOrBlank() &&
+            (if (arabic) !rowLang.startsWith("ar") else rowLang.startsWith("ar"))
+        val langTag = if (otherLang) {
+            if (arabic) "النص الأصلي (" + (if (rowLang!!.startsWith("ar")) "عربي" else "إنجليزي") + ")"
+            else "Original text (" + (if (rowLang!!.startsWith("ar")) "Arabic" else "English") + ")"
+        } else null
+        Spacer(Modifier.height(6.dp))
+        if (langTag != null) {
+            Text(langTag, style = ddSt(9f, FontWeight.Bold, tokens.textSecondary))
+            Spacer(Modifier.height(1.dp))
+        }
+        Text(line, style = ddSt(10f, FontWeight.Medium, tokens.textSecondary, lh = 15f), maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 

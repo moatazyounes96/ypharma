@@ -216,7 +216,9 @@ fun AlternativesScreen(
     ) {
         DdCard(
             tokens = tokens,
-            radius = 24.dp,
+            // The container at 18, as he approved on 29 Dec 2026: the cards inside it are 17, so the
+            // surface stays one step outside the cards it holds.
+            radius = 18.dp,
             watermark = if (picked == null) ({ DdWatermark(PdIcons.SwapArrows, accent.copy(alpha = 0.12f)) }) else null,
         ) {
             DdSearchField(
@@ -295,9 +297,9 @@ fun AlternativesScreen(
                 Box(
                     Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
+                        .clip(RoundedCornerShape(12.dp))
                         .background(accent.copy(alpha = 0.10f))
-                        .border(1.dp, accent.copy(alpha = 0.25f), RoundedCornerShape(16.dp))
+                        .border(1.dp, accent.copy(alpha = 0.25f), RoundedCornerShape(12.dp))
                         .padding(12.dp),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
