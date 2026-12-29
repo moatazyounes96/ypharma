@@ -1,21 +1,12 @@
-request: doses pack key acceptance test 2026-12-26T16:55:55Z
-compile check 2026-12-26T17:24:11Z
-weight-led band check 2026-12-26T17:40:10Z
-max font pill fit 2026-12-26T17:48:20Z
-max font empty card 2026-12-26T18:10:32Z
-who prefill 2026-12-26T18:27:40Z
-cdc segment 2026-12-26T18:30:02Z
-nchs segment 2026-12-26T18:30:19Z
-setup scroll revert 2026-12-26T19:03:01Z
-estimate flag 2026-12-26T20:42:38Z
-freq and renal line 2026-12-26T22:08:42Z
-commit: ce6f560
+request: compile the redesign plus the catalogue-bound count (2026-12-29T20:57:54Z)
+commit: a7108e9
 gradle exit: 1
 ---- errors ----
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/DoseSimpleScreen.kt:1322:64 Unresolved reference 'كل'.
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/DoseSimpleScreen.kt:1322:64 Unsupported [literal prefixes and suffixes].
 > Task :app:compileDebugKotlin FAILED
-BUILD FAILED in 1m 31s
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/CommunityScreen.kt:506:25 Unresolved reference 'PdIcon'.
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/LoginScreen.kt:980:144 No value passed for parameter 'contentDescription'.
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/LoginScreen.kt:1057:162 No value passed for parameter 'contentDescription'.
+BUILD FAILED in 58s
 ---- tail ----
 > Task :app:createDebugCompatibleScreenManifests
 > Task :app:extractDeepLinksDebug
@@ -25,12 +16,12 @@ BUILD FAILED in 1m 31s
 > Task :app:processDebugManifestForPackage
 > Task :app:processDebugResources
 > Task :app:kspDebugKotlin
-> Task :app:compileDebugKotlin
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/DoseSimpleScreen.kt:1322:64 Unresolved reference 'كل'.
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/DoseSimpleScreen.kt:1322:64 Unsupported [literal prefixes and suffixes].
 
 > Task :app:compileDebugKotlin FAILED
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798322962912.json
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/CommunityScreen.kt:506:25 Unresolved reference 'PdIcon'.
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/LoginScreen.kt:980:144 No value passed for parameter 'contentDescription'.
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/LoginScreen.kt:1057:162 No value passed for parameter 'contentDescription'.
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798577911951.json
 
 FAILURE: Build failed with an exception.
 
@@ -45,5 +36,5 @@ Execution failed for task ':app:compileDebugKotlin'.
 > Run with --scan to get full insights.
 > Get more help at https://help.gradle.org.
 
-BUILD FAILED in 1m 31s
+BUILD FAILED in 58s
 17 actionable tasks: 17 executed
