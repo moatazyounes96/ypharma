@@ -177,6 +177,14 @@ class DoseAugmentinLoopShotTest {
             writeText(rule.onRoot().printToString(maxDepth = 40))
         }
         rule.typeInto("dose-field:age-months", "24")
+        // 20 kg at 24 months is above the usual range for the age, so the screen asks the reader to
+        // confirm the number before it is used. That is the flow a person follows: the confirmation
+        // is part of the path, not something the test may skip past (29 Dec 2026).
+        rule.waitForIdle()
+        if (rule.onAllNodesWithText("الوزن صحيح، احسب").fetchSemanticsNodes().isNotEmpty()) {
+            rule.onAllNodesWithText("الوزن صحيح، احسب")[0].performClick()
+            rule.waitForIdle()
+        }
 
         // The mockup's flow is four stages, so the answer is reached through the review: the patient
         // stage hands over to the review, and the review's own button calculates.
