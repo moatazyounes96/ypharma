@@ -504,7 +504,7 @@ fun CommunityScreen(
                         modifier = Modifier.clickable { drugFilter = null },
                     ) {
                         Text(if (arabic) "إلغاء الفلتر" else "Clear filter", color = theme.textMuted, fontSize = 12.sp)
-                        PdIcon(PdIcons.Close, tint = theme.textMuted, size = 13.dp)
+                        PdIcon(PdIcons.Close, null, tint = theme.textMuted, size = 13.dp)
                     }
                 }
             }
