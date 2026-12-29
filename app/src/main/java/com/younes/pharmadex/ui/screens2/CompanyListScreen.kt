@@ -14,7 +14,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -69,14 +71,28 @@ internal fun CompanyListScreen(
 
     Box(Modifier.fillMaxSize().background(tokens.canvas)) {
         Column(Modifier.fillMaxSize()) {
-            Column(
+            Box(
                 Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
                     .background(Brush.verticalGradient(listOf(Color(0xFF12151D), Color(0xFF111318))))
-                    .statusBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                    .statusBarsPadding(),
             ) {
+                // The section's own mark as a header watermark: 16 percent, -12 degrees, on the side
+                // the title is not (his 29 Dec 2026 approval). CenterEnd follows the layout direction,
+                // so it sits left of the title in English and right of it in Arabic - the frame's
+                // arrangement, which is the one to follow.
+                Box(
+                    Modifier
+                        .align(Alignment.CenterEnd)
+                        .padding(end = 22.dp)
+                        .size(92.dp)
+                        .rotate(-12f)
+                        .alpha(0.16f),
+                ) {
+                    PdIcon(PdIcons.Factory, null, Color.White, size = 92.dp)
+                }
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                 Row(
                     Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -130,6 +146,7 @@ internal fun CompanyListScreen(
                         cursorBrush = SolidColor(Color(0xFF38BDF8)),
                         modifier = Modifier.fillMaxWidth().testTag("company-search"),
                     )
+                }
                 }
             }
 
