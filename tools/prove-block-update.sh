@@ -154,11 +154,28 @@ cache_state() {
 
 shot() { adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null || true; }
 
+# The setup page is taller than the screen: its last row sits at y=1908 on a 1920 display and the
+# Start button is below that, so a dump of the visible screen never contains it (proof run 52611280955,
+# 29 Dec 2026 - the dump ended at "Total size" and the run reported no button). The page is scrolled
+# until the button exists in the dump, and only then is it tapped.
+find_start_button() {
+  i=0
+  while [ "$i" -lt 8 ]; do
+    C=$(dump | grep 'text="' | grep -iF "start the download" | bounds_to_center | head -1)
+    [ -n "$C" ] && { echo "$C"; return 0; }
+    # A label that is short and says start or download, in case the wording is not the one I know.
+    C=$(dump | grep 'text="' | grep -iE 'text="[^"]{0,30}(start|download)[^"]{0,30}"' | bounds_to_center | head -1)
+    [ -n "$C" ] && { echo "$C"; return 0; }
+    adb shell input swipe 540 1700 540 800 250; sleep 2
+    i=$((i + 1))
+  done
+  return 1
+}
+
 start_download() {
-  BTN=$(wait_text "Start the download" 60 head)
-  [ -n "$BTN" ] || BTN=$(dump | grep 'text="' | grep -iF "start the download" | bounds_to_center | head -1)
+  BTN=$(find_start_button)
   if [ -z "$BTN" ]; then
-    echo "SETUP MISS: no Start the download button on screen" >> "$OUT/misses.txt"
+    echo "SETUP MISS: no Start the download button on screen, after scrolling" >> "$OUT/misses.txt"
     dump > "$OUT/$1-dump.txt"
     return 1
   fi
