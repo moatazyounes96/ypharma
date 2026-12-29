@@ -14,7 +14,7 @@ on:
       - '.github/workflows/screens-real-data.yml'
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   capture:
@@ -108,3 +108,19 @@ jobs:
             capture-out/
             capture-out/run.log
           if-no-files-found: warn
+
+      # The artifact needs a token to download; a branch does not. Everything the run produced -
+      # frames, the trace log, the seeded-file listing - goes to ci/runtime-screens so it can be read
+      # from anywhere with the repository key, the same way the rendered frames are read.
+      - name: Publish the frames and the log to ci/runtime-screens
+        if: always()
+        run: |
+          set -euo pipefail
+          mkdir -p runtime
+          cp -r capture-out/. runtime/ 2>/dev/null || echo "no capture-out to publish" > runtime/none.txt
+          git config user.name "pharmadex-ci"
+          git config user.email "ci@pharmadex.local"
+          git checkout -B ci/runtime-screens
+          git add -f runtime
+          git commit -m "capture: $(date -u +%Y-%m-%dT%H:%M:%SZ)" || echo "nothing new to commit"
+          git push -f origin ci/runtime-screens
