@@ -1218,7 +1218,7 @@ fun DoseScreen(
                         )
                     }
                 }
-                if (!refused && lookup is DoseLookup.Rules) {
+                if (!refused && lookup is DoseLookup.Rules && stage < 4) {
                     Spacer(Modifier.height(10.dp))
                     DdPill(
                         text = if (arabic) "قاعدة موثقة" else "Reviewed rule",
@@ -2256,7 +2256,7 @@ fun DoseScreen(
                                         val heroFigure = heroDose?.let { pd ->
                                             val one = Math.abs(pd.second - pd.first) < 0.001
                                             ArNum.digits(
-                                                (if (one) fmt(pd.first) else fmt(pd.first) + " - " + fmt(pd.second)) +
+                                                (if (one) fmt(pd.first) else doseRangeText(fmt(pd.first), fmt(pd.second), arabic)) +
                                                     " " + heroUnit,
                                                 arabic,
                                             )
@@ -2344,7 +2344,12 @@ fun DoseScreen(
                                         }
                                         val disclosureLine = if (unknowns.isEmpty()) null else unknowns.joinToString(" ")
                                         val heroUnitLineWithBasis = listOfNotNull(heroUnitLine, basisLine, disclosureLine).joinToString(" · ")
-                                        val heroSourced = !rule.sourceUrl.isNullOrBlank()
+                                        // A rule documented by a titled leaflet with a quoted
+                                        // section is documented, whether or not the pack carries a
+                                        // URL for it: the card used to call that rule "not
+                                        // documented" while the row above it said "reviewed rule".
+                                        val heroSourced = !rule.sourceUrl.isNullOrBlank() ||
+                                            (!rule.sourceTitle.isNullOrBlank() && !rule.sourceQuote.isNullOrBlank())
                                         Column {
                                             DoseHeroCard(
                                                 arabic = arabic,
@@ -2456,6 +2461,18 @@ internal fun tabletsText(low: Double, high: Double, arabic: Boolean, capTablets:
     val b = one(high)
     return if (a == b) a else a + " - " + b
 }
+
+/**
+ * A dose range, written so it cannot be read backwards.
+ *
+ * Arabic says "من ٢٥٠ إلى ٤٥٠": two numbers joined by words, with no neutral hyphen for the bidi
+ * algorithm to flip. A hyphenated range inside an RTL paragraph renders high-first on the left and
+ * low-first for an Arabic reader, while the arithmetic line beside it (which must be read
+ * left-to-right) renders low-first - the same range, two readings, on one card. The reader who
+ * noticed it is the one who has to dispense it (main, 29 Dec 2026).
+ */
+private fun doseRangeText(low: String, high: String, arabic: Boolean): String =
+    if (arabic) "من " + low + " إلى " + high else low + " - " + high
 
 /**
  * The top of the age slider, in months: the widest age band any approved rule states is 216 months
@@ -3092,7 +3109,7 @@ private fun RuleCard(
             }
             if (perDose != null) {
                 val single = Math.abs(perDose.first - perDose.second) < 0.001
-                val mgText = ArNum.digits((if (single) fmt(perDose.first) else fmt(perDose.first) + " - " + fmt(perDose.second)) + " " + unit, arabic)
+                val mgText = ArNum.digits((if (single) fmt(perDose.first) else doseRangeText(fmt(perDose.first), fmt(perDose.second), arabic)) + " " + unit, arabic)
                 // A solid never draws a volume, whatever concentration the row hands it. The card
                 // computed its own millilitres from that concentration alone, so a tablet product with a
                 // non-null concentration drew "2.8 - 5.1 مل" - the shape the database guard cannot see,
@@ -3131,13 +3148,10 @@ private fun RuleCard(
                 val administered = when {
                     volume != null -> ArNum.digits(
                         if (Math.abs(volume.second - volume.first) < 0.05) ArNum.measure(tenth(volume.first), "mL", arabic)
-                        // A two-number range must follow the paragraph, not an LTR isolate: in an RTL
-                        // paragraph the neutral hyphen takes the paragraph direction, so the low end
-                        // sits on the right and an Arabic reader reads 3.1 then 5.6. Isolating the
-                        // range would put the low end on the left and make the reader read the high
-                        // end first - a reversed dose where there is none. The isolate belongs on a
-                        // single value with a unit, which ltrAmount and ArNum.measure already do.
-                        else tenth(volume.first) + " - " + tenth(volume.second) + " " + ArNum.unit("mL", arabic),
+                        // A two-number range is written with words in Arabic ("من ٣٫١ إلى ٥٫٦ مل"),
+                        // so the order survives the bidi algorithm instead of depending on which
+                        // way the paragraph runs (main, 29 Dec 2026).
+                        else doseRangeText(tenth(volume.first), tenth(volume.second), arabic) + " " + ArNum.unit("mL", arabic),
                         arabic)
                     tablets != null -> {
                         // Same rule for a whole tablet: a tablet rounded up past the ceiling is floored.
