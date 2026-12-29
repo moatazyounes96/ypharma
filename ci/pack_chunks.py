@@ -47,6 +47,11 @@ FIELDS = ["part", "version", "chunk_size", "chunk_count", "db_bytes", "db_sha256
 # download before it starts, and move its bar in that same number instead of in database bytes.
 SCHEME2 = "pd-chunk-index-v2"
 FIELDS2 = FIELDS + ["chunk_sizes"]
+# v3 adds each block's PLAIN length. With content-defined boundaries there is no single block size
+# to multiply by, so a phone that has just installed a whole file cannot cut its cache at the right
+# places without this list - and a cache cut at the wrong places is a cache that never hits.
+SCHEME3 = "pd-chunk-index-v3"
+FIELDS3 = FIELDS2 + ["plain_sizes"]
 
 
 def sha256_bytes(b):
@@ -72,7 +77,76 @@ def seal_block(plain):
     return header + AESGCM(key).encrypt(nonce, packed, None)
 
 
+# ---------------------------------------------------------------------------------------------
+# Where a block ends (29 Dec 2026)
+#
+# Fixed 4 MiB blocks did not do what they were built for. Measured on the images pack's published
+# indexes, two consecutive versions shared 0 to 10 percent of their blocks: the database is rebuilt
+# for each release, so a row added near the start shifts every page after it and every later block
+# hashes differently. The phone then re-downloaded the whole pack, which is what the owner reported
+# from his own phone.
+#
+# The boundary is chosen by content now, with a gear rolling hash: a block ends where the low bits
+# of the rolling hash are zero, so an insert changes the block it lands in and the following
+# boundary snaps back to the same content. Everything after it keeps its old hash and stays in the
+# phone's cache.
+GEAR = None
+MIN_BLOCK = 1 << 20        # 1 MiB floor, so a block is never so small that its own header dominates
+MAX_BLOCK = 8 << 20        # 8 MiB ceiling, so one block cannot become the whole download
+AVG_MASK = (1 << 22) - 1   # 4 MiB average: one bit pattern in 4 Mi, the same target as before
+
+
+def _gear():
+    """A fixed table of 256 random 64-bit numbers, the same on every build and every machine."""
+    global GEAR
+    if GEAR is None:
+        import random
+        rng = random.Random(0x5EED_1234)
+        GEAR = [rng.getrandbits(64) for _ in range(256)]
+    return GEAR
+
+
+def cdc_cuts(data):
+    """Byte offsets where content-defined blocks end, in order, the last one at len(data)."""
+    gear = _gear()
+    cuts = []
+    start = 0
+    h = 0
+    n = len(data)
+    for i in range(n):
+        h = ((h << 1) + gear[data[i]]) & 0xFFFFFFFFFFFFFFFF
+        size = i - start + 1
+        if size < MIN_BLOCK:
+            continue
+        if (h & AVG_MASK) == 0 or size >= MAX_BLOCK:
+            cuts.append(i + 1)
+            start = i + 1
+            h = 0
+    if start < n or not cuts:
+        cuts.append(n)
+    return cuts
+
+
+def cdc_chunks(path):
+    """(sha256, plain length) for every content-defined block of the file, in order."""
+    data = open(path, "rb").read()
+    out = []
+    prev = 0
+    for cut in cdc_cuts(data):
+        block = data[prev:cut]
+        out.append((sha256_bytes(block), len(block)))
+        prev = cut
+    return out
+
+
 def chunk_list(db_path, size=CHUNK):
+    """(sha256, length) for every block of the file, in order.
+
+    Content-defined since 29 Dec 2026. `size` is kept for the callers that still name it; the
+    boundaries are no longer fixed offsets.
+    """
+    return cdc_chunks(db_path)
+
     """(sha256, length) for every block of the file, in order."""
     out = []
     with open(db_path, "rb") as f:
@@ -191,6 +265,15 @@ def publish(s3, bucket, part, version, db_path, key_path, key_id, cdn=None, dry_
                       Body=(json.dumps(doc2, indent=1, sort_keys=True) + "\n").encode(),
                       ContentType="application/json")
         index_key_v2 = "%s.chunks2.%s.json" % (part, version)
+
+        # v3: the same list again with each block's plain length, so an app that fills its cache
+        # from a whole-file install cuts it on the boundaries the index actually names.
+        values3 = dict(values2)
+        values3["plain_sizes"] = ",".join(str(n) for _h, n in chunks)
+        doc3 = signed_doc(values3, key_path, key_id, SCHEME3, FIELDS3)
+        s3.put_object(Bucket=bucket, Key="%s.chunks3.%s.json" % (part, version),
+                      Body=(json.dumps(doc3, indent=1, sort_keys=True) + "\n").encode(),
+                      ContentType="application/json")
         wire_bytes = sum(sizes)
 
     summary = {
@@ -203,6 +286,7 @@ def publish(s3, bucket, part, version, db_path, key_path, key_id, cdn=None, dry_
         "bytes_uploaded": uploaded_bytes,
         "index_key": index_key,
         "index_key_v2": index_key_v2,
+        "index_key_v3": "%s.chunks3.%s.json" % (part, version),
         "wire_bytes": wire_bytes,
         "db_sha256": values["db_sha256"],
         "dry_run": dry_run,

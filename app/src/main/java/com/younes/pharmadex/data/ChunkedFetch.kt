@@ -38,11 +38,14 @@ internal object ChunkedFetch {
 
     const val SCHEME = "pd-chunk-index-v1"
     const val SCHEME2 = "pd-chunk-index-v2"
+    /** v3 states each block's plain length, because the blocks are cut by content, not by offset. */
+    const val SCHEME3 = "pd-chunk-index-v3"
 
     /** The fields each index signature covers, in this order. v2 adds each block's sealed size. */
     private val FIELDS =
         listOf("part", "version", "chunk_size", "chunk_count", "db_bytes", "db_sha256", "encoding", "chunks")
     private val FIELDS2 = FIELDS + listOf("chunk_sizes")
+    private val FIELDS3 = FIELDS2 + listOf("plain_sizes")
 
     const val CHUNK = 4 * 1024 * 1024
 
@@ -56,6 +59,8 @@ internal object ChunkedFetch {
         val chunks: List<String>,
         /** Each block's sealed size, when the index states it (v2). */
         val sizes: List<Long>? = null,
+        /** Each block's plain length, when the index states it (v3). */
+        val plainSizes: List<Long>? = null,
     )
 
     private fun canonical(doc: JSONObject, scheme: String, fields: List<String>): ByteArray {
@@ -84,7 +89,11 @@ internal object ChunkedFetch {
         scheme: String = SCHEME2,
     ): Index? {
         val doc = runCatching { JSONObject(json) }.getOrNull() ?: return null
-        val fields = if (scheme == SCHEME2) FIELDS2 else FIELDS
+        val fields = when (scheme) {
+            SCHEME3 -> FIELDS3
+            SCHEME2 -> FIELDS2
+            else -> FIELDS
+        }
         if (fields.any { !doc.has(it) }) return null
         if (doc.optLong("version", 0L) != version) return null
         if (doc.optString("part") != part) return null
@@ -99,12 +108,21 @@ internal object ChunkedFetch {
         if (hashes.any { it.length != 64 || it.any { c -> c !in "0123456789abcdef" } }) return null
 
         var sizes: List<Long>? = null
-        if (scheme == SCHEME2) {
+        if (scheme == SCHEME2 || scheme == SCHEME3) {
             val parsed = doc.optString("chunk_sizes").split(',')
                 .map { it.trim() }.filter { it.isNotEmpty() }.map { it.toLongOrNull() ?: return null }
             if (parsed.size != count) return null
             if (parsed.any { it <= 0L }) return null
             sizes = parsed
+        }
+        var plainSizes: List<Long>? = null
+        if (scheme == SCHEME3) {
+            val parsed = doc.optString("plain_sizes").split(',')
+                .map { it.trim() }.filter { it.isNotEmpty() }.map { it.toLongOrNull() ?: return null }
+            if (parsed.size != count) return null
+            if (parsed.any { it <= 0L }) return null
+            if (parsed.sum() != doc.optLong("db_bytes", -1L)) return null
+            plainSizes = parsed
         }
 
         val keyId = doc.optString("key_id")
@@ -119,7 +137,7 @@ internal object ChunkedFetch {
             s.verify(sig)
         }.getOrDefault(false)
         if (!ok) return null
-        return Index(part, version, size, count, doc.optLong("db_bytes"), dbSha256.lowercase(), hashes, sizes)
+        return Index(part, version, size, count, doc.optLong("db_bytes"), dbSha256.lowercase(), hashes, sizes, plainSizes)
     }
 
     private fun open(url: String, timeoutMs: Int = 30_000): HttpURLConnection {
@@ -162,6 +180,12 @@ internal object ChunkedFetch {
         meta: DeviceDb.Meta,
         pinned: List<CatalogueManifest.Pinned>,
     ): Index? {
+        // v3 first: its plain block lengths are what let a whole-file install fill the cache on the
+        // boundaries the blocks were actually cut at.
+        val v3 = fetchText("$baseUrl/${part.key}.chunks3.${meta.version}.json")?.let {
+            parseIndex(it, pinned, part.key, meta.version, meta.dbSha256, meta.dbBytes, SCHEME3)
+        }
+        if (v3 != null) return v3
         val v2 = fetchText("$baseUrl/${part.key}.chunks2.${meta.version}.json")?.let {
             parseIndex(it, pinned, part.key, meta.version, meta.dbSha256, meta.dbBytes, SCHEME2)
         }
@@ -310,7 +334,13 @@ internal object ChunkedFetch {
         runCatching {
             plain.inputStream().use { input ->
                 for ((i, hash) in index.chunks.withIndex()) {
-                    val want = minOf(index.chunkSize.toLong(), index.dbBytes - i.toLong() * index.chunkSize)
+                    // The block's own plain length when the index states it (v3), because the blocks
+                    // are cut by content and no single size describes them. A cache cut at fixed
+                    // offsets holds bytes that hash to something else, and a block whose file exists
+                    // but does not hash is a block the next update downloads again - which is how a
+                    // phone ends up pulling the whole pack every time.
+                    val want = index.plainSizes?.getOrNull(i)
+                        ?: minOf(index.chunkSize.toLong(), index.dbBytes - i.toLong() * index.chunkSize)
                     if (want <= 0L) break
                     val bytes = ByteArray(want.toInt())
                     var read = 0
