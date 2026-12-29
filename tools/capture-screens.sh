@@ -13,6 +13,14 @@ OUT=capture-out
 mkdir -p "$OUT"
 
 adb wait-for-device
+# A phone profile before anything is captured. The AVD is 320x640 at density 160, which is a 320dp
+# screen; his Redmi Note 9 Pro is about 393dp wide, so every frame from the default profile is
+# cramped in a way his phone never is (main, 29 Dec 2026). 1080x2400 at 440 dpi is 393x873 dp.
+adb shell wm size 1080x2400 > "$OUT/display.txt" 2>&1 || true
+adb shell wm density 440 >> "$OUT/display.txt" 2>&1 || true
+adb shell wm size >> "$OUT/display.txt" 2>&1 || true
+adb shell wm density >> "$OUT/display.txt" 2>&1 || true
+sleep 3
 adb shell input keyevent 82 >/dev/null 2>&1 || true
 
 echo "installing"
@@ -120,18 +128,26 @@ signin_by_coordinates() {
   # read off that run's frame (email y=195, password y=277, Sign In y=374 in a 640-tall screen).
   W=$(adb shell wm size | tr -d '\r' | sed -n 's/.*Physical size: \([0-9]*\)x\([0-9]*\).*/\1/p')
   H=$(adb shell wm size | tr -d '\r' | sed -n 's/.*Physical size: \([0-9]*\)x\([0-9]*\).*/\2/p')
-  [ -n "${W:-}" ] && [ -n "${H:-}" ] || { echo "could not read the device size"; exit 1; }
-  echo "device ${W}x${H}" >> "$OUT/screen.txt"
+  DPI=$(adb shell wm density | tr -d '\r' | sed -n 's/.*Physical density: \([0-9]*\).*/\1/p')
+  [ -n "${W:-}" ] && [ -n "${H:-}" ] && [ -n "${DPI:-}" ] || { echo "could not read the device size"; exit 1; }
+  echo "device ${W}x${H} at ${DPI} dpi" >> "$OUT/screen.txt"
   MID=$((W / 2))
-  EMAIL_Y=$((H * 305 / 1000))
-  PASS_Y=$((H * 433 / 1000))
-  SIGNIN_Y=$((H * 584 / 1000))
+  # The form is laid out from the top in dp, so its fields are the dp offsets measured on the
+  # 160 dpi frame (email 195dp, password 277dp, Sign In 374dp) scaled by this device's density -
+  # not a fraction of the height, which moves when the screen gets taller.
+  EMAIL_Y=$((195 * DPI / 160))
+  PASS_Y=$((277 * DPI / 160))
+  SIGNIN_Y=$((374 * DPI / 160))
   adb shell input tap "$MID" "$EMAIL_Y"; sleep 2
   adb shell input text "test@pharmadex.app"; sleep 2
   shot "$LANG_TAG-signin-email"
   adb shell input tap "$MID" "$PASS_Y"; sleep 2
   adb shell input text "123456"; sleep 2
-  # The button sits above the keyboard on this form, so it is tapped with the keyboard still up.
+  # The keyboard opens with the password field and covers the button, which is what made the last
+  # walk tap the keyboard instead of Sign In (run 52554413632, 29 Dec 2026). Back closes the
+  # keyboard first; the frame taken here shows whether it did before the button is tapped.
+  adb shell input keyevent 4; sleep 2
+  shot "$LANG_TAG-signin-filled"
   adb shell input tap "$MID" "$SIGNIN_Y"; sleep 10
   shot "$LANG_TAG-after-signin"
 }
