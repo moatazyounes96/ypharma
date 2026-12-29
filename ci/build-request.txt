@@ -1,5 +1,5 @@
 version_code=1530
 version_name=1.0.222
 commit=HEAD
-publish=false
+publish=true
 abis=arm

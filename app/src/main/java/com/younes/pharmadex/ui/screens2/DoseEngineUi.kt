@@ -1098,7 +1098,7 @@ internal fun EngineDoseResultSection(
                     Column(Modifier.weight(1f)) {
                         Text(
                             if (reminderSaved) {
-                                if (arabic) "تمت جدولة الجرعة في التنبيهات ✓" else "Scheduled in Reminders ✓"
+                                if (arabic) "تمت جدولة الجرعة في التنبيهات" else "Scheduled in Reminders"
                             } else {
                                 if (arabic) "إضافة الجرعة إلى التنبيهات" else "Add dose to Reminders"
                             },

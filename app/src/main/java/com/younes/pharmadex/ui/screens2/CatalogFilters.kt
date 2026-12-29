@@ -475,18 +475,9 @@ internal fun CatalogFilterSummary(
                 .padding(horizontal = 9.dp, vertical = 5.dp),
             maxLines = 1,
         )
-        Text(
-            text = if (arabic) {
-                if (state.activeCount > 0) "فلتر ${isolateNumbers(state.activeCount.toString())}" else "فلتر"
-            } else {
-                if (state.activeCount > 0) "Filters (${state.activeCount})" else "Filters"
-            },
-            style = ddSt(11f, FontWeight.ExtraBold, tokens.brand),
-            modifier = Modifier
-                .clip(RoundedCornerShape(999.dp))
-                .clickable(onClick = onOpenSheet)
-                .padding(horizontal = 9.dp, vertical = 5.dp),
-            maxLines = 1,
+        com.younes.pharmadex.ui.components.FusionFilterIconButton(
+            activeCount = state.activeCount,
+            onClick = onOpenSheet,
         )
     }
 }

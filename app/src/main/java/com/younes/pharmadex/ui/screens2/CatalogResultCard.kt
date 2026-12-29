@@ -416,10 +416,14 @@ internal fun SearchSectionDropdown(
         Row(
             Modifier
                 .clip(pillShape)
-                .background(Color.White.copy(alpha = 0.12f))
-                .border(1.dp, Color.White.copy(alpha = 0.20f), pillShape)
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(Color(0xFF0284C7), Color(0xFF0EA5E9))
+                    )
+                )
+                .border(1.dp, Color(0xFF38BDF8).copy(alpha = 0.50f), pillShape)
                 .clickable { expanded = !expanded }
-                .padding(horizontal = 10.dp, vertical = 5.dp)
+                .padding(horizontal = 10.dp, vertical = 4.5.dp)
                 .testTag("search-section-dropdown"),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -670,19 +674,10 @@ internal fun SearchFilterStrip(
                     maxLines = 1,
                 )
                 val activeN = filterState?.activeCount ?: 0
-                Text(
-                    text = if (arabic) {
-                        if (activeN > 0) "فلتر ${isolateNumbers(activeN.toString())}" else "فلتر"
-                    } else {
-                        if (activeN > 0) "Filters ($activeN)" else "Filters"
-                    },
-                    style = ddSt(11f, FontWeight.ExtraBold, tokens.brand),
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .clickable(onClick = onOpenSheet)
-                        .padding(horizontal = 8.dp, vertical = 6.dp)
-                        .testTag("search-filters"),
-                    maxLines = 1,
+                com.younes.pharmadex.ui.components.FusionFilterIconButton(
+                    activeCount = activeN,
+                    onClick = onOpenSheet,
+                    modifier = Modifier.testTag("search-filters"),
                 )
             }
     }

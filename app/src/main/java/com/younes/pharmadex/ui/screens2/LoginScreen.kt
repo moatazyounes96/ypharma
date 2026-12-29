@@ -977,7 +977,7 @@ fun LoginScreen(
                         val phoneOk = Countries.isValid(country, phoneDigitsNow)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if (phoneOk) {
-                                Text("✓", color = Apoth.Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                com.younes.pharmadex.ui.components.PdIcon(com.younes.pharmadex.ui.components.PdIcons.Check, null, tint = Apoth.Mint, size = 12.dp)
                                 Spacer(Modifier.width(5.dp))
                             }
                             Text(
@@ -1054,7 +1054,7 @@ fun LoginScreen(
                                     .border(1.5.dp, if (rememberMe) Apoth.Mint else Apoth.Hair18, RoundedCornerShape(5.dp)),
                                 contentAlignment = Alignment.Center
                             ) {
-                                if (rememberMe) Text("✓", color = Apoth.OnMint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                if (rememberMe) com.younes.pharmadex.ui.components.PdIcon(com.younes.pharmadex.ui.components.PdIcons.Check, null, tint = Apoth.OnMint, size = 12.dp)
                             }
                             Spacer(Modifier.width(8.dp))
                             Text(

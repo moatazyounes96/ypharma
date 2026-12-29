@@ -493,67 +493,72 @@ private fun PdBottomNavBar(
             .padding(start = 12.dp, end = 12.dp, bottom = 14.dp),
         contentAlignment = Alignment.Center,
     ) {
-        // The owner's liquid-glass dock (25 Dec 2026): his own artwork as the background, kept at
-        // its natural 4:1 proportions so the pill is never squashed, five icon-only tabs over it,
-        // and no frame or pill of any kind - the selection is the icon's own artwork plus a soft
-        // colour-matched bloom behind it.
+        // Redesigned pharmadex Fusion Obsidian Glass Floating Bottom Dock
+        val dockShape = RoundedCornerShape(24.dp)
+        val dockBg = Brush.verticalGradient(
+            listOf(
+                Color(0xFF191D26).copy(alpha = 0.96f),
+                Color(0xFF0D1016).copy(alpha = 0.98f),
+            )
+        )
+        val dockBorder = if (isDark) Color(0xFF34D399).copy(alpha = 0.20f) else Color.White.copy(alpha = 0.12f)
+        val activePillBg = Brush.linearGradient(
+            listOf(
+                Color(0xFF0EA5E9).copy(alpha = 0.24f),
+                Color(0xFF14B8C4).copy(alpha = 0.19f),
+                Color(0xFF34D399).copy(alpha = 0.19f),
+            )
+        )
+        val activeBarBrush = Brush.horizontalGradient(
+            listOf(Color(0xFF0EA5E9), Color(0xFF14B8C4), Color(0xFF34D399))
+        )
         Box(
             Modifier
-                .widthIn(max = 374.dp)
+                .widthIn(max = 388.dp)
                 .fillMaxWidth()
-                .height(88.dp)
+                .height(66.dp)
                 .shadow(
                     elevation = 18.dp,
-                    shape = RoundedCornerShape(44.dp),
+                    shape = dockShape,
                     clip = false,
-                    ambientColor = if (isDark) Color.Black else Color(0xFF334155).copy(alpha = 0.45f),
-                    spotColor = if (isDark) Color.Black else Color(0xFF334155).copy(alpha = 0.55f),
-                ),
+                    ambientColor = Color(0xFF090B0E).copy(alpha = 0.50f),
+                    spotColor = Color(0xFF090B0E).copy(alpha = 0.55f),
+                )
+                .clip(dockShape)
+                .background(dockBg)
+                .border(1.dp, dockBorder, dockShape),
         ) {
-            Image(
-                painter = painterResource(
-                    if (isDark) R.drawable.bg_footer_liquid_glass_dark
-                    else R.drawable.bg_footer_liquid_glass_light
-                ),
-                contentDescription = null,
-                contentScale = ContentScale.FillBounds,
-                modifier = Modifier.fillMaxSize(),
-            )
             Row(
                 Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 20.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
+                    .padding(horizontal = 7.dp, vertical = 5.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 PdNavItems.filter { it.id != "offers" }.forEach { item ->
                     val active = item.id == activeId
                     val label = if (arabic) item.labelAr else item.labelEn
-                    // The glow's colour follows the tab, so the dock never shows one hue for five
-                    // different sections (his spec, 25 Dec 2026).
-                    val glow = when (item.id) {
-                        "notifications" -> Color(0xFFF472B6)
-                        "community" -> Color(0xFF34D399)
-                        "more" -> Color(0xFF818CF8)
-                        else -> Color(0xFF38BDF8)
-                    }
-                    val glowAlpha = when (item.id) {
-                        "notifications", "community" -> if (isDark) 0.48f else 0.32f
-                        else -> if (isDark) 0.48f else 0.34f
-                    }
+                    val shortLabel = if (item.id == "community") "Talk" else label
                     val scale by animateFloatAsState(
-                        targetValue = if (active) 1.18f else 1.0f,
-                        animationSpec = spring(dampingRatio = 0.72f, stiffness = 420f),
+                        targetValue = if (active) 1.08f else 1.0f,
+                        animationSpec = spring(dampingRatio = 0.74f, stiffness = 420f),
                         label = "dock-scale",
                     )
-                    val glowOn by animateFloatAsState(
-                        targetValue = if (active) 1f else 0f,
-                        animationSpec = tween(220),
-                        label = "dock-glow",
-                    )
+                    val itemShape = RoundedCornerShape(17.dp)
                     Box(
                         Modifier
-                            .size(width = 60.dp, height = 54.dp)
+                            .weight(1f)
+                            .height(54.dp)
+                            .clip(itemShape)
+                            .then(
+                                if (active) {
+                                    Modifier
+                                        .background(activePillBg)
+                                        .border(1.dp, Color(0xFF34D399).copy(alpha = 0.42f), itemShape)
+                                } else {
+                                    Modifier
+                                }
+                            )
                             .testTag(tagPrefix + item.id)
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
@@ -562,52 +567,59 @@ private fun PdBottomNavBar(
                             .semantics { contentDescription = label },
                         contentAlignment = Alignment.Center,
                     ) {
-                        if (glowOn > 0f) {
+                        if (active) {
                             Box(
                                 Modifier
-                                    .size(60.dp)
-                                    .drawBehind {
-                                        val r = 30.dp.toPx()
-                                        drawCircle(
-                                            brush = Brush.radialGradient(
-                                                colors = listOf(
-                                                    glow.copy(alpha = glowAlpha * glowOn),
-                                                    Color.Transparent,
-                                                ),
-                                                center = center,
-                                                radius = r,
-                                            ),
-                                            radius = r,
-                                            center = center,
-                                        )
-                                    }
+                                    .align(Alignment.TopCenter)
+                                    .width(22.dp)
+                                    .height(2.5.dp)
+                                    .clip(RoundedCornerShape(bottomStart = 99.dp, bottomEnd = 99.dp))
+                                    .background(activeBarBrush)
                             )
                         }
-                        Image(
-                            painter = painterResource(dockIcon(item.id, active, isDark)),
-                            contentDescription = null,
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier
-                                .size(34.dp)
-                                .graphicsLayer {
-                                    scaleX = scale
-                                    scaleY = scale
-                                },
-                        )
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                        ) {
+                            Image(
+                                painter = painterResource(dockIcon(item.id, active, true)),
+                                contentDescription = null,
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .graphicsLayer {
+                                        scaleX = scale
+                                        scaleY = scale
+                                        alpha = if (active) 1f else 0.74f
+                                    },
+                            )
+                            androidx.compose.runtime.CompositionLocalProvider(
+                                androidx.compose.ui.platform.LocalDensity provides
+                                    androidx.compose.ui.unit.Density(
+                                        androidx.compose.ui.platform.LocalDensity.current.density,
+                                        fontScale = 1f,
+                                    ),
+                            ) {
+                                Text(
+                                    text = shortLabel,
+                                    color = if (active) Color.White else Color.White.copy(alpha = 0.58f),
+                                    fontSize = 9.5.sp,
+                                    fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
                         if (item.id == "notifications" && unread > 0) {
                             Box(
                                 Modifier
                                     .align(Alignment.TopEnd)
                                     .offset(x = (-6).dp, y = 4.dp)
-                                    .defaultMinSize(minWidth = 17.dp, minHeight = 17.dp)
+                                    .defaultMinSize(minWidth = 16.dp, minHeight = 16.dp)
                                     .clip(CircleShape)
                                     .background(Color(0xFFE11D48))
-                                    .border(
-                                        1.5.dp,
-                                        if (isDark) Color(0xFF111318) else Color.White,
-                                        CircleShape,
-                                    )
-                                    .padding(horizontal = 4.dp),
+                                    .border(1.5.dp, Color(0xFF131720), CircleShape)
+                                    .padding(horizontal = 3.5.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 androidx.compose.runtime.CompositionLocalProvider(
@@ -620,7 +632,7 @@ private fun PdBottomNavBar(
                                     Text(
                                         text = if (unread > 99) "99+" else unread.toString(),
                                         color = Color.White,
-                                        fontSize = 9.5.sp,
+                                        fontSize = 9.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         maxLines = 1,
                                     )

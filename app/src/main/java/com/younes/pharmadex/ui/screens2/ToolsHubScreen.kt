@@ -368,11 +368,26 @@ private fun ToolTile(
             // spec gave the second grid 112dp. The later instruction wins.
             .heightIn(min = 116.dp),
     ) {
-        Box(Modifier.fillMaxSize().clickable(onClick = onClick)) {
-            // The card's own glyph, faint and tilted behind the text. The card clips, so the part
-            // that hangs past the corner is cut rather than drawn over the next card.
-            // The owner's own artwork, in full colour: no tint, and no faint watermark copy behind
-            // the text, because a coloured 3D icon cannot be reduced to a wash without turning grey.
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(
+                    androidx.compose.ui.graphics.Brush.linearGradient(
+                        listOf(card.accent.copy(alpha = 0.08f), Color.Transparent)
+                    )
+                )
+                .clickable(onClick = onClick)
+        ) {
+            // Semantic top-start accent bar matching Fusion Detail action cards
+            Box(
+                Modifier
+                    .align(Alignment.TopStart)
+                    .padding(top = 14.dp)
+                    .width(3.5.dp)
+                    .height(20.dp)
+                    .clip(RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp))
+                    .background(accent)
+            )
             androidx.compose.foundation.Image(
                 painter = androidx.compose.ui.res.painterResource(card.iconRes),
                 contentDescription = null,

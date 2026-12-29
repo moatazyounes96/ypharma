@@ -536,46 +536,25 @@ private fun DirectoryClassCard(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(16.dp)
-    Row(
-        modifier
-            .then(if (tokens.cardShadow > 0.dp) Modifier.shadow(tokens.cardShadow, shape, clip = false) else Modifier)
-            .clip(shape)
-            .background(tokens.card)
-            .border(1.dp, tokens.cardBorder, shape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 11.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(9.dp),
-    ) {
-        Box(
-            Modifier
-                .size(34.dp)
-                .clip(RoundedCornerShape(11.dp))
-                .background(accent.copy(alpha = 0.13f))
-                .border(1.dp, accent.copy(alpha = 0.24f), RoundedCornerShape(11.dp)),
-            contentAlignment = Alignment.Center,
-        ) {
-            PdIcon(icon, null, accent, size = 18.dp)
-        }
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = if (arabic) item.ar else item.en,
-                style = ddSt(12f, FontWeight.ExtraBold, tokens.textPrimary),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = when {
-                    count == null -> if (arabic) "…" else "…"
-                    count < 0 -> if (arabic) "لا بيانات" else "No data"
-                    count == 0 -> if (arabic) "لا نتائج" else "No products"
-                    else -> if (arabic) isolateNumbers("$count صنف") else "$count items"
-                },
-                style = ddSt(10.5f, FontWeight.Bold, tokens.textSecondary),
-                maxLines = 1,
-            )
-        }
+    val organ = com.younes.pharmadex.ui.components.organVisualForKey(
+        key = item.searchQuery,
+        labelAr = item.ar,
+        labelEn = item.en,
+    )
+    val countLabel = when {
+        count == null -> "…"
+        count < 0 -> if (arabic) "لا بيانات" else "No data"
+        count == 0 -> if (arabic) "لا نتائج" else "No products"
+        else -> if (arabic) isolateNumbers("$count صنف") else "$count items"
     }
+    com.younes.pharmadex.ui.components.FusionOrganCategoryCard(
+        title = if (arabic) item.ar else item.en,
+        countText = countLabel,
+        organ = organ,
+        isDark = tokens.isDark,
+        textPrimary = tokens.textPrimary,
+        cardShadow = tokens.cardShadow,
+        modifier = modifier,
+        onClick = onClick,
+    )
 }

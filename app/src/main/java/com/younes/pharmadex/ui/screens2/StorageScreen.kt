@@ -81,7 +81,62 @@ fun StorageScreen(arabic: Boolean, onBack: () -> Unit, onSelectTab: (String) -> 
             onBack = onBack,
         )
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = PdSpace.ScreenPadding)) {
-            Spacer(Modifier.height(PdSpace.S14))
+            Spacer(Modifier.height(PdSpace.S12))
+            // Obsidian Cold-Chain Quick Summary Hero
+            val heroShape = RoundedCornerShape(20.dp)
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(heroShape)
+                    .background(
+                        androidx.compose.ui.graphics.Brush.verticalGradient(
+                            listOf(
+                                androidx.compose.ui.graphics.Color(0xFF1C2029),
+                                androidx.compose.ui.graphics.Color(0xFF111318),
+                            )
+                        )
+                    )
+                    .border(1.dp, androidx.compose.ui.graphics.Color(0xFF0EA5E9).copy(alpha = 0.28f), heroShape)
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    text = if (arabic) "دليل سلسلة التبريد وشروط الحفظ" else "Cold-Chain & Storage Summary",
+                    style = PdType.Body.copy(fontWeight = FontWeight.ExtraBold, color = androidx.compose.ui.graphics.Color.White),
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val quickTiers = listOf(
+                        Triple("fridge", if (arabic) "2–8°م" else "2–8°C", if (arabic) "سلسلة التبريد" else "Cold chain"),
+                        Triple("b25", if (arabic) "< 25°م" else "< 25°C", if (arabic) "حرارة الغرفة" else "Room temp"),
+                        Triple("light", if (arabic) "ضوء" else "Light", if (arabic) "بعيداً عن الضوء" else "Protect light"),
+                    )
+                    quickTiers.forEach { (fid, valTxt, lblTxt) ->
+                        val activeTier = filter == fid
+                        Column(
+                            Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(
+                                    if (activeTier) androidx.compose.ui.graphics.Color(0xFF0EA5E9).copy(alpha = 0.26f)
+                                    else androidx.compose.ui.graphics.Color.White.copy(alpha = 0.07f)
+                                )
+                                .border(
+                                    1.dp,
+                                    if (activeTier) androidx.compose.ui.graphics.Color(0xFF38BDF8)
+                                    else androidx.compose.ui.graphics.Color.White.copy(alpha = 0.12f),
+                                    RoundedCornerShape(14.dp),
+                                )
+                                .clickable { filter = if (activeTier) "all" else fid }
+                                .padding(vertical = 8.dp, horizontal = 6.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Text(valTxt, style = PdType.Body.copy(fontWeight = FontWeight.Black, color = androidx.compose.ui.graphics.Color(0xFF38BDF8)))
+                            Text(lblTxt, style = PdType.Secondary.copy(color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.78f)), maxLines = 1)
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(PdSpace.S12))
             Box(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(com.younes.pharmadex.ui.theme.LocalAppTheme.current.bgCard)
                     .border(PdStroke.CardBorder, PdColor.Border, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 12.dp)
