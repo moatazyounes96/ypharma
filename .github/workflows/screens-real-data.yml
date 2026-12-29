@@ -40,7 +40,9 @@ jobs:
           cat local.properties
 
       - name: Build the debug APK
-        run: ./gradlew :app:assembleDebug --stacktrace
+        run: |
+          set -o pipefail
+          ./gradlew :app:assembleDebug --stacktrace 2>&1 | tee build.log
 
       - name: Python cryptography for the sealed pack
         run: |
@@ -125,6 +127,8 @@ jobs:
           set -euo pipefail
           mkdir -p runtime
           cp -r capture-out/. runtime/ 2>/dev/null || echo "no capture-out to publish" > runtime/none.txt
+          cp build.log runtime/build.log 2>/dev/null || true
+          ls -l runtime >> runtime/none.txt 2>/dev/null || true
           git config user.name "pharmadex-ci"
           git config user.email "ci@pharmadex.local"
           git checkout -B ci/runtime-screens
