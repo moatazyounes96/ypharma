@@ -24,12 +24,27 @@ sleep 3
 adb install -r app/build/outputs/apk/debug/app-debug.apk > "$OUT/install.txt" 2>&1
 grep -q Success "$OUT/install.txt" || { echo "install failed"; cat "$OUT/install.txt"; exit 1; }
 
-# Seed the live pack whole, the way a first install arrives.
-adb shell run-as $PKG mkdir -p files > "$OUT/seed.txt" 2>&1 || echo "mkdir failed" >> "$OUT/seed.txt"
-adb shell "run-as $PKG sh -c 'cat > files/medicines.v1.db'" < medicines.v1.db || echo "seed db failed" >> "$OUT/seed.txt"
-adb shell "run-as $PKG sh -c 'cat > files/medicines.v1.version'" < medicines.v1.version || echo "seed version failed" >> "$OUT/seed.txt"
-adb shell run-as $PKG ls -l files > "$OUT/seeded.txt" 2>&1 || true
-adb shell "run-as $PKG sh -c 'test -s files/medicines.v1.db'" || { echo "seed did not land"; exit 1; }
+# No seed this time. The first run must download the pack the way a fresh install does, because that
+# is the run that fills the block cache: seed() cuts the whole file at the index's own block lengths
+# and keeps the blocks. The last attempt seeded the database into files/ instead, and the app found it
+# already installed (selfcheck.pack installed=true), so nothing was ever downloaded, no cache was
+# ever written, and the run proved nothing (proof run 52572090731, 29 Dec 2026).
+
+# The sign-in form, by position on the display that is actually there: the override size, not the
+# physical one - reading the physical size put every tap in the corner for a whole afternoon.
+screen_size() { adb shell wm size | tr -d '\r' | grep -oE '[0-9]+x[0-9]+' | tail -1; }
+screen_dpi() { adb shell wm density | tr -d '\r' | grep -oE '[0-9]+' | tail -1; }
+
+signin() {
+  SIZE=$(screen_size); W=${SIZE%x*}; H=${SIZE#*x}
+  MID=$((W / 2))
+  adb shell input tap "$MID" "$((H * 552 / 1000))"; sleep 2
+  adb shell input text "test@pharmadex.app"; sleep 2
+  adb shell input tap "$MID" "$((H * 638 / 1000))"; sleep 2
+  adb shell input text "123456"; sleep 2
+  adb shell input keyevent 4; sleep 2
+  adb shell input tap "$MID" "$((H * 867 / 1000))"; sleep 10
+}
 
 launch() {
   adb shell am force-stop $PKG >/dev/null 2>&1 || true
@@ -55,17 +70,24 @@ cache_state() {
   adb shell run-as $PKG sh -c 'ls -l files 2>/dev/null' >> "$1" 2>&1 || true
 }
 
-echo "== first run: the pack arrives whole and the cache fills from it"
+echo "== first run: the pack is downloaded whole and the cache fills from it"
 adb logcat -c >/dev/null 2>&1 || true
 launch
+signin
 wait_pack || echo "PACK MISS: no install trace on the first run" >> "$OUT/misses.txt"
 trace > "$OUT/trace-1-first-install.txt"
 cache_state "$OUT/cache-1.txt"
 
 echo "== second run: the installed copy is removed, the block cache is kept"
-adb shell run-as $PKG sh -c 'rm -f files/medicines.v1.db files/medicines.v1.db.pdenc files/medicines.v1.db.plain files/medicines.v1.version' > "$OUT/removed.txt" 2>&1 || true
+# The app keeps the installed pack as files/medicines.v1.db.part with a .part.sha beside it, and the
+# version it holds in a sidecar. All of those go; files/chunks stays, because the cache is the thing
+# under test.
+adb shell run-as $PKG sh -c 'rm -f files/medicines.v1.db files/medicines.v1.db.part files/medicines.v1.db.part.sha files/medicines.v1.db.plain files/medicines.v1.version files/build_info.json' > "$OUT/removed.txt" 2>&1 || true
+adb shell run-as $PKG sh -c 'ls -l files' >> "$OUT/removed.txt" 2>&1 || true
 cache_state "$OUT/cache-2-before.txt"
 adb logcat -c >/dev/null 2>&1 || true
+# No sign-in here: "Keep me signed in" is on by default and the session survives the relaunch. Tapping
+# the form's positions on a screen that is already past the form would open something else entirely.
 launch
 wait_pack || echo "PACK MISS: no install trace on the second run" >> "$OUT/misses.txt"
 trace > "$OUT/trace-2-after-removal.txt"
