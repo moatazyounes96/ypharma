@@ -617,8 +617,11 @@ internal object OfflineBundle {
             val marks = wanted.joinToString(",") { "?" }
             // One table, the columns the card draws, no join and no subquery: on the index pack this
             // is a handful of pages, whatever the catalogue's size.
+            // bucket rides along with the drawn columns: the makeup filter reads it off these rows,
+            // and a projection without it left every result looking like a medicine, so the hidden
+            // count stayed zero and the filter had nothing to show (29 Dec 2026).
             val sql = "SELECT pd_med, row_no, dept, name_en, name_ar, strength, form_en, form_ar, " +
-                "co_en, co_ar, ing_en, ing_ar, price, pack_size FROM search_row WHERE pd_med IN ($marks)"
+                "co_en, co_ar, ing_en, ing_ar, price, pack_size, bucket FROM search_row WHERE pd_med IN ($marks)"
             PdTrace.note("search.sql", "fetch start rows=${wanted.size}")
             boundedStatement("fetch", STATEMENT_CAP_MS * 2) { signal ->
                 db.rawQuery(sql, wanted.toTypedArray(), signal).use { c ->
