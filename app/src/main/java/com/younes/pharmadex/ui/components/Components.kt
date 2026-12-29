@@ -538,7 +538,9 @@ private fun PdBottomNavBar(
                 PdNavItems.filter { it.id != "offers" }.forEach { item ->
                     val active = item.id == activeId
                     val label = if (arabic) item.labelAr else item.labelEn
-                    val shortLabel = if (item.id == "community") "Talk" else label
+                    // The community tab is his "Talk" brand, and in Arabic it is the same word written
+                    // in Arabic letters (his answer, 29 Dec 2026).
+                    val shortLabel = if (item.id == "community") (if (arabic) "توك" else "Talk") else label
                     val scale by animateFloatAsState(
                         targetValue = if (active) 1.08f else 1.0f,
                         animationSpec = spring(dampingRatio = 0.74f, stiffness = 420f),
@@ -568,9 +570,13 @@ private fun PdBottomNavBar(
                         contentAlignment = Alignment.Center,
                     ) {
                         if (active) {
+                            // Inside the pill, not on its edge: sitting at the very top, the bar's own
+                            // corners were cut by the pill's 17dp rounding and it read as a notch half
+                            // outside the shape (his answer, 29 Dec 2026).
                             Box(
                                 Modifier
                                     .align(Alignment.TopCenter)
+                                    .offset(y = 3.dp)
                                     .width(22.dp)
                                     .height(2.5.dp)
                                     .clip(RoundedCornerShape(bottomStart = 99.dp, bottomEnd = 99.dp))

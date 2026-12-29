@@ -262,3 +262,8 @@ walk en "Pharma companies" "Dosage forms" "Equivalents" "Drug interactions" "Dos
 adb shell am force-stop $PKG >/dev/null 2>&1 || true
 ls -l "$OUT" > "$OUT/index.txt" 2>&1 || true
 cat "$OUT/index.txt"
+
+# Frames wanted from the 1.0.223 build (29 Dec 2026): the home header with the offline badge, the
+# catalogue count, the capsule still life and the pulse line; one organ card; and an intro banner with
+# its example searches. The home frame and the tool frames below cover all three when the pack is on
+# the phone, which is why this run waits for the pack before it walks.
