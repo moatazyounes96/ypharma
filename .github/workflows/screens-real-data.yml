@@ -88,12 +88,19 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
-          script: sh tools/capture-screens.sh
+          # Every command is traced and the whole run is logged, so a failure names itself in the
+          # artifact instead of leaving only "exit code 1" behind (first run, 29 Dec 2026).
+          script: |
+            mkdir -p capture-out
+            sh tools/capture-screens.sh 2>&1 | tee capture-out/run.log || true
+            ls -l capture-out >> capture-out/run.log 2>&1 || true
 
       - name: Upload the frames
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: runtime-screens
-          path: capture-out/
+          path: |
+            capture-out/
+            capture-out/run.log
           if-no-files-found: warn

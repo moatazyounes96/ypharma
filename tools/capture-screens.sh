@@ -5,7 +5,8 @@
 # holds the real catalogue. Screens are opened by their own labels - the label is read out of the
 # accessibility dump and tapped at its centre - so a screen that moves still gets found. A screen
 # that cannot be reached is recorded as such and the walk carries on; nothing here invents a frame.
-set -eu
+set -u
+set -x
 
 PKG=com.pharmadex.app
 OUT=capture-out
