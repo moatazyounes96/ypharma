@@ -371,7 +371,12 @@ fun HomeScreen(
                             panelOpen = false
                             focus.clearFocus()
                         },
-                        onClear = { query = ""; dosageFilter = "all"; panelOpen = false; searchMode = false },
+                        onClear = {
+                            query = ""; dosageFilter = "all"; panelOpen = false; searchMode = false
+                            // Belt and braces: the field drops its own focus too, but if anything
+                            // held it, the page still unfolds and the keyboard still goes.
+                            focus.clearFocus()
+                        },
                         focusSignal = searchFocusSignal,
                         onActivate = { searchMode = true },
                         onFocusChange = { focused ->
