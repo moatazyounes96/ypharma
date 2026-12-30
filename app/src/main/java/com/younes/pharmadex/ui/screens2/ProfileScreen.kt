@@ -211,48 +211,27 @@ fun ProfileScreen(
     }
     Scaffold(containerColor = Color.Transparent, 
         topBar = {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(com.younes.pharmadex.ui.theme.LocalAppTheme.current.bgSurface)
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
+            // The identity's band, the same header every page draws (30 Dec 2026).
+            DdCurvedHeader(
+                tokens = ddTokens(),
+                ar = arabic,
+                title = if (arabic) "الملف الشخصي" else "Profile",
+                onBack = onBack,
+                trailing = {
                     Box(
                         modifier = Modifier
                             .size(36.dp)
                             .clip(CircleShape)
-                            .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
-                            .clickable { onBack() },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        com.younes.pharmadex.ui.components.PdGlyph(if (arabic) com.younes.pharmadex.ui.components.PdIcons.ArrowRight else com.younes.pharmadex.ui.components.PdIcons.ArrowLeft, 20.dp, ddTokens().textPrimary)
-                    }
-
-                    Text(
-                        text = if (arabic) "الملف الشخصي" else "Profile",
-                        style = if (arabic) PdType.ScreenTitle.ar() else PdType.ScreenTitle,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = ddTokens().textPrimary
-                    )
-
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
+                            .background(Color.White.copy(alpha = 0.12f))
                             .clickable { onOpenSettings() },
                         contentAlignment = Alignment.Center
                     ) {
-                        com.younes.pharmadex.ui.components.PdGlyph(com.younes.pharmadex.ui.components.PdIcons.Gear, 20.dp, ddTokens().textPrimary)
+                        com.younes.pharmadex.ui.components.PdGlyph(
+                            com.younes.pharmadex.ui.components.PdIcons.Gear, 20.dp, ddTokens().headerInk,
+                        )
                     }
-                }
-            }
+                },
+            )
         }
     ) { padding ->
         LazyColumn(

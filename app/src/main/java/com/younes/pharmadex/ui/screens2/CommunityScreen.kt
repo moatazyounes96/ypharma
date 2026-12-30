@@ -389,66 +389,40 @@ fun CommunityScreen(
                 // inset stays; the lists already end with room for the bar (owner, 24 Dec 2026).
                 .padding(top = padding.calculateTopPadding())
         ) {
-            // TOP BAR
-            com.younes.pharmadex.ui.theme.HeaderStatusBarColor(theme.bgSurface)
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(theme.bgSurface)
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .minimumInteractiveComponentSize()
-                                .clip(CircleShape)
-                                .background(theme.bgPage)
-                                .clickable { onBack() }
-                                .semantics { contentDescription = if (arabic) "رجوع" else "Back" },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            com.younes.pharmadex.ui.components.PdGlyph(if (arabic) com.younes.pharmadex.ui.components.PdIcons.ArrowRight else com.younes.pharmadex.ui.components.PdIcons.ArrowLeft, 20.dp, theme.textMain)
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        // The full lockup (bubbles above the word) sits where the bubbles mark
-                        // used to be, scaled as one unit to the header's height.
-                        com.younes.pharmadex.ui.components.TalkWordmark(
-                            letterColor = theme.textMain,
-                            height = 34.dp
-                        )
-                    }
-
+            // The identity's band (30 Dec 2026), carrying Talk's own lockup at the start and the
+            // three controls where they already were, with the page title and its line under them.
+            DdCurvedHeader(
+                tokens = ddTokens(),
+                ar = arabic,
+                // The title is the lockup's own word, Latin in both languages (owner, 30 Dec 2026).
+                title = "talk",
+                subtitle = if (arabic) "نقاش الصيادلة عن الأدوية" else "Pharmacists talking about medicines",
+                onBack = onBack,
+                brand = {
+                    com.younes.pharmadex.ui.components.TalkWordmark(
+                        letterColor = ddTokens().headerInk,
+                        height = 34.dp,
+                    )
+                },
+                topEndAction = {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        // Private messages live one tap from the feed (owner approved DM, 52577703).
-                        Box(Modifier.size(36.dp).minimumInteractiveComponentSize().clip(CircleShape).background(theme.bgPage).clickable { onSelectTab("dm") }
+                        Box(Modifier.size(36.dp).minimumInteractiveComponentSize().clip(CircleShape).background(Color.White.copy(alpha = 0.10f)).clickable { onSelectTab("dm") }
                             .semantics { contentDescription = if (arabic) "الرسائل" else "Messages" }, contentAlignment = Alignment.Center) {
-                            com.younes.pharmadex.ui.components.PdGlyph(com.younes.pharmadex.ui.components.PdIcons.Chat, 18.dp, theme.textMain)
+                            com.younes.pharmadex.ui.components.PdGlyph(com.younes.pharmadex.ui.components.PdIcons.Chat, 18.dp, ddTokens().headerInk)
                         }
-                        Box(Modifier.size(36.dp).minimumInteractiveComponentSize().clip(CircleShape).background(theme.bgPage).clickable { onSelectTab("search") }
+                        Box(Modifier.size(36.dp).minimumInteractiveComponentSize().clip(CircleShape).background(Color.White.copy(alpha = 0.10f)).clickable { onSelectTab("search") }
                             .semantics { contentDescription = if (arabic) "بحث" else "Search" }, contentAlignment = Alignment.Center) {
-                            com.younes.pharmadex.ui.components.PdGlyph(com.younes.pharmadex.ui.components.PdIcons.Search, 18.dp, theme.textMain)
+                            com.younes.pharmadex.ui.components.PdGlyph(com.younes.pharmadex.ui.components.PdIcons.Search, 18.dp, ddTokens().headerInk)
                         }
-                        // User Avatar clickable to Profile: uploaded photo, else drawn role avatar
                         Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .minimumInteractiveComponentSize()
-                                .clip(CircleShape)
+                            modifier = Modifier.size(38.dp).minimumInteractiveComponentSize().clip(CircleShape)
                                 .clickable { onOpenProfile() }
                                 .semantics { contentDescription = if (arabic) "الملف الشخصي" else "Profile" },
                             contentAlignment = Alignment.Center
-                        ) {
-                            com.younes.pharmadex.ui.components.MyAvatar(38.dp)
-                        }
+                        ) { com.younes.pharmadex.ui.components.MyAvatar(38.dp) }
                     }
-                }
-            }
+                },
+            )
 
             // REDESIGNED TALK PILL TABS (cyan-to-purple Talk brand identity)
             val talkActiveGrad = androidx.compose.ui.graphics.Brush.horizontalGradient(

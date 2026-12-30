@@ -86,6 +86,11 @@ internal fun DdCurvedHeader(
      */
     artRes: Int? = null,
     trailing: @Composable RowScope.() -> Unit = {},
+    /**
+     * A screen with its own lockup instead of the pharmadex wordmark: it sits at the header's start,
+     * after the back control, the way Talk draws it (owner, 30 Dec 2026). Null draws the wordmark.
+     */
+    brand: (@Composable () -> Unit)? = null,
 ) {
     com.younes.pharmadex.ui.theme.HeaderStatusBarColor(tokens.header, tokens.headerTop)
     Box(Modifier.fillMaxWidth().clip(DdHeaderShape).background(tokens.header)) {
@@ -119,11 +124,20 @@ internal fun DdCurvedHeader(
                         )
                     }
                 }
-                com.younes.pharmadex.ui.components.PdWordmark(
-                    sizeSp = 24f,
-                    onDark = true,
-                    modifier = Modifier.align(Alignment.Center),
-                )
+                if (brand != null) {
+                    Row(
+                        Modifier
+                            .align(Alignment.CenterStart)
+                            .padding(start = if (onBack != null) 46.dp else 0.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) { brand() }
+                } else {
+                    com.younes.pharmadex.ui.components.PdWordmark(
+                        sizeSp = 24f,
+                        onDark = true,
+                        modifier = Modifier.align(Alignment.Center),
+                    )
+                }
                 if (topEndAction != null) {
                     Box(Modifier.align(Alignment.CenterEnd)) {
                         topEndAction()
