@@ -20,3 +20,13 @@ USERS_SB = "https://uzzjhfreypqxzswfkqgf.supabase.co"
 USERS_KEY = "sb_publishable_jna_Z0dITT4j3zU60DylXw_l_dYjfQU"
 # Only this account may publish or change anything; every other signed-in account is read-only.
 ADMIN_EMAIL = "moatazjon+admin@gmail.com"
+# The panel's own session: SESSION_SECRET signs the login cookie, SETUP_TOKEN is the one-time code
+# that lets the first sign-in set the admin password (and stops working once one exists).
+SESSION_SECRET = "3b469637c115d942e1d6e338dd0a19ced8ad09386f0f96464e6857169b963902"
+SETUP_TOKEN = "eed160ce9ce131076ea64428"
+
+# The same bucket the CDN serves from (the cdn Worker binds it as BUCKET). The panel writes the APK
+# and versions.json here, so what it publishes is exactly what a phone downloads.
+[[r2_buckets]]
+binding = "RELEASES"
+bucket_name = "ypharma-leaflet"

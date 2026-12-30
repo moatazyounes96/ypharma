@@ -2,10 +2,10 @@
 // renders whichever section is chosen. Every number on screen came from that one response, which
 // came from the app's own tables and pack files.
 
-const SB = 'https://uzzjhfreypqxzswfkqgf.supabase.co';
-const KEY = 'sb_publishable_jna_Z0dITT4j3zU60DylXw_l_dYjfQU';
+// Nothing in this file talks to Supabase. Every read and write goes through this Worker, which is
+// also where the panel's own sign-in lives (owner, 30 Dec 2026).
 
-const state = { token: sessionStorage.getItem('pd_admin_token') || '', me: null, data: null, view: 'overview' };
+const state = { me: null, data: null, view: 'overview', releases: null, relForm: null, relFile: null };
 
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => (n == null ? '—' : Number(n).toLocaleString('en-US'));
@@ -13,8 +13,9 @@ const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&':
 
 async function api(path, opts = {}) {
   const r = await fetch(path, {
+    credentials: 'same-origin',
     ...opts,
-    headers: { 'content-type': 'application/json', ...(state.token ? { authorization: 'Bearer ' + state.token } : {}), ...(opts.headers || {}) },
+    headers: { 'content-type': 'application/json', ...(opts.headers || {}) },
   });
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'http ' + r.status);
   return r.json();
@@ -23,50 +24,50 @@ async function api(path, opts = {}) {
 function showLogin(msg) {
   $('login').hidden = false;
   $('app').hidden = true;
+  const setup = $('setup-box');
+  if (setup) setup.hidden = !state.needsSetup;
+  const h2 = document.querySelector('#login-form h2');
+  if (h2) h2.textContent = state.needsSetup ? 'تهيئة اللوحة' : 'تسجيل الدخول';
   if (msg) { $('login-error').textContent = msg; $('login-error').hidden = false; }
 }
 
-async function signIn(email, password) {
-  const r = await fetch(`${SB}/auth/v1/token?grant_type=password`, {
+async function signIn(password, setupToken) {
+  const r = await fetch('/api/login', {
     method: 'POST',
-    headers: { apikey: KEY, 'content-type': 'application/json' },
-    body: JSON.stringify({ email, password }),
+    credentials: 'same-origin',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ password, setup_token: setupToken || '' }),
   });
-  const d = await r.json();
-  if (!r.ok || !d.access_token) throw new Error(d.msg || d.error_description || 'بيانات الدخول غير صحيحة');
-  state.token = d.access_token;
-  sessionStorage.setItem('pd_admin_token', state.token);
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const why = {
+      wrong_password: 'كلمة المرور غلط',
+      password_too_short: 'كلمة المرور ٨ حروف على الأقل',
+      setup_token_required: 'كود التهيئة مطلوب أول مرة',
+    }[d.error] || d.error || 'http ' + r.status;
+    throw new Error(why);
+  }
 }
 
 async function boot() {
-  if (!state.token) return showLogin();
+  let me = null;
   try {
-    state.me = await api('/api/me');
-    await load();
-    return;
+    me = await api('/api/me');
   } catch (e) {
-    // No /api here (the copy served from the CDN): the session is proved with Supabase itself and
-    // the tables are read directly, so the sections still work. Nothing is invented to fill the gap.
-    try {
-      const u = await fetch(SB + '/auth/v1/user', { headers: { apikey: KEY, authorization: 'Bearer ' + state.token } })
-        .then((r) => (r.ok ? r.json() : null));
-      if (!u || !u.email) throw new Error('session');
-      state.me = { email: u.email };
-      const versions = await sbRest('app_versions?select=*&order=version_code.desc&limit=12');
-      state.data = { me: state.me, versions, active: versions.find((v) => v.is_active) || null, packs: [], prices: null, catalog: null };
-      $('login').hidden = true;
-      $('app').hidden = false;
-      $('who').textContent = state.me.email;
-      const a = state.data.active;
-      $('sync-pill').textContent = 'متزامن مع التطبيق · ' + (a ? a.version_name : '—');
-      const want = (location.hash || '').replace('#', '');
-      if (SECTIONS[want] || VIEWS.includes(want)) state.view = want;
-      render();
-    } catch (e2) {
-      state.token = '';
-      sessionStorage.removeItem('pd_admin_token');
-      showLogin('انتهت الجلسة، سجّل الدخول تاني');
-    }
+    me = null;
+  }
+  if (!me) {
+    let setup = { needsSetup: false };
+    try { setup = await api('/api/setup-state'); } catch (e) {}
+    state.needsSetup = !!setup.needsSetup;
+    showLogin();
+    return;
+  }
+  state.me = me;
+  try {
+    await load();
+  } catch (e) {
+    showLogin('تعذر تحميل اللوحة: ' + String(e.message || e));
   }
 }
 
@@ -74,6 +75,7 @@ const VIEWS = ['overview', 'versions', 'packs', 'prices', 'directory', 'categori
 
 async function load() {
   state.data = await api('/api/summary');
+  state.releases = await api('/api/releases').catch(() => null);
   // A screen can be linked to directly: #versions opens الإصدارات (useful for sharing a page, 24 Dec 2026).
   const want = (location.hash || '').replace('#', '');
   if (VIEWS.includes(want)) state.view = want;
@@ -165,54 +167,11 @@ const SECTIONS = {
 const sectionCache = {};
 
 /** The app's own REST endpoint, called with the signed-in session's token. */
-async function sbRest(path) {
-  const r = await fetch(SB + '/rest/v1/' + path, {
-    headers: { apikey: KEY, authorization: 'Bearer ' + (state.token || KEY) },
-  });
-  const body = await r.json().catch(() => null);
-  if (!r.ok) throw new Error((body && (body.message || body.hint)) || 'http ' + r.status);
-  return body;
-}
-
-async function sbRpc(name, params) {
-  const r = await fetch(SB + '/rest/v1/rpc/' + name, {
-    method: 'POST',
-    headers: { apikey: KEY, authorization: 'Bearer ' + (state.token || KEY), 'content-type': 'application/json' },
-    body: JSON.stringify(params || {}),
-  });
-  const body = await r.json().catch(() => null);
-  if (!r.ok) throw new Error((body && (body.message || body.hint)) || 'http ' + r.status);
-  return body;
-}
-
-/** Rows out of whatever shape the RPC answers with: an array, or an object holding one. */
-function rowsOf(body) {
-  if (Array.isArray(body)) return body;
-  if (body && typeof body === 'object') {
-    for (const k of ['rows', 'items', 'data', 'list', 'result']) if (Array.isArray(body[k])) return body[k];
-  }
-  return null;
-}
-
 async function loadSection(view) {
-  const def = SECTIONS[view];
-  if (!def) return null;
+  if (!SECTIONS[view]) return null;
   if (sectionCache[view]) return sectionCache[view];
-  let out;
-  if (def.table) {
-    out = { rows: await sbRest(def.table + '?select=*&limit=50&order=' + (def.order || 'id')) };
-  } else {
-    let last = null;
-    out = null;
-    for (const args of def.args || [{}]) {
-      try {
-        const body = await sbRpc(def.rpc, args);
-        out = { rows: rowsOf(body) };
-        break;
-      } catch (e) { last = e; }
-    }
-    if (!out) throw last || new Error('unavailable');
-  }
+  const out = await api('/api/section/' + view);
+  if (!out.ok) throw new Error(out.error || 'unavailable');
   sectionCache[view] = out;
   return out;
 }
@@ -240,10 +199,10 @@ function renderSection(view) {
   loadSection(view)
     .then((out) => paintSection(view, out))
     .catch((e) => {
-      body.innerHTML = '<div class="empty-state"><b>مفيش بيانات</b><div class="muted small">' +
+      body.innerHTML = '<div class="empty-state"><b>القسم مش قادر يقرأ دلوقتي</b><div class="muted small">' +
         esc(String(e && e.message ? e.message : e)) + '</div>' +
-        '<div class="muted small">' + esc(def.note || 'القسم بيقرأ من جداول التطبيق مباشرة؛ القراءة محتاجة جلسة إدارة متحققة.') +
-        ' مفيش أي رقم معروض هنا لأن مفيش رقم مقروء.</div></div>';
+        '<div class="muted small">' + esc(def.note || 'القسم ده بيقرا من جداول التطبيق. لو المشروع بيرد بخطأ، مفيش رقم معروض — مش صفر.') +
+        '</div></div>';
     });
 }
 
@@ -350,22 +309,71 @@ function viewOverview(d) {
 }
 
 function viewVersions(d) {
-  return `
-  <div class="head"><div><h2 class="page">الإصدارات</h2>
-    <div class="page-sub">نفس صف app_versions اللي التطبيق بيقرأ منه · النشر بيخلي صف واحد نشط</div></div></div>
-  <div class="card" style="margin-top:18px">
-    <table><tr><th>الإصدار</th><th>الكود</th><th>الحجم</th><th>sha256</th><th>الحالة</th><th></th></tr>
-    ${d.versions.map((v) => `<tr>
+  const rel = state.releases || { entries: [], active: null };
+  const head = rel.active || rel.entries[0] || null;
+  const top = rel.entries.reduce((m, v) => Math.max(m, Number(v.version_code) || 0), 0);
+  const admin = d.me && d.me.admin;
+  const f = state.relForm || {};
+
+  const phone = head
+    ? `<div class="rel-phone">
+        <div class="rel-line"><span class="muted">version_code</span><b class="num">${fmt(head.version_code)}</b></div>
+        <div class="rel-line"><span class="muted">version_name</span><b>${esc(head.version_name)}</b></div>
+        <div class="rel-line"><span class="muted">apk_url</span><b class="rel-mono">${esc(String(head.apk_url || '').replace('https://cdn.pharmadex.workers.dev', ''))}</b></div>
+        <div class="rel-line"><span class="muted">sha256</span><b class="rel-mono">${esc((head.sha256 || '').slice(0, 8))}…${esc((head.sha256 || '').slice(-4))}</b></div>
+        <div class="rel-line"><span class="muted">size_bytes</span><b class="num">${fmt(head.size_bytes)}</b></div>
+        <div class="rel-line"><span class="muted">is_active</span><b><span class="tag tag-on">نشط</span></b></div>
+        <div class="rel-line"><span class="muted">المصدر</span><b class="rel-mono">cdn.pharmadex.workers.dev/versions.json</b></div>
+      </div>
+      <div class="muted small" style="margin-top:10px">التطبيق بيقرا الملف ده بس. لو مش متاح، بيقول «مش قادر يتأكد من التحديث» — مش «أنت على آخر إصدار».</div>`
+    : '<div class="empty-state"><b>مفيش إصدار نشط</b><div class="muted small">versions.json مفيهوش صف نشط — التطبيق مش هيلاقي تحديث.</div></div>';
+
+  const rows = rel.entries.slice(0, 12).map((v) => `<tr>
       <td style="font-weight:700">${esc(v.version_name)}</td>
       <td class="muted num">${fmt(v.version_code)}</td>
-      <td class="muted num">${(v.size_bytes / 1048576).toFixed(1)} MB</td>
-      <td class="muted" style="font-size:11px">${esc((v.sha256 || '').slice(0, 16))}…</td>
+      <td class="muted num">${v.size_bytes ? (v.size_bytes / 1048576).toFixed(1) + ' MB' : '—'}</td>
       <td>${v.is_active ? '<span class="tag tag-on">نشط</span>' : '<span class="tag tag-off">مؤرشف</span>'}</td>
-      <td>${v.is_active || !d.me.admin ? '' : `<button class="btn btn-sm" data-publish="${v.version_code}">نشر</button>`}</td>
-    </tr>`).join('')}
-    </table>
-  </div>
-  <div class="notice">النشر بيوقف كل الصفوف التانية ويشغّل الصف المختار — نفس اللي بيحصل في التطبيق لما بيسأل عن تحديث.</div>`;
+    </tr>`).join('');
+
+  return `
+  <div class="head"><div><h2 class="page">الإصدارات</h2>
+    <div class="page-sub">النشر بيكتب versions.json ويرفع الـAPK على R2 — مفيش أي صف في Supabase في المسار ده.</div></div></div>
+  <div class="rel-grid">
+    <div class="card rel-card">
+      <h3>نشر إصدار جديد</h3>
+      ${admin ? `
+      <label class="rel-drop" id="rel-drop" for="rel-file">
+        <input id="rel-file" type="file" accept=".apk,application/vnd.android.package-archive" hidden>
+        <b>اسحب ملف الـAPK هنا أو اختار من الجهاز</b>
+        <span class="muted small">بيقرا رقم النسخة والتوقيع من الملف نفسه قبل النشر</span>
+      </label>
+      <div id="rel-fileinfo" class="rel-file" ${f.name ? '' : 'hidden'}>
+        <span>${esc(f.name || '')}</span>
+        <span class="${f.error ? 'rel-bad' : 'rel-ok'}">${esc(f.label || '')}</span>
+      </div>
+      <div class="rel-row">
+        <div class="rel-field"><label>رقم النسخة</label><input id="rel-name" class="inp" value="${esc(f.versionName || '')}" placeholder="1.0.226"></div>
+        <div class="rel-field"><label>versionCode (من الملف)</label><input id="rel-code" class="inp num" value="${f.versionCode == null ? '' : f.versionCode}" readonly></div>
+      </div>
+      <div class="rel-field"><label>ملاحظات الإصدار — عربي</label><textarea id="rel-ar" class="inp rel-ta">${esc(f.notesAr || '')}</textarea></div>
+      <div class="rel-field"><label>Release notes — English</label><textarea id="rel-en" class="inp rel-ta ltr">${esc(f.notesEn || '')}</textarea></div>
+      <div id="rel-guards"></div>
+      <button id="rel-publish" class="btn rel-publish" ${f.versionCode == null ? 'disabled' : ''}>انشر ${esc(f.versionName || 'الإصدار')}</button>
+      <div id="rel-result" class="rel-result" hidden></div>
+      ` : '<div class="empty-state"><b>الحساب ده مش حساب إدارة</b><div class="muted small">النشر متاح لحساب الإدارة بس.</div></div>'}
+    </div>
+    <div>
+      <div class="card rel-card">
+        <h3>اللي الهاتف هيقراه بالظبط</h3>
+        ${phone}
+      </div>
+      <div class="card rel-card" style="margin-top:16px">
+        <h3>الإصدارات المنشورة</h3>
+        <table class="rel-table"><tr><th>الإصدار</th><th>الكود</th><th>الحجم</th><th>الحالة</th></tr>${rows || '<tr><td colspan="4" class="muted small">مفيش إصدارات في الملف.</td></tr>'}</table>
+        <div class="muted small" style="margin-top:8px">أعلى كود منشور: ${top ? fmt(top) : '—'}</div>
+      </div>
+    </div>
+  </div>`;
 }
 
 function viewPacks(d) {
@@ -434,6 +442,138 @@ function applyFilter() {
   });
 }
 
+function relSetForm(patch) {
+  state.relForm = { ...(state.relForm || {}), ...patch };
+  render();
+}
+
+function relGuards() {
+  const rel = state.releases || { entries: [], active: null };
+  const head = rel.active || rel.entries[0] || null;
+  const top = rel.entries.reduce((m, v) => Math.max(m, Number(v.version_code) || 0), 0);
+  const f = state.relForm || {};
+  const out = [];
+  if (f.versionCode == null) {
+    out.push(['', 'مستني ملف — الكود بيتقرا من الـAPK نفسه.']);
+  } else if (head && Number(f.versionCode) <= Number(head.version_code)) {
+    out.push(['warn', 'الكود ' + fmt(f.versionCode) + ' مش أكبر من آخر إصدار منشور (' + fmt(head.version_code) + '). النشر متوقف لحد ما الكود يزيد.']);
+  } else if (Number(f.versionCode) <= top) {
+    out.push(['warn', 'الكود ' + fmt(f.versionCode) + ' اتنشر قبل كده (أعلى كود ' + fmt(top) + ').']);
+  } else {
+    out.push(['ok', 'الكود ' + fmt(f.versionCode) + ' أكبر من آخر إصدار منشور (' + (head ? fmt(head.version_code) : '—') + ') — الشرط الأول متحقق.']);
+  }
+  out.push(['ok', 'بعد النشر هيبقى فيه صف واحد نشط؛ الصف القديم بيتقفل في نفس الكتابة — الشرط الثاني.']);
+  if (!f.notesAr || !f.notesEn) out.push(['warn', 'الملاحظات بالعربي والإنجليزي مطلوبة قبل النشر.']);
+  return out;
+}
+
+function relPaintGuards() {
+  const box = $('rel-guards');
+  const btn = $('rel-publish');
+  if (!box) return;
+  const g = relGuards();
+  box.innerHTML = g.map(([k, t]) => '<div class="rel-guard' + (k === 'warn' ? ' warn' : '') + '"><span class="rel-dot"></span><span>' + esc(t) + '</span></div>').join('');
+  const blocked = g.some(([k]) => k === 'warn');
+  if (btn) btn.disabled = blocked || !state.relFile;
+}
+
+async function relPickFile(file) {
+  if (!file) return;
+  state.relFile = file;
+  relSetForm({ name: file.name, label: 'بيقرا الملف…', versionCode: null, versionName: '', error: false });
+  const body = new FormData();
+  body.append('apk', file);
+  try {
+    const r = await fetch('/api/releases/inspect', {
+      method: 'POST',
+      credentials: 'same-origin',
+      body,
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.detail || d.error || 'http ' + r.status);
+    relSetForm({
+      label: (d.size / 1048576).toFixed(1) + ' MB · موقّع' + (d.v1 && d.v2 ? ' (v1+v2)' : d.v2 ? ' (v2)' : ' (v1)') + ' · versionCode ' + d.versionCode,
+      versionCode: d.versionCode,
+      versionName: d.versionName || '',
+      error: false,
+    });
+  } catch (e) {
+    state.relFile = null;
+    relSetForm({ label: 'مرفوض: ' + String(e.message || e), versionCode: null, error: true });
+  }
+}
+
+async function relPublish() {
+  const f = state.relForm || {};
+  const btn = $('rel-publish');
+  const out = $('rel-result');
+  if (!state.relFile || !btn) return;
+  btn.disabled = true;
+  if (out) { out.hidden = false; out.className = 'rel-result'; out.textContent = 'بيرفع الملف…'; }
+  const body = new FormData();
+  body.append('apk', state.relFile);
+  body.append('version_name', f.versionName || '');
+  body.append('notes_ar', f.notesAr || '');
+  body.append('notes_en', f.notesEn || '');
+  try {
+    const r = await fetch('/api/releases', {
+      method: 'POST',
+      credentials: 'same-origin',
+      body,
+    });
+    const d = await r.json();
+    if (!r.ok) {
+      const why = {
+        version_code_not_ahead: 'الكود مش أكبر من النشط (' + fmt((d.detail || {}).active) + ').',
+        version_code_already_published: 'الكود اتنشر قبل كده (أعلى كود ' + fmt((d.detail || {}).highest) + ').',
+        notes_required: 'الملاحظات بالعربي والإنجليزي مطلوبة.',
+        apk_rejected: 'الملف مرفوض: ' + (d.detail || ''),
+        no_apk: 'مفيش ملف مرفوع.',
+        forbidden: 'الحساب ده مش حساب إدارة.',
+      }[d.error] || (d.error || 'http ' + r.status);
+      throw new Error(why);
+    }
+    if (out) {
+      out.className = 'rel-result ok';
+      out.textContent = 'اتنشر ' + d.entry.version_name + ' (كود ' + d.entry.version_code + '). ' +
+        (d.served === true ? 'versions.json بيتقرا من الـCDN وفيه الصف النشط.' : d.served === false ? 'تحذير: الـCDN لسه بيرجّع نسخة مفيهاش الإصدار — راجع الكاش.' : 'اتكتب، وقراءة الـCDN مش متأكدة.');
+    }
+    state.relFile = null;
+    state.relForm = null;
+    state.releases = await api('/api/releases').catch(() => state.releases);
+    state.data = await api('/api/summary').catch(() => state.data);
+    setTimeout(render, 1200);
+  } catch (e) {
+    if (out) { out.className = 'rel-result bad'; out.textContent = 'مش اتنشر: ' + String(e.message || e); }
+    if (btn) btn.disabled = false;
+  }
+}
+
+function wireVersions() {
+  const input = $('rel-file');
+  const drop = $('rel-drop');
+  if (input) input.onchange = () => relPickFile(input.files && input.files[0]);
+  if (drop) {
+    drop.ondragover = (e) => { e.preventDefault(); drop.classList.add('over'); };
+    drop.ondragleave = () => drop.classList.remove('over');
+    drop.ondrop = (e) => {
+      e.preventDefault();
+      drop.classList.remove('over');
+      const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (f) relPickFile(f);
+    };
+  }
+  const ar = $('rel-ar');
+  const en = $('rel-en');
+  if (ar) ar.oninput = () => { state.relForm = { ...(state.relForm || {}), notesAr: ar.value }; relPaintGuards(); };
+  if (en) en.oninput = () => { state.relForm = { ...(state.relForm || {}), notesEn: en.value }; relPaintGuards(); };
+  const nm = $('rel-name');
+  if (nm) nm.oninput = () => { state.relForm = { ...(state.relForm || {}), versionName: nm.value }; };
+  const btn = $('rel-publish');
+  if (btn) btn.onclick = relPublish;
+  relPaintGuards();
+}
+
 function wire() {
   const box = $('q');
   if (box) {
@@ -442,19 +582,7 @@ function wire() {
   }
   applyFilter();
   document.querySelectorAll('[data-go]').forEach((b) => (b.onclick = () => nav(b.dataset.go)));
-  document.querySelectorAll('[data-publish]').forEach((b) => {
-    b.onclick = async () => {
-      const code = Number(b.dataset.publish);
-      b.disabled = true;
-      try {
-        await api('/api/publish', { method: 'POST', body: JSON.stringify({ version_code: code }) });
-        await load();
-      } catch (e) {
-        b.disabled = false;
-        alert('فشل النشر: ' + e.message);
-      }
-    };
-  });
+  if (state.view === 'versions') wireVersions();
 }
 
 $('login-form').addEventListener('submit', async (ev) => {
@@ -463,7 +591,7 @@ $('login-form').addEventListener('submit', async (ev) => {
   const btn = ev.target.querySelector('button');
   btn.disabled = true;
   try {
-    await signIn($('email').value.trim(), $('password').value);
+    await signIn($('password').value, ($('setup-token') || {}).value);
     await boot();
   } catch (e) {
     showLogin(e.message);
@@ -483,9 +611,11 @@ document.querySelectorAll('.nav').forEach((b) => b.addEventListener('click', clo
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDrawer(); });
 window.addEventListener('resize', () => { if (window.innerWidth > 760) closeDrawer(); });
 
-$('logout').onclick = () => {
-  state.token = '';
-  sessionStorage.removeItem('pd_admin_token');
+$('logout').onclick = async () => {
+  try { await fetch('/api/logout', { method: 'POST', credentials: 'same-origin' }); } catch (e) {}
+  state.me = null;
+  state.data = null;
+  state.releases = null;
   showLogin();
 };
 
