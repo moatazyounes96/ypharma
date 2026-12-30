@@ -297,10 +297,19 @@ fun HomeScreen(
                 LaunchedEffect(panelOpen, query) {
                     if (panelOpen) searchMode = true
                 }
-                val heroCount = remember(staticGeneration) {
-                    val n = com.younes.pharmadex.data.OfflineBundle.all().size
-                    if (n > 0) java.text.NumberFormat.getIntegerInstance(java.util.Locale.US).format(n) else null
+                // Read from the disk on a worker thread at launch. The badge states what the phone
+                // holds; before this it read a list that only fills when search builds its index, so
+                // a cold start with a good pack said "not downloaded" until something bumped the
+                // generation, which a load never does (owner's phone, 30 Dec 2026).
+                val heroPack by produceState<com.younes.pharmadex.data.PackState?>(null) {
+                    value = withContext(Dispatchers.IO) {
+                        com.younes.pharmadex.data.PackStates.of(dbCtx, com.younes.pharmadex.data.DeviceDb.Part.Medicines)
+                    }
                 }
+                val heroCount = heroPack?.takeIf { it.usable }
+                    ?.rowCount("product")
+                    ?.takeIf { it > 0L }
+                    ?.let { java.text.NumberFormat.getIntegerInstance(java.util.Locale.US).format(it) }
                 val heroName = remember(ar) { com.younes.pharmadex.data.AuthStore.displayName(ar) }
                 androidx.compose.animation.AnimatedVisibility(
                     visible = !searchMode,
@@ -320,7 +329,7 @@ fun HomeScreen(
                     ar = ar,
                     greeting = homeGreeting(heroName, ar),
                     countText = heroCount,
-                    packLoaded = heroCount != null,
+                    packState = heroPack,
                     onOpenNotifications = { onSelectTab("notifications") },
                     onOpenSaved = onOpenSaved,
                     onCycleLanguage = onCycleLanguage,
