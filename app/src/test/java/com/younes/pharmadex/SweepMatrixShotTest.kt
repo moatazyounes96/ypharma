@@ -38,6 +38,9 @@ import com.younes.pharmadex.ui.screens2.LasaPageScreen
 import com.younes.pharmadex.ui.screens2.NotificationsFrameOverride
 import com.younes.pharmadex.ui.screens2.NotificationsScreen
 import com.younes.pharmadex.ui.screens2.SavedScreen
+import com.younes.pharmadex.ui.screens2.PrescriptionScreen
+import com.younes.pharmadex.ui.screens2.TherapeuticDirectoryScreen
+import com.younes.pharmadex.ui.screens2.ddTokens
 import com.younes.pharmadex.ui.screens2.UpdatesScreen
 import com.younes.pharmadex.ui.theme.AppThemeState
 import com.younes.pharmadex.ui.theme.ThemeMode
@@ -746,6 +749,28 @@ class SweepMatrixShotTest {
     @Test fun cell_36_battery_guide_dark_ar() = cell("36-battery-guide", "dark", true, "signed in, static") { BatteryOptimizationGuideScreen(arabic = true) }
     @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_36_battery_guide_dark_en() = cell("36-battery-guide", "dark", false, "signed in, static") { BatteryOptimizationGuideScreen(arabic = false) }
+
+    // ---- the two mock screens that had no cell (30 Dec 2026) ---------------------------------
+    // 02_categories and 08_prescription exist in the owner's mock set and had no frame at all, so
+    // they could not be looked at beside the mock. Cells here, not a class of their own, so they
+    // render at the same size, theme and locale as every other mock frame.
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
+    @Test fun cell_37_categories_light_ar() = cell("37-categories", "light", true, "signed out, therapeutic directory") { TherapeuticDirectoryScreen(arabic = true, tokens = ddTokens(), onBack = {}, onSelectClass = {}, onSelectTab = {}) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
+    @Test fun cell_37_categories_light_en() = cell("37-categories", "light", false, "signed out, therapeutic directory") { TherapeuticDirectoryScreen(arabic = false, tokens = ddTokens(), onBack = {}, onSelectClass = {}, onSelectTab = {}) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
+    @Test fun cell_37_categories_dark_ar() = cell("37-categories", "dark", true, "signed out, therapeutic directory") { TherapeuticDirectoryScreen(arabic = true, tokens = ddTokens(), onBack = {}, onSelectClass = {}, onSelectTab = {}) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
+    @Test fun cell_37_categories_dark_en() = cell("37-categories", "dark", false, "signed out, therapeutic directory") { TherapeuticDirectoryScreen(arabic = false, tokens = ddTokens(), onBack = {}, onSelectClass = {}, onSelectTab = {}) }
+
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
+    @Test fun cell_38_prescription_light_ar() = cell("38-prescription", "light", true, "signed out, empty prescription") { PrescriptionScreen(arabic = true, tokens = ddTokens(), onBack = {}, onSelectTab = {}) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
+    @Test fun cell_38_prescription_light_en() = cell("38-prescription", "light", false, "signed out, empty prescription") { PrescriptionScreen(arabic = false, tokens = ddTokens(), onBack = {}, onSelectTab = {}) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
+    @Test fun cell_38_prescription_dark_ar() = cell("38-prescription", "dark", true, "signed out, empty prescription") { PrescriptionScreen(arabic = true, tokens = ddTokens(), onBack = {}, onSelectTab = {}) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
+    @Test fun cell_38_prescription_dark_en() = cell("38-prescription", "dark", false, "signed out, empty prescription") { PrescriptionScreen(arabic = false, tokens = ddTokens(), onBack = {}, onSelectTab = {}) }
 
     /**
      * The two saved medicines, the same rows the saved-screen frames draw: real catalogue rows read
