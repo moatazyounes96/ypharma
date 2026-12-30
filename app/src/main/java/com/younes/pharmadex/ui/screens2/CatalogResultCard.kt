@@ -3,6 +3,7 @@ package com.younes.pharmadex.ui.screens2
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -48,6 +49,9 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.appendInlineContent
+import androidx.compose.ui.text.PlaceholderVerticalAlign
+import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -1525,32 +1529,49 @@ internal fun CatalogResultCard(
                         // the card: the faded watermark sat on top of the price and the name (sweep
                         // frames, 30 Dec 2026), and his shape for this app is a mark next to the name,
                         // the same rule the drug page's company line follows (owner, 30 Dec 2026).
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            companyLogo?.let { bmp ->
-                                Image(
-                                    bitmap = bmp.asImageBitmap(),
-                                    contentDescription = null,
-                                    colorFilter = ColorFilter.tint(logoInk, BlendMode.SrcIn),
-                                    modifier = Modifier
-                                        .height(11.dp)
-                                        .widthIn(max = 44.dp),
-                                )
-                            }
-                            Text(
-                                text = resultMetaLineStyled(form, route, packLine, companyNotIngredient),
-                                style = ddSt(11.2f, FontWeight.SemiBold, tokens.textSecondary, lh = 15f),
-                                // The mark took width off this line and the manufacturer name came
-                                // back as "Alexan..." (owner, 30 Dec 2026: a card that says "Alexan..."
-                                // is worse than no logo). Two lines give the name room instead of
-                                // shortening what precedes it, so the form and the route stay whole.
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false),
-                            )
+                        // The mark rides inside the line, directly before the company name: form and
+                        // route first as they were, then the logo, then "Alexandria" (his ask,
+                        // 31 Dec 2026). Inline content keeps the line one paragraph, so it still
+                        // wraps onto its second line instead of pushing the name off the card.
+                        val markHeight = 11.dp
+                        val markBitmap = companyLogo
+                        val markWidth = markBitmap?.let { bmp ->
+                            val aspect = bmp.width.toFloat() / bmp.height.coerceAtLeast(1).toFloat()
+                            (markHeight * aspect).coerceAtMost(44.dp)
                         }
+                        val inline = if (markBitmap != null && markWidth != null) {
+                            mapOf(
+                                COMPANY_MARK_ID to InlineTextContent(
+                                    Placeholder(
+                                        width = markWidth,
+                                        height = markHeight,
+                                        placeholderVerticalAlign = PlaceholderVerticalAlign.Center,
+                                    )
+                                ) {
+                                    Image(
+                                        bitmap = markBitmap.asImageBitmap(),
+                                        contentDescription = null,
+                                        colorFilter = ColorFilter.tint(logoInk, BlendMode.SrcIn),
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                }
+                            )
+                        } else {
+                            emptyMap()
+                        }
+                        Text(
+                            text = resultMetaLineStyled(
+                                form, route, packLine, companyNotIngredient,
+                                withCompanyMark = inline.isNotEmpty(),
+                            ),
+                            inlineContent = inline,
+                            style = ddSt(11.2f, FontWeight.SemiBold, tokens.textSecondary, lh = 15f),
+                            // Two lines give the manufacturer room instead of shortening what
+                            // precedes it (owner, 30 Dec 2026).
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
 
@@ -1904,7 +1925,18 @@ internal fun singlePackSize(pack: String?, nameHint: String? = null): String? {
  * for the form to carry more weight than the pack and the company beside it. The parts and their
  * order are shared with [resultMetaLine], so a missing field still leaves no trace.
  */
-internal fun resultMetaLineStyled(form: String?, route: String?, pack: String?, company: String?): AnnotatedString {
+internal fun resultMetaLineStyled(
+    form: String?,
+    route: String?,
+    pack: String?,
+    company: String?,
+    /**
+     * Puts the company mark inside the line, immediately before the company name (his ask, 31 Dec
+     * 2026), instead of at the start of the whole line. Inline content, not a second composable, so
+     * the line still wraps as one paragraph and the form and route stay exactly where they were.
+     */
+    withCompanyMark: Boolean = false,
+): AnnotatedString {
     fun clean(v: String?): String? = v?.trim()?.takeIf { it.isNotEmpty() && it != "—" && it != "-" && it != "null" }
     val parts = listOfNotNull(
         clean(pack)?.let { it to false },
@@ -1912,9 +1944,16 @@ internal fun resultMetaLineStyled(form: String?, route: String?, pack: String?, 
         clean(route)?.let { it to false },
         clean(company)?.let { it to false },
     )
+    val companyIndex = parts.lastIndex.takeIf { it >= 0 && clean(company) != null }
     return buildAnnotatedString {
         parts.forEachIndexed { index, (text, bold) ->
             if (index > 0) append(" | ")
+            if (withCompanyMark && index == companyIndex) {
+                // The mark sits on the same baseline as the name it belongs to, with a thin space
+                // between them so the two read as one unit.
+                appendInlineContent(COMPANY_MARK_ID, "\u00A0")
+                append(" ")
+            }
             if (bold) {
                 withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(text) }
             } else {
@@ -1923,3 +1962,6 @@ internal fun resultMetaLineStyled(form: String?, route: String?, pack: String?, 
         }
     }
 }
+
+/** The id the meta line uses for the company mark it carries inline. */
+internal const val COMPANY_MARK_ID = "company-mark"
