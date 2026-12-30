@@ -296,6 +296,10 @@ else
 fi
 grep -o 'text="[^"]*\(تحديث بيانات جديد\|New data update\)[^"]*"' /tmp/ui.xml | head -3 > "$OUT/11-row.txt" 2>/dev/null || true
 shot 12-updates-page
+# The log is cleared here, not only at the first run: the first run already printed "search installed
+# v2026122825", and the wait below matched that line and moved on before this update had begun
+# (run 52787257632 - the row was still in the list because nothing had been downloaded).
+adb logcat -c >/dev/null 2>&1 || true
 if tap_re 'Update all now|حدّث الكل الآن|تحديث الكل'; then
   echo "tapped the all-packs update" >> "$OUT/download.txt"
 elif tap_re_x 'تحديث|Update'; then
@@ -304,7 +308,14 @@ else
   echo "OFFER MISS: the Updates page has no update button for the pack" >> "$OUT/misses.txt"
   cp /tmp/ui.xml "$OUT/12-updates-dump.xml" 2>/dev/null || true
 fi
-sleep 5
+sleep 6
+# A confirmation sheet can stand in front of the transfer; it is taken only when nothing moved.
+if ! trace | grep -qE 'db\.(verify|fetch|secure) search'; then
+  if tap_re_x 'Download|تحميل|تنزيل|Continue|متابعة'; then
+    echo "took the confirmation sheet" >> "$OUT/download.txt"
+    sleep 3
+  fi
+fi
 shot 12-download-started
 if wait_installed "$PART" 900; then
   echo "installed $PART at $(stored_version $PART)"
