@@ -144,11 +144,16 @@ internal fun DdDrugHeroBlock(
             // preview window), the 3D dosage-form drawing when it does not, the line-art glyph last.
             val art: @Composable () -> Unit = {
                 when {
+                    // The pack shot sits on a white chip: 8,814 of the pack's 46,614 photos carry
+                    // no alpha at all, so an opaque shot would otherwise read as a pasted rectangle
+                    // on the dark card, while a transparent cut-out is drawn for exactly this white
+                    // ground (main's call, 30 Dec 2026). The 6dp inside the chip keeps the photo off
+                    // the rounded edge so the white reads as a frame, not a seam.
                     photo != null -> Image(
                         bitmap = photo.asImageBitmap(),
                         contentDescription = null,
                         contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.fillMaxSize().padding(6.dp),
                     )
                     packDrawable != null -> Image(
                         painter = painterResource(packDrawable),
@@ -164,6 +169,14 @@ internal fun DdDrugHeroBlock(
                     .align(if (ar) Alignment.CenterStart else Alignment.CenterEnd)
                     .padding(start = if (ar) 37.dp else 0.dp, end = if (ar) 0.dp else 37.dp)
                     .size(width = 80.dp, height = 135.dp)
+                    // The same 80x135dp slot as before, in the same place: only the pack shot gets
+                    // the white ground, and it is the chip itself that opens the preview window.
+                    .then(
+                        if (photo != null) Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color.White)
+                        else Modifier
+                    )
                     .then(if (photo != null) Modifier.clickable(onClick = onOpenPhoto) else Modifier),
                 contentAlignment = Alignment.Center,
             ) { art() }
