@@ -1,5 +1,7 @@
-version_code=1557
-version_name=1.0.249
+version_code=1558
+version_name=1.0.250
 commit=HEAD
-publish=false
+publish=true
 abis=arm
+notes_en=Search now says when the index on the phone cannot be read, and repairs it: the file is downloaded again whole, from the Updates page or from the search screen, without touching your data or your photos. The app also checks every pack when it opens and downloads again any pack that will not open, once per version.
+notes_ar=البحث بقى يقول لو فهرس البحث اللي على الجهاز مش مقروء، ويصلحه: الملف بيتنزّل تاني كامل، من صفحة التحديثات أو من شاشة البحث، من غير ما يمسّ بياناتك ولا صورك. والتطبيق كمان بيفحص كل حزمة عند التشغيل وبيعيد تنزيل أي حزمة مش بتفتح، مرة واحدة لكل إصدار.
