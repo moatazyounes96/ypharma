@@ -26,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlin.math.abs
 import com.younes.pharmadex.DoseConversion
 import com.younes.pharmadex.data.*
@@ -62,40 +63,48 @@ private class SimpleRow(
  * its coloured edge and its three-up grid, the tinted blocks and the dock come from that sheet. Every
  * figure and every rule is still ours: nothing on these screens is calculated or invented here.
  */
-private object Concept {
-    val HeaderTop = Color(0xFF1B202A)
-    val Obsidian = Color(0xFF111318)
-    val HeaderBottom = Color(0xFF0B0D11)
-    val Blue = Color(0xFF0EA5E9)
-    val BlueDeep = Color(0xFF0284C7)
-    val Cyan = Color(0xFF14B8C4)
-    val Danger = Color(0xFFEF4444)
-    val Amber = Color(0xFFF59E0B)
-    val Surface = Color(0xFFFFFFFF)
-    val SurfaceAlt = Color(0xFFF1F4F8)
-    val Border = Color(0xFFE2E8F0)
-    val BorderStrong = Color(0xFFCBD5E1)
-    val TextPrimary = Color(0xFF111318)
-    val TextSecondary = Color(0xFF475569)
-    val TextMuted = Color(0xFF64748B)
-    val AccentSoft = Color(0x1A0EA5E9)
-    val AccentBorder = Color(0x4D0EA5E9)
-    val AccentText = Color(0xFF0284C7)
-    val DangerBg = Color(0xFFFEF2F2)
-    val DangerBorder = Color(0xFFFECACA)
-    val DangerText = Color(0xFFB91C1C)
-    val WarnBg = Color(0xFFFFFBEB)
-    val WarnBorder = Color(0xFFFDE68A)
-    val WarnText = Color(0xFFB45309)
-    val InfoBg = Color(0xFFF0F9FF)
-    val InfoBorder = Color(0xFFBAE6FD)
-    val InfoText = Color(0xFF0369A1)
-    val SuccessBg = Color(0xFFECFDF5)
-    val SuccessBorder = Color(0xFFA7F3D0)
-    val SuccessText = Color(0xFF047857)
-    val headerBrush = Brush.linearGradient(listOf(HeaderTop, Obsidian, HeaderBottom))
-    val ctaBrush = Brush.linearGradient(listOf(Blue, BlueDeep))
+private class ConceptPalette {
+    /**
+     * Read from the app's one token table on every access, so this screen sits on the same identity as
+     * the rest (30 Dec 2026): a change to the palette reaches it without touching this file, and the
+     * dark and glass themes it used to ignore now apply. The names are the ones the sheet used.
+     */
+    private val t: DdTokens get() = ddTokensNow()
+    val HeaderTop: Color get() = t.headerTop
+    val Obsidian: Color get() = t.headerTop
+    val HeaderBottom: Color get() = t.headerTop
+    val Blue: Color get() = t.brand
+    val BlueDeep: Color get() = t.brand
+    val Cyan: Color get() = t.accentAlternatives
+    val Danger: Color get() = t.accentDanger
+    val Amber: Color get() = t.accentLookalike
+    val Surface: Color get() = t.panel
+    val SurfaceAlt: Color get() = t.recessed
+    val Border: Color get() = t.divider
+    val BorderStrong: Color get() = t.recessedBorder
+    val TextPrimary: Color get() = t.textPrimary
+    val TextSecondary: Color get() = t.textSecondary
+    val TextMuted: Color get() = t.textSecondary
+    val AccentSoft: Color get() = t.brand.copy(alpha = 0.10f)
+    val AccentBorder: Color get() = t.brand.copy(alpha = 0.30f)
+    val AccentText: Color get() = t.brand
+    val DangerBg: Color get() = t.accentDanger.copy(alpha = 0.10f)
+    val DangerBorder: Color get() = t.accentDanger.copy(alpha = 0.28f)
+    val DangerText: Color get() = t.accentDanger
+    val WarnBg: Color get() = t.accentLookalike.copy(alpha = 0.12f)
+    val WarnBorder: Color get() = t.accentLookalike.copy(alpha = 0.32f)
+    val WarnText: Color get() = t.accentLookalike
+    val InfoBg: Color get() = t.brand.copy(alpha = 0.08f)
+    val InfoBorder: Color get() = t.brand.copy(alpha = 0.22f)
+    val InfoText: Color get() = t.brand
+    val SuccessBg: Color get() = t.emerald.copy(alpha = 0.10f)
+    val SuccessBorder: Color get() = t.emeraldBorder
+    val SuccessText: Color get() = t.emerald
+    val headerBrush: Brush get() = t.header
+    val ctaBrush: Brush get() = Brush.linearGradient(listOf(t.brand, t.brand))
 }
+
+private val Concept: ConceptPalette get() = ConceptPalette()
 
 @Composable
 fun DoseSimpleScreen(
@@ -192,8 +201,11 @@ private fun SimpleSearch(arabic: Boolean, onPick: (SimplePicked) -> Unit) {
     var message by remember { mutableStateOf<String?>(null) }
     var searched by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
+    // Retry asks the same question again: the effect is keyed on this counter, so the search re-runs
+    // without the user touching the text (owner's wording, 30 Dec 2026).
+    var attempt by remember { mutableStateOf(0) }
 
-    LaunchedEffect(query) {
+    LaunchedEffect(query, attempt) {
         rows = emptyList()
         message = null
         searched = false
@@ -261,21 +273,27 @@ private fun SimpleSearch(arabic: Boolean, onPick: (SimplePicked) -> Unit) {
         }
     }
 
-    // Counts on the left, the promise of the row on the right, exactly as the sheet has it.
-    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(
-            t("النتائج (${rows.size})", "Results (${rows.size})"),
-            style = MaterialTheme.typography.labelMedium, color = Concept.TextMuted, fontWeight = FontWeight.Bold,
-        )
-        Text(
-            t("تمييز الشكل والإصدار", "Form and source on every row"),
-            style = MaterialTheme.typography.labelSmall, color = Concept.TextMuted, fontWeight = FontWeight.SemiBold,
-        )
+    // Counts on the leading edge, the promise of the row on the trailing edge, exactly as the sheet
+    // has it. Hidden while the answer is not in: "Results (0)" beside a skeleton or a failed read
+    // says "nothing matched" when nothing has been answered yet. Flush with the cards, not inset.
+    if (!busy && message == null) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(
+                t("النتائج (${rows.size})", "Results (${rows.size})"),
+                style = MaterialTheme.typography.labelMedium, color = Concept.TextMuted, fontWeight = FontWeight.Bold,
+            )
+            Text(
+                t("تمييز الشكل والإصدار", "Form and source on every row"),
+                style = MaterialTheme.typography.labelSmall, color = Concept.TextMuted, fontWeight = FontWeight.SemiBold,
+            )
+        }
     }
 
     when {
-        busy && rows.isEmpty() -> Text(t("جاري البحث…", "Searching…"), color = Concept.TextMuted)
-        message != null -> Text(message!!, color = Concept.DangerText)
+        busy && rows.isEmpty() -> Column(
+            Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) { repeat(3) { SearchSkeletonRow() } }
+        message != null -> SearchFailCard(arabic) { attempt++ }
         searched && rows.isEmpty() -> EmptySearch(arabic) { query = "" }
         else -> if (rows.isNotEmpty()) {
             Column(
@@ -291,44 +309,134 @@ private fun SimpleSearch(arabic: Boolean, onPick: (SimplePicked) -> Unit) {
     }
 }
 
-/** State 2: the sheet's own empty state, with its own words and its clear-search action. */
+/** State 2: the sheet's own empty state, its own words, on the state card's own shape. */
 @Composable
 private fun EmptySearch(arabic: Boolean, onClear: () -> Unit) {
     fun t(ar: String, en: String) = if (arabic) ar else en
     Column(
-        Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(16.dp))
-            .background(Concept.Surface).border(1.dp, Concept.BorderStrong, RoundedCornerShape(16.dp))
-            .padding(horizontal = 20.dp, vertical = 32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp))
+            .background(Concept.Surface).border(1.dp, Concept.Border, RoundedCornerShape(17.dp))
+            .padding(12.dp),
     ) {
+        Row(verticalAlignment = Alignment.Top) {
+            Box(
+                Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(Concept.SurfaceAlt)
+                    .border(1.dp, Concept.Border, RoundedCornerShape(12.dp)),
+                contentAlignment = Alignment.Center,
+            ) { SearchGlyph(Concept.TextMuted, size = 20.dp) }
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    t("لا توجد نتائج مطابقة", "No matching results"),
+                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.5.sp, lineHeight = 17.sp),
+                    fontWeight = FontWeight.ExtraBold, color = Concept.TextPrimary,
+                )
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    t(
+                        "جرّب البحث بالاسم العلمي بالإنجليزية أو اكتب أول 3 حروف من اسم الدواء.",
+                        "Try the ingredient name in English, or the first 3 letters of the brand.",
+                    ),
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp, lineHeight = 17.5.sp),
+                    color = Concept.TextSecondary,
+                )
+            }
+        }
+        Spacer(Modifier.height(10.dp))
         Box(
-            Modifier.size(56.dp).clip(RoundedCornerShape(16.dp)).background(Concept.SurfaceAlt),
+            Modifier.height(34.dp).clip(RoundedCornerShape(14.dp))
+                .background(Color(0xFFF8FAFD)).border(1.dp, Concept.Border, RoundedCornerShape(14.dp))
+                .clickable { onClear() }.padding(horizontal = 14.dp).testTag("dose-clear-search"),
             contentAlignment = Alignment.Center,
-        ) { SearchGlyph(Concept.TextMuted, size = 26.dp) }
-        Spacer(Modifier.height(12.dp))
-        Text(
-            t("لا توجد نتائج مطابقة", "No matching results"),
-            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold,
-            color = Concept.TextPrimary,
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            t(
-                "جرّب البحث بالاسم العلمي بالإنجليزية أو اكتب أول 3 حروف من اسم الدواء.",
-                "Try the ingredient name in English, or the first 3 letters of the brand.",
-            ),
-            style = MaterialTheme.typography.bodySmall, color = Concept.TextMuted,
-        )
-        Spacer(Modifier.height(16.dp))
-        Box(
-            Modifier.clip(RoundedCornerShape(12.dp)).background(Concept.AccentSoft)
-                .border(1.dp, Concept.AccentBorder, RoundedCornerShape(12.dp))
-                .clickable { onClear() }.padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
             Text(
                 t("مسح البحث", "Clear search"),
-                style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
-                color = Concept.AccentText,
+                style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.sp),
+                fontWeight = FontWeight.ExtraBold, color = Concept.TextSecondary,
+            )
+        }
+    }
+}
+
+/**
+ * The searching state: the result card's own shape, drawn empty, so nothing jumps when the answer
+ * lands. Three of them, the number the picker can fill before it stops showing the rest.
+ */
+@Composable
+private fun SearchSkeletonRow() {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(Concept.Surface)
+            .border(1.dp, Concept.Border, RoundedCornerShape(17.dp)).padding(9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(Concept.SurfaceAlt))
+        Spacer(Modifier.width(9.dp))
+        Column(Modifier.weight(1f)) {
+            Box(
+                Modifier.fillMaxWidth(0.46f).height(11.dp).clip(RoundedCornerShape(6.dp))
+                    .background(Concept.SurfaceAlt),
+            )
+            Spacer(Modifier.height(7.dp))
+            Box(
+                Modifier.fillMaxWidth(0.62f).height(9.dp).clip(RoundedCornerShape(6.dp))
+                    .background(Concept.SurfaceAlt),
+            )
+        }
+        Spacer(Modifier.width(6.dp))
+        Box(
+            Modifier.width(34.dp).height(16.dp).clip(RoundedCornerShape(999.dp))
+                .background(Concept.SurfaceAlt),
+        )
+    }
+}
+
+/**
+ * The read failed, which is not the same as no results: the search never got an answer, so the card
+ * says so and offers the same question again. A bare red line said neither (before 30 Dec 2026).
+ */
+@Composable
+private fun SearchFailCard(arabic: Boolean, onRetry: () -> Unit) {
+    fun t(ar: String, en: String) = if (arabic) ar else en
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(Concept.Surface)
+            .border(1.dp, Concept.DangerBorder, RoundedCornerShape(17.dp)).padding(12.dp)
+            .testTag("dose-search-failed"),
+    ) {
+        Row(verticalAlignment = Alignment.Top) {
+            Box(
+                Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(Concept.DangerBg)
+                    .border(1.dp, Concept.DangerBorder, RoundedCornerShape(12.dp)),
+                contentAlignment = Alignment.Center,
+            ) { PdIcon(PdIcons.WarningTriangle, null, Concept.DangerText, size = 18.dp) }
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    t("تعذّر البحث في الكتالوج", "The catalog search failed"),
+                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.5.sp, lineHeight = 17.sp),
+                    fontWeight = FontWeight.ExtraBold, color = Concept.TextPrimary,
+                )
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    t(
+                        "الكتالوج ملف على هذا الهاتف، والقراءة نفسها فشلت. مش معنى كده إن مفيش نتيجة.",
+                        "The catalog is a file on this phone, and the read itself failed. That is not the same as no results.",
+                    ),
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp, lineHeight = 17.5.sp),
+                    color = Concept.TextSecondary,
+                )
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Box(
+            Modifier.height(34.dp).clip(RoundedCornerShape(14.dp))
+                .background(Color(0xFFF7FBFF)).border(1.dp, Color(0xFFBFE3FF), RoundedCornerShape(14.dp))
+                .clickable { onRetry() }.padding(horizontal = 14.dp).testTag("dose-search-retry"),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                t("إعادة المحاولة", "Retry"),
+                style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.sp),
+                fontWeight = FontWeight.ExtraBold, color = Concept.AccentText,
             )
         }
     }

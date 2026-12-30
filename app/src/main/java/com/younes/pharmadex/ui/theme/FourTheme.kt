@@ -35,15 +35,19 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import com.younes.pharmadex.ui.screens2.DdTokens
+import com.younes.pharmadex.ui.screens2.StandardLight
+import com.younes.pharmadex.ui.screens2.StandardDark as DdStandardDark
+import com.younes.pharmadex.ui.screens2.GlassDark as DdGlassDark
+import com.younes.pharmadex.ui.screens2.GlassLight as DdGlassLight
 
 /**
  * The four-theme design language Moa specified on 11 Dec 2026 for the Tools hub and Edit account
  * screens, and the one both screens are drawn with.
  *
- * It is deliberately its own token set and not the app-wide palette: the app palette is the older
- * emerald/navy language that the other screens still use, and re-pointing it would repaint every
- * screen in the app. These two screens read their colours from here, so the spec can be matched to
- * the value without moving anything else.
+ * It used to be its own token set, separate from the app palette. Since 30 Dec 2026 it is a view of
+ * the one identity table ([ddTokensNow]): the same page, header, card, border, text and nav values
+ * every other screen draws, so these screens cannot drift into a third look again.
  *
  * The four themes are one list of tokens, resolved from the appearance state the app already keeps
  * ([AppThemeState.style] for glass, [AppThemeState.isDark] for dark), so the screen a person is
@@ -106,102 +110,37 @@ data class FourTokens(
     val sheet: Color get() = if (isDark) Color(0xFF1A1D24) else Color.White
 }
 
-private val Light = FourTokens(
-    theme = FourTheme.LIGHT,
-    canvas = SolidColor(Color(0xFFF6F7F9)),
-    header = SolidColor(Color(0xFF111318)),
-    headerTop = Color(0xFF111318),
-    card = SolidColor(Color(0xF0FFFFFF)),          // #FFFFFF at 94%
-    cardBorder = Color(0xFFFFFFFF),
-    recessed = Color(0xFFF8FAFC),
-    recessedBorder = Color(0xFFE2E8F0),
-    textPrimary = Color(0xFF111318),
-    textSecondary = Color(0xFF525866),
-    selectedFill = Color(0x1A111318),
-    selectedBorder = Color(0x33111318),
-    selectedText = Color(0xFF111318),
-    navBar = Color(0xFFFFFFFF),
-    navBorder = Color(0xFFE2E8F0),
-    isDark = false,
-    isGlass = false,
+/**
+ * The four-theme table, now a view of the one app palette ([ddTokensNow]) instead of a second copy of
+ * the same hex values. These screens used to be a parallel table (its own comment even said so); from
+ * 30 Dec 2026 there is one identity, and a change to the palette reaches them too.
+ */
+private fun fourFrom(t: DdTokens, theme: FourTheme) = FourTokens(
+    theme = theme,
+    canvas = t.canvas,
+    glows = t.glows.map { FourGlow(it.color, it.color.alpha, it.xFrac, it.yFrac, it.radiusFrac) },
+    header = t.header,
+    headerTop = t.headerTop,
+    headerEdge = t.headerHairline ?: Color.Transparent,
+    card = t.card,
+    cardBorder = t.cardBorder,
+    recessed = t.recessed,
+    recessedBorder = t.recessedBorder,
+    textPrimary = t.textPrimary,
+    textSecondary = t.textSecondary,
+    selectedFill = t.brand.copy(alpha = 0.10f),
+    selectedBorder = t.brand.copy(alpha = 0.30f),
+    selectedText = t.textPrimary,
+    navBar = t.navBar,
+    navBorder = t.navBarBorder,
+    isDark = t.isDark,
+    isGlass = t.isGlass,
 )
 
-private val Dark = FourTokens(
-    theme = FourTheme.DARK,
-    canvas = SolidColor(Color(0xFF0B0D11)),
-    header = Brush.verticalGradient(listOf(Color(0xFF181B22), Color(0xFF111318))),
-    headerTop = Color(0xFF181B22),
-    headerEdge = Color(0x1AFFFFFF),                // white at 10%
-    card = SolidColor(Color(0xFF1A1D24)),
-    cardBorder = Color(0x17FFFFFF),                // white at 9%
-    recessed = Color(0xFF111318),
-    recessedBorder = Color(0x1FFFFFFF),            // white at 12%
-    textPrimary = Color(0xFFFFFFFF),
-    textSecondary = Color(0xFFA1A1AA),
-    selectedFill = Color(0x1FFFFFFF),              // white at 12%
-    selectedBorder = Color(0x33FFFFFF),            // white at 20%
-    selectedText = Color(0xFFFFFFFF),
-    navBar = Color(0xFF111318),
-    navBorder = Color(0x17FFFFFF),
-    isDark = true,
-    isGlass = false,
-)
-
-private val GlassDark = FourTokens(
-    theme = FourTheme.GLASS_DARK,
-    canvas = Brush.verticalGradient(listOf(Color(0xFF0D0D10), Color(0xFF050507))),
-    glows = listOf(
-        FourGlow(Color(0xFF0EA5E9), 0.20f, 0.12f, 0.08f, 0.62f),
-        FourGlow(Color(0xFF15A1F8), 0.16f, 0.88f, 0.24f, 0.58f),
-        FourGlow(Color(0xFFFFFFFF), 0.06f, 0.20f, 0.78f, 0.60f),
-    ),
-    // The spec's header here is #18181C at 58% with a backdrop blur. A real blur of what is behind
-    // the header needs the page captured into a layer; what the header does instead is the same
-    // smoked pane the rest of the glass style uses, with a light top edge so it reads as a sheet.
-    header = Brush.verticalGradient(listOf(Color(0x9E1D1D22), Color(0x8F141418))),
-    headerTop = Color(0x9E1D1D22),
-    headerEdge = Color(0x1AFFFFFF),
-    card = Brush.linearGradient(listOf(Color(0x17FFFFFF), Color(0x08FFFFFF))),  // white 9% -> 3%
-    cardBorder = Color(0x26FFFFFF),                // white at 15%
-    recessed = Color(0x5C000000),                  // black at 36%
-    recessedBorder = Color(0x24FFFFFF),            // white at 14%
-    textPrimary = Color(0xFFFFFFFF),
-    textSecondary = Color(0xFFA1A1AA),
-    selectedFill = Color(0x1FFFFFFF),
-    selectedBorder = Color(0x33FFFFFF),
-    selectedText = Color(0xFFFFFFFF),
-    navBar = Color(0xD1141418),
-    navBorder = Color(0x1FFFFFFF),
-    isDark = true,
-    isGlass = true,
-)
-
-private val GlassLight = FourTokens(
-    theme = FourTheme.GLASS_LIGHT,
-    canvas = Brush.verticalGradient(
-        listOf(Color(0xFFE8EEF6), Color(0xFFF4F7FB), Color(0xFFEAEFF7))
-    ),
-    glows = listOf(
-        FourGlow(Color(0xFF0EA5E9), 0.14f, 0.12f, 0.06f, 0.62f),
-        FourGlow(Color(0xFF23B3BE), 0.14f, 0.90f, 0.28f, 0.58f),
-        FourGlow(Color(0xFF6366F1), 0.12f, 0.24f, 0.84f, 0.60f),
-    ),
-    header = SolidColor(Color(0xCC111318)),
-    headerTop = Color(0xCC111318),
-    card = Brush.linearGradient(listOf(Color(0xBDFFFFFF), Color(0x7AFFFFFF))),  // white 74% -> 48%
-    cardBorder = Color(0xDBFFFFFF),                // white at 86%
-    recessed = Color(0xCCFFFFFF),                  // white at 80%
-    recessedBorder = Color(0xEBFFFFFF),            // white at 92%
-    textPrimary = Color(0xFF111318),
-    textSecondary = Color(0xFF525866),
-    selectedFill = Color(0x1A111318),
-    selectedBorder = Color(0x33111318),
-    selectedText = Color(0xFF111318),
-    navBar = Color(0xE6FFFFFF),
-    navBorder = Color(0xEBFFFFFF),
-    isDark = false,
-    isGlass = true,
-)
+private val Light = fourFrom(StandardLight, FourTheme.LIGHT)
+private val Dark = fourFrom(DdStandardDark, FourTheme.DARK)
+private val GlassDark = fourFrom(DdGlassDark, FourTheme.GLASS_DARK)
+private val GlassLight = fourFrom(DdGlassLight, FourTheme.GLASS_LIGHT)
 
 fun fourThemeTokens(theme: FourTheme): FourTokens = when (theme) {
     FourTheme.LIGHT -> Light

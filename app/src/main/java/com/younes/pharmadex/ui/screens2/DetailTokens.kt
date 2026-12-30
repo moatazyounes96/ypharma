@@ -130,7 +130,7 @@ internal val StandardLight = DdTokens(
 )
 
 /** Neutral black and charcoal only: the spec forbids any blue cast in this theme. */
-private val StandardDark = DdTokens(
+internal val StandardDark = DdTokens(
     visual = AppVisualTheme.STANDARD_DARK,
     canvas = Brush.verticalGradient(listOf(Color(0xFF0B0D11), Color(0xFF0B0D11))),
     glows = emptyList(),
@@ -167,7 +167,7 @@ private val StandardDark = DdTokens(
     accentAlerts = Color(0xFFF472B6),
 )
 
-private val GlassDark = DdTokens(
+internal val GlassDark = DdTokens(
     visual = AppVisualTheme.GLASS_DARK,
     canvas = Brush.verticalGradient(listOf(Color(0xFF0D0D10), Color(0xFF050507))),
     glows = listOf(
@@ -211,7 +211,7 @@ private val GlassDark = DdTokens(
     accentAlerts = Color(0xFFF472B6),
 )
 
-private val GlassLight = DdTokens(
+internal val GlassLight = DdTokens(
     visual = AppVisualTheme.GLASS_LIGHT,
     canvas = Brush.verticalGradient(listOf(Color(0xFFE8EEF6), Color(0xFFF4F7FB), Color(0xFFEAEFF7))),
     glows = listOf(
@@ -257,9 +257,7 @@ private val GlassLight = DdTokens(
     accentAlerts = Color(0xFFEC4899),
 )
 
-@Composable
-@ReadOnlyComposable
-internal fun ddTokens(): DdTokens {
+internal fun ddTokensNow(): DdTokens {
     val glass = AppThemeState.style == ThemeStyle.GLASS
     return when {
         glass && AppThemeState.isDark -> GlassDark
@@ -268,3 +266,7 @@ internal fun ddTokens(): DdTokens {
         else -> StandardLight
     }
 }
+
+@Composable
+@ReadOnlyComposable
+internal fun ddTokens(): DdTokens = ddTokensNow()

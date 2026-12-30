@@ -356,28 +356,6 @@ fun HomeScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Column(Modifier.weight(1f)) {
-                                Row(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(999.dp))
-                                        .background(Color(0xFF34D399).copy(alpha = 0.14f))
-                                        .border(1.dp, Color(0xFF34D399).copy(alpha = 0.34f), RoundedCornerShape(999.dp))
-                                        .padding(horizontal = 9.dp, vertical = 3.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                ) {
-                                    Box(
-                                        Modifier
-                                            .size(6.dp)
-                                            .clip(androidx.compose.foundation.shape.CircleShape)
-                                            .background(Color(0xFF34D399))
-                                    )
-                                    Text(
-                                        text = if (ar) "أوفلاين · قاعدة الأدوية جاهزة" else "Offline · Catalog ready",
-                                        style = ddSt(10f, FontWeight.ExtraBold, Color(0xFF6EE7B7)),
-                                        maxLines = 1,
-                                    )
-                                }
-                                Spacer(Modifier.height(6.dp))
                                 // The count comes from the catalogue that is on the phone, never from a
                                 // constant. Before the pack is loaded there is no number to show, so the
                                 // line is not drawn at all rather than showing a figure nothing supports
@@ -387,6 +365,42 @@ fun HomeScreen(
                                     val n = com.younes.pharmadex.data.OfflineBundle.all().size
                                     if (n > 0) java.text.NumberFormat.getIntegerInstance(java.util.Locale.US).format(n) else null
                                 }
+                                // The badge says the catalogue is ready only when a pack is actually
+                                // loaded (his answer, 30 Dec 2026: «اه بالظبط»). Same pill, same dot:
+                                // green and "ready" with a pack, amber and "not downloaded yet" without
+                                // one. It reads the same source as the count, so the badge and the
+                                // number can never disagree.
+                                val packLoaded = totalRegistered != null
+                                val badgeInk = if (packLoaded) Color(0xFF34D399) else Color(0xFFF59E0B)
+                                Row(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(badgeInk.copy(alpha = 0.14f))
+                                        .border(1.dp, badgeInk.copy(alpha = 0.34f), RoundedCornerShape(999.dp))
+                                        .padding(horizontal = 9.dp, vertical = 3.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                ) {
+                                    Box(
+                                        Modifier
+                                            .size(6.dp)
+                                            .clip(androidx.compose.foundation.shape.CircleShape)
+                                            .background(badgeInk)
+                                    )
+                                    Text(
+                                        text = if (packLoaded) {
+                                            if (ar) "أوفلاين · قاعدة الأدوية جاهزة" else "Offline · Catalog ready"
+                                        } else {
+                                            if (ar) "أوفلاين · قاعدة الأدوية لسه ما نزلتش" else "Offline · Catalog not downloaded yet"
+                                        },
+                                        style = ddSt(
+                                            10f, FontWeight.ExtraBold,
+                                            if (packLoaded) Color(0xFF6EE7B7) else Color(0xFFFCD34D),
+                                        ),
+                                        maxLines = 1,
+                                    )
+                                }
+                                Spacer(Modifier.height(6.dp))
                                 if (totalRegistered != null) {
                                     Row(
                                         verticalAlignment = Alignment.Bottom,
