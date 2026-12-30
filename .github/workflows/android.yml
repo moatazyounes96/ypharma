@@ -653,6 +653,62 @@ jobs:
             --content-type application/vnd.android.package-archive \
             --checksum-algorithm CRC32
 
+      # The manifest a phone actually reads. versions.json lives in the same R2 bucket as the APK and
+      # is the only thing the app's updater follows, so a release that uploads the APK and stops there
+      # is a release nobody receives: 1.0.244, 1.0.245 and 1.0.246 all shipped that way and every
+      # phone still saw 1.0.243 as the newest build (30 Dec 2026). This writes the entry here, in the
+      # publish itself, so the manifest cannot fall behind the release again.
+      - name: Write the release manifest (versions.json)
+        if: steps.request.outputs.publish == 'true'
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          VC: ${{ env.VC }}
+          VN: ${{ env.VN }}
+        run: |
+          set -euo pipefail
+          EP="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          aws s3 cp "s3://${R2_BUCKET}/versions.json" /tmp/versions.json \
+            --endpoint-url "$EP" --only-show-errors 2>/dev/null || echo '[]' > /tmp/versions.json
+          NOTES_EN=$(sed -n 's/^notes_en=//p' ci/build-request.txt 2>/dev/null | head -1)
+          NOTES_AR=$(sed -n 's/^notes_ar=//p' ci/build-request.txt 2>/dev/null | head -1)
+          export NOTES_EN NOTES_AR
+          python3 - <<'PYMANIFEST'
+          import json, os
+          vc = int(os.environ['VC']); vn = os.environ['VN']
+          try:
+              rows = json.load(open('/tmp/versions.json'))
+          except Exception:
+              rows = []
+          if not isinstance(rows, list):
+              rows = rows.get('versions') or []
+          size = os.path.getsize('app-release-signed.apk')
+          import hashlib
+          h = hashlib.sha256()
+          with open('app-release-signed.apk', 'rb') as f:
+              for chunk in iter(lambda: f.read(1 << 20), b''):
+                  h.update(chunk)
+          entry = {
+              'version_code': vc,
+              'version_name': vn,
+              'sha256': h.hexdigest(),
+              'size_bytes': size,
+              'apk_url': 'https://cdn.pharmadex.workers.dev/releases/pharmadex-%s.apk' % vn,
+              'is_active': True,
+              'notes_en': os.environ.get('NOTES_EN') or ('Version %s' % vn),
+              'notes_ar': os.environ.get('NOTES_AR') or ('الإصدار %s' % vn),
+          }
+          keep = [r for r in rows if int(r.get('version_code', 0)) != vc]
+          out = [entry] + [{**r, 'is_active': False} for r in keep]
+          json.dump(out, open('/tmp/versions.new.json', 'w'), ensure_ascii=False)
+          print('manifest entry', vc, vn, size, entry['sha256'][:16], 'rows', len(out))
+          PYMANIFEST
+          aws s3 cp /tmp/versions.new.json "s3://${R2_BUCKET}/versions.json" \
+            --endpoint-url "$EP" --content-type 'application/json; charset=utf-8' \
+            --cache-control 'public, max-age=60' --only-show-errors
+
       # The upload above puts the APK on the CDN; it does not write the app_versions row, and a run
       # that ends there is a release nobody receives: the phone reads versions.json, finds the old
       # head and never offers the update. That happened on 25 Dec 2026 (1.0.174/1.0.175) and again on

@@ -181,13 +181,7 @@ fun SettingsScreen(
         Box(Modifier.fillMaxSize()) {
             Scaffold(
                 containerColor = Color.Transparent,
-                bottomBar = {
-                    PdBottomNavOverlay(
-                        activeId = "more",
-                        onSelect = onSelectTab,
-                        arabic = arabic
-                    )
-                }
+                bottomBar = {},
             ) { padding ->
                 Column(
                     Modifier
@@ -350,6 +344,16 @@ fun SettingsScreen(
                     }
                 }
             }
+
+            // The dock is a sibling of the page, drawn over it, not a slot the page can cover: in
+            // a zero-height bottomBar slot it was painted but its taps went to the page underneath
+            // (his report, 30 Dec 2026). Every screen now draws the dock the way home does.
+            PdBottomNavOverlay(
+                activeId = "more",
+                onSelect = onSelectTab,
+                arabic = arabic,
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
 
             if (showSignOut) {
                 SignOutConfirm(
