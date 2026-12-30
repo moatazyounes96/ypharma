@@ -879,6 +879,26 @@ internal object OfflineBundle {
     }
 
     /**
+     * How many dose rules the doses pack holds - the number the sheet puts on the calculator's card
+     * ("40.8K قاعدة"). It is a count of real rows in the pack, never a constant: null when the part is
+     * not open, and the caller draws no number rather than a figure nothing supports.
+     */
+    fun doseRuleCount(ctx: Context): Int? {
+        val db = try {
+            DeviceDb.open(ctx, DeviceDb.Part.Doses)
+        } catch (_: Exception) {
+            null
+        } ?: return null
+        return try {
+            db.rawQuery("SELECT COUNT(*) FROM dose_rule_engine", null).use { c ->
+                if (c.moveToNext()) c.getInt(0) else null
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /**
      * One price that changed, for the market pulse card: the product, its price and the date the pack
      * says that price was recorded.
      */
