@@ -187,6 +187,25 @@ private fun strengthMagnitude(label: String): Double {
     return number * factor
 }
 
+/**
+ * The dosage-form counts the filter screen's first card shows: every form the results actually hold,
+ * counted with the same label the cards print (formLabelOf), biggest first. The card draws "All" and
+ * the eight largest of these; the rest stay reachable through the results list.
+ *
+ * Nothing is invented: a form that no row holds has no cell, and a count is the number of rows that
+ * would survive that one cell, so the cell and the list it produces cannot disagree.
+ */
+internal fun formCountsOf(rows: List<SearchIdxRow>, arabic: Boolean): List<Pair<String, Int>> {
+    val counts = LinkedHashMap<String, Int>()
+    for (r in rows) {
+        val f = formLabelOf(r, arabic)
+        if (f.isNotBlank()) counts[f] = (counts[f] ?: 0) + 1
+    }
+    return counts.entries
+        .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
+        .map { it.key to it.value }
+}
+
 internal fun facetsOf(rows: List<SearchIdxRow>, arabic: Boolean): CatalogFacets {
     if (rows.isEmpty()) return CatalogFacets()
     val strengths = LinkedHashMap<String, Int>()
@@ -227,6 +246,11 @@ internal fun facetsOf(rows: List<SearchIdxRow>, arabic: Boolean): CatalogFacets 
 
 /** What the person has chosen. Every field is "unset" by default, so the first view is unfiltered. */
 internal data class CatalogFilterState(
+    /**
+     * The dosage forms the person picked on the filter screen's first card. Empty means "All": the
+     * card's All cell clears this set rather than adding a label to it.
+     */
+    val forms: Set<String> = emptySet(),
     val strengths: Set<String> = emptySet(),
     val availability: Set<String> = emptySet(),
     val priceLo: Double? = null,
@@ -241,13 +265,16 @@ internal data class CatalogFilterState(
     val showMakeup: Boolean = false,
 ) {
     val activeCount: Int
-        get() = strengths.size + availability.size +
+        get() = forms.size + strengths.size + availability.size +
             (if (priceLo != null || priceHi != null) 1 else 0) +
             (if (includeNoPrice) 0 else 1) +
             (if (showMakeup) 1 else 0)
 
     /** Clears the filters and keeps the chosen order: "Clear all" is not a sort reset. */
     fun cleared(): CatalogFilterState = CatalogFilterState(sort = sort)
+
+    fun toggleForm(label: String): CatalogFilterState =
+        copy(forms = if (forms.contains(label)) forms - label else forms + label)
 
     fun toggleStrength(label: String): CatalogFilterState =
         copy(strengths = if (strengths.contains(label)) strengths - label else strengths + label)
@@ -291,7 +318,8 @@ internal fun applyCatalogFilters(
 ): List<SearchIdxRow> {
     if (rows.isEmpty()) return rows
     val kept = rows.filter { r ->
-        (state.strengths.isEmpty() || state.strengths.contains(cardStrength(r, arabic))) &&
+        (state.forms.isEmpty() || state.forms.contains(formLabelOf(r, arabic))) &&
+            (state.strengths.isEmpty() || state.strengths.contains(cardStrength(r, arabic))) &&
             (state.availability.isEmpty() || state.availability.contains(availabilityBucket(r))) &&
             pricePasses(r, state) &&
             makeupPasses(r, state, query)
@@ -312,6 +340,9 @@ internal fun applyCatalogFilters(
             compareBy<SearchIdxRow> { numericPriceOf(it) == null }
                 .thenByDescending { numericPriceOf(it) ?: Double.MIN_VALUE }
         )
+        // His mock's fourth order: the products by name. It sorts on the trade name the row carries,
+        // which is the name the card prints.
+        CatalogSortMode.ALPHA -> kept.sortedBy { it.tradeNameEn.lowercase() }
     }
 }
 
@@ -814,7 +845,7 @@ private fun PriceRangeRow(
 
 /** A two-handle range bar, drawn and dragged here so no slider API can move under the build. */
 @Composable
-private fun PriceRangeSlider(
+internal fun PriceRangeSlider(
     tokens: DdTokens,
     minValue: Float,
     maxValue: Float,

@@ -237,6 +237,8 @@ object PdIcons {
     val Plus = yp("M12,5.2 v13.6 M5.2,12 h13.6")
     val Minus = yp("M5.2,12 h13.6")
     val Close = yp("M6,6 L18,18 M18,6 L6,18")
+    /** Lucide `sliders-horizontal` - the filters control the mock puts at the end of the search field. */
+    val Tune = yp("M21,4 H14 M10,4 H3 M14,2 V6 M21,12 H12 M8,12 H3 M8,10 V14 M21,20 H16 M12,20 H3 M16,18 V22")
     val Stop = yp("M7.2,7.2 h9.6 a1.2,1.2 0 0 1 1.2,1.2 v7.2 a1.2,1.2 0 0 1 -1.2,1.2 H7.2 a1.2,1.2 0 0 1 -1.2,-1.2 V8.4 a1.2,1.2 0 0 1 1.2,-1.2 Z")
     val Bookmark = yp("M7.2,4.5 h9.6 a1.6,1.6 0 0 1 1.6,1.6 V20 L12,16.4 L5.6,20 V6.1 a1.6,1.6 0 0 1 1.6,-1.6 Z")
     val Check = yp("M4.8,12.6 L9.8,17.6 L19.2,6.8")

@@ -613,6 +613,14 @@ fun HomeScreen(
                                         filter.copy(showMakeup = true), ar, term,
                                     )
                                 }
+                                // The rows the filter screen counts over: exactly the set the list
+                                // applies the filters to, family pick included, so the number on the
+                                // screen's button is the number of cards applying it will draw.
+                                val filterBase = remember(dosageFiltered, familyPick, ar) {
+                                    val pick = familyPick
+                                    if (pick == null) dosageFiltered
+                                    else dosageFiltered.filter { rowInFamily(it, pick, ar) }
+                                }
                                 key(term, category, dosageFilter, filter) {
                                     Column(Modifier.fillMaxSize()) {
                                     // "نتائج البحث" with the count pill, as the mock sets it above
@@ -622,27 +630,9 @@ fun HomeScreen(
                                         ar = ar,
                                         modifier = Modifier.padding(top = 8.dp),
                                     )
-                                    if (facets.total > 0) {
-                                        // One row here too: the home search is where most people type,
-                                        // so the old four stacked rows cost the height where it hurt
-                                        // most (owner's design, approved through main 24 Dec 2026).
-                                        SearchFilterStrip(
-                                            tokens = tokens,
-                                            arabic = ar,
-                                            selectedDosageForm = dosageFilter,
-                                            onSelectDosageForm = { dosageFilter = it },
-                                            sortMode = filter.sort,
-                                            onCycleSort = { filter = filter.copy(sort = filter.sort.next()) },
-                                            formFilters = dosageFiltersFor(category),
-                                            facets = facets,
-                                            filterState = filter,
-                                            resultCount = filtered.size,
-                                            onToggleStrength = { filter = filter.toggleStrength(it) },
-                                            onToggleAvailability = { filter = filter.toggleAvailability(it) },
-                                            onOpenSheet = { filterSheet = true },
-                                            horizontalPadding = 0.dp,
-                                        )
-                                    }
+                                    // The filter row is gone from here (his approved mock): the
+                                    // filters live on their own screen, opened from the field's own
+                                    // glyph, and the results page goes straight to the suggestions.
                                     if (filtered.isEmpty()) {
                                         LazyColumn(
                                             modifier = Modifier.fillMaxSize(),
@@ -726,16 +716,28 @@ fun HomeScreen(
                                         )
                                     }
                                     if (filterSheet) {
-                                        CatalogFilterSheet(
-                                            tokens = tokens,
-                                            arabic = ar,
-                                            facets = facets,
-                                            state = filter,
-                                            resultCount = filtered.size,
-                                            onDismiss = { filterSheet = false },
-                                            onChange = { filter = it },
-                                            hiddenMakeup = hiddenMakeup,
-                                        )
+                                        // A full screen, as the mock sets it, drawn over the page in
+                                        // its own window: the term, the count, the four cards and the
+                                        // sticky bar. Its own window also means the back gesture
+                                        // closes the filters instead of leaving the search, which is
+                                        // what the sheet it replaces did.
+                                        androidx.compose.ui.window.Dialog(
+                                            onDismissRequest = { filterSheet = false },
+                                            properties = androidx.compose.ui.window.DialogProperties(
+                                                usePlatformDefaultWidth = false,
+                                                decorFitsSystemWindows = false,
+                                            ),
+                                        ) {
+                                            DdFilterScreen(
+                                                arabic = ar,
+                                                query = term,
+                                                rows = filterBase,
+                                                facets = facets,
+                                                state = filter,
+                                                onDismiss = { filterSheet = false },
+                                                onApply = { chosen -> filter = chosen; filterSheet = false },
+                                            )
+                                        }
                                     }
                                     }
                                 }

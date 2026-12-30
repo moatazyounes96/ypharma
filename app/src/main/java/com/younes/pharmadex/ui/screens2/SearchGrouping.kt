@@ -80,7 +80,7 @@ internal fun strengthSortKey(value: String?): Double {
 }
 
 /** The form label a section header prints, in the language the list is drawn in. */
-private fun formLabelOf(row: SearchIdxRow, arabic: Boolean): String {
+internal fun formLabelOf(row: SearchIdxRow, arabic: Boolean): String {
     val shown = DosageForms.display(row.shortFormEn, row.shortFormAr, arabic)
     if (!shown.isNullOrBlank()) return shown
     val raw = if (arabic) row.shortFormAr?.takeIf { it.isNotBlank() } ?: row.shortFormEn else row.shortFormEn
