@@ -84,17 +84,49 @@ object CompanyLogoStore {
      * match alone missed every logo for those companies. Keys shorter than 4 characters are never
      * prefix-matched: too short to identify a company.
      */
+    /**
+     * The one normalisation both sides go through before they are compared: lower case, every run of
+     * anything that is not a letter or a digit becomes one space, trimmed.
+     *
+     * The catalogue's keys are written this way ("al debeiky", "bath body works") while the names the
+     * card holds keep their punctuation ("Al-debeiky", "Bath & Body Works"), and the old comparison
+     * only lower-cased. That is why 60 companies with a logo row drew nothing, and why 88 of the 674
+     * keys could never be reached from any company name (audit, 30 Dec 2026).
+     */
+    internal fun normKey(s: String?): String {
+        val out = StringBuilder()
+        var pendingSpace = false
+        for (ch in (s ?: "").lowercase()) {
+            if (ch.isLetterOrDigit()) {
+                if (pendingSpace && out.isNotEmpty()) out.append(' ')
+                pendingSpace = false
+                out.append(ch)
+            } else {
+                pendingSpace = true
+            }
+        }
+        return out.toString()
+    }
+
     internal fun pickLogoKey(keys: Collection<String>, name: String?): String? {
-        val n = name?.lowercase()?.trim().orEmpty()
+        val n = normKey(name)
         if (n.isEmpty()) return null
-        if (keys.contains(n)) return n
+        // The key that goes back to the caller is the pack's own spelling, never the normalised one:
+        // the caller reads it out of the logo table by name_key.
         var best: String? = null
-        for (k in keys) {
+        var bestLen = 0
+        for (raw in keys) {
+            val k = normKey(raw)
+            if (k.isEmpty()) continue
+            if (k == n) return raw
             // Three letters is enough for a real brand ("gsk" against "GSK Consumer Healthcare"),
             // and the boundary check below is what stops a short key matching inside a word.
             if (k.length < 3 || !n.startsWith(k)) continue
             if (n.length > k.length && n[k.length].isLetter()) continue
-            if (best == null || k.length > best.length) best = k
+            if (k.length > bestLen) {
+                best = raw
+                bestLen = k.length
+            }
         }
         return best
     }
