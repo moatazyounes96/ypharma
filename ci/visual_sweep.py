@@ -134,6 +134,31 @@ def shot(name):
     return xml
 
 
+def diagnostics(tag):
+    """The app's own record, written beside the frames.
+
+    A frame shows a card, not a cause: on 30 Dec the search failure read on screen as a database
+    connection problem while the question that mattered was whether the search index pack was on
+    the phone at all. The app keeps a trace of exactly that, so every run carries it out.
+    """
+    for name, cmd in (
+        ("trace", ("shell", "run-as", PKG, "cat", "cache/diagnostics/trace.log")),
+        ("errors", ("shell", "run-as", PKG, "cat", "shared_prefs/error_reports_queue.xml")),
+    ):
+        try:
+            text = adb(*cmd)
+        except Exception as e:
+            WARN.append("no %s for %s (%s)" % (name, tag, e))
+            continue
+        with open(os.path.join(OUT, "%s-%s.log" % (name, tag)), "w") as f:
+            f.write(text or "")
+    try:
+        with open(os.path.join(OUT, "logcat-%s.log" % tag), "w") as f:
+            f.write(adb("logcat", "-d", "-v", "time", "-t", "3000") or "")
+    except Exception as e:
+        WARN.append("no logcat for %s (%s)" % (tag, e))
+
+
 def has_arabic(xml):
     return any("\u0600" <= ch <= "\u06FF" for ch in xml)
 
@@ -329,6 +354,7 @@ def search_and_open(query="panadol"):
         time.sleep(1)
     if not ready:
         WARN.append("the results list did not draw within 20s")
+        diagnostics("search-failed")
     time.sleep(2)
     shot("search-results")
 
@@ -452,6 +478,7 @@ def main():
     for arabic in (False, True):
         for dark in (False, True):
             pass_for(arabic, dark)
+    diagnostics("end")
     print("OK: %d frames" % N[0])
     if WARN:
         print("WARNINGS (%d):" % len(WARN))
