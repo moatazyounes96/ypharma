@@ -1550,6 +1550,9 @@ object DeviceDb {
             part.versionName,
             part.metaName,
             sizeMarker(part),
+            // The broken note goes with the pack it describes; the healed note stays, because it is the
+            // record that stops the same version being deleted twice (31 Dec 2026).
+            brokenMarker(part),
         )
         var removed = 0
         for (name in names) {
@@ -1561,31 +1564,81 @@ object DeviceDb {
         PdTrace.note("db.heal", "${part.key} forgotten: $removed files, $blocks cached blocks")
     }
 
+    /** Where the version at which this pack was last healed is kept, so a heal cannot repeat. */
+    private fun healMarker(part: Part): String = part.dbName + ".healed"
+
+    /** Set when a pack failed to open, so the next launch looks at it instead of forgetting it now. */
+    private fun brokenMarker(part: Part): String = part.dbName + ".broken"
+
     /**
-     * The self-heal: a pack whose file is not the size it had when it was installed is not a pack, so
-     * it is forgotten and the caller downloads it again whole.
+     * True when this pack's own pages can be read with this phone's key.
      *
-     * This is the state a phone can reach without doing anything wrong - an install cut short, a file
-     * truncated by a full disk, a copy a killed process left half written - and until now the only way
-     * out of it was to reinstall the app, which costs the user everything he captured. It never runs on
-     * a pack whose size matches, and a pack installed before this build kept the number is adopted as
-     * it stands rather than deleted (31 Dec 2026).
+     * Size is not integrity. A truncated file, or one a half-finished swap left behind, can hold the
+     * size it was installed at and still be unreadable inside, so the check that answers "is this pack
+     * usable" is the pack's own: open it with the key - which is SQLCipher verifying the page itself -
+     * and read the schema through it. The size is only the cheap filter that decides whether to look
+     * (main, 31 Dec 2026).
+     */
+    fun probePack(ctx: Context, part: Part): Boolean {
+        val f = File(ctx.filesDir, part.dbName)
+        if (!f.isFile || f.length() == 0L) return false
+        val handle = open(ctx, part) ?: return false
+        return runCatching {
+            handle.rawQuery("SELECT count(*) FROM sqlite_master").use { c -> c.moveToFirst() }
+        }.getOrDefault(false)
+    }
+
+    /**
+     * Forgets a pack that will not open - at most once per installed version - and records that it did.
+     *
+     * A false positive costs him the whole pack over his own connection, so the heal cannot be allowed
+     * to repeat: the version it fired at is written beside the pack, and a pack already at that version
+     * is reported and left alone rather than deleted again on every launch. The record goes to the
+     * error reports, which the panel already lists, so the heal is visible instead of silent.
+     */
+    fun healPack(ctx: Context, part: Part, why: String): Boolean {
+        val version = storedVersion(ctx, part)
+        val marker = File(ctx.filesDir, healMarker(part))
+        val last = marker.takeIf { it.isFile }?.readText()?.trim()?.toLongOrNull()
+        if (last != null && last == version && version > 0L) {
+            PdTrace.note("db.heal", "${part.key} unreadable at v$version and already healed once there: left alone")
+            return false
+        }
+        PdTrace.note("db.heal", "${part.key} unusable ($why) at v$version: forgetting it")
+        forgetPack(ctx, part)
+        runCatching { marker.writeText(version.toString()) }
+        runCatching {
+            com.younes.pharmadex.ErrorReporter.enqueue(ctx, "updates", "pack_heal", "${part.key} v$version $why")
+        }
+        return true
+    }
+
+    /**
+     * The launch sweep: a pack is looked at when its size is not the one it was installed at, or when
+     * an open failed during the last session, and it is forgotten only when it also will not open.
+     *
+     * The size alone never deletes anything, and a pack that opens is simply re-measured and kept.
      */
     fun healUnreadablePacks(ctx: Context): List<Part> {
         val healed = ArrayList<Part>()
         for (part in LIVE_PARTS) {
             val f = File(ctx.filesDir, part.dbName)
             if (!f.isFile || f.length() == 0L) continue
-            val marker = File(ctx.filesDir, sizeMarker(part))
-            val recorded = marker.takeIf { it.isFile }?.readText()?.trim()?.toLongOrNull()
+            val sizeMarkerFile = File(ctx.filesDir, sizeMarker(part))
+            val recorded = sizeMarkerFile.takeIf { it.isFile }?.readText()?.trim()?.toLongOrNull()
+            val broken = File(ctx.filesDir, brokenMarker(part)).isFile
             if (recorded == null) {
                 recordInstalledSize(ctx, part)
                 continue
             }
-            if (recorded == f.length()) continue
-            PdTrace.note("db.heal", "${part.key} is ${f.length()}B on disk, installed at ${recorded}B")
-            forgetPack(ctx, part)
-            healed.add(part)
+            if (recorded == f.length() && !broken) continue
+            if (probePack(ctx, part)) {
+                File(ctx.filesDir, brokenMarker(part)).delete()
+                recordInstalledSize(ctx, part)
+                continue
+            }
+            val why = if (recorded == f.length()) "will not open" else "${f.length()}B on disk, installed at ${recorded}B, will not open"
+            if (healPack(ctx, part, why)) healed.add(part)
         }
         return healed
     }
@@ -2158,6 +2211,11 @@ object DeviceDb {
             val f = File(ctx.filesDir, part.dbName)
             if (!f.isFile || f.length() == 0L) {
                 PdTrace.note("db.open", "${part.key} is not on the phone, so nothing was opened")
+            } else {
+                // On the phone and would not open: that is the state the launch self-heal repairs, so
+                // leave the note it looks for rather than deleting a 240 MB pack from inside a query.
+                runCatching { File(ctx.filesDir, brokenMarker(part)).writeText("${f.length()}") }
+                PdTrace.note("db.open", "${part.key} is on the phone and did not open; the next launch looks at it")
             }
         }
         return handle
