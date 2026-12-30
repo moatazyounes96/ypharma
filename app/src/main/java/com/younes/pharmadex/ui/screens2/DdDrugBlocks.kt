@@ -97,6 +97,12 @@ internal fun DdDrugHeroBlock(
     ar: Boolean,
     name: String,
     atc: String?,
+    /**
+     * The concentration, on its own line directly under the trade name (his correction, 30 Dec 2026:
+     * "put the concentration under the drug name"). It used to ride the class strip and the
+     * ingredient chip instead; the strip no longer carries it.
+     */
+    strengthLine: String?,
     formLine: String?,
     priceNumber: String?,
     priceCurrency: String,
@@ -195,6 +201,17 @@ internal fun DdDrugHeroBlock(
                         modifier = Modifier.fillMaxWidth(),
                     )
 
+                    strengthLine?.takeIf { it.isNotBlank() }?.let { line ->
+                        Text(
+                            line,
+                            style = ddSt(12.5f, FontWeight.Bold, Color.White.copy(alpha = 0.86f)),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = if (ar) TextAlign.End else TextAlign.Start,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+
                     formLine?.takeIf { it.isNotBlank() }?.let { line ->
                         Text(
                             line,
@@ -279,6 +296,10 @@ internal fun DdDrugIngredientBlock(
             textAlign = if (ar) TextAlign.End else TextAlign.Start,
             modifier = Modifier.fillMaxWidth(),
         )
+        // One ingredient means the concentration line under the trade name already says the strength,
+        // so the chip beside it would repeat it. The chip stays where it is information: a combination
+        // product, where each ingredient carries its own dose and the line above cannot list them.
+        val chipsCarryInformation = ingredients.size > 1
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             ingredients.forEach { (ingName, dose) ->
                 Row(
@@ -286,7 +307,7 @@ internal fun DdDrugIngredientBlock(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    if (!dose.isNullOrBlank()) {
+                    if (chipsCarryInformation && !dose.isNullOrBlank()) {
                         Box(
                             Modifier
                                 .heightIn(min = 24.dp)
@@ -395,18 +416,25 @@ internal fun DdDrugPriceCompareBlock(
         Row(
             Modifier.fillMaxWidth().height(42.5.dp),
             verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.spacedBy(14.5.dp),
         ) {
+            // His correction, 30 Dec 2026: the bars span the whole card. Each price takes an equal
+            // share of the width and the 6dp bar sits centred in its share, so the row runs edge to
+            // edge whatever the number of prices and never leaves side margins.
             drawn.forEach { (_, price) ->
                 val fraction = ((price - lowest) / (dearest - lowest)).toFloat()
                 val h = (barFloor + barSpan * fraction).dp
                 Box(
-                    Modifier
-                        .width(6.dp)
-                        .height(h)
-                        .clip(RoundedCornerShape(3.dp))
-                        .background(BlockBrand),
-                )
+                    Modifier.weight(1f).fillMaxWidth(),
+                    contentAlignment = Alignment.BottomCenter,
+                ) {
+                    Box(
+                        Modifier
+                            .width(6.dp)
+                            .height(h)
+                            .clip(RoundedCornerShape(3.dp))
+                            .background(BlockBrand),
+                    )
+                }
             }
         }
         Row(

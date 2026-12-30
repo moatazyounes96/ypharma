@@ -625,7 +625,17 @@ internal data class DdTool(
 )
 
 @Composable
-internal fun DdToolsGrid(tools: List<DdTool>, tokens: DdTokens) {
+internal fun DdToolsGrid(
+    tools: List<DdTool>,
+    tokens: DdTokens,
+    /**
+     * The drug page's cards are one treatment: white, the same hairline and the same soft shadow as
+     * every other card on that page. The home grid keeps its accent-tinted frame, so this defaults
+     * to false and no other caller moves (his defect, 30 Dec 2026: "a strange colour on the borders"
+     * on the Alternatives and Availability cards).
+     */
+    neutralFrame: Boolean = false,
+) {
     // A full-width tool takes its own row; the rest pair up in twos. Built in order, so the grid
     // never reorders a caller's list.
     val rows = mutableListOf<List<DdTool>>()
@@ -652,7 +662,11 @@ internal fun DdToolsGrid(tools: List<DdTool>, tokens: DdTokens) {
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 rowTools.forEach { tool ->
-                    DdToolCard(tool, tokens, if (tool.fullWidth) Modifier.fillMaxWidth() else Modifier.weight(1f).fillMaxHeight())
+                    DdToolCard(
+                        tool, tokens,
+                        if (tool.fullWidth) Modifier.fillMaxWidth() else Modifier.weight(1f).fillMaxHeight(),
+                        neutralFrame = neutralFrame,
+                    )
                 }
                 if (rowTools.size == 1 && !rowTools[0].fullWidth) Spacer(Modifier.weight(1f))
             }
@@ -661,8 +675,73 @@ internal fun DdToolsGrid(tools: List<DdTool>, tokens: DdTokens) {
 }
 
 @Composable
-private fun DdToolCard(tool: DdTool, tokens: DdTokens, modifier: Modifier = Modifier) {
+private fun DdToolCard(
+    tool: DdTool,
+    tokens: DdTokens,
+    modifier: Modifier = Modifier,
+    neutralFrame: Boolean = false,
+) {
     val shape = RoundedCornerShape(20.dp)
+    if (neutralFrame) {
+        // One frame for the whole drug page: the card's own white, the page's hairline, the page's
+        // shadow. The tool's accent stays on its bar and its label, never on the edge.
+        Box(
+            modifier
+                .heightIn(min = maxOf(tool.minHeight, 102.dp))
+                .ddCardShadow(shape)
+                .clip(shape)
+                .background(tokens.card)
+                .border(1.dp, Color(0xFFEBF0F4), shape)
+                .clipToBounds()
+                .then(if (tool.tag.isNotEmpty()) Modifier.testTag(tool.tag) else Modifier)
+                .clickable(onClick = tool.onClick),
+        ) {
+            Box(
+                Modifier
+                    .align(Alignment.TopStart)
+                    .padding(top = 13.dp)
+                    .width(3.5.dp)
+                    .height(22.dp)
+                    .clip(RoundedCornerShape(topEnd = 99.dp, bottomEnd = 99.dp))
+                    .background(tool.accent)
+            )
+            PdIcon(
+                tool.icon, null, tool.accent.copy(alpha = if (tokens.isDark) 0.18f else 0.13f), size = tool.watermark,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .graphicsLayer { rotationZ = -10f },
+            )
+            Column(
+                Modifier.fillMaxSize().padding(start = 15.dp, end = 14.dp, top = 14.dp, bottom = 13.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    tool.title,
+                    style = ddSt(14f, FontWeight.Black, tokens.textPrimary),
+                    softWrap = true,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(6.dp))
+                Box(
+                    Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(tool.accent.copy(alpha = if (tokens.isDark) 0.16f else 0.10f))
+                        .border(1.dp, Color(0xFFEBF0F4), RoundedCornerShape(999.dp))
+                        .padding(horizontal = 9.dp, vertical = 3.5.dp),
+                ) {
+                    Text(
+                        tool.sub,
+                        style = ddSt(10.5f, FontWeight.ExtraBold, if (tokens.isDark) Color.White.copy(alpha = 0.92f) else tool.accent),
+                        softWrap = true,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+        return
+    }
     val cardBg = if (tokens.isDark) {
         Brush.linearGradient(
             listOf(

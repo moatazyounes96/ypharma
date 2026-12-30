@@ -1023,15 +1023,18 @@ fun DetailScreen(
                         ).joinToString(" · ").takeIf { it.isNotBlank() }
                         var heroPhotoOpen by remember(stateKey) { mutableStateOf(false) }
                         Column(Modifier.padding(horizontal = 18.dp)) {
+                            // The strip is the class only: the concentration moved under the trade
+                            // name in the hero (his correction, 30 Dec 2026).
                             DdDrugClassStrip(
                                 classLine = headerTitle,
-                                strength = ddConc.firstOrNull(),
+                                strength = null,
                             )
                             DdDrugHeroBlock(
                                 ar = ar,
                                 name = ddName,
                                 atc = (if (ar) p.atcAr else p.atcEn)?.trim()?.takeIf { it.isNotBlank() }
                                     ?: (if (ar) p.atcEn else p.atcAr)?.trim()?.takeIf { it.isNotBlank() },
+                                strengthLine = ddConc.firstOrNull(),
                                 formLine = heroFormLine,
                                 priceNumber = heroPrice,
                                 priceCurrency = if (ar) "ج.م" else "EGP",
@@ -1244,7 +1247,7 @@ fun DetailScreen(
                         modifier = Modifier.padding(start = PdSpace.ScreenPadding, end = PdSpace.ScreenPadding, top = 14.dp),
                     )
                     Box(Modifier.padding(start = PdSpace.ScreenPadding, end = PdSpace.ScreenPadding, top = 16.dp)) {
-                        DdToolsGrid(ddTools, dd)
+                        DdToolsGrid(ddTools, dd, neutralFrame = true)
                     }
 
                     // ===== 2-TAB SEGMENTED SWITCHER: Leaflet (N) | Manufacturer & Info (no quick-jump chips) =====
