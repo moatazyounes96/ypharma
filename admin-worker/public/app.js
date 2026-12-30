@@ -5,7 +5,7 @@
 const SB = 'https://uzzjhfreypqxzswfkqgf.supabase.co';
 const KEY = 'sb_publishable_jna_Z0dITT4j3zU60DylXw_l_dYjfQU';
 
-const state = { token: sessionStorage.getItem('pd_admin_token') || '', me: null, data: null, view: 'overview' };
+const state = { token: sessionStorage.getItem('pd_admin_token') || '', me: null, data: null, view: 'overview', releases: null, relForm: null, relFile: null };
 
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => (n == null ? '—' : Number(n).toLocaleString('en-US'));
@@ -74,6 +74,7 @@ const VIEWS = ['overview', 'versions', 'packs', 'prices', 'directory', 'categori
 
 async function load() {
   state.data = await api('/api/summary');
+  state.releases = await api('/api/releases').catch(() => null);
   // A screen can be linked to directly: #versions opens الإصدارات (useful for sharing a page, 24 Dec 2026).
   const want = (location.hash || '').replace('#', '');
   if (VIEWS.includes(want)) state.view = want;
@@ -350,22 +351,71 @@ function viewOverview(d) {
 }
 
 function viewVersions(d) {
-  return `
-  <div class="head"><div><h2 class="page">الإصدارات</h2>
-    <div class="page-sub">نفس صف app_versions اللي التطبيق بيقرأ منه · النشر بيخلي صف واحد نشط</div></div></div>
-  <div class="card" style="margin-top:18px">
-    <table><tr><th>الإصدار</th><th>الكود</th><th>الحجم</th><th>sha256</th><th>الحالة</th><th></th></tr>
-    ${d.versions.map((v) => `<tr>
+  const rel = state.releases || { entries: [], active: null };
+  const head = rel.active || rel.entries[0] || null;
+  const top = rel.entries.reduce((m, v) => Math.max(m, Number(v.version_code) || 0), 0);
+  const admin = d.me && d.me.admin;
+  const f = state.relForm || {};
+
+  const phone = head
+    ? `<div class="rel-phone">
+        <div class="rel-line"><span class="muted">version_code</span><b class="num">${fmt(head.version_code)}</b></div>
+        <div class="rel-line"><span class="muted">version_name</span><b>${esc(head.version_name)}</b></div>
+        <div class="rel-line"><span class="muted">apk_url</span><b class="rel-mono">${esc(String(head.apk_url || '').replace('https://cdn.pharmadex.workers.dev', ''))}</b></div>
+        <div class="rel-line"><span class="muted">sha256</span><b class="rel-mono">${esc((head.sha256 || '').slice(0, 8))}…${esc((head.sha256 || '').slice(-4))}</b></div>
+        <div class="rel-line"><span class="muted">size_bytes</span><b class="num">${fmt(head.size_bytes)}</b></div>
+        <div class="rel-line"><span class="muted">is_active</span><b><span class="tag tag-on">نشط</span></b></div>
+        <div class="rel-line"><span class="muted">المصدر</span><b class="rel-mono">cdn.pharmadex.workers.dev/versions.json</b></div>
+      </div>
+      <div class="muted small" style="margin-top:10px">التطبيق بيقرا الملف ده بس. لو مش متاح، بيقول «مش قادر يتأكد من التحديث» — مش «أنت على آخر إصدار».</div>`
+    : '<div class="empty-state"><b>مفيش إصدار نشط</b><div class="muted small">versions.json مفيهوش صف نشط — التطبيق مش هيلاقي تحديث.</div></div>';
+
+  const rows = rel.entries.slice(0, 12).map((v) => `<tr>
       <td style="font-weight:700">${esc(v.version_name)}</td>
       <td class="muted num">${fmt(v.version_code)}</td>
-      <td class="muted num">${(v.size_bytes / 1048576).toFixed(1)} MB</td>
-      <td class="muted" style="font-size:11px">${esc((v.sha256 || '').slice(0, 16))}…</td>
+      <td class="muted num">${v.size_bytes ? (v.size_bytes / 1048576).toFixed(1) + ' MB' : '—'}</td>
       <td>${v.is_active ? '<span class="tag tag-on">نشط</span>' : '<span class="tag tag-off">مؤرشف</span>'}</td>
-      <td>${v.is_active || !d.me.admin ? '' : `<button class="btn btn-sm" data-publish="${v.version_code}">نشر</button>`}</td>
-    </tr>`).join('')}
-    </table>
-  </div>
-  <div class="notice">النشر بيوقف كل الصفوف التانية ويشغّل الصف المختار — نفس اللي بيحصل في التطبيق لما بيسأل عن تحديث.</div>`;
+    </tr>`).join('');
+
+  return `
+  <div class="head"><div><h2 class="page">الإصدارات</h2>
+    <div class="page-sub">النشر بيكتب versions.json ويرفع الـAPK على R2 — مفيش أي صف في Supabase في المسار ده.</div></div></div>
+  <div class="rel-grid">
+    <div class="card rel-card">
+      <h3>نشر إصدار جديد</h3>
+      ${admin ? `
+      <label class="rel-drop" id="rel-drop" for="rel-file">
+        <input id="rel-file" type="file" accept=".apk,application/vnd.android.package-archive" hidden>
+        <b>اسحب ملف الـAPK هنا أو اختار من الجهاز</b>
+        <span class="muted small">بيقرا رقم النسخة والتوقيع من الملف نفسه قبل النشر</span>
+      </label>
+      <div id="rel-fileinfo" class="rel-file" ${f.name ? '' : 'hidden'}>
+        <span>${esc(f.name || '')}</span>
+        <span class="${f.error ? 'rel-bad' : 'rel-ok'}">${esc(f.label || '')}</span>
+      </div>
+      <div class="rel-row">
+        <div class="rel-field"><label>رقم النسخة</label><input id="rel-name" class="inp" value="${esc(f.versionName || '')}" placeholder="1.0.226"></div>
+        <div class="rel-field"><label>versionCode (من الملف)</label><input id="rel-code" class="inp num" value="${f.versionCode == null ? '' : f.versionCode}" readonly></div>
+      </div>
+      <div class="rel-field"><label>ملاحظات الإصدار — عربي</label><textarea id="rel-ar" class="inp rel-ta">${esc(f.notesAr || '')}</textarea></div>
+      <div class="rel-field"><label>Release notes — English</label><textarea id="rel-en" class="inp rel-ta ltr">${esc(f.notesEn || '')}</textarea></div>
+      <div id="rel-guards"></div>
+      <button id="rel-publish" class="btn rel-publish" ${f.versionCode == null ? 'disabled' : ''}>انشر ${esc(f.versionName || 'الإصدار')}</button>
+      <div id="rel-result" class="rel-result" hidden></div>
+      ` : '<div class="empty-state"><b>الحساب ده مش حساب إدارة</b><div class="muted small">النشر متاح لحساب الإدارة بس.</div></div>'}
+    </div>
+    <div>
+      <div class="card rel-card">
+        <h3>اللي الهاتف هيقراه بالظبط</h3>
+        ${phone}
+      </div>
+      <div class="card rel-card" style="margin-top:16px">
+        <h3>الإصدارات المنشورة</h3>
+        <table class="rel-table"><tr><th>الإصدار</th><th>الكود</th><th>الحجم</th><th>الحالة</th></tr>${rows || '<tr><td colspan="4" class="muted small">مفيش إصدارات في الملف.</td></tr>'}</table>
+        <div class="muted small" style="margin-top:8px">أعلى كود منشور: ${top ? fmt(top) : '—'}</div>
+      </div>
+    </div>
+  </div>`;
 }
 
 function viewPacks(d) {
@@ -434,6 +484,138 @@ function applyFilter() {
   });
 }
 
+function relSetForm(patch) {
+  state.relForm = { ...(state.relForm || {}), ...patch };
+  render();
+}
+
+function relGuards() {
+  const rel = state.releases || { entries: [], active: null };
+  const head = rel.active || rel.entries[0] || null;
+  const top = rel.entries.reduce((m, v) => Math.max(m, Number(v.version_code) || 0), 0);
+  const f = state.relForm || {};
+  const out = [];
+  if (f.versionCode == null) {
+    out.push(['', 'مستني ملف — الكود بيتقرا من الـAPK نفسه.']);
+  } else if (head && Number(f.versionCode) <= Number(head.version_code)) {
+    out.push(['warn', 'الكود ' + fmt(f.versionCode) + ' مش أكبر من آخر إصدار منشور (' + fmt(head.version_code) + '). النشر متوقف لحد ما الكود يزيد.']);
+  } else if (Number(f.versionCode) <= top) {
+    out.push(['warn', 'الكود ' + fmt(f.versionCode) + ' اتنشر قبل كده (أعلى كود ' + fmt(top) + ').']);
+  } else {
+    out.push(['ok', 'الكود ' + fmt(f.versionCode) + ' أكبر من آخر إصدار منشور (' + (head ? fmt(head.version_code) : '—') + ') — الشرط الأول متحقق.']);
+  }
+  out.push(['ok', 'بعد النشر هيبقى فيه صف واحد نشط؛ الصف القديم بيتقفل في نفس الكتابة — الشرط الثاني.']);
+  if (!f.notesAr || !f.notesEn) out.push(['warn', 'الملاحظات بالعربي والإنجليزي مطلوبة قبل النشر.']);
+  return out;
+}
+
+function relPaintGuards() {
+  const box = $('rel-guards');
+  const btn = $('rel-publish');
+  if (!box) return;
+  const g = relGuards();
+  box.innerHTML = g.map(([k, t]) => '<div class="rel-guard' + (k === 'warn' ? ' warn' : '') + '"><span class="rel-dot"></span><span>' + esc(t) + '</span></div>').join('');
+  const blocked = g.some(([k]) => k === 'warn');
+  if (btn) btn.disabled = blocked || !state.relFile;
+}
+
+async function relPickFile(file) {
+  if (!file) return;
+  state.relFile = file;
+  relSetForm({ name: file.name, label: 'بيقرا الملف…', versionCode: null, versionName: '', error: false });
+  const body = new FormData();
+  body.append('apk', file);
+  try {
+    const r = await fetch('/api/releases/inspect', {
+      method: 'POST',
+      headers: state.token ? { authorization: 'Bearer ' + state.token } : {},
+      body,
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.detail || d.error || 'http ' + r.status);
+    relSetForm({
+      label: (d.size / 1048576).toFixed(1) + ' MB · موقّع' + (d.v1 && d.v2 ? ' (v1+v2)' : d.v2 ? ' (v2)' : ' (v1)') + ' · versionCode ' + d.versionCode,
+      versionCode: d.versionCode,
+      versionName: d.versionName || '',
+      error: false,
+    });
+  } catch (e) {
+    state.relFile = null;
+    relSetForm({ label: 'مرفوض: ' + String(e.message || e), versionCode: null, error: true });
+  }
+}
+
+async function relPublish() {
+  const f = state.relForm || {};
+  const btn = $('rel-publish');
+  const out = $('rel-result');
+  if (!state.relFile || !btn) return;
+  btn.disabled = true;
+  if (out) { out.hidden = false; out.className = 'rel-result'; out.textContent = 'بيرفع الملف…'; }
+  const body = new FormData();
+  body.append('apk', state.relFile);
+  body.append('version_name', f.versionName || '');
+  body.append('notes_ar', f.notesAr || '');
+  body.append('notes_en', f.notesEn || '');
+  try {
+    const r = await fetch('/api/releases', {
+      method: 'POST',
+      headers: state.token ? { authorization: 'Bearer ' + state.token } : {},
+      body,
+    });
+    const d = await r.json();
+    if (!r.ok) {
+      const why = {
+        version_code_not_ahead: 'الكود مش أكبر من النشط (' + fmt((d.detail || {}).active) + ').',
+        version_code_already_published: 'الكود اتنشر قبل كده (أعلى كود ' + fmt((d.detail || {}).highest) + ').',
+        notes_required: 'الملاحظات بالعربي والإنجليزي مطلوبة.',
+        apk_rejected: 'الملف مرفوض: ' + (d.detail || ''),
+        no_apk: 'مفيش ملف مرفوع.',
+        forbidden: 'الحساب ده مش حساب إدارة.',
+      }[d.error] || (d.error || 'http ' + r.status);
+      throw new Error(why);
+    }
+    if (out) {
+      out.className = 'rel-result ok';
+      out.textContent = 'اتنشر ' + d.entry.version_name + ' (كود ' + d.entry.version_code + '). ' +
+        (d.served === true ? 'versions.json بيتقرا من الـCDN وفيه الصف النشط.' : d.served === false ? 'تحذير: الـCDN لسه بيرجّع نسخة مفيهاش الإصدار — راجع الكاش.' : 'اتكتب، وقراءة الـCDN مش متأكدة.');
+    }
+    state.relFile = null;
+    state.relForm = null;
+    state.releases = await api('/api/releases').catch(() => state.releases);
+    state.data = await api('/api/summary').catch(() => state.data);
+    setTimeout(render, 1200);
+  } catch (e) {
+    if (out) { out.className = 'rel-result bad'; out.textContent = 'مش اتنشر: ' + String(e.message || e); }
+    if (btn) btn.disabled = false;
+  }
+}
+
+function wireVersions() {
+  const input = $('rel-file');
+  const drop = $('rel-drop');
+  if (input) input.onchange = () => relPickFile(input.files && input.files[0]);
+  if (drop) {
+    drop.ondragover = (e) => { e.preventDefault(); drop.classList.add('over'); };
+    drop.ondragleave = () => drop.classList.remove('over');
+    drop.ondrop = (e) => {
+      e.preventDefault();
+      drop.classList.remove('over');
+      const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (f) relPickFile(f);
+    };
+  }
+  const ar = $('rel-ar');
+  const en = $('rel-en');
+  if (ar) ar.oninput = () => { state.relForm = { ...(state.relForm || {}), notesAr: ar.value }; relPaintGuards(); };
+  if (en) en.oninput = () => { state.relForm = { ...(state.relForm || {}), notesEn: en.value }; relPaintGuards(); };
+  const nm = $('rel-name');
+  if (nm) nm.oninput = () => { state.relForm = { ...(state.relForm || {}), versionName: nm.value }; };
+  const btn = $('rel-publish');
+  if (btn) btn.onclick = relPublish;
+  relPaintGuards();
+}
+
 function wire() {
   const box = $('q');
   if (box) {
@@ -442,19 +624,7 @@ function wire() {
   }
   applyFilter();
   document.querySelectorAll('[data-go]').forEach((b) => (b.onclick = () => nav(b.dataset.go)));
-  document.querySelectorAll('[data-publish]').forEach((b) => {
-    b.onclick = async () => {
-      const code = Number(b.dataset.publish);
-      b.disabled = true;
-      try {
-        await api('/api/publish', { method: 'POST', body: JSON.stringify({ version_code: code }) });
-        await load();
-      } catch (e) {
-        b.disabled = false;
-        alert('فشل النشر: ' + e.message);
-      }
-    };
-  });
+  if (state.view === 'versions') wireVersions();
 }
 
 $('login-form').addEventListener('submit', async (ev) => {

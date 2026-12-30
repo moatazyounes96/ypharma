@@ -15,6 +15,8 @@ const VERSION_FILES = [
   ['prices', 'prices.version.txt', 'Prices'],
 ];
 
+import { inspectApk } from './apk.js';
+
 const json = (body, status = 200, extra = {}) =>
   new Response(JSON.stringify(body), {
     status,
@@ -79,6 +81,39 @@ async function priceInfo(env) {
   return { version: d.version ?? null, count: Object.keys(map).length };
 }
 
+// ---- the release manifest -------------------------------------------------------------------
+//
+// versions.json in the CDN bucket is the only thing a phone reads to decide whether there is an
+// update (owner, 30 Dec 2026: updates come from our own platform, not Supabase). Publishing here
+// writes that file and puts the APK beside it, so the panel and the app share one source and there
+// is no row anywhere in the path.
+
+const MANIFEST_KEY = 'versions.json';
+const APK_PREFIX = 'releases/';
+
+async function readManifest(env) {
+  const obj = await env.RELEASES.get(MANIFEST_KEY);
+  if (!obj) return [];
+  const text = await obj.text();
+  const parsed = JSON.parse(text);
+  const list = Array.isArray(parsed) ? parsed : parsed.versions || [];
+  return list.filter((v) => v && Number.isFinite(Number(v.version_code)));
+}
+
+function activeOf(list) {
+  return list.find((v) => v.is_active) || null;
+}
+
+/** Writes the manifest with exactly one active entry - guard 2, enforced here and not only on screen. */
+async function writeManifest(env, list) {
+  const active = list.filter((v) => v.is_active);
+  if (active.length !== 1) throw new Error('manifest_active_count_' + active.length);
+  await env.RELEASES.put(MANIFEST_KEY, JSON.stringify(list), {
+    httpMetadata: { contentType: 'application/json; charset=utf-8', cacheControl: 'public, max-age=60' },
+  });
+  return active[0];
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -94,7 +129,7 @@ export default {
         const me = await whoami(request, env);
         if (!me) return json({ error: 'unauthenticated' }, 401);
         const [v, packs, prices, summaryAsset] = await Promise.all([
-          versions(env),
+          readManifest(env).catch(() => []),
           packStates(env),
           priceInfo(env).catch((e) => ({ error: String(e.message || e) })),
           env.ASSETS.fetch(new Request('https://assets.local/catalog-summary.json')).then((r) => r.json()),
@@ -109,30 +144,100 @@ export default {
         });
       }
 
-      if (path === '/api/publish' && request.method === 'POST') {
+      if (path === '/api/releases' && request.method === 'GET') {
+        const me = await whoami(request, env);
+        if (!me) return json({ error: 'unauthenticated' }, 401);
+        const list = await readManifest(env);
+        return json({ entries: list, active: activeOf(list) });
+      }
+
+      // Reads an uploaded APK without publishing it, so the screen can show the file's own version
+      // code and signature the moment it is dropped, instead of after the release is already out.
+      if (path === '/api/releases/inspect' && request.method === 'POST') {
         const me = await whoami(request, env);
         if (!me) return json({ error: 'unauthenticated' }, 401);
         if (!me.admin) return json({ error: 'forbidden' }, 403);
-        const body = await request.json().catch(() => null);
-        const code = Number(body && body.version_code);
-        if (!Number.isInteger(code) || code <= 0) return json({ error: 'bad_version_code' }, 400);
-        const row = await sb(`/rest/v1/app_versions?select=*&version_code=eq.${code}&limit=1`, env).then((r) => r.json());
-        if (!row || !row.length) return json({ error: 'no_such_version' }, 404);
-        // Deactivate the others first, then activate this one: one active row, always.
-        const off = await sb('/rest/v1/app_versions?is_active=eq.true', env, {
-          method: 'PATCH',
-          body: JSON.stringify({ is_active: false }),
-          headers: { Prefer: 'return=minimal' },
+        const form = await request.formData().catch(() => null);
+        const file = form && form.get('apk');
+        if (!file || typeof file === 'string') return json({ error: 'no_apk' }, 400);
+        try {
+          const apk = await inspectApk(await file.arrayBuffer());
+          return json(apk);
+        } catch (e) {
+          return json({ error: 'apk_rejected', detail: String(e && e.message ? e.message : e) }, 400);
+        }
+      }
+
+      if (path === '/api/releases' && request.method === 'POST') {
+        const me = await whoami(request, env);
+        if (!me) return json({ error: 'unauthenticated' }, 401);
+        if (!me.admin) return json({ error: 'forbidden' }, 403);
+
+        const form = await request.formData().catch(() => null);
+        const file = form && form.get('apk');
+        if (!file || typeof file === 'string') return json({ error: 'no_apk' }, 400);
+        const notesAr = String((form.get('notes_ar') || '')).trim();
+        const notesEn = String((form.get('notes_en') || '')).trim();
+        if (!notesAr || !notesEn) return json({ error: 'notes_required' }, 400);
+
+        // The file's own facts, read from the bytes: never the publisher's word for them.
+        let apk;
+        try {
+          apk = await inspectApk(await file.arrayBuffer());
+        } catch (e) {
+          return json({ error: 'apk_rejected', detail: String(e && e.message ? e.message : e) }, 400);
+        }
+        const versionName = String((form.get('version_name') || apk.versionName || '')).trim();
+        if (!versionName) return json({ error: 'no_version_name' }, 400);
+
+        const list = await readManifest(env);
+        const head = activeOf(list) || list[0] || null;
+        const highest = list.reduce((m, v) => Math.max(m, Number(v.version_code) || 0), 0);
+
+        // Guard 1: a release has to move forward. The typed code is ignored; the file's code decides.
+        if (head && apk.versionCode <= Number(head.version_code)) {
+          return json(
+            { error: 'version_code_not_ahead', detail: { file: apk.versionCode, active: Number(head.version_code) } },
+            409,
+          );
+        }
+        if (apk.versionCode <= highest) {
+          return json({ error: 'version_code_already_published', detail: { file: apk.versionCode, highest } }, 409);
+        }
+
+        const key = APK_PREFIX + 'pharmadex-' + versionName + '.apk';
+        await env.RELEASES.put(key, file, {
+          httpMetadata: { contentType: 'application/vnd.android.package-archive' },
         });
-        if (!off.ok) return json({ error: 'deactivate_failed', status: off.status }, 502);
-        const on = await sb(`/rest/v1/app_versions?version_code=eq.${code}`, env, {
-          method: 'PATCH',
-          body: JSON.stringify({ is_active: true }),
-          headers: { Prefer: 'return=representation' },
-        });
-        if (!on.ok) return json({ error: 'activate_failed', status: on.status }, 502);
-        const rows = await on.json();
-        return json({ ok: true, active: rows[0] });
+
+        const entry = {
+          version_code: apk.versionCode,
+          version_name: versionName,
+          sha256: apk.sha256,
+          size_bytes: apk.size,
+          apk_url: 'https://cdn.pharmadex.workers.dev/' + key,
+          is_active: true,
+          notes_en: notesEn,
+          notes_ar: notesAr,
+        };
+        const next = [entry, ...list.map((v) => ({ ...v, is_active: false }))];
+        const active = await writeManifest(env, next);
+
+        // Read the manifest back through the CDN the app itself uses, so a publish that did not
+        // reach the edge is reported as a failure instead of as a release.
+        let served = null;
+        try {
+          const r = await env.CDN.fetch('https://cdn.pharmadex.workers.dev/versions.json?check=' + apk.versionCode);
+          if (r.ok) {
+            const back = await r.json();
+            const rows = Array.isArray(back) ? back : back.versions || [];
+            served = rows.some((v) => Number(v.version_code) === apk.versionCode && v.is_active);
+          }
+        } catch (e) {
+          served = null;
+        }
+
+        return json({ ok: true, active, entry, served, signature: { v1: apk.v1, v2: apk.v2 } });
       }
 
       // Anything else is the panel itself.
