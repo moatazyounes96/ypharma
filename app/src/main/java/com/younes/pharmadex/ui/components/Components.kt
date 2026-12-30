@@ -500,14 +500,6 @@ private fun PdBottomNavBar(
         val dockShape = RoundedCornerShape(24.dp)
         val dockBg = Brush.verticalGradient(listOf(fc.midnight2, fc.obsidian))
         val dockBorder = fc.mint.copy(alpha = 0.20f)
-        val activePillBg = Brush.linearGradient(
-            listOf(
-                fc.sky.copy(alpha = 0.24f),
-                fc.teal.copy(alpha = 0.19f),
-                fc.mint.copy(alpha = 0.19f),
-            )
-        )
-        val activeBarBrush = Brush.horizontalGradient(fc.brandGrad)
         Box(
             Modifier
                 .widthIn(max = 388.dp)
@@ -534,9 +526,6 @@ private fun PdBottomNavBar(
                 PdNavItems.filter { it.id != "offers" }.forEach { item ->
                     val active = item.id == activeId
                     val label = if (arabic) item.labelAr else item.labelEn
-                    // The community tab is his "Talk" brand, and in Arabic it is the same word written
-                    // in Arabic letters (his answer, 29 Dec 2026).
-                    val shortLabel = if (item.id == "community") (if (arabic) "توك" else "Talk") else label
                     val scale by animateFloatAsState(
                         targetValue = if (active) 1.08f else 1.0f,
                         animationSpec = spring(dampingRatio = 0.74f, stiffness = 420f),
@@ -548,15 +537,6 @@ private fun PdBottomNavBar(
                             .weight(1f)
                             .height(54.dp)
                             .clip(itemShape)
-                            .then(
-                                if (active) {
-                                    Modifier
-                                        .background(activePillBg)
-                                        .border(1.dp, fc.mint.copy(alpha = 0.42f), itemShape)
-                                } else {
-                                    Modifier
-                                }
-                            )
                             .testTag(tagPrefix + item.id)
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
@@ -565,53 +545,21 @@ private fun PdBottomNavBar(
                             .semantics { contentDescription = label },
                         contentAlignment = Alignment.Center,
                     ) {
-                        if (active) {
-                            // Inside the pill, not on its edge: sitting at the very top, the bar's own
-                            // corners were cut by the pill's 17dp rounding and it read as a notch half
-                            // outside the shape (his answer, 29 Dec 2026).
-                            Box(
-                                Modifier
-                                    .align(Alignment.TopCenter)
-                                    .offset(y = 3.dp)
-                                    .width(22.dp)
-                                    .height(2.5.dp)
-                                    .clip(RoundedCornerShape(bottomStart = 99.dp, bottomEnd = 99.dp))
-                                    .background(activeBarBrush)
-                            )
-                        }
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(3.dp),
-                        ) {
-                            Image(
-                                painter = painterResource(dockIcon(item.id, active, true)),
-                                contentDescription = null,
-                                contentScale = ContentScale.Fit,
-                                modifier = Modifier
-                                    .size(22.dp)
-                                    .graphicsLayer {
-                                        scaleX = scale
-                                        scaleY = scale
-                                        alpha = if (active) 1f else 0.74f
-                                    },
-                            )
-                            androidx.compose.runtime.CompositionLocalProvider(
-                                androidx.compose.ui.platform.LocalDensity provides
-                                    androidx.compose.ui.unit.Density(
-                                        androidx.compose.ui.platform.LocalDensity.current.density,
-                                        fontScale = 1f,
-                                    ),
-                            ) {
-                                Text(
-                                    text = shortLabel,
-                                    color = if (active) Color.White else Color.White.copy(alpha = 0.58f),
-                                    fontSize = 9.5.sp,
-                                    fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
+                        // Icons only: no label under an icon in either language, and no frame or pill
+                        // behind the active one (his rule, 25 Dec 2026, restated 30 Dec 2026). The
+                        // unselected icons sit at 10% transparency, the active one at full ink.
+                        Image(
+                            painter = painterResource(dockIcon(item.id, active, true)),
+                            contentDescription = null,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier
+                                .size(24.dp)
+                                .graphicsLayer {
+                                    scaleX = scale
+                                    scaleY = scale
+                                    alpha = if (active) 1f else 0.90f
+                                },
+                        )
                         if (item.id == "notifications" && unread > 0) {
                             Box(
                                 Modifier

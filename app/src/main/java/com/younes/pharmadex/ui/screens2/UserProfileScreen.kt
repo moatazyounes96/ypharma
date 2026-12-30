@@ -107,37 +107,33 @@ fun UserProfileScreen(
 
     Scaffold(containerColor = Color.Transparent) { pad ->
         Column(Modifier.fillMaxSize().padding(pad)) {
-            // Top bar
-            com.younes.pharmadex.ui.theme.HeaderStatusBarColor(theme.bgSurface)
-            Row(
-                Modifier.fillMaxWidth().background(theme.bgSurface).padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(Modifier.size(36.dp).clip(CircleShape).background(theme.bgPage).clickable { onBack() }, contentAlignment = Alignment.Center) {
-                    PdGlyph(if (arabic) PdIcons.ArrowRight else PdIcons.ArrowLeft, 20.dp, theme.textMain)
-                }
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(name, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = theme.textMain, maxLines = 1)
+            // The identity's band (30 Dec 2026): the person and their handle where the page title
+            // sits on every other screen, and the block control where the header's trailing slot is.
+            DdCurvedHeader(
+                tokens = ddTokens(),
+                ar = arabic,
+                title = name,
+                subtitle = if (handle.isNotBlank()) "@" + handle else null,
+                onBack = onBack,
+                trailing = {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         if (verified) com.younes.pharmadex.ui.components.UserIdentity.Badge(14)
+                        // Blocking was only reachable from a post's menu; Moa asked for it on the profile too.
+                        if (!isSelf && author != null) {
+                            Box(
+                                Modifier.clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.12f))
+                                    .clickable(enabled = !blockBusy) { blockConfirm = true }
+                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                            ) {
+                                Text(
+                                    if (arabic) "حظر" else "Block",
+                                    color = Color(0xFFFCA5A5), fontSize = 12.sp, fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
                     }
-                    if (handle.isNotBlank()) Text("@" + handle, fontSize = 11.sp, color = theme.textMuted, maxLines = 1)
-                }
-                // Blocking was only reachable from a post's menu; Moa asked for it on the profile too.
-                if (!isSelf && author != null) {
-                    Box(
-                        Modifier.clip(RoundedCornerShape(16.dp)).background(theme.bgPage)
-                            .clickable(enabled = !blockBusy) { blockConfirm = true }
-                            .padding(horizontal = 10.dp, vertical = 6.dp)
-                    ) {
-                        Text(
-                            if (arabic) "حظر" else "Block",
-                            color = if (theme.isDark) Color(0xFFF87171) else Color(0xFFB3261E), fontSize = 12.sp, fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-            }
+                },
+            )
 
             if (blockConfirm) {
                 androidx.compose.material3.AlertDialog(

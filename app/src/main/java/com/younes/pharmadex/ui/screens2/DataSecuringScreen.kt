@@ -139,7 +139,7 @@ fun DataSecuringScreen(arabic: Boolean) {
     Box(
         Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(ddTokens().canvas)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -154,7 +154,7 @@ fun DataSecuringScreen(arabic: Boolean) {
                 text = if (arabic) "جارٍ تأمين البيانات" else "Securing your data",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.ExtraBold,
-                color = MaterialTheme.colorScheme.onBackground,
+                color = ddTokens().textPrimary,
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(8.dp))
@@ -165,7 +165,7 @@ fun DataSecuringScreen(arabic: Boolean) {
                     "Preparing ${part.labelEn}. This has to finish before you use the app."
                 },
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = ddTokens().textSecondary,
                 textAlign = TextAlign.Center,
             )
             if (remaining > 1) {
@@ -173,7 +173,7 @@ fun DataSecuringScreen(arabic: Boolean) {
                 Text(
                     text = if (arabic) "فاضل $remaining" else "$remaining left",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = ddTokens().textSecondary,
                 )
             }
             Spacer(Modifier.height(20.dp))
@@ -182,7 +182,10 @@ fun DataSecuringScreen(arabic: Boolean) {
                     progress = { fraction },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(8.dp),
+                        .height(8.dp)
+                        .clip(RoundedCornerShape(999.dp)),
+                    color = ddTokens().brand,
+                    trackColor = ddTokens().recessed,
                 )
                 Spacer(Modifier.height(10.dp))
                 Text(
@@ -194,7 +197,7 @@ fun DataSecuringScreen(arabic: Boolean) {
                         "preparing…"
                     },
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = ddTokens().textSecondary,
                 )
                 Spacer(Modifier.height(18.dp))
                 Text(
@@ -204,7 +207,7 @@ fun DataSecuringScreen(arabic: Boolean) {
                         "Keep the app open. If you close it, this starts again when you reopen."
                     },
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = ddTokens().textSecondary,
                     textAlign = TextAlign.Center,
                 )
             } else {
@@ -212,14 +215,14 @@ fun DataSecuringScreen(arabic: Boolean) {
                     text = if (arabic) "الخطوة دي ما كملتش" else "This step did not finish",
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.error,
+                    color = ddTokens().accentDanger,
                     textAlign = TextAlign.Center,
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = failure ?: "",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = ddTokens().textSecondary,
                     textAlign = TextAlign.Center,
                 )
                 Spacer(Modifier.height(18.dp))
@@ -249,7 +252,7 @@ fun DataSecuringScreen(arabic: Boolean) {
                             text = if (arabic) "متابعة" else "Continue",
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onBackground,
+                            color = ddTokens().textPrimary,
                         )
                     }
                 }

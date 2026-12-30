@@ -157,18 +157,16 @@ fun DmInboxScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenThread
     }
     Scaffold(containerColor = Color.Transparent) { pad ->
         Column(Modifier.fillMaxSize().padding(pad)) {
-            com.younes.pharmadex.ui.theme.HeaderStatusBarColor(theme.bgSurface)
-            Row(Modifier.fillMaxWidth().background(theme.bgSurface).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(34.dp).minimumInteractiveComponentSize().clip(CircleShape).background(theme.bgPage).clickable { onBack() }
-                    .semantics { contentDescription = if (arabic) "رجوع" else "Back" }, contentAlignment = Alignment.Center) {
-                    PdGlyph(if (arabic) PdIcons.ArrowRight else PdIcons.ArrowLeft, 19.dp, theme.textMain)
-                }
-                Spacer(Modifier.width(10.dp))
-                Text(if (arabic) "الرسائل" else "Messages", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, color = theme.textMain, modifier = Modifier.weight(1f))
-            }
-            Column(Modifier.fillMaxWidth().background(theme.bgSurface).padding(horizontal = 14.dp).padding(bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // The identity's band, the same one the rest of the app draws (30 Dec 2026).
+            DdCurvedHeader(
+                tokens = ddTokens(),
+                ar = arabic,
+                title = if (arabic) "الرسائل" else "Messages",
+                onBack = onBack,
+            )
+            Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp).padding(top = 12.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(
-                    Modifier.fillMaxWidth().height(42.dp).clip(RoundedCornerShape(16.dp)).background(theme.bgPage)
+                    Modifier.fillMaxWidth().height(42.dp).clip(RoundedCornerShape(16.dp)).background(theme.bgSurface)
                         .border(1.dp, theme.borderCard, RoundedCornerShape(16.dp)).padding(horizontal = 12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -333,39 +331,32 @@ fun DmThreadScreen(arabic: Boolean = false, otherId: String, otherName: String =
     val name = otherName.ifBlank { dmName(arabic, other?.let { com.younes.pharmadex.data.NameTitle.pick(arabic, it) }.orEmpty(), role) }
     Scaffold(containerColor = Color.Transparent) { pad ->
         Column(Modifier.fillMaxSize().padding(pad)) {
-            com.younes.pharmadex.ui.theme.HeaderStatusBarColor(theme.bgSurface)
-            Row(Modifier.fillMaxWidth().background(theme.bgSurface).padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(34.dp).clip(CircleShape).clickable { onBack() }, contentAlignment = Alignment.Center) {
-                    PdGlyph(if (arabic) PdIcons.ArrowRight else PdIcons.ArrowLeft, 20.dp, theme.textMain)
-                }
-                Spacer(Modifier.width(6.dp))
-                Box {
-                    AuthorAvatar(authorId = otherId, role = role, seed = otherId.ifBlank { name }, size = 36.dp)
-                    if (other?.optBoolean("online") == true) Box(
-                        Modifier.size(11.dp).clip(CircleShape).background(Color(0xFF22C55E))
-                            .border(2.dp, theme.bgSurface, CircleShape).align(Alignment.BottomEnd)
-                    )
-                }
-                Spacer(Modifier.width(9.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(name, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = theme.textMain, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            // The identity's band: the same header every other page draws, carrying the person and
+            // their state instead of a page title (30 Dec 2026).
+            val typing = other?.optBoolean("typing") == true
+            DdCurvedHeader(
+                tokens = ddTokens(),
+                ar = arabic,
+                title = name,
+                subtitle = when {
+                    typing -> if (arabic) "يكتب الآن..." else "typing..."
+                    other?.optBoolean("online") == true -> if (arabic) "متصل" else "Online"
+                    else -> dmLastSeen(arabic, other?.optLong("last_seen_epoch") ?: 0L)
+                },
+                onBack = onBack,
+                trailing = {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         if (other?.optBoolean("verified") == true) UserIdentity.Badge(13)
+                        Box {
+                            AuthorAvatar(authorId = otherId, role = role, seed = otherId.ifBlank { name }, size = 36.dp)
+                            if (other?.optBoolean("online") == true) Box(
+                                Modifier.size(11.dp).clip(CircleShape).background(Color(0xFF22C55E))
+                                    .border(2.dp, ddTokens().headerTop, CircleShape).align(Alignment.BottomEnd)
+                            )
+                        }
                     }
-                    val typing = other?.optBoolean("typing") == true
-                    Text(
-                        when {
-                            typing -> if (arabic) "يكتب الآن..." else "typing..."
-                            other?.optBoolean("online") == true -> if (arabic) "متصل" else "Online"
-                            else -> dmLastSeen(arabic, other?.optLong("last_seen_epoch") ?: 0L)
-                        },
-                        fontSize = 10.sp,
-                        color = if (typing) theme.accent else theme.textMuted,
-                        fontWeight = if (typing) FontWeight.Bold else FontWeight.Normal,
-                        maxLines = 1
-                    )
-                }
-            }
+                },
+            )
             if (loading) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             else if (err != null) Box(Modifier.weight(1f).fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
                 Text(

@@ -72,37 +72,41 @@ internal var DetailReviewsPreviewOverride: DetailReviewsPreview? = null
  */
 internal val LocalDetailFont = compositionLocalOf { PdFont.Quicksand }
 
-private object DC {
-    val dark get() = AppThemeState.isDark
-    val Page get() = if (dark) Color(0xFF000000) else Color(0xFFF4F7FA)
-    val Card get() = if (dark) Color(0xFF0E0F12) else Color.White
-    val Navy = Color(0xFF0B2545)
-    val Ink get() = if (dark) Color(0xFFF5F6F8) else Color(0xFF0B2545)
-    val Muted get() = if (dark) Color(0xFF9AA3B5) else Color(0xFF51627A)
-    val Border get() = if (dark) Color(0xFF4A4A4A) else Color(0xFFE1E8F0)
-    val Soft get() = if (dark) Color(0xFF1B1D23) else Color(0xFFEEF2F7)
-    val Mint = Color(0xFF2FD0A7)
-    val MintTint get() = if (dark) Color(0xFF0F2E27) else Color(0xFFE3F7F1)
-    val MintDark get() = if (dark) Color(0xFF2FD0A7) else Color(0xFF0B7A62)
-    val GoldBg get() = if (dark) Color(0xFF2C2610) else Color(0xFFFBF3D6)
-    val GoldText get() = if (dark) Color(0xFFE6C65A) else Color(0xFF8A6D00)
-    // VARIANT B, for his choice (see the commit message): the app's navy token in light, the dark
-    // accent in dark. Mint needs a dark ink on it - white on #4FD39C is 1.89:1 and unreadable; this
-    // navy ink is 7.58:1.
-    val Btn get() = if (dark) Color(0xFF15A1F8) else PdColor.NavyFill
-    val OnBtn get() = if (dark) Color(0xFF132A4E) else Color.White
-    // Navy is the light-mode accent; on a dark card it needs to lift to stay readable as text.
-    val Link get() = if (dark) Color(0xFF8FB4FF) else Color(0xFF0B2545)
-    // Moa's medicine-card design (screenshots 43949030 / 43951293)
-    val Cream get() = if (dark) Color(0xFF2C2610) else Color(0xFFF7ECD4)
-    val GoldIcon get() = if (dark) Color(0xFFE6C65A) else Color(0xFFC28E2B)
-    val Peri get() = if (dark) Color(0xFF23263B) else Color(0xFFEAEBF6)
-    val PeriTint get() = if (dark) Color(0xFFAEB6E4) else Color(0xFF1D2A4E)
-    val PanelMint get() = if (dark) Color(0xFF10281F) else Color(0xFFEAF6F0)
-    val ChipMint get() = if (dark) Color(0xFF14352B) else Color(0xFFDFF2EA)
-    val Green = Color(0xFF0B79C4)
-    val PriceMint = Color(0xFF2FD0A7)
+/**
+ * The drug page's colours, read from the one app token table (30 Dec 2026) instead of a private navy
+ * and mint copy. The names are the ones this screen's blocks were written with, so nothing else in the
+ * file moved; what changed is that the page now draws the identity's obsidian, sky and emerald, and
+ * follows the dark and glass themes with it.
+ */
+private class DcPalette {
+    private val t: DdTokens get() = ddTokensNow()
+    private val dark: Boolean get() = t.isDark
+    val Page: Color get() = if (dark) Color(0xFF0B0D11) else Color(0xFFF6F7F9)
+    val Card: Color get() = t.panel
+    val Navy: Color get() = t.headerTop
+    val Ink: Color get() = t.textPrimary
+    val Muted: Color get() = t.textSecondary
+    val Border: Color get() = t.divider
+    val Soft: Color get() = t.recessed
+    val Mint: Color get() = t.emerald
+    val MintTint: Color get() = t.emeraldSurface
+    val MintDark: Color get() = t.emerald
+    val GoldBg: Color get() = t.accentLookalike.copy(alpha = 0.14f)
+    val GoldText: Color get() = t.accentLookalike
+    val Btn: Color get() = t.brand
+    val OnBtn: Color get() = Color.White
+    val Link: Color get() = t.brand
+    val Cream: Color get() = t.accentLookalike.copy(alpha = 0.12f)
+    val GoldIcon: Color get() = t.accentLookalike
+    val Peri: Color get() = t.recessed
+    val PeriTint: Color get() = t.textSecondary
+    val PanelMint: Color get() = t.emeraldSurface
+    val ChipMint: Color get() = t.emeraldSurface
+    val Green: Color get() = t.brand
+    val PriceMint: Color get() = t.priceText
 }
+
+private val DC: DcPalette get() = DcPalette()
 
 @Composable
 private fun st(size: Float, w: FontWeight = FontWeight.Normal, color: Color, spacing: Float = 0f, lh: Float? = null) =
@@ -1414,25 +1418,29 @@ private fun formStyleFor(p: PackageDetail, formText: String?): com.younes.pharma
 internal data class RatingComment(val rating: Int, val body: String, val status: String, val mine: Boolean, val name: String, val whenMs: Long?)
 
 /** Colours of the rating card, from Moa's "Ratings Card" design (light), with dark-theme equivalents. */
-private object RC {
-    val dark get() = AppThemeState.isDark
-    val Ink get() = if (dark) Color(0xFFF5F6F8) else Color(0xFF14284B)
-    val Muted get() = if (dark) Color(0xFF9AA3B5) else Color(0xFF4F5F7A)
-    val Body get() = if (dark) Color(0xFFD5DAE4) else Color(0xFF2A3B5C)
-    val Rule get() = if (dark) Color(0xFF4A4A4A) else Color(0xFFE3E9F2)
-    val Fill get() = if (dark) Color(0xFF9FB4E0) else Color(0xFF14284B)
-    val StarOn = Color(0xFFF2A21B)
-    val StarOff get() = if (dark) Color(0xFF3A4150) else Color(0xFFC9D2E0)
-    val Avatar get() = if (dark) Color(0xFF1B2A44) else Color(0xFFDCE7F5)
-    val Dash get() = if (dark) Color(0xFF6B7488) else Color(0xFF94A0B8)
-    val BtnOffBg get() = if (dark) Color(0xFF1B1D23) else Color(0xFFE3E9F2)
-    val BtnOffText get() = if (dark) Color(0xFF5A6270) else Color(0xFF5B6B85)
-    val BtnOnBg get() = if (dark) Color(0xFFE8EEFB) else Color(0xFF14284B)
-    val BtnOnText get() = if (dark) Color(0xFF14284B) else Color.White
-    val Field get() = if (dark) Color(0xFF14161B) else Color.White
-    val FieldBorder get() = if (dark) Color(0xFF2B2F38) else Color(0xFFC5D0E0)
-    val Placeholder get() = if (dark) Color(0xFF7C879A) else Color(0xFF8A96AB)
+/** The rating card, on the same token table as the rest of the page (30 Dec 2026). */
+private class RcPalette {
+    private val t: DdTokens get() = ddTokensNow()
+    private val dark: Boolean get() = t.isDark
+    val Ink: Color get() = t.textPrimary
+    val Muted: Color get() = t.textSecondary
+    val Body: Color get() = t.textSecondary
+    val Rule: Color get() = t.divider
+    val Fill: Color get() = t.brand
+    val StarOn: Color get() = t.accentLookalike
+    val StarOff: Color get() = t.recessedBorder
+    val Avatar: Color get() = t.recessed
+    val Dash: Color get() = t.textSecondary
+    val BtnOffBg: Color get() = t.recessed
+    val BtnOffText: Color get() = t.textSecondary
+    val BtnOnBg: Color get() = t.brand
+    val BtnOnText: Color get() = Color.White
+    val Field: Color get() = t.panel
+    val FieldBorder: Color get() = t.recessedBorder
+    val Placeholder: Color get() = t.textSecondary
 }
+
+private val RC: RcPalette get() = RcPalette()
 
 private val StarPathData = "M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.2 6.1 20.6l1.3-6.6L2.5 9.4l6.6-.8z"
 

@@ -15,7 +15,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
 
-/** One published build, read from the public app_versions table. */
+/** One published build, read from the CDN manifest (versions.json). */
 data class AppUpdate(
     val versionCode: Long,
     val versionName: String,
@@ -27,7 +27,7 @@ data class AppUpdate(
 )
 
 /**
- * In-app update: check the app_versions table, download the APK, verify its SHA-256 and that it
+ * In-app update: read versions.json from the CDN, download the APK, verify its SHA-256 and that it
  * is signed with the same certificate as the installed app, then hand it to the system installer.
  * Android 10 has no silent install, so the user taps Install once.
  */
@@ -53,54 +53,22 @@ object AppUpdater {
 
     /** Blocking. Call off the main thread. */
     fun check(ctx: Context): Check {
-        // Busted, like every version read: a cached answer here is an update card that never offers
-        // the build that was just published, which is the shape of the report that came in on
-        // 23 Dec 2026 (the version files answered three publishes old without a query).
-        // No cache-busting query parameter here: this is a PostgREST endpoint, and PostgREST reads
-        // every unknown query parameter as a column filter, so "&v=<ts>" made the request a 400 and
-        // the section always answered "Could not check for updates" (QA round on 1.0.119,
-        // 24 Dec 2026). The no-cache headers below are what keep the answer fresh.
-        val url =
-            BuildConfig.AUTH_URL.trimEnd('/') +
-                "/rest/v1/app_versions?select=*&is_active=eq.true&order=version_code.desc&limit=1"
-        return try {
-            val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 8000; readTimeout = 8000
-                useCaches = false
-                setRequestProperty("Cache-Control", "no-cache, no-store")
-                setRequestProperty("Pragma", "no-cache")
-                setRequestProperty("apikey", BuildConfig.AUTH_PUBLISHABLE_KEY)
-                setRequestProperty("Authorization", "Bearer " + BuildConfig.AUTH_PUBLISHABLE_KEY)
-            }
-            try {
-                if (conn.responseCode !in 200..299) return checkViaCdn(ctx)
-                val arr = JSONArray(conn.inputStream.bufferedReader().readText())
-                if (arr.length() == 0) return Check.UpToDate
-                val o: JSONObject = arr.getJSONObject(0)
-                val u = AppUpdate(
-                    versionCode = o.getLong("version_code"),
-                    versionName = o.optString("version_name"),
-                    apkUrl = resolveApkUrl(o.getString("apk_url")),
-                    sha256 = o.getString("sha256").lowercase(java.util.Locale.US),
-                    sizeBytes = o.optLong("size_bytes", 0L),
-                    notesEn = o.optString("notes_en").takeIf { it.isNotBlank() && it != "null" },
-                    notesAr = o.optString("notes_ar").takeIf { it.isNotBlank() && it != "null" }
-                )
-                // Only https links to our own allowlisted hosts are accepted.
-                if (!isAllowedApkUrl(u.apkUrl)) return Check.Failed
-                if (u.versionCode > installedVersionCode(ctx)) Check.Available(u) else Check.UpToDate
-            } finally { conn.disconnect() }
-        } catch (_: Exception) { checkViaCdn(ctx) }
+        // The update comes from our own platform and nowhere else: versions.json on the CDN, the
+        // file the publisher writes beside the packs. The Supabase table this used to ask first is
+        // gone from this path by the owner's instruction (30 Dec 2026), and it is removed rather
+        // than kept as a fallback, so a release cannot be delivered by a system we no longer
+        // control. An unreachable or unreadable manifest is a failed check, stated as such; it is
+        // never reported as "up to date".
+        return checkViaCdn(ctx)
     }
 
     /**
-     * The same published row, from the CDN instead of the database.
+     * The published manifest, versions.json on the CDN - the only source of an update.
      *
-     * A network that blocks the Supabase host used to end the check at "could not check", with no
-     * card and nothing to press (owner, 24 Dec 2026). The publisher now writes versions.json beside
-     * the packs, carrying the fields this check reads, so a blocked host still offers the build.
-     * Nothing here is trusted more than the row: the same allowlist, the same signature check on
-     * download, and a manifest that will not parse is still a failed check.
+     * The publisher writes it beside the packs, carrying the fields this check reads: the version,
+     * the APK link, its sha256 and size, the notes, and which entry is active. The same allowlist
+     * and the same signature check on download apply as before, and a manifest that will not parse
+     * or cannot be fetched is a failed check rather than a silent "up to date".
      */
     private fun checkViaCdn(ctx: Context): Check {
         val url = DeviceDb.WORKER_BASE.trimEnd('/') + "/versions.json"
@@ -143,22 +111,21 @@ object AppUpdater {
 
     /** Blocking. Call off the main thread. Empty list when offline or the server refuses. */
     fun changelog(ctx: Context, limit: Int = 12): List<ReleaseInfo> {
-        // Same rule as [check]: no query-parameter cache bust on a PostgREST URL.
-        val url =
-            BuildConfig.AUTH_URL.trimEnd('/') +
-                "/rest/v1/app_versions?select=version_name,notes_en,notes_ar&is_active=eq.true&order=version_code.desc&limit=" + limit
+        // The same file the update check reads, so the notes and the card can never disagree, and
+        // the release history stops depending on the database at all.
+        val url = DeviceDb.WORKER_BASE.trimEnd('/') + "/versions.json"
         return try {
             val conn = (URL(url).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 8000; readTimeout = 8000
                 useCaches = false
                 setRequestProperty("Cache-Control", "no-cache, no-store")
                 setRequestProperty("Pragma", "no-cache")
-                setRequestProperty("apikey", BuildConfig.AUTH_PUBLISHABLE_KEY)
-                setRequestProperty("Authorization", "Bearer " + BuildConfig.AUTH_PUBLISHABLE_KEY)
             }
             try {
                 if (conn.responseCode !in 200..299) return emptyList()
-                val arr = JSONArray(conn.inputStream.bufferedReader().readText())
+                val text = conn.inputStream.bufferedReader().readText()
+                val arr = if (text.trimStart().startsWith("[")) JSONArray(text)
+                          else JSONObject(text).optJSONArray("versions") ?: JSONArray()
                 (0 until arr.length()).map { i ->
                     val o = arr.getJSONObject(i)
                     ReleaseInfo(
@@ -166,7 +133,7 @@ object AppUpdater {
                         notesEn = o.optString("notes_en").takeIf { it.isNotBlank() && it != "null" },
                         notesAr = o.optString("notes_ar").takeIf { it.isNotBlank() && it != "null" }
                     )
-                }.filter { it.versionName.isNotBlank() }
+                }.filter { it.versionName.isNotBlank() }.take(limit)
             } finally { conn.disconnect() }
         } catch (_: Exception) { emptyList() }
     }
@@ -213,10 +180,11 @@ object AppUpdater {
             val parsed = URL(url)
             if (!parsed.userInfo.isNullOrEmpty()) return false
             val host = parsed.host.lowercase(java.util.Locale.US)
-            val authHost = try { URL(BuildConfig.AUTH_URL).host.lowercase(java.util.Locale.US) } catch (_: Exception) { "" }
+            // Only our own hosts: the CDN that serves the releases, and the old kinetic host kept
+            // for builds already in the field. The Supabase host used to be on this list because
+            // apk_url could point at storage there; updates no longer come from Supabase at all.
             host == "pharmadex.kineticegypt.com" ||
-                host == "cdn.pharmadex.workers.dev" ||
-                (authHost.isNotEmpty() && host == authHost)
+                host == "cdn.pharmadex.workers.dev"
         } catch (_: Exception) {
             false
         }

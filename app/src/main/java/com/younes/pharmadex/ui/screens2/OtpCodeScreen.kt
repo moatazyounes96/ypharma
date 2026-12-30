@@ -49,7 +49,7 @@ fun OtpCodeScreen(
     onBack: () -> Unit
 ) {
     val mint = Color(0xFF15A1F8)
-    val navy = Color(0xFF071332)
+    val navy = Color(0xFF0B0D11)
     val ff = if (arabic) PdFont.Cairo else PdFont.Quicksand
     var code by remember { mutableStateOf("") }
     var message by remember { mutableStateOf<String?>(null) }
