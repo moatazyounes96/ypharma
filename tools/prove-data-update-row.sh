@@ -167,24 +167,28 @@ wait_installed() {  # $1 part, $2 seconds
 # same label when the bar is scrolled away.
 cat > /tmp/tap_re.py <<'PYTAP'
 import re, sys, subprocess, xml.etree.ElementTree as ET
-pat = re.compile(sys.argv[1])
+pat = re.compile(sys.argv[1], re.I)
 try:
     tree = ET.parse('/tmp/ui.xml')
 except Exception as e:
     print('PARSE_FAIL', e); sys.exit(4)
 hits = []
 for n in tree.iter('node'):
-    hay = ' '.join([n.get('text') or '', n.get('content-desc') or '', n.get('resource-id') or ''])
-    if pat.search(hay):
-        m = re.findall(r'-?\d+', n.get('bounds') or '')
-        if len(m) >= 4:
-            hits.append((int(m[0]), int(m[1]), int(m[2]), int(m[3]), hay.strip()))
+    fields = [n.get('text') or '', n.get('content-desc') or '', n.get('resource-id') or '']
+    if not pat.search(' '.join(fields)):
+        continue
+    m = re.findall(r'-?\d+', n.get('bounds') or '')
+    if len(m) < 4:
+        continue
+    exact = 1 if any(f.strip().lower() == pat.pattern.lower() for f in fields) else 0
+    hits.append((exact, int(m[0]), int(m[1]), int(m[2]), int(m[3]), ' '.join(fields).strip()))
 if not hits:
     print('MISS', pat.pattern); sys.exit(3)
-x1, y1, x2, y2, label = hits[0]
+hits.sort(key=lambda h: -h[0])
+_, x1, y1, x2, y2, label = hits[0]
 x, y = (x1 + x2) // 2, (y1 + y2) // 2
 subprocess.run(['adb', 'shell', 'input', 'tap', str(x), str(y)], check=False)
-print('TAP', pat.pattern, x, y, label[:60])
+print('TAP', pat.pattern, x, y, label[:70])
 PYTAP
 
 tap_re() {  # $1 regex over text, content-desc and resource-id
@@ -254,24 +258,33 @@ inbox_rows > "$OUT/inbox-before-rows.txt" 2>/dev/null || true
 trace | grep -iE 'data_update|notif|offer' > "$OUT/trace-before.txt" 2>/dev/null || true
 adb shell input keyevent 4; sleep 3
 
-echo "== take the offer: the bar's own button starts the download"
-shot 11-home-bar
-DL=$(dump | grep 'text="' | grep -E 'text="(تنزيل|Download)"' | bounds_to_center | tail -1)
-if [ -z "$DL" ]; then
-  # The bar may sit below the fold on the home screen; scroll once and look again.
-  adb shell input swipe 540 1500 540 900 250; sleep 2
-  DL=$(dump | grep 'text="' | grep -E 'text="(تنزيل|Download)"' | bounds_to_center | tail -1)
-fi
-if [ -z "$DL" ]; then
-  echo "OFFER MISS: no download button on the bar, so the update was never started" >> "$OUT/misses.txt"
-  dump > "$OUT/11-home-bar-dump.txt"
+echo "== take the offer: settings -> the banner -> the Updates page -> the pack's own Update button"
+# There is no download bar on home: the offer lives on the settings page as a banner
+# ("Data update available · <size> · <names> · installed: X · available: Y") whose tap opens the
+# Updates page, and the pack's own row there carries the Update button. That is the route the phone
+# takes; looking for a button on home found nothing (run 52773049626).
+shot 11-home
+tap_re 'Settings|الإعدادات' >/dev/null 2>&1 || echo "SETUP MISS: no settings entry on the bottom bar" >> "$OUT/misses.txt"
+sleep 6
+shot 11-settings
+i=0
+while [ "$i" -lt 12 ]; do
+  dump > /tmp/ui.xml 2>/dev/null || true
+  grep -qE 'text="[^"]*(تحديث بيانات متاح|Data update available)' /tmp/ui.xml 2>/dev/null && break
+  sleep 3
+  i=$((i + 1))
+done
+if grep -qE 'text="[^"]*(تحديث بيانات متاح|Data update available)' /tmp/ui.xml 2>/dev/null; then
+  grep -o 'text="[^"]*تحديث بيانات متاح[^"]*"\|text="[^"]*Data update available[^"]*"' /tmp/ui.xml | head -3 > "$OUT/11-banner.txt" 2>/dev/null || true
 else
-  tap $DL; sleep 5
-  # The bar can put a confirmation sheet in front of the transfer, so the same word is looked for
-  # once more and taken when it is the action on screen.
-  C2=$(dump | grep 'text="' | grep -E 'text="(تحميل|تنزيل|Download)"' | bounds_to_center | tail -1)
-  if [ -n "$C2" ]; then echo "second tap at $C2" >> "$OUT/download.txt"; tap $C2; sleep 3; fi
+  echo "OFFER MISS: no update banner on the settings page, so no offer was built" >> "$OUT/misses.txt"
+  cp /tmp/ui.xml "$OUT/11-settings-dump.xml" 2>/dev/null || true
 fi
+tap_re 'تحديث بيانات متاح|Data update available' >/dev/null 2>&1 || true
+sleep 8
+shot 12-updates-page
+tap_re 'تحديث|Update' >/dev/null 2>&1 || echo "OFFER MISS: the Updates page has no Update button" >> "$OUT/misses.txt"
+sleep 5
 shot 12-download-started
 if wait_installed "$PART" 900; then
   echo "installed $PART at $(stored_version $PART)"
