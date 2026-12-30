@@ -496,3 +496,5 @@ if __name__ == "__main__":
 # sweep trigger: walk the chip fix, the card company mark and the home search timeout together (30 Dec 2026)
 
 # sweep trigger: cold-start numbers on the build that traces every key attempt and skips an absent pack (30 Dec 2026)
+
+# Walk the build that carries the two-line meta and the No data cell (30 Dec 2026).
