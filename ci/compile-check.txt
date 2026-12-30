@@ -1,1 +1,1 @@
-compile check: second series with the CircleShape import fixed
+compile check: logo match normalised on both sides
