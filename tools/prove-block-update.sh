@@ -31,6 +31,9 @@ sleep 3
 
 adb install -r app/build/outputs/apk/debug/app-debug.apk > "$OUT/install.txt" 2>&1
 grep -q Success "$OUT/install.txt" || { echo "install failed"; cat "$OUT/install.txt"; exit 1; }
+# The app asks for the notification permission on a first launch, and that system dialog sits over
+# the list the run has to photograph. Granted up front so it never appears (run 30 Dec, 15:39).
+adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
 
 # uiautomator writes the view tree; one node per line so shell can read it. It refuses to dump while
 # the screen is animating, so it is retried.
@@ -266,13 +269,21 @@ wait_offer() {  # $1 label for the dump name
 }
 
 open_updates_page() {
-  tap_re 'nav-more|Settings|الإعدادات' >/dev/null 2>&1 || true
-  sleep 6
-  shot "$1-settings"
-  wait_offer "$1" || return 1
-  grep -o 'text="[^"]*تحديث بيانات متاح[^"]*"\|text="[^"]*Data update available[^"]*"' /tmp/ui.xml | head -3 > "$OUT/$1-banner.txt" 2>/dev/null || true
-  tap_re 'تحديث بيانات متاح|Data update available' >/dev/null 2>&1 || true
+  # The banner I looked for lives on the Updates screen, not on Settings & Data (that page has
+  # language, theme and the notification switches, no update card at all - run 30 Dec, 15:39). The
+  # route the phone itself takes is the row the app wrote: tap it and it opens the Updates page,
+  # because a data_update row routes to "updates" (MainActivity).
+  tap_re 'nav-notifications|Notifications|التنبيهات|Alerts' >/dev/null 2>&1 || true
   sleep 8
+  shot "$1-notifications"
+  if tap_re 'تحديث بيانات جديد|New data update'; then
+    sleep 8
+  else
+    echo "SETUP MISS: no data update row in the notifications list" >> "$OUT/misses.txt"
+    cp /tmp/ui.xml "$OUT/$1-notifications-dump.xml" 2>/dev/null || true
+    return 1
+  fi
+  grep -o 'text="[^"]*\(تحديث بيانات جديد\|New data update\)[^"]*"' /tmp/ui.xml | head -3 > "$OUT/$1-row.txt" 2>/dev/null || true
   shot "$1-updates-page"
   return 0
 }
