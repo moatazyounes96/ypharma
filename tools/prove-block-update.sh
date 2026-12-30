@@ -196,33 +196,80 @@ start_download() {
   tap $BTN; sleep 3
 }
 
-# The update bar carries "تحديث بيانات متاح: <names>" / "Data update available: <names>" and a
-# button labelled تنزيل / Download. The bar is drawn from the offer the start-up check built, so the
-# run waits for the offer before it looks for the button.
-wait_offer() {
+# Every entry in this app is drawn as an icon, so a label is a content-desc and never a text node.
+# Matching only text="..." found nothing at all on the first attempt (run 30 Dec, 14:56).
+cat > /tmp/tap_re.py <<'PYTAP'
+import re, sys, subprocess, xml.etree.ElementTree as ET
+pat = re.compile(sys.argv[1], re.I)
+try:
+    tree = ET.parse('/tmp/ui.xml')
+except Exception as e:
+    print('PARSE_FAIL', e); sys.exit(4)
+hits = []
+for n in tree.iter('node'):
+    fields = [n.get('text') or '', n.get('content-desc') or '', n.get('resource-id') or '']
+    if not pat.search(' '.join(fields)):
+        continue
+    m = re.findall(r'-?\d+', n.get('bounds') or '')
+    if len(m) < 4:
+        continue
+    exact = 1 if any(f.strip().lower() == pat.pattern.lower() for f in fields) else 0
+    hits.append((exact, int(m[0]), int(m[1]), int(m[2]), int(m[3]), ' '.join(fields).strip()))
+if not hits:
+    print('MISS', pat.pattern); sys.exit(3)
+hits.sort(key=lambda h: -h[0])
+_, x1, y1, x2, y2, label = hits[0]
+x, y = (x1 + x2) // 2, (y1 + y2) // 2
+subprocess.run(['adb', 'shell', 'input', 'tap', str(x), str(y)], check=False)
+print('TAP', pat.pattern, x, y, label[:70])
+PYTAP
+
+tap_re() {  # $1 regex over text, content-desc and resource-id; exact label matches win
+  dump > /tmp/ui.xml 2>/dev/null || return 1
+  python3 /tmp/tap_re.py "$1"
+}
+
+# The offer is not on the home screen: the settings page carries the banner
+# ("Data update available · <size> · <names> · installed: X · available: Y"), and the Updates page
+# behind it carries the per-pack button ("Update"). That is the route the phone takes, and it is the
+# only one: the bar this run looked for first does not exist on home (run 30 Dec, 14:56).
+wait_offer() {  # $1 label for the dump name
   i=0
-  while [ "$i" -lt 15 ]; do
-    dump | grep 'text="' | grep -qE 'text="[^"]*(تحديث بيانات متاح|Data update available)' && return 0
+  while [ "$i" -lt 12 ]; do
+    dump > /tmp/ui.xml 2>/dev/null || true
+    if grep -qE 'text="[^"]*(تحديث بيانات متاح|Data update available)' /tmp/ui.xml 2>/dev/null; then
+      return 0
+    fi
     sleep 3
     i=$((i + 1))
   done
-  echo "SETUP MISS: no update bar appeared, so no offer was built" >> "$OUT/misses.txt"
-  dump > "$OUT/$1-no-bar-dump.txt"
+  echo "SETUP MISS: no update banner on the settings page, so no offer was built" >> "$OUT/misses.txt"
+  cp /tmp/ui.xml "$OUT/${1:-offer}-no-banner.xml" 2>/dev/null || true
   return 1
 }
 
-# The button in the bar. A confirmation sheet may follow it, so the same word is looked for once
-# more and taken when it is the action on the screen.
-take_offer() {
-  BTN=$(dump | grep 'text="' | grep -E 'text="(تنزيل|Download)"' | bounds_to_center | head -1)
-  if [ -z "$BTN" ]; then
-    echo "SETUP MISS: the update bar is up but has no download button" >> "$OUT/misses.txt"
-    dump > "$OUT/$1-bar-dump.txt"
+open_updates_page() {
+  tap_re 'Settings|الإعدادات' >/dev/null 2>&1 || true
+  sleep 6
+  shot "$1-settings"
+  wait_offer "$1" || return 1
+  grep -o 'text="[^"]*تحديث بيانات متاح[^"]*"\|text="[^"]*Data update available[^"]*"' /tmp/ui.xml | head -3 > "$OUT/$1-banner.txt" 2>/dev/null || true
+  tap_re 'تحديث بيانات متاح|Data update available' >/dev/null 2>&1 || true
+  sleep 8
+  shot "$1-updates-page"
+  return 0
+}
+
+# The per-pack button on the Updates page. Only the pack with an update is labelled Update; the
+# others are Current.
+take_update() {  # $1 label for the dump name
+  if ! tap_re 'تحديث|Update'; then
+    echo "SETUP MISS: the Updates page has no Update button" >> "$OUT/misses.txt"
+    dump > "$OUT/$1-updates-dump.xml" 2>/dev/null || true
     return 1
   fi
-  tap $BTN; sleep 5
-  C2=$(dump | grep 'text="' | grep -E 'text="(تحميل|تنزيل|Download)"' | bounds_to_center | tail -1)
-  if [ -n "$C2" ]; then tap $C2; sleep 3; fi
+  sleep 5
+  shot "$1-started"
   return 0
 }
 
@@ -283,11 +330,10 @@ adb logcat -c >/dev/null 2>&1 || true
 launch
 sleep 12
 shot second-before
-# The offer is taken from the bar's own button, the way the phone takes it. The setup page's "Start
-# the download" does not exist on this launch: the phone already has its catalogue.
-wait_offer
-take_offer second-started
-shot second-started
+# The offer is taken the way the phone takes it: settings -> the banner -> the Updates page -> the
+# pack's own Update button. The setup page's "Start the download" does not exist on this launch.
+open_updates_page second
+take_update second
 i=0
 while [ "$i" -lt 60 ]; do
   trace | grep -qE "$(installed_re)" && break
