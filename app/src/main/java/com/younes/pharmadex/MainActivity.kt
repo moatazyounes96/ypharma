@@ -155,6 +155,9 @@ class MainActivity : ComponentActivity() {
             DailyDoseWindowWorker.enqueuePeriodicWork(appCtx)
             ErrorReporter.installCrashCapture(appCtx)
             ErrorReporter.flushPending(appCtx)
+            // A published release used to announce itself through a database trigger; nothing does
+            // that now, so the app says it itself, off the main thread, once every few hours.
+            com.younes.pharmadex.data.AppUpdateNotifier.maybeNotify(appCtx)
         }
         registerNetworkFlush()
     }
