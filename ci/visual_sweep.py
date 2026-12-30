@@ -1,20 +1,19 @@
 #!/usr/bin/env python3
-"""Photograph every screen of the shipped app in all four looks, on a running emulator.
+"""Photograph every screen of the app in all four looks, on a running emulator.
 
 One pass per configuration: English light, English dark, Arabic light, Arabic dark. Each pass walks the
-same route - home, search, results, filters, drug page, leaflet tab, alternatives, dose calculator,
-interactions, settings, notifications, updates - and writes one frame per screen plus the UI tree that
-was on screen at that moment, named <lang>-<theme>-<nn>-<screen>.png/.xml.
+same route - home, search typed, results, filters, drug page (top, middle, bottom), dose calculator,
+interactions, alternatives, settings, notifications, the inbox's Updates tab - and writes one frame and
+the UI tree that was on screen at that moment, named <lang>-<theme>-<nn>-<screen>.png/.xml.
 
-Rules:
-  * The app's own language and appearance settings are written where the app stores them, not tapped
-    through the UI, so every pass really is in the look it is named for. The frame is checked for
-    Arabic letters and for a dark page colour before it is kept under that name.
-  * A control that cannot be found is a WARN, not a failure: the point is to see the screens, and a
-    missing control is itself a finding. A dead process fails the pass.
-  * Nothing is judged here. The frames go back to the agent, who reads them and writes the defect list.
+The run signs in with the test account, because the first-run setup page (which is where the packs come
+from) only exists behind it, and because the tool cards and the inbox are the signed-in ones. The packs
+are the live ones: the app downloads them itself, exactly as a phone does.
 
-Usage: python3 ci/visual_sweep.py <outdir>
+Frames are committed to ci/visual-frames after every pass, so the first look is readable while the rest
+of the sweep is still running.
+
+Usage: python3 ci/visual_sweep.py
 """
 import os
 import re
@@ -23,7 +22,7 @@ import sys
 import time
 
 PKG = "com.pharmadex.app"
-OUT = sys.argv[1] if len(sys.argv) > 1 else "visual"
+OUT = "sweep-frames"
 os.makedirs(OUT, exist_ok=True)
 WARN = []
 CFG = ["en", "light"]
@@ -31,11 +30,18 @@ N = [0]
 
 
 def adb(*args, timeout=120):
-    return subprocess.run(["adb", *args], capture_output=True, text=True, timeout=timeout).stdout
+    try:
+        return subprocess.run(["adb", *args], capture_output=True, text=True, timeout=timeout).stdout
+    except subprocess.TimeoutExpired:
+        return ""
 
 
 def adb_in(text, *args, timeout=120):
-    return subprocess.run(["adb", *args], input=text, capture_output=True, text=True, timeout=timeout)
+    try:
+        return subprocess.run(["adb", *args], input=text, capture_output=True, text=True,
+                              timeout=timeout).stdout
+    except subprocess.TimeoutExpired:
+        return ""
 
 
 def ui():
@@ -43,28 +49,8 @@ def ui():
     return adb("shell", "cat", "/sdcard/ui.xml")
 
 
-def alive():
-    if PKG in adb("shell", "pidof", PKG):
-        return True
-    return PKG in adb("shell", "ps", "-A")
-
-
-def shot(name):
-    N[0] += 1
-    base = os.path.join(OUT, "%s-%s-%02d-%s" % (CFG[0], CFG[1], N[0], name))
-    png = subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, timeout=120).stdout
-    with open(base + ".png", "wb") as f:
-        f.write(png)
-    xml = ui()
-    with open(base + ".xml", "w") as f:
-        f.write(xml)
-    print("  shot %s (%d bytes)" % (os.path.basename(base) + ".png", len(png)))
-    return xml
-
-
 def nodes(xml):
-    for m in re.finditer(r"<node[^>]*>", xml):
-        yield m.group(0)
+    return re.findall(r"<node[^>]*>", xml)
 
 
 def centre(tag):
@@ -135,6 +121,150 @@ def restart(wait=14):
     time.sleep(wait)
 
 
+def shot(name):
+    N[0] += 1
+    base = os.path.join(OUT, "%s-%s-%02d-%s" % (CFG[0], CFG[1], N[0], name))
+    png = subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, timeout=120).stdout
+    with open(base + ".png", "wb") as f:
+        f.write(png)
+    xml = ui()
+    with open(base + ".xml", "w") as f:
+        f.write(xml)
+    print("  shot %s.png (%d bytes)" % (os.path.basename(base), len(png)))
+    return xml
+
+
+def has_arabic(xml):
+    return any("\u0600" <= ch <= "\u06FF" for ch in xml)
+
+
+def commit(tag):
+    """Push the frames so far, so the first look is readable before the sweep ends."""
+    for cmd in (["git", "add", "-A", OUT],
+                ["git", "-c", "user.name=sweep", "-c", "user.email=sweep@pharmadex",
+                 "commit", "-m", "visual sweep: " + tag],
+                ["git", "push", "-f", "origin", "HEAD:ci/visual-frames"]):
+        r = subprocess.run(cmd, capture_output=True, text=True)
+        print("  git %s -> %s" % (cmd[1], r.returncode))
+
+
+def signin():
+    """The login screen: email, password, then the Sign In button (the pack harness's walk, proven)."""
+    email = None
+    for _ in range(8):
+        for tag in nodes(ui()):
+            if "EditText" in tag:
+                email = centre(tag)
+                break
+        if email:
+            break
+        time.sleep(5)
+    if not email:
+        WARN.append("no email field on the login screen")
+        return False
+    tap_xy(email)
+    time.sleep(2)
+    adb("shell", "input", "text", "test@pharmadex.app")
+    time.sleep(2)
+    fields = [centre(t) for t in nodes(ui()) if "EditText" in t]
+    fields = [f for f in fields if f]
+    if len(fields) < 2:
+        WARN.append("no password field on the login screen")
+        return False
+    tap_xy(fields[1])
+    time.sleep(2)
+    adb("shell", "input", "text", "123456")
+    time.sleep(2)
+    adb("shell", "input", "keyevent", "4")
+    time.sleep(2)
+    btn = find_all(ui(), ['text="Sign In"'])
+    if not btn:
+        WARN.append("no Sign In button")
+        return False
+    tap_xy(btn[-1])
+    time.sleep(12)
+    return True
+
+
+def switch_off(label):
+    lbl = find(ui(), [label])
+    if not lbl:
+        WARN.append("no row labelled %s on the setup page" % label)
+        return
+    ly = lbl[1]
+    best = None
+    for tag in nodes(ui()):
+        if 'checkable="true"' not in tag:
+            continue
+        c = centre(tag)
+        if not c:
+            continue
+        d = abs(c[1] - ly)
+        if best is None or d < best[0]:
+            best = (d, c)
+    if best:
+        tap_xy(best[1])
+
+
+def start_download():
+    """The setup page is taller than the screen; the button is found by scrolling to it."""
+    for _ in range(8):
+        c = find(ui(), ["Start the download", "ابدأ التنزيل", "ابدأ التحميل"])
+        if c:
+            tap_xy(c)
+            time.sleep(4)
+            return True
+        adb("shell", "input", "swipe", "540", "1700", "540", "800", "250")
+        time.sleep(2)
+    WARN.append("no Start the download button on the setup page")
+    return False
+
+
+def wait_installed(part, seconds):
+    i = 0
+    while i < seconds:
+        tr = adb("logcat", "-d", "-s", "PdTrace", "-t", "6000")
+        if re.search(r"db\.(verify|secure) %s installed" % part, tr):
+            return True
+        time.sleep(15)
+        i += 15
+    return False
+
+
+def first_run():
+    """Signed in, the setup page is where the packs come from: photos stay on, the two heavy optional
+    parts go off so the walk reaches the screens in time."""
+    xml = ui()
+    if not find(xml, ["Start the download", "ابدأ التنزيل", "ابدأ التحميل"]):
+        print("  no setup page; the packs are already on the phone")
+        return
+    print("== setup: photos on, interactions and dose rules off")
+    switch_off("Interactions")
+    switch_off("Dose rules")
+    if not start_download():
+        return
+    for part in ("medicines", "search", "images"):
+        ok = wait_installed(part, 1200)
+        print("  %s installed: %s" % (part, ok))
+        if not ok:
+            WARN.append("the %s pack did not install in the first run" % part)
+
+
+def home_ready(wait=14):
+    """Restart and make sure a screen with the search field is up (signing in again if asked)."""
+    restart(wait)
+    for _ in range(3):
+        xml = ui()
+        if find(xml, ['resource-id="home-search-field"', "EditText"]):
+            return True
+        if find(xml, ["Sign In", "تسجيل الدخول"]):
+            print("  signed out; signing in again")
+            signin()
+            continue
+        time.sleep(6)
+    return False
+
+
 def set_language(arabic):
     want = "arabic" if arabic else "english"
     path = "shared_prefs/pd_settings.xml"
@@ -148,13 +278,12 @@ def set_language(arabic):
         new = ('<?xml version="1.0" encoding="utf-8" standalone="yes" ?>'
                '<map><string name="pd_language">%s</string></map>' % want)
     adb_in(new, "shell", "run-as", PKG, "tee", path)
-    got = adb("shell", "run-as", PKG, "cat", path)
-    if want not in got:
+    if want not in adb("shell", "run-as", PKG, "cat", path):
         WARN.append("language setting did not land (%s)" % want)
 
 
 def set_theme(dark):
-    """pd_appearance holds the mode as an int: the ordinal of ThemeMode (0 light, 1 dark, 2 system)."""
+    """pd_appearance holds the mode as an int: ThemeMode ordinal, 0 LIGHT, 1 DARK, 2 AUTO."""
     path = "shared_prefs/pd_appearance.xml"
     cur = adb("shell", "run-as", PKG, "cat", path)
     val = "1" if dark else "0"
@@ -166,122 +295,80 @@ def set_theme(dark):
         new = ('<?xml version="1.0" encoding="utf-8" standalone="yes" ?>'
                '<map><int name="mode" value="%s" /></map>' % val)
     adb_in(new, "shell", "run-as", PKG, "tee", path)
-    got = adb("shell", "run-as", PKG, "cat", path)
-    if 'name="mode" value="%s"' % val not in got:
+    if 'name="mode" value="%s"' % val not in adb("shell", "run-as", PKG, "cat", path):
         WARN.append("theme setting did not land (dark=%s)" % dark)
 
 
-def has_arabic(xml):
-    return any("\u0600" <= ch <= "\u06FF" for ch in xml)
-
-
-def wait_installed(part, seconds):
-    i = 0
-    while i < seconds:
-        tr = adb("logcat", "-d", "-s", "PdTrace", "-t", "4000")
-        if re.search(r"db\.(verify|secure) %s installed" % part, tr):
-            return True
-        time.sleep(15)
-        i += 15
-    return False
-
-
-def first_run():
-    """The app's own first-run flow downloads the packs; that is what a user's phone does, and it keeps
-    the emulator's disk from carrying two copies of every pack."""
-    xml = ui()
-    if find(xml, ["Start the download", "ابدأ التنزيل", "start the download"]):
-        print("== first run: downloading the packs")
-        if find(xml, ["Start the download", "ابدأ التنزيل"]):
-            tap(["Start the download", "ابدأ التنزيل"], "start the download")
-        time.sleep(5)
-        for part in ("medicines", "search"):
-            ok = wait_installed(part, 900)
-            print("  %s installed: %s" % (part, ok))
-            if not ok:
-                WARN.append("the %s pack did not install in the first run" % part)
-    else:
-        print("  no first-run page (the packs are already on the phone)")
-
-
-def ensure_guest():
-    xml = ui()
-    if find(xml, ["Guest", "ضيف", "زائر"]):
-        tap(["Guest", "ضيف", "زائر"], "guest entry")
-        time.sleep(6)
-
-
 def search_and_open(query="panadol"):
-    """Home -> a query -> results -> filters -> back -> a product card -> the drug page."""
-    ok = False
+    field = None
     for tag in nodes(ui()):
         if "EditText" in tag or "home-search-field" in tag:
-            c = centre(tag)
-            if c:
-                tap_xy(c)
-                ok = True
+            field = centre(tag)
+            if field:
                 break
-    if not ok:
+    if not field:
         WARN.append("no search field on home")
         return
+    tap_xy(field)
     time.sleep(1)
-    for attempt in (1, 2):
+    for _ in range(2):
         adb("shell", "input", "text", query)
         time.sleep(3)
         if query in ui().lower():
             break
     shot("search-typed")
-
-    # The results list, then the filter screen behind the filter control.
     time.sleep(4)
     shot("search-results")
+
+    # The filter screen: the control on the results list opens it.
     if tap(['resource-id="search-filters"', 'resource-id="home-search-filter"'], "the filter control"):
         time.sleep(4)
         shot("filters")
+        # The sheet is taller than the screen; one scroll shows the sort and the apply button.
+        adb("shell", "input", "swipe", "540", "1500", "540", "700", "300")
+        time.sleep(2)
+        shot("filters-scrolled")
         back()
         time.sleep(2)
-    else:
-        shot("filters-missing")
 
     cards = find_all(ui(), ['resource-id="pd-result-card"'])
     if not cards:
         cards = find_all(ui(), ["Panadol", "بانادول"], skip_input=True)
     if cards:
         tap_xy(cards[0])
-        time.sleep(8)
+        time.sleep(9)
         shot("drug-page")
-        # The leaflets live in an accordion further down the page; scroll once and photograph it.
         adb("shell", "input", "swipe", "540", "1500", "540", "700", "300")
         time.sleep(3)
-        shot("drug-page-scrolled")
+        shot("drug-page-middle")
         adb("shell", "input", "swipe", "540", "1500", "540", "700", "300")
         time.sleep(3)
         shot("drug-page-bottom")
         back()
         time.sleep(2)
     else:
-        WARN.append("no result card to open")
+        WARN.append("no result card to open for the drug page")
 
 
 def walk_tools():
-    restart()
-    ensure_guest()
+    if not home_ready():
+        WARN.append("home was not reachable before the tool screens")
     shot("home")
     for name, needles in (
-        ("dose", ['resource-id="pd-tool-dose"', "حساب الجرعة", "Dose calculator", "Dose"]),
-        ("interactions", ['resource-id="pd-tool-interact"', "التداخلات", "Drug interactions", "Interact"]),
-        ("alternatives", ['resource-id="pd-tool-alternatives"', "البدائل", "Alternatives", "Alternativ"]),
+        ("dose", ['resource-id="pd-tool-dose"', "حساب الجرعة", "Dose calculator"]),
+        ("interactions", ['resource-id="pd-tool-interact"', "التداخلات", "Drug interactions"]),
+        ("alternatives", ['resource-id="pd-tool-alternatives"', "البدائل", "Alternatives"]),
     ):
         if tap(needles, name):
-            time.sleep(6)
+            time.sleep(7)
             shot(name)
             back()
             time.sleep(2)
 
 
 def walk_settings_and_inbox():
-    restart()
-    ensure_guest()
+    if not home_ready():
+        WARN.append("home was not reachable before the settings screens")
     if tap(['resource-id="nav-more"', "Settings", "الإعدادات"], "settings"):
         time.sleep(5)
         shot("settings")
@@ -291,12 +378,9 @@ def walk_settings_and_inbox():
     if tap(['resource-id="nav-notifications"', "Notifications", "التنبيهات"], "notifications"):
         time.sleep(5)
         shot("notifications")
-        # The Updates tab inside the inbox, and the Updates page behind the app-update row.
         if tap(["Updates", "التحديثات"], "the updates tab"):
             time.sleep(4)
             shot("notifications-updates")
-        back()
-        time.sleep(2)
 
 
 def pass_for(arabic, dark):
@@ -305,20 +389,25 @@ def pass_for(arabic, dark):
     print("== pass %s-%s" % (CFG[0], CFG[1]))
     set_language(arabic)
     set_theme(dark)
-    restart()
-    ensure_guest()
+    if not home_ready():
+        WARN.append("%s-%s: home was not reachable" % (CFG[0], CFG[1]))
+        return
     xml = shot("home")
     if arabic and not has_arabic(xml):
-        WARN.append("%s-%s: home is not Arabic" % (CFG[0], CFG[1]))
+        WARN.append("%s-%s: the home frame is not Arabic" % (CFG[0], CFG[1]))
     search_and_open()
     walk_tools()
     walk_settings_and_inbox()
+    commit("%s-%s" % (CFG[0], CFG[1]))
 
 
 def main():
     adb("logcat", "-c")
     time.sleep(2)
     restart(18)
+    if find(ui(), ["Sign In", "تسجيل الدخول"]):
+        print("== sign in")
+        signin()
     first_run()
     for arabic in (False, True):
         for dark in (False, True):
@@ -328,6 +417,10 @@ def main():
         print("WARNINGS (%d):" % len(WARN))
         for w in WARN:
             print("  - " + w)
+    with open(os.path.join(OUT, "run.log"), "w") as f:
+        f.write("frames: %d\n" % N[0])
+        for w in WARN:
+            f.write("WARN: " + w + "\n")
 
 
 if __name__ == "__main__":
