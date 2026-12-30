@@ -716,6 +716,13 @@ fun HomeScreen(
                             )
 
 
+                            // The pack's own dated prices, read here because the section above the
+                            // therapeutic grid uses them: it is the fallback when the panel's document
+                            // has nothing, and nothing is drawn when neither has a row.
+                            val priceUpdates = remember(dbCtx, staticGeneration) {
+                                com.younes.pharmadex.data.OfflineBundle.recentPriceUpdates(dbCtx)
+                            }
+
                             // Market pulse, from the panel's public document. The pack's own dated
                             // prices stay as the fallback for a phone that cannot reach it, and
                             // nothing is drawn when neither has a row.
@@ -797,12 +804,6 @@ fun HomeScreen(
                                 )
                             }
 
-                            // Market pulse last, where the mock puts it: LIVE, built on the pack's
-                            // own dated prices, flipping through them. Nothing is drawn when the
-                            // pack carries no dated price.
-                            val priceUpdates = remember(dbCtx, staticGeneration) {
-                                com.younes.pharmadex.data.OfflineBundle.recentPriceUpdates(dbCtx)
-                            }
                             // The bottom nav sits over the end of this list, so the last row of
                             // recent searches was cut off behind it (his design notes, 20 Dec 2026).
                             // Clear the nav's height plus a margin instead of a token 24dp.
