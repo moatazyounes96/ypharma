@@ -675,6 +675,18 @@ object DeviceDb {
         // not already hold are fetched and the database is assembled here. Every doubt inside it - no
         // index, a signature that does not verify, a block that fails its hash, a stop - answers
         // false, and the whole-file path below then runs exactly as it always did.
+        // Before a byte is asked for, the cache is reconciled with the file this phone already has:
+        // if the pack is still plaintext and the cache does not cover half of the new index, its
+        // blocks are cut back out of the installed file, with no network at all. Only then is the
+        // missing-block count what the download really costs (the owner, 30 Dec 2026: a phone that
+        // holds the pack should never re-download it because a cache was left short).
+        val installed = File(ctx.filesDir, part.dbName)
+        if (chunksAllowed && installed.isFile && isPlainSqliteHeader(installed)) {
+            val heldMeta = storedMeta(ctx, part)
+            if (heldMeta != null) {
+                runCatching { ChunkedFetch.repair(ctx, part, heldMeta, installed) }
+            }
+        }
         val plain = File(ctx.filesDir, part.partName + ".plain")
         val dbDigest = MessageDigest.getInstance("SHA-256")
         plain.delete()

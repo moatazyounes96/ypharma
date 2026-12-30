@@ -1,1 +1,1 @@
-compile check: repair a short block cache from the installed pack, resumable
+compile check: reconcile the cache against the installed pack before any download
