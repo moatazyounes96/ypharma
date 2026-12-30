@@ -76,7 +76,7 @@ private data class ToolCard(
     val countDot: Boolean = false,
 )
 
-private fun toolCards(
+internal fun toolCards(
     arabic: Boolean,
     dosesToday: Int?,
     savedCount: Int?,

@@ -289,200 +289,60 @@ fun HomeScreen(
                 // the dropdown already drawn.
                 val suggestions = HomeSuggestionOverride ?: rankedSuggestions
 
-                // ===== HEADER: curved, wordmark, prompt, live search =====
-                Column(
+                // ===== HERO: his Fusion mock's dark card — greeting, count, ECG, pills =====
+                val heroCount = remember(staticGeneration) {
+                    val n = com.younes.pharmadex.data.OfflineBundle.all().size
+                    if (n > 0) java.text.NumberFormat.getIntegerInstance(java.util.Locale.US).format(n) else null
+                }
+                val heroName = remember(ar) { com.younes.pharmadex.data.AuthStore.displayName(ar) }
+                HomeHeroCard(
+                    tokens = tokens,
+                    ar = ar,
+                    greeting = homeGreeting(heroName, ar),
+                    countText = heroCount,
+                    packLoaded = heroCount != null,
+                    onOpenNotifications = { onSelectTab("notifications") },
+                    onOpenSaved = onOpenSaved,
+                    onCycleLanguage = onCycleLanguage,
+                    selectedCategory = category,
+                    availableOnly = filter.availability.contains(AVAIL_AVAILABLE),
+                    onSelectCategory = { selectCategory(it) },
+                    onToggleAvailability = { filter = filter.toggleAvailability(AVAIL_AVAILABLE) },
+                )
+                // The search field sits under the card and 16dp further in than the card's own 18dp.
+                Box(
                     Modifier
                         .fillMaxWidth()
-                        // The tag goes first in the chain on purpose: a semantics modifier placed after
-                        // the padding reports the padded content's bounds, not the painted band's, and
-                        // the whole point of this node is to say where the grey area actually ends.
-                        .testTag("home-header")
-                        .clip(HomeHeaderShape)
-                        .background(tokens.header)
-                        .statusBarsPadding()
-                        .padding(HomeHeaderPadding),
+                        .padding(start = 34.dp, end = 34.dp, top = 6.dp),
                 ) {
-                    // The band behind the status bar is this header's own colour, so the bar takes it.
-                    com.younes.pharmadex.ui.theme.HeaderStatusBarColor(tokens.header, tokens.headerTop)
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.width(64.dp), contentAlignment = Alignment.CenterStart) {
-                            HomeHeaderButton(
-                                tokens = tokens,
-                                icon = PdIcons.Bookmark,
-                                contentDescription = if (ar) "الأدوية المحفوظة" else "Saved drugs",
-                                onClick = onOpenSaved,
-                            )
-                        }
-                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                            HomeWordmark(tokens, ar)
-                        }
-                        Box(Modifier.width(64.dp), contentAlignment = Alignment.CenterEnd) {
-                            HomeHeaderButton(
-                                tokens = tokens,
-                                label = if (ar) "EN" else "ع",
-                                contentDescription = if (ar) "English" else "العربية",
-                                onClick = onCycleLanguage,
-                            )
-                        }
-                    }
-                    // At a large system font the title and the section chip fought over one line and
-                    // overlapped each other (user crawl, 21 Dec 2026: 1.5x and 2.0x). Above 1.3x the
-                    // chip drops to its own line under the title instead of sharing it, and the title
-                    // may wrap rather than be squeezed to nothing.
-                    val bigHeader = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f
-                    if (bigHeader) {
-                        Column(Modifier.fillMaxWidth().padding(top = 14.dp)) {
-                            Text(
-                                text = if (ar) "تبحث عن ماذا؟" else "What are you looking for?",
-                                style = ddSt(16.5f, FontWeight.ExtraBold, tokens.headerInk),
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                            Spacer(Modifier.height(6.dp))
-                            SearchSectionDropdown(
-                                selectedCategory = category,
-                                arabic = ar,
-                                tokens = tokens,
-                                onSelect = { selectCategory(it) },
-                            )
-                        }
-                    } else {
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(top = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Column(Modifier.weight(1f)) {
-                                // The count comes from the catalogue that is on the phone, never from a
-                                // constant. Before the pack is loaded there is no number to show, so the
-                                // line is not drawn at all rather than showing a figure nothing supports
-                                // (his answer, 29 Dec 2026). staticGeneration is in the key because a pack
-                                // that finishes installing is what makes the count exist.
-                                val totalRegistered = remember(staticGeneration) {
-                                    val n = com.younes.pharmadex.data.OfflineBundle.all().size
-                                    if (n > 0) java.text.NumberFormat.getIntegerInstance(java.util.Locale.US).format(n) else null
-                                }
-                                // The badge says the catalogue is ready only when a pack is actually
-                                // loaded (his answer, 30 Dec 2026: «اه بالظبط»). Same pill, same dot:
-                                // green and "ready" with a pack, amber and "not downloaded yet" without
-                                // one. It reads the same source as the count, so the badge and the
-                                // number can never disagree.
-                                val packLoaded = totalRegistered != null
-                                val badgeInk = if (packLoaded) Color(0xFF34D399) else Color(0xFFF59E0B)
-                                Row(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(999.dp))
-                                        .background(badgeInk.copy(alpha = 0.14f))
-                                        .border(1.dp, badgeInk.copy(alpha = 0.34f), RoundedCornerShape(999.dp))
-                                        .padding(horizontal = 9.dp, vertical = 3.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                ) {
-                                    Box(
-                                        Modifier
-                                            .size(6.dp)
-                                            .clip(androidx.compose.foundation.shape.CircleShape)
-                                            .background(badgeInk)
-                                    )
-                                    Text(
-                                        text = if (packLoaded) {
-                                            if (ar) "أوفلاين · قاعدة الأدوية جاهزة" else "Offline · Catalog ready"
-                                        } else {
-                                            if (ar) "أوفلاين · قاعدة الأدوية لسه ما نزلتش" else "Offline · Catalog not downloaded yet"
-                                        },
-                                        style = ddSt(
-                                            10f, FontWeight.ExtraBold,
-                                            if (packLoaded) Color(0xFF6EE7B7) else Color(0xFFFCD34D),
-                                        ),
-                                        maxLines = 1,
-                                    )
-                                }
-                                Spacer(Modifier.height(6.dp))
-                                if (totalRegistered != null) {
-                                    Row(
-                                        verticalAlignment = Alignment.Bottom,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    ) {
-                                        Text(
-                                            text = totalRegistered,
-                                            style = ddSt(24f, FontWeight.Black, Color.White),
-                                            maxLines = 1,
-                                        )
-                                        Text(
-                                            text = if (ar) "صنف مسجّل" else "registered items",
-                                            style = ddSt(11.5f, FontWeight.Bold, Color(0xFF94A3B8)),
-                                            modifier = Modifier.padding(bottom = 3.dp),
-                                            maxLines = 1,
-                                        )
-                                    }
-                                }
-                            }
-                            Spacer(Modifier.width(8.dp))
-                            Image(
-                                painter = androidx.compose.ui.res.painterResource(com.younes.pharmadex.R.drawable.img_hero_capsule),
-                                contentDescription = null,
-                                contentScale = ContentScale.Fit,
-                                modifier = Modifier.size(62.dp),
-                            )
-                        }
-                        Spacer(Modifier.height(6.dp))
-                        // Same-row layout: emerald ECG wave + compact "كل الأقسام ▾" & "المتاح فقط" pills
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            com.younes.pharmadex.ui.components.FusionHeroEcgWave(
-                                modifier = Modifier.width(76.dp),
-                            )
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                SearchSectionDropdown(
-                                    selectedCategory = category,
-                                    arabic = ar,
-                                    tokens = tokens,
-                                    onSelect = { selectCategory(it) },
-                                )
-                                com.younes.pharmadex.ui.components.FusionAvailableOnlyPill(
-                                    selected = filter.availability.contains(AVAIL_AVAILABLE),
-                                    arabic = ar,
-                                    onClick = { filter = filter.toggleAvailability(AVAIL_AVAILABLE) },
-                                )
-                            }
-                        }
-                    }
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(top = 10.dp),
-                    ) {
-                        HomeSearchField(
-                            tokens = tokens,
-                            ar = ar,
-                            query = query,
-                            onQueryChange = {
-                                query = it; panelOpen = true
-                                Perf.begin("type-to-first-row")
-                                Perf.begin("search-wait")
-                                // The same instant, closed when the search block actually starts: the
-                                // difference between this and search-wait is the debounce, and what is
-                                // left over is what the state change itself costs.
-                                Perf.begin("search-dispatch")
-                            },
-                            onSubmit = {
-                                panelOpen = false
-                                focus.clearFocus()
-                            },
-                            onClear = { query = ""; dosageFilter = "all"; panelOpen = false },
-                            focusSignal = searchFocusSignal,
-                        )
-                    }
+                    HomeSearchField(
+                        tokens = tokens,
+                        ar = ar,
+                        query = query,
+                        onQueryChange = {
+                            query = it; panelOpen = true
+                            Perf.begin("type-to-first-row")
+                            Perf.begin("search-wait")
+                            Perf.begin("search-dispatch")
+                        },
+                        onSubmit = {
+                            panelOpen = false
+                            focus.clearFocus()
+                        },
+                        onClear = { query = ""; dosageFilter = "all"; panelOpen = false },
+                        focusSignal = searchFocusSignal,
+                        onFilter = { filterSheet = true },
+                    )
                 }
+                // Department chips, directly under the search as the mock sets them.
+                Spacer(Modifier.height(12.dp))
+                PdDepartmentRail(
+                    tokens = tokens,
+                    ar = ar,
+                    selected = category,
+                    onSelect = { selectCategory(it) },
+                )
+                Spacer(Modifier.height(4.dp))
 
                 // No gap of our own under the band. Moa (12 Dec 2026): the header ends on the last
                 // pixel of the grey, and the first row of the page sits flush against it. The 14dp that
@@ -693,6 +553,13 @@ fun HomeScreen(
                                 }
                                 key(term, category, dosageFilter, filter) {
                                     Column(Modifier.fillMaxSize()) {
+                                    // "نتائج البحث" with the count pill, as the mock sets it above
+                                    // the first card.
+                                    HomeResultsHeader(
+                                        count = familyRows.size,
+                                        ar = ar,
+                                        modifier = Modifier.padding(top = 8.dp),
+                                    )
                                     if (facets.total > 0) {
                                         // One row here too: the home search is where most people type,
                                         // so the old four stacked rows cost the height where it hurt
@@ -829,38 +696,23 @@ fun HomeScreen(
                         Spacer(Modifier.height(22.dp))
                         // The department chips are page content, not header: they scroll up and away
                         // with everything below the grey header.
-                        // The department rail was removed in 1279: the section dropdown above already
-                        // switches department, and the owner asked for the pill row to go (16 Dec).
-                        HomeSlideSection(arabic = ar, onOpenTarget = { target ->
-                            when {
-                                target == "feature:drug_search" -> activateInlineSearch()
-                                target.startsWith("category:") -> {
-                                    val slug = target.removePrefix("category:")
-                                    if (CloudCatalogRepository.isKnownCategory(slug)) selectCategory(slug)
-                                }
-                                else -> onOpenTarget(target)
-                            }
-                        })
+                        // His mock's "الأكثر استخداماً" card takes this slot: the dose calculator,
+                        // one tap away, on the page itself.
+                        HomeCalcBanner(ar = ar, onOpen = { onTool("dose") }, modifier = Modifier.padding(horizontal = 18.dp))
                         Column(Modifier.padding(horizontal = 16.dp)) {
                             Spacer(Modifier.height(18.dp))
-                            HomeSectionLabel(if (ar) "الأدوات السريعة" else "QUICK TOOLS", tokens)
-                            HomeQuickToolsGrid(homeQuickTools(tokens, ar, onTool) { onSelectTab("notifications") }, tokens)
-
-                            // Market pulse, in the form he asked for: LIVE, built on the pack's own
-                            // dated prices, flipping through them. It draws nothing when the pack is
-                            // not open, which is why it sits behind this null check rather than
-                            // showing an empty card.
-                            val priceUpdates = remember(dbCtx, staticGeneration) {
-                                com.younes.pharmadex.data.OfflineBundle.recentPriceUpdates(dbCtx)
-                            }
-                            if (!priceUpdates.isNullOrEmpty()) {
-                                Spacer(Modifier.height(14.dp))
-                                com.younes.pharmadex.ui.components.FusionMarketPulseCard(
-                                    updates = priceUpdates,
-                                    arabic = ar,
-                                    onOpen = { u -> onOpenDetail(u.productId, 0L, u.nameEn, u.nameAr) },
-                                )
-                            }
+                            HomeSectionHeaderRow(
+                                title = if (ar) "الأدوات السريعة" else "Quick tools",
+                                actionLabel = if (ar) "كل الأدوات (${homeToolCount(ar)})" else "All tools (${homeToolCount(ar)})",
+                                arabic = ar,
+                                tokens = tokens,
+                                onAction = { onSelectTab("tools") },
+                            )
+                            HomeToolsMixed(
+                                tools = homeQuickTools(tokens, ar, onTool) { onSelectTab("notifications") },
+                                tokens = tokens,
+                                ar = ar,
+                            )
 
                             Spacer(Modifier.height(20.dp))
                             HomeTherapeuticSection(
@@ -917,6 +769,21 @@ fun HomeScreen(
                                     onOpenQuery = { pickQuery(it) },
                                     onClearRecents = onClearRecents,
                                     onOpenHit = onOpenHit,
+                                )
+                            }
+
+                            // Market pulse last, where the mock puts it: LIVE, built on the pack's
+                            // own dated prices, flipping through them. Nothing is drawn when the
+                            // pack carries no dated price.
+                            val priceUpdates = remember(dbCtx, staticGeneration) {
+                                com.younes.pharmadex.data.OfflineBundle.recentPriceUpdates(dbCtx)
+                            }
+                            if (!priceUpdates.isNullOrEmpty()) {
+                                Spacer(Modifier.height(20.dp))
+                                com.younes.pharmadex.ui.components.FusionMarketPulseCard(
+                                    updates = priceUpdates,
+                                    arabic = ar,
+                                    onOpen = { u -> onOpenDetail(u.productId, 0L, u.nameEn, u.nameAr) },
                                 )
                             }
 
