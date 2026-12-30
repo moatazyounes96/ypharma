@@ -1012,55 +1012,52 @@ fun DetailScreen(
                             onBack = onBack,
                             onSaved = toggleSaveAction,
                         )
+                        // His mock, block 1: the class strip, then the dark hero card starting where the
+                        // strip ends (the strip's bottom edge sits behind the card's top corners), then
+                        // the ingredient card. The strip is the chrome file's; the two blocks below it
+                        // are DdDrugBlocks.kt.
+                        val heroPrice = ArNum.digitsOrNull((p.priceEgp ?: p.finalPrice)?.let { priceDisplay(it.toString()) ?: it.toString() } ?: f.priceNum?.let { priceDisplay(it) ?: it }, ar)
+                        val heroFormLine = listOfNotNull(
+                            f.form?.takeIf { it.isNotBlank() },
+                            heroPack?.takeIf { it.isNotBlank() },
+                        ).joinToString(" · ").takeIf { it.isNotBlank() }
+                        var heroPhotoOpen by remember(stateKey) { mutableStateOf(false) }
                         Column(Modifier.padding(horizontal = 18.dp)) {
                             DdDrugClassStrip(
                                 classLine = headerTitle,
                                 strength = ddConc.firstOrNull(),
                             )
-                        DdObsidianDrugHero(
-                            ar = ar,
-                            categoryTitle = headerTitle,
-                            availabilityText = heroAvail,
-                            availabilityPositive = heroAvailPositive,
-                            saved = isSavedNow,
-                            name = ddName,
-                            priceNumber = ArNum.digitsOrNull((p.priceEgp ?: p.finalPrice)?.let { priceDisplay(it.toString()) ?: it.toString() } ?: f.priceNum?.let { priceDisplay(it) ?: it }, ar),
-                            priceCurrency = if (ar) "ج.م" else "EGP",
-                            concentrations = ddConc,
-                            selectedConcentration = ddConcSel.coerceIn(0, maxOf(0, ddConc.size - 1)),
-                            manufacturerShort = heroMaker,
-                            routeLabel = if (ar) "طريقة التناول" else "Route",
-                            route = f.route,
-                            formLabel = if (ar) "الشكل الدوائي" else "Dosage form",
-                            form = f.form,
-                            packLabel = heroPack,
-                            formIcon = formStyleFor(p, f.form).icon,
-                            // The 3D dosage-form image the search cards already draw, resolved the
-                            // same way they resolve it, so the tile and the list never disagree
-                            // (his ask, 22 Dec 2026).
-                            formDrawable = com.younes.pharmadex.ui.components.DosageForm3dIcons.drawableFor(
-                                null,
-                                p.dosageFormShortEn,
-                                p.dosageFormShortAr,
-                                f.route,
-                                p.category,
-                            ),
-                            productImage = ddPhoto,
-                            photoProductId = ddPhotoId,
-                            tokens = dd,
-                            onBack = onBack,
-                            onLanguage = toggleLangAction,
-                            onSaved = toggleSaveAction,
-                            onSelectConcentration = { ddConcSel = it },
-                            showChrome = false,
-                        )
+                            DdDrugHeroBlock(
+                                ar = ar,
+                                name = ddName,
+                                atc = (if (ar) p.atcAr else p.atcEn)?.trim()?.takeIf { it.isNotBlank() }
+                                    ?: (if (ar) p.atcEn else p.atcAr)?.trim()?.takeIf { it.isNotBlank() },
+                                formLine = heroFormLine,
+                                priceNumber = heroPrice,
+                                priceCurrency = if (ar) "ج.م" else "EGP",
+                                availabilityText = heroAvail,
+                                availabilityPositive = heroAvailPositive,
+                                packDrawable = com.younes.pharmadex.ui.components.DosageForm3dIcons.drawableFor(
+                                    null,
+                                    p.dosageFormShortEn,
+                                    p.dosageFormShortAr,
+                                    f.route,
+                                    p.category,
+                                ),
+                                photo = ddPhoto,
+                                formIcon = formStyleFor(p, f.form).icon,
+                                onOpenPhoto = { heroPhotoOpen = true },
+                            )
                         }
-
-DdActiveIngredientCard(
+                        if (heroPhotoOpen && ddPhoto != null) {
+                            ProductPhotoPreview(ddPhoto!!, ddPhotoId, ar) { heroPhotoOpen = false }
+                        }
+                        // Block 2: the active ingredient card.
+                        DdDrugIngredientBlock(
+                            ar = ar,
                             label = if (ddRows.size > 1) (if (ar) "المواد الفعالة" else "Active ingredients") else (if (ar) "المادة الفعالة" else "Active ingredient"),
                             ingredients = ddRows,
                             unpairedStrength = unpairedStrengthLine(p, ar),
-                            tokens = dd,
                             modifier = Modifier.padding(start = PdSpace.ScreenPadding, end = PdSpace.ScreenPadding, top = 14.dp),
                         )
                     }
@@ -1096,6 +1093,9 @@ DdActiveIngredientCard(
                     var claimsOpen by remember(stateKey) { mutableStateOf(false) }
                     var alts by remember(stateKey) { mutableStateOf<List<CloudCatalogRepository.AltRow>?>(null) }
                     var altsFailed by remember(stateKey) { mutableStateOf(false) }
+                    // The same counts map the alternatives page computes, so the tile and the list
+                    // behind it can never print two different numbers for the same question.
+                    var altCounts by remember(stateKey) { mutableStateOf<Map<com.younes.pharmadex.data.LocalDetail.AltClass, Int>?>(null) }
                     // Same ingredient at another strength: only filled when the exact-strength query has nothing.
                     var altsSame by remember(stateKey) { mutableStateOf<List<CloudCatalogRepository.AltRow>>(emptyList()) }
                     LaunchedEffect(stateKey, p.category, localId) {
@@ -1112,6 +1112,13 @@ DdActiveIngredientCard(
                         alts = rows ?: emptyList()
                         altsSame = emptyList()
                         pharm = prices
+                    }
+                    LaunchedEffect(stateKey, p.category, localId) {
+                        val pid = localId ?: p.productId?.takeIf { it.isNotBlank() }
+                        altCounts = if (pid == null) null else
+                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                com.younes.pharmadex.data.LocalDetail.altCounts(localCtx, pid, p.category)
+                            }
                     }
 
                     val availLabel = availabilityLabel(availabilityStatus, ar)
@@ -1170,16 +1177,20 @@ DdActiveIngredientCard(
                         // wearing the same label (owner's decision through main, 26 Dec 2026).
                         if (isDrugDept) add(DdTool(
                             title = if (isCos) (if (ar) "من نفس الماركة" else "Same brand") else (if (ar) "البدائل" else "Alternatives"),
-                            sub = alts?.let { a ->
+                            // The number is the one the alternatives page opens on: the same counts
+                            // map, lifted into LocalDetail.altCounts, so the tile cannot disagree with
+                            // the list behind it.
+                            sub = run {
+                                val same = altCounts?.get(com.younes.pharmadex.data.LocalDetail.AltClass.COMBINATION)
                                 when {
-                                    a.isNotEmpty() -> similarCount(a.size, sameStrength = true, ar = ar)
-                                    altsSame.isNotEmpty() -> similarCount(altsSame.size, sameStrength = false, ar = ar)
                                     altsFailed -> if (ar) "لم نتمكن من التحقق الآن" else "Couldn't check now"
-                                    isCos -> if (ar) "لا توجد نتائج من العلامة نفسها" else "No same-brand results"
-                                    p.category.equals("drugs", true) || p.category.equals("drug", true) -> if (ar) "لا توجد مشابهات" else "No similar medicines"
-                                    else -> if (ar) "غير مدرج" else "Not listed"
+                                    same != null && same > 0 -> similarCompositionCount(same, ar)
+                                    same != null && isCos -> if (ar) "لا توجد نتائج من العلامة نفسها" else "No same-brand results"
+                                    same != null -> if (ar) "لا توجد مشابهات" else "No similar medicines"
+                                    altsSame.isNotEmpty() -> similarCount(altsSame.size, sameStrength = false, ar = ar)
+                                    else -> if (ar) "من نفس المادة الفعالة" else "Same active ingredient"
                                 }
-                            } ?: (if (ar) "من نفس المادة الفعالة" else "Same active ingredient"),
+                            },
                             accent = dd.accentAlternatives,
                             icon = DdArrowLeftRightIcon,
                         ) { onAlternatives(rowNo, p.category, productId, p.tradeNameEn) })
@@ -1214,6 +1225,24 @@ DdActiveIngredientCard(
                             icon = DdShieldAlertIcon,
                         ) { onInteractions(rowNo, p.tradeNameEn) })
                     }
+                    // Block 3: the price comparison. Every figure is read - the product's own price and
+                    // the alternatives' prices the page already loaded, each with the name the pack
+                    // gives it - and the block is not drawn when there are fewer than two of them.
+                    val altPriceRows = alts.orEmpty().mapNotNull { row ->
+                        val price = row.price ?: return@mapNotNull null
+                        if (price <= 0.0) null
+                        else ((if (ar) row.nameAr ?: row.nameEn else row.nameEn ?: row.nameAr) to price)
+                    }
+                    val ownPriceValue = (p.priceEgp ?: p.finalPrice)
+                        ?: f.priceNum?.let { priceDisplay(it) }?.toDoubleOrNull()
+                    val dearestAlt = altPriceRows.maxOfOrNull { it.second }
+                    DdDrugPriceCompareBlock(
+                        ar = ar,
+                        rows = altPriceRows + listOfNotNull(
+                            ownPriceValue?.takeIf { it > 0.0 }?.let { ddName to it }
+                        ),
+                        modifier = Modifier.padding(start = PdSpace.ScreenPadding, end = PdSpace.ScreenPadding, top = 14.dp),
+                    )
                     Box(Modifier.padding(start = PdSpace.ScreenPadding, end = PdSpace.ScreenPadding, top = 16.dp)) {
                         DdToolsGrid(ddTools, dd)
                     }
@@ -1226,36 +1255,34 @@ DdActiveIngredientCard(
                                 sectionBeyondHeader(it, ar, f, p)
                         }
                     }
-                    var detailTab by remember(stateKey) { mutableStateOf(0) }
-                    // A product with no leaflet sections has no first tab: the switcher drew
-                    // "Leaflet (0)" over an empty panel (QA round on 1.0.119, 24 Dec 2026), so it
-                    // is not drawn and the page shows the manufacturer card on its own.
-                    if (sections.isNotEmpty()) {
-                        Box(Modifier.padding(start = PdSpace.ScreenPadding, end = PdSpace.ScreenPadding, top = 14.dp)) {
-                            DdDetailTabSwitcher(
-                                tokens = dd,
-                                selectedTab = detailTab,
-                                firstLabel = if (ar) "النشرة الدوائية (${sections.size})" else "Leaflet (${sections.size})",
-                                secondLabel = if (ar) "المصنع والبيانات" else "Manufacturer & Info",
-                                onSelect = { detailTab = it },
-                            )
-                        }
-                    }
-
-                    if (detailTab == 0 && sections.isNotEmpty()) {
-                        if (sections.isNotEmpty()) {
-                            Column(
-                                Modifier.padding(horizontal = PdSpace.ScreenPadding, vertical = 12.dp),
-                                verticalArrangement = Arrangement.spacedBy(9.dp),
-                            ) {
-                                sections.forEachIndexed { idx, sec ->
-                                    DdCard(dd, radius = 18.dp, padding = 0.dp) {
-                                        LeafletAccordion(sec, ar, p, dd, defaultOpen = false)
-                                    }
-                                }
-                            }
-                        }
-                    } else {
+                    // Block 5: one card for the whole leaflet - three tabs, the A+ / A- controls and the
+                    // paragraphs open. It replaces the three accordions and the Leaflet / Manufacturer
+                    // switcher; the manufacturer card keeps its own block below.
+                    DdDrugLeafletCard(
+                        ar = ar,
+                        productKey = localId ?: p.productId ?: "$category:$rowNo",
+                        atcLine = sections.firstOrNull { it.key == "atc" }
+                            ?.let { sec -> (if (ar) sec.contentAr else sec.contentEn)?.takeIf { it.isNotBlank() } }
+                            ?.let { line -> "ATC · " + line },
+                        doseBody = sections.firstOrNull { it.key == "dosage" }
+                            ?.let { sec -> (if (ar) sec.contentAr else sec.contentEn)?.takeIf { it.isNotBlank() } },
+                        leaflet = sections.filter { it.key != "dosage" && it.key != "atc" }.mapNotNull { sec ->
+                            val body = (if (ar) sec.contentAr else sec.contentEn)?.takeIf { it.isNotBlank() }
+                                ?: return@mapNotNull null
+                            (if (ar) sec.labelAr else sec.labelEn) to body
+                        },
+                        modifier = Modifier.padding(start = PdSpace.ScreenPadding, end = PdSpace.ScreenPadding, top = 14.dp),
+                    )
+                    // Block 6: the savings banner, from the two figures the page already read.
+                    DdDrugSavingsBanner(
+                        ar = ar,
+                        saving = dearestAlt?.let { top -> ownPriceValue?.let { own -> top - own } },
+                        dearest = dearestAlt,
+                        modifier = Modifier.padding(start = PdSpace.ScreenPadding, end = PdSpace.ScreenPadding, top = 12.dp),
+                    )
+                    // The manufacturer card, its registration and the claims: kept as they were, in the
+                    // same order, under the leaflet card.
+                    run {
                         val visibleMaker = f.manufacturer?.takeIf { !ar || it.any { c -> c in '\u0600'..'\u06FF' && c.isLetter() } }
                         val originLabel = f.origin?.takeIf { it.isNotBlank() }
                             ?.let { com.younes.pharmadex.data.CatalogLocalize.registrationType(it, ar) ?: it }
@@ -1957,6 +1984,21 @@ private fun egp(v: Double?, ar: Boolean): String = if (v == null) "—" else ArN
  * data path for it. What this screen lists is مشابه: the same active ingredient, either at the same
  * strength or at another one. So the count names which of the two it is instead of saying "بدائل".
  */
+/**
+ * The alternatives count in the wording of the classification the alternatives page opens on (same
+ * composition), so the tile and the page's own list say the same thing about the same number.
+ */
+private fun similarCompositionCount(n: Int, ar: Boolean): String = if (ar) {
+    when (n) {
+        1 -> "منتج واحد بنفس التركيب"
+        2 -> "منتجان بنفس التركيب"
+        else -> "$n منتجات بنفس التركيب"
+    }
+} else when (n) {
+    1 -> "1 with the same composition"
+    else -> "$n with the same composition"
+}
+
 private fun similarCount(n: Int, sameStrength: Boolean, ar: Boolean): String =
     if (ar) {
         val tail = if (sameStrength) "بنفس التركيز" else "بتركيز مختلف"
