@@ -112,15 +112,29 @@ internal fun HomeHeroCard(
                 HomeWordmark(tokens, ar)
                 Spacer(Modifier.weight(1f))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    // 36dp circles, white at 8% with a 12% hairline: the mock's three top controls.
-                    HeroCircle(PdIcons.Bell, if (ar) "الإشعارات" else "Notifications", onOpenNotifications)
-                    HeroCircle(PdIcons.Bookmark, if (ar) "الأدوية المحفوظة" else "Saved drugs", onOpenSaved)
+                    // The mock's three controls, left to right: bell with its dot, the moon, EN. In a
+                    // right-to-left row the first child sits rightmost, so this order is the mirror
+                    // of the drawing. The bookmark is not one of Home's header controls.
                     HeroCircle(
                         icon = null,
                         label = if (ar) "EN" else "ع",
                         contentDescription = if (ar) "English" else "العربية",
                         onClick = onCycleLanguage,
                     )
+                    HeroCircle(
+                        icon = null,
+                        label = null,
+                        contentDescription = if (ar) "الوضع الليلي" else "Dark mode",
+                        onClick = {
+                            com.younes.pharmadex.ui.theme.AppThemeState.mode =
+                                if (com.younes.pharmadex.ui.theme.AppThemeState.mode ==
+                                    com.younes.pharmadex.ui.theme.ThemeMode.DARK
+                                ) com.younes.pharmadex.ui.theme.ThemeMode.LIGHT
+                                else com.younes.pharmadex.ui.theme.ThemeMode.DARK
+                        },
+                        moon = true,
+                    )
+                    HeroCircle(PdIcons.Bell, if (ar) "الإشعارات" else "Notifications", onOpenNotifications)
                 }
             }
             Spacer(Modifier.height(12.dp))
@@ -188,6 +202,7 @@ internal fun HomeHeroCard(
                         selected = availableOnly,
                         arabic = ar,
                         onClick = onToggleAvailability,
+                        label = if (ar) "المنتج فقط" else "Product only",
                     )
                 }
             }
@@ -208,6 +223,8 @@ private fun HeroCircle(
     contentDescription: String?,
     onClick: () -> Unit,
     label: String? = null,
+    /** Draws the crescent the mock puts in the middle control instead of a glyph. */
+    moon: Boolean = false,
 ) {
     Box(
         Modifier
@@ -218,8 +235,20 @@ private fun HeroCircle(
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        if (icon != null) PdIcon(icon, contentDescription, Color.White, size = 17.dp)
-        else Text(label.orEmpty(), style = ddSt(11f, FontWeight.Black, Color.White))
+        when {
+            moon -> androidx.compose.foundation.Canvas(Modifier.size(17.dp)) {
+                val r = size.minDimension / 2f
+                drawCircle(Color.White, radius = r)
+                // A second disc, offset, cuts the crescent out of the first.
+                drawCircle(
+                    Color(0xFF111318),
+                    radius = r * 0.86f,
+                    center = androidx.compose.ui.geometry.Offset(r * 1.42f, -r * 0.34f),
+                )
+            }
+            icon != null -> PdIcon(icon, contentDescription, Color.White, size = 17.dp)
+            else -> Text(label.orEmpty(), style = ddSt(11f, FontWeight.Black, Color.White))
+        }
     }
 }
 
@@ -343,10 +372,13 @@ internal fun HomeToolsMixed(
     // End column: tall white Interactions card with obsidian header, 510K stat, severity bar & pills;
     // Bottom row: 3 small white tiles (LASA, Alternatives, Storage) with colored dot & 3D icon.
     val interactionsTool = tools.firstOrNull { it.tag.contains("inter") || it.title.contains("تداخل") || it.title.contains("Inter", true) } ?: tools.first()
-    val restAfterInter = tools.filter { it !== interactionsTool }
-    val doseTool = restAfterInter.getOrNull(0)
-    val rxTool = restAfterInter.getOrNull(1)
-    val small = restAfterInter.drop(2)
+    // Picked by identity, never by position: taking the list's second element put البدائل in the
+    // dark prescription card, which is what his frame showed.
+    val doseTool = tools.firstOrNull { it.tag == "pd-tool-dose" }
+    val rxTool = tools.firstOrNull { it.tag == "pd-tool-rx" }
+    // The mock's tile order, left to right: التخزين، البدائل، تنبيه التشابه.
+    val small = listOf("pd-tool-storage", "pd-tool-alternatives", "pd-tool-lasa")
+        .mapNotNull { tag -> tools.firstOrNull { it.tag == tag } }
 
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(

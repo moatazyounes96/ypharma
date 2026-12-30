@@ -97,7 +97,9 @@ internal fun TherapeuticClassScreen(
         value = if (logoName.isNullOrBlank()) null else withContext(Dispatchers.IO) {
             runCatching {
                 com.younes.pharmadex.data.CompanyLogoStore.forManufacturer(
-                    ctx.applicationContext, logoName, monochrome = true,
+                    // Colour, from the pack's own logos table - his rule of 1.0.229. The mono
+                    // column stays for the search card's watermark, which is a different job.
+                    ctx.applicationContext, logoName, monochrome = false,
                 )
             }.getOrNull()
         }
