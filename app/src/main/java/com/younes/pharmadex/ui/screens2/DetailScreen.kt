@@ -1025,7 +1025,7 @@ fun DetailScreen(
                         // The strip and the hero body are one card: one 20dp radius all round, one
                         // shadow, and the strip's bottom edge meeting the body instead of a seam
                         // (his defect, 30 Dec 2026: the top card read as cut off).
-                        val heroCardShape = RoundedCornerShape(20.dp)
+                        val heroCardShape = RoundedCornerShape(24.dp)
                         Column(
                             Modifier
                                 .padding(horizontal = 18.dp)
