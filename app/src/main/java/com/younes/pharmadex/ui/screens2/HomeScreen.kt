@@ -714,6 +714,7 @@ fun HomeScreen(
                                 ar = ar,
                             )
 
+
                             Spacer(Modifier.height(20.dp))
                             HomeTherapeuticSection(
                                 arabic = ar,
