@@ -26,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.withContext
 import com.younes.pharmadex.SearchHit
 import com.younes.pharmadex.ui.components.PdIcon
 import com.younes.pharmadex.ui.components.PdIcons
