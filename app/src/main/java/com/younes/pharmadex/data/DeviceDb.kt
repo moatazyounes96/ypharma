@@ -1443,6 +1443,14 @@ object DeviceDb {
                 break
             }
             if (plainAtRest(ctx, part) == null) continue
+            // A pack whose block cache is short is not encrypted yet: encrypting it is what makes the
+            // short cache permanent, because an encrypted pack cannot be cut back into the blocks the
+            // index names. It stays plaintext for one more launch, where the repair fills the cache
+            // from it (30 Dec 2026).
+            if (!ChunkedFetch.covers(ctx, part, storedMeta(ctx, part))) {
+                PdTrace.note("db.secure", "${part.key} left plaintext: its block cache is short, so the next launch can still fill it")
+                continue
+            }
             val f = File(ctx.filesDir, part.dbName)
             // An interrupted in-place swap leaves the plaintext copy under the backup name and
             // nothing at the real name. That case used to be skipped here for good, so the card

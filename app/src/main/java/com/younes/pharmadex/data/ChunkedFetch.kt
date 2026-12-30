@@ -390,6 +390,25 @@ internal object ChunkedFetch {
     }
 
     /**
+     * True when this phone's cache holds enough of this version's blocks for an update to use them.
+     *
+     * A pack whose cache is short is the one state that costs a whole-file update, and encryption is
+     * what makes that state permanent: once the pack is encrypted its bytes are no longer the bytes
+     * the index describes, so nothing can be cut back out of it. So the encryption pass asks this
+     * first and leaves a short-seeded pack plaintext for one more launch, where repair() finishes the
+     * job from a file that still matches the index (the owner, 30 Dec 2026).
+     *
+     * No index, or no signed version to name one, answers true: there is nothing to wait for.
+     */
+    fun covers(ctx: Context, part: DeviceDb.Part, meta: DeviceDb.Meta?): Boolean {
+        if (meta == null || meta.dbBytes <= 0L) return true
+        val index = loadIndex(DeviceDb.WORKER_BASE, part, meta, DeviceDb.pinnedManifestKeys()) ?: return true
+        val cache = cacheDir(ctx, part)
+        val held = index.chunks.count { File(cache, it).isFile }
+        return held * 2 >= index.chunkCount
+    }
+
+    /**
      * Fill a cache that a killed seed left short, while the pack is still plaintext.
      *
      * seed() runs once, right after a whole-file install, on an IO thread with no resumption: closing
