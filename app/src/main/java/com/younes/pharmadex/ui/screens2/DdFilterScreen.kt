@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.younes.pharmadex.ui.screens2
 
 import androidx.compose.foundation.background
@@ -6,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -121,10 +124,13 @@ internal fun DdFilterScreen(
                     .padding(horizontal = 18.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                // 1) Dosage form: All plus the eight largest, in equal cells so the rows line up.
+                // 1) Dosage form: All plus the eight largest, each chip as wide as its own label.
+                // Equal three-across cells cut "Film-coated tablet" down to "Fil...", and in Arabic
+                // two different forms both came out as "أكي...", so the chips could not be told apart
+                // (sweep frames, 30 Dec 2026).
                 FilterCard(tokens, shape, if (arabic) "الشكل الدوائي" else "Dosage form",
                     if (arabic) "${isolateNumbers(forms.size.toString())} أشكال" else "${forms.size} forms") {
-                    FilterGrid(cellsPerRow = 3, tokens = tokens, cells = buildList {
+                    FilterFlow(tokens = tokens, cells = buildList {
                         add(FilterCellModel(
                             label = if (arabic) "الكل" else "All",
                             count = rows.size,
@@ -217,7 +223,7 @@ internal fun DdFilterScreen(
                 if (facets.strengths.isNotEmpty()) {
                     FilterCard(tokens, shape, if (arabic) "التركيز" else "Strength",
                         if (arabic) "${isolateNumbers(facets.strengths.size.toString())} تركيز" else "${facets.strengths.size} strengths") {
-                        FilterGrid(cellsPerRow = 3, tokens = tokens, cells = buildList {
+                        FilterFlow(tokens = tokens, cells = buildList {
                             add(FilterCellModel(
                                 label = if (arabic) "الكل" else "All",
                                 count = rows.size,
@@ -393,6 +399,50 @@ private fun FilterGrid(cellsPerRow: Int, tokens: DdTokens, cells: List<FilterCel
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 rowCells.forEach { cell -> FilterCell(cell, tokens, Modifier.weight(1f)) }
                 repeat(cellsPerRow - rowCells.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+/**
+ * Chips as wide as their own label, wrapped across the card. For facets whose labels are words rather
+ * than numbers: an equal three-across grid cut "Film-coated tablet" to "Fil..." and made two
+ * different Arabic forms both read "أكي...", so a doctor could not tell them apart (sweep frames,
+ * 30 Dec 2026). The chip itself looks exactly as before; only its width is its own.
+ */
+@Composable
+private fun FilterFlow(tokens: DdTokens, cells: List<FilterCellModel>) {
+    FlowRow(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        cells.forEach { cell ->
+            val shape = RoundedCornerShape(14.dp)
+            Row(
+                Modifier
+                    .heightIn(min = 46.dp)
+                    .clip(shape)
+                    .background(if (cell.selected) tokens.brand else tokens.recessed)
+                    .border(1.dp, if (cell.selected) tokens.brand else tokens.cardBorder, shape)
+                    .clickable(onClick = cell.onClick)
+                    .padding(horizontal = 12.dp, vertical = 11.dp)
+                    .testTag(cell.tag),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    cell.label,
+                    style = ddSt(13f, FontWeight.ExtraBold, if (cell.selected) Color.White else tokens.textPrimary),
+                    maxLines = 1,
+                )
+                cell.count?.let { n ->
+                    Text(
+                        isolateNumbers(n.toString()),
+                        style = ddSt(11f, FontWeight.Bold, if (cell.selected) Color.White.copy(alpha = 0.88f) else tokens.textSecondary),
+                        maxLines = 1,
+                    )
+                }
             }
         }
     }
