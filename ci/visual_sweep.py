@@ -317,12 +317,38 @@ def search_and_open(query="panadol"):
         if query in ui().lower():
             break
     shot("search-typed")
-    time.sleep(4)
+    # Wait for the list to actually draw before shooting it or aiming at it: a tap sent at the
+    # skeleton placeholders lands on the search field or a chip, and the pass then photographs the
+    # results screen twice and calls the second one the drug page (30 Dec 2026).
+    ready = False
+    for _ in range(20):
+        cur = ui()
+        if 'resource-id="pd-result-card"' in cur or 'Search results' in cur or 'نتائج البحث' in cur:
+            ready = True
+            break
+        time.sleep(1)
+    if not ready:
+        WARN.append("the results list did not draw within 20s")
+    time.sleep(2)
     shot("search-results")
 
-    # The filter screen: the control on the results list opens it.
-    if tap(['resource-id="search-filters"', 'resource-id="home-search-filter"'], "the filter control"):
-        time.sleep(4)
+    # The filter screen: the control on the results list opens it. The sheet is confirmed open by its
+    # own controls, not by the fact that a tap was sent.
+    opened = False
+    for attempt in range(2):
+        if not tap(['resource-id="search-filters"', 'resource-id="home-search-filter"'], "the filter control"):
+            break
+        for _ in range(8):
+            cur = ui()
+            if ('resource-id="filter-apply"' in cur or 'resource-id="filter-close"' in cur
+                    or 'Filters' in cur or 'الفلاتر' in cur):
+                opened = True
+                break
+            time.sleep(1)
+        if opened:
+            break
+    if opened:
+        time.sleep(2)
         shot("filters")
         # The sheet is taller than the screen; one scroll shows the sort and the apply button.
         adb("shell", "input", "swipe", "540", "1500", "540", "700", "300")
@@ -330,20 +356,34 @@ def search_and_open(query="panadol"):
         shot("filters-scrolled")
         back()
         time.sleep(2)
+    else:
+        WARN.append("the filter screen did not open")
+        shot("filters-missing")
 
-    cards = find_all(ui(), ['resource-id="pd-result-card"'])
-    if not cards:
-        cards = find_all(ui(), ["Panadol", "بانادول"], skip_input=True)
+    # Only a result card opens the drug page. The old text fallback tapped the search field, because
+    # the query text is in it, and the pass then photographed the results screen as the drug page.
+    cards = []
+    for _ in range(15):
+        cards = find_all(ui(), ['resource-id="pd-result-card"'])
+        if cards:
+            break
+        time.sleep(1)
     if cards:
         tap_xy(cards[0])
         time.sleep(9)
-        shot("drug-page")
-        adb("shell", "input", "swipe", "540", "1500", "540", "700", "300")
-        time.sleep(3)
-        shot("drug-page-middle")
-        adb("shell", "input", "swipe", "540", "1500", "540", "700", "300")
-        time.sleep(3)
-        shot("drug-page-bottom")
+        cur = ui()
+        on_results = ('Search results' in cur or 'نتائج البحث' in cur) and 'resource-id="pd-result-card"' in cur
+        if on_results:
+            WARN.append("the drug page did not open; the tap stayed on the results list")
+            shot("drug-page-missing")
+        else:
+            shot("drug-page")
+            adb("shell", "input", "swipe", "540", "1500", "540", "700", "300")
+            time.sleep(3)
+            shot("drug-page-middle")
+            adb("shell", "input", "swipe", "540", "1500", "540", "700", "300")
+            time.sleep(3)
+            shot("drug-page-bottom")
         back()
         time.sleep(2)
     else:
