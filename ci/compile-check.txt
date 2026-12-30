@@ -1,1 +1,1 @@
-compile check: quota window and the cached-limit guard
+compile check: tier endpoint retired, quota window, cached-limit guard
