@@ -1,13 +1,13 @@
-request: batch 2b: the dose rule count (2026-12-30T00:31:05Z)
-commit: 16edbf6
+request: batch 2c: the two tool cards with the real dose rule count (2026-12-30T00:34:45Z)
+commit: 58c6ad6
 gradle exit: 0
 ---- errors ----
-BUILD SUCCESSFUL in 1m 49s
+BUILD SUCCESSFUL in 1m 38s
 ---- tail ----
 > Task :app:generateDebugBuildConfig
 > Task :app:generateDebugResValues
-> Task :app:processDebugGoogleServices
 > Task :app:checkDebugAarMetadata
+> Task :app:processDebugGoogleServices
 > Task :app:mapDebugSourceSetPaths
 > Task :app:generateDebugResources
 > Task :app:packageDebugResources
@@ -30,7 +30,7 @@ w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmad
 w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/SettingsScreen.kt:158:55 'val LocalLifecycleOwner: ProvidableCompositionLocal<LifecycleOwner>' is deprecated. Moved to lifecycle-runtime-compose library in androidx.lifecycle.compose package.
 w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/UpdatesScreen.kt:1639:23 Condition is always 'true'.
 w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/UpdatesScreen.kt:1665:31 Condition is always 'true'.
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798590714556.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798590929958.json
 
-BUILD SUCCESSFUL in 1m 49s
+BUILD SUCCESSFUL in 1m 38s
 17 actionable tasks: 17 executed
