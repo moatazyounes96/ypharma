@@ -9,3 +9,4 @@ nchs segment 2026-12-26T18:30:19Z
 setup scroll revert 2026-12-26T19:03:01Z
 estimate flag 2026-12-26T20:42:38Z
 freq and renal line 2026-12-26T22:08:42Z
+six-patch stack: auth-obsidian, drug-page-palette, identity-set-2, identity-set-3, chunk cache, manifest-only updater 2026-12-30T05:41:38Z
