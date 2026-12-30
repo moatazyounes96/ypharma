@@ -1,1 +1,1 @@
-compile check: availability filter draws the No data cell so the counts add up
+compile check: the availability read waits once for a pack that is on the phone but not open

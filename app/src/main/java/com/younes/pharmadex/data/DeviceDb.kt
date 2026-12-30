@@ -2021,18 +2021,19 @@ object DeviceDb {
 
     /** A read-only handle for one file, or null when there is no usable file. Opens once per part and stays open. */
     fun open(ctx: Context, part: Part): DbHandle? {
-        // A pack that is not on the phone cannot be opened. Answering that here, before the lock and
-        // before the open, keeps an absent pack out of the open path entirely: the file is not there,
-        // so nothing is attempted and nothing is reported per caller.
-        val f = File(ctx.filesDir, part.dbName)
-        if ((!f.isFile || f.length() == 0L)) {
-            val backup = File(ctx.filesDir, part.dbName + PLAIN_BACKUP_SUFFIX)
-            if (!backup.isFile || backup.length() == 0L) {
-                if (missingParts.add(part)) PdTrace.note("db.open", "${part.key} is not on the phone, so it is not attempted")
-                return null
+        // This answered null here, before the lock, whenever the file was absent. It gave the same
+        // answer openInner gives, and it cost the caller something it could not afford: an absent pack
+        // and a pack that is still opening both came back as null, so the availability read painted
+        // "No data" over a whole screen of rows that had statuses (sweep, 30 Dec 2026). The shortcut
+        // is gone; the note that an absent pack is not retried per caller stays.
+        val handle = openLocked(ctx, part)
+        if (handle == null && missingParts.add(part)) {
+            val f = File(ctx.filesDir, part.dbName)
+            if (!f.isFile || f.length() == 0L) {
+                PdTrace.note("db.open", "${part.key} is not on the phone, so nothing was opened")
             }
         }
-        return openLocked(ctx, part)
+        return handle
     }
 
     private fun openLocked(ctx: Context, part: Part): DbHandle? = synchronized(dbLock) {

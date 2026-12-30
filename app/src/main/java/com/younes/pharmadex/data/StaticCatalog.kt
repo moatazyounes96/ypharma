@@ -342,12 +342,33 @@ internal object StaticCatalog {
     /** Status and percentage for one page of results, read once per search rather than per row. */
     class Avail(val status: String?, val pct: Double?)
 
+    /**
+     * The medicines pack, waited for once when it is on the phone but not open yet.
+     *
+     * A pack that is still opening answered nothing, and "nothing" came out as "No data" on every
+     * row of the screen - a field the owner reads, wrong for as long as the open took (sweep, 30 Dec
+     * 2026: 20 rows, all No data on the first pass, while the same build's next pass read 5/7/3 from
+     * the same pack). The wait is short and only off the main thread: a screen must never block on it.
+     */
+    private fun waitForMedicines(ctx: Context): DeviceDb.DbHandle? {
+        if (!DeviceDb.hasDatabase(ctx, DeviceDb.Part.Medicines)) return null
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) return null
+        PdTrace.note("avail.open", "medicines on the phone but not open yet, waiting once")
+        try {
+            Thread.sleep(400)
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+            return null
+        }
+        return DeviceDb.open(ctx, DeviceDb.Part.Medicines)
+    }
+
     fun availabilityBatch(ctx: Context, ids: List<String>): Map<String, Avail> {
         if (ids.isEmpty()) return emptyMap()
         // One source only: the medicines pack carries product_price_summary itself (his decision of
         // 24 Dec 2026 - the prices were merged into that pack, four packs, no fifth). Reading a
         // second pack as a fallback would let two sources disagree about one product.
-        val db = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: return emptyMap()
+        val db = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: waitForMedicines(ctx) ?: return emptyMap()
         val out = HashMap<String, Avail>(ids.size * 2)
         for (chunk in ids.distinct().chunked(400)) {
             val marks = chunk.joinToString(",") { "?" }
