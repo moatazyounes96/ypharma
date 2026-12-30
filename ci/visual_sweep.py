@@ -500,3 +500,5 @@ if __name__ == "__main__":
 # Walk the build that carries the two-line meta and the No data cell (30 Dec 2026).
 
 # Walk the build that ships the availability wait (1.0.245), 30 Dec 2026.
+
+# Walk the build that ships the label-sized availability cells (1.0.246), 30 Dec 2026.
