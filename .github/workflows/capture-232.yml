@@ -1,0 +1,166 @@
+name: Capture 1.0.232
+
+# Throwaway capture branch. Publishes nothing, merges nowhere: it installs the *published* 1.0.232
+# APK from the CDN (the exact bytes the owner has) and photographs four things on a real emulator:
+# the Home page at rest, Home after a tap on the search field (the fold), the same page after the
+# mode circle is tapped (theme + icon), and the notification shade.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/capture-232.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Download the published APK and check it is the published one
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/emu
+          curl -fsSL -o /tmp/emu/app.apk https://cdn.pharmadex.workers.dev/releases/pharmadex-1.0.232.apk
+          sha256sum /tmp/emu/app.apk | tee /tmp/emu/apk.txt
+          ls -l /tmp/emu/app.apk | tee -a /tmp/emu/apk.txt
+          echo "5027d87280a25e0a49001a84c4347f416c577e284ded42fd378640a05bb8c04e  /tmp/emu/app.apk" | sha256sum -c - | tee -a /tmp/emu/apk.txt
+
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # The emulator action runs each line of its script in its own `sh -c`, so the walk lives in a
+      # file and the script is one line, exactly as emulator.yml does it.
+      - name: Write the capture walk
+        run: |
+          mkdir -p /tmp/emu
+          cat > /tmp/tap.py <<'PY'
+          import re,sys,subprocess,xml.etree.ElementTree as ET
+          pat=re.compile(sys.argv[1])
+          nth=int(sys.argv[2]) if len(sys.argv)>2 else 1
+          try:
+              tree=ET.parse('/tmp/emu/ui.xml')
+          except Exception as e:
+              print('PARSE_FAIL',e); sys.exit(4)
+          hits=[]
+          for n in tree.iter('node'):
+              hay=' '.join([n.get('text') or '',n.get('content-desc') or '',n.get('resource-id') or '',n.get('class') or ''])
+              if pat.search(hay):
+                  m=re.findall(r'-?\d+',n.get('bounds') or '')
+                  if len(m)>=4:
+                      hits.append((int(m[0]),int(m[1]),int(m[2]),int(m[3]),hay[:60]))
+          if len(hits)<nth:
+              print('MISS',pat.pattern,'hits',len(hits))
+              for h in hits: print('  hit',h[4])
+              sys.exit(3)
+          x1,y1,x2,y2,label=hits[nth-1]
+          x,y=(x1+x2)//2,(y1+y2)//2
+          subprocess.run(['adb','shell','input','tap',str(x),str(y)],check=False)
+          print('TAP',pat.pattern,nth,x,y,'box',x1,y1,x2,y2,'|',label)
+          PY
+          cat > /tmp/walk.sh <<'SH'
+          #!/bin/sh
+          OUT=/tmp/emu/out
+          mkdir -p "$OUT"
+          dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml /tmp/emu/ui.xml >/dev/null 2>&1; }
+          shot() { adb exec-out screencap -p > "$OUT/$1.png"; echo "shot $1 $(md5sum "$OUT/$1.png" | cut -c1-12)"; }
+
+          adb install -r /tmp/emu/app.apk 2>&1 | tee "$OUT/install.txt"
+          adb shell wm size 1080x1920
+          adb shell wm density 320
+          sleep 2
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          adb logcat -c
+          adb shell monkey -p com.pharmadex.app -c android.intent.category.LAUNCHER 1
+          n=0
+          while [ "$n" -lt 60 ]; do
+            F=$(adb shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus' | head -1)
+            case "$F" in *pharmadex*) break;; esac
+            n=$((n+1)); sleep 2
+          done
+          echo "focus after ${n} waits: $F"
+          sleep 12
+          dump; cp /tmp/emu/ui.xml "$OUT/ui-login.xml"; shot 00-login
+          # guest path, same control emulator.yml uses: no account, no keyboard input
+          python3 /tmp/tap.py 'Guest|Offline Browse|ضيف' || { echo GUEST_MISSING > "$OUT/guest.txt"; }
+          sleep 14
+          dump; cp /tmp/emu/ui.xml "$OUT/ui-home.xml"; shot 01-home
+          echo "home has search placeholder: $(grep -c 'الاسم التجاري\|Trade name' /tmp/emu/ui.xml)" >> "$OUT/notes.txt"
+
+          # --- the fold: tap the search field, let the animation finish, photograph again ---
+          python3 /tmp/tap.py 'الاسم التجاري|Trade name|home-search-field' > "$OUT/tap-search.txt" 2>&1 || true
+          sleep 3
+          dump; cp /tmp/emu/ui.xml "$OUT/ui-search.xml"; shot 02-search
+          grep -o 'text="[^"]*"' /tmp/emu/ui.xml | sed 's/text="//;s/"$//' | grep -v '^$' | head -30 > "$OUT/text-search.txt"
+
+          # --- the mode circle: crescent while light, sun while dark, whole page follows ---
+          adb shell input keyevent 4
+          sleep 2
+          shot 03-after-back
+          dump; cp /tmp/emu/ui.xml "$OUT/ui-back.xml"
+          python3 /tmp/tap.py 'الوضع الليلي|Dark mode' > "$OUT/tap-mode.txt" 2>&1 || true
+          sleep 3
+          dump; cp /tmp/emu/ui.xml "$OUT/ui-mode.xml"; shot 04-dark
+          python3 /tmp/tap.py 'الوضع الليلي|Dark mode' > "$OUT/tap-mode2.txt" 2>&1 || true
+          sleep 3
+          shot 05-light-again
+
+          # --- the notification shade: whatever the app has posted, as the owner would see it ---
+          adb shell cmd statusbar expand-notifications
+          sleep 3
+          shot 06-shade
+          adb shell cmd statusbar collapse
+          sleep 1
+          shot 07-final
+          adb logcat -d > "$OUT/logcat.txt"
+          grep -q Success "$OUT/install.txt" || exit 1
+          SH
+          chmod +x /tmp/walk.sh
+
+      - name: Boot the emulator and walk it
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: sh /tmp/walk.sh
+
+      - name: Summarise
+        if: always()
+        run: |
+          OUT=/tmp/emu/out
+          {
+            echo "## Capture 1.0.232"
+            echo "### APK"
+            echo '```'; cat /tmp/emu/apk.txt 2>/dev/null || echo "no apk"; echo '```'
+            echo "### Install"
+            echo '```'; cat "$OUT/install.txt" 2>/dev/null || echo "no install output"; echo '```'
+            echo "### Taps"
+            echo '```'
+            cat "$OUT/tap-search.txt" "$OUT/tap-mode.txt" "$OUT/tap-mode2.txt" "$OUT/notes.txt" 2>/dev/null || true
+            echo '```'
+            echo "### Text on the folded screen"
+            echo '```'; cat "$OUT/text-search.txt" 2>/dev/null || true; echo '```'
+            echo "### Frames"
+            echo '```'; ls -l "$OUT"/*.png 2>/dev/null | awk '{print $5, $9}'; echo '```'
+            echo "### FATAL EXCEPTION / ANR"
+            echo '```'; grep -nE "FATAL EXCEPTION|ANR in" "$OUT/logcat.txt" 2>/dev/null | head -20 || echo "none found"; echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the frames
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: capture-232
+          path: /tmp/emu
+          if-no-files-found: warn
