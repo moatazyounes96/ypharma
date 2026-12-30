@@ -229,7 +229,7 @@ cache_state "$OUT/cache-1.txt"
 echo "== second run: the installed copy is removed, the block cache is kept"
 # The app keeps the installed pack in files/ and the blocks it fetched in files/chunks. Only the
 # installed copy goes; the cache is the thing under test.
-adb shell run-as $PKG rm -f files/$PART.v1.db.part files/$PART.v1.db.part.sha files/$PART.v1.db.plain files/$PART.version.txt files/$PART.v1.version files/$PART.meta files/$PART.v1.meta > "$OUT/removed.txt" 2>&1 || true
+adb shell run-as $PKG rm -f files/$PART.v1.db files/$PART.v1.db-journal files/$PART.v1.db-wal files/$PART.v1.db.part files/$PART.v1.db.part.sha files/$PART.v1.db.plain files/$PART.version.txt files/$PART.v1.version files/$PART.meta files/$PART.v1.meta > "$OUT/removed.txt" 2>&1 || true
 adb shell run-as $PKG ls -l files >> "$OUT/removed.txt" 2>&1 || true
 cache_state "$OUT/cache-2-before.txt"
 adb logcat -c >/dev/null 2>&1 || true
