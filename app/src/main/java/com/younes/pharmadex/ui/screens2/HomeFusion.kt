@@ -202,6 +202,7 @@ internal fun HomeHeroCard(
                         selected = availableOnly,
                         arabic = ar,
                         onClick = onToggleAvailability,
+                        label = if (ar) "المنتج فقط" else "Product only",
                     )
                 }
             }

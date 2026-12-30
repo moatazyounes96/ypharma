@@ -413,7 +413,8 @@ fun FusionAvailableOnlyPill(
     arabic: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-) {
+    /** The hero's own wording ("المنتج فقط" / "Product only"). Null keeps "المتاح فقط". */
+    label: String? = null,) {
     val shape = RoundedCornerShape(999.dp)
     Row(
         modifier = modifier
@@ -439,7 +440,7 @@ fun FusionAvailableOnlyPill(
                 .background(if (selected) Color.White else Color(0xFF34D399)),
         )
         Text(
-            text = if (arabic) "المتاح فقط" else "Available",
+            text = label ?: if (arabic) "المتاح فقط" else "Available",
             color = if (selected) Color.White else Color(0xFFE2E8F0),
             fontSize = 10.5.sp,
             fontWeight = FontWeight.Bold,

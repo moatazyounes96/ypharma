@@ -335,7 +335,11 @@ internal fun HomeCompaniesSection(
                         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                             runCatching {
                                 com.younes.pharmadex.data.CompanyLogoStore.forManufacturer(
-                                    ctx.applicationContext, co.en, monochrome = true,
+                                    // His call on 1.0.227: the rail shows the company's COLOUR logo.
+                                    // It still comes only from the logos data inside the medicines
+                                    // pack - the table's png column, not png_mono - and a company the
+                                    // pack has no logo for draws the code letters, never a web lookup.
+                                    ctx.applicationContext, co.en, monochrome = false,
                                 )
                             }.getOrNull()
                         }
@@ -559,7 +563,7 @@ private fun RecentDrugTile(
 @Composable
 internal fun HomeSectionHeaderRow(
     title: String,
-    actionLabel: String,
+    actionLabel: String?,
     arabic: Boolean,
     tokens: DdTokens,
     onAction: () -> Unit,
@@ -581,6 +585,7 @@ internal fun HomeSectionHeaderRow(
                     .background(Color(0xFF14B8C4))
             )
         }
+        if (actionLabel == null) return@Row
         Row(
             Modifier
                 .clip(RoundedCornerShape(8.dp))
