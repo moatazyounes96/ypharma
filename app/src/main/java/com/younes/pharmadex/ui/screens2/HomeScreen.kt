@@ -832,6 +832,22 @@ fun HomeScreen(
                             HomeSectionLabel(if (ar) "الأدوات السريعة" else "QUICK TOOLS", tokens)
                             HomeQuickToolsGrid(homeQuickTools(tokens, ar, onTool) { onSelectTab("notifications") }, tokens)
 
+                            // Market pulse, in the form he asked for: LIVE, built on the pack's own
+                            // dated prices, flipping through them. It draws nothing when the pack is
+                            // not open, which is why it sits behind this null check rather than
+                            // showing an empty card.
+                            val priceUpdates = remember(dbCtx, staticGeneration) {
+                                com.younes.pharmadex.data.OfflineBundle.recentPriceUpdates(dbCtx)
+                            }
+                            if (!priceUpdates.isNullOrEmpty()) {
+                                Spacer(Modifier.height(14.dp))
+                                com.younes.pharmadex.ui.components.FusionMarketPulseCard(
+                                    updates = priceUpdates,
+                                    arabic = ar,
+                                    onOpen = { u -> onOpenDetail(u.productId, 0L, u.nameEn, u.nameAr) },
+                                )
+                            }
+
                             Spacer(Modifier.height(20.dp))
                             HomeTherapeuticSection(
                                 arabic = ar,

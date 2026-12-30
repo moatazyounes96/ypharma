@@ -485,6 +485,9 @@ private fun PdBottomNavBar(
     val unread = notifBadge ?: 0
     val theme = com.younes.pharmadex.ui.theme.LocalAppTheme.current
     val isDark = theme.isDark
+    // The Fusion identity's own colours, so the dock draws the sheet's midnight, mint and brand
+    // gradient instead of carrying hexes of its own (29 Dec 2026).
+    val fc = com.younes.pharmadex.ui.theme.fusionColors()
 
     Box(
         modifier
@@ -495,23 +498,16 @@ private fun PdBottomNavBar(
     ) {
         // Redesigned pharmadex Fusion Obsidian Glass Floating Bottom Dock
         val dockShape = RoundedCornerShape(24.dp)
-        val dockBg = Brush.verticalGradient(
-            listOf(
-                Color(0xFF191D26).copy(alpha = 0.96f),
-                Color(0xFF0D1016).copy(alpha = 0.98f),
-            )
-        )
-        val dockBorder = if (isDark) Color(0xFF34D399).copy(alpha = 0.20f) else Color.White.copy(alpha = 0.12f)
+        val dockBg = Brush.verticalGradient(listOf(fc.midnight2, fc.obsidian))
+        val dockBorder = fc.mint.copy(alpha = 0.20f)
         val activePillBg = Brush.linearGradient(
             listOf(
-                Color(0xFF0EA5E9).copy(alpha = 0.24f),
-                Color(0xFF14B8C4).copy(alpha = 0.19f),
-                Color(0xFF34D399).copy(alpha = 0.19f),
+                fc.sky.copy(alpha = 0.24f),
+                fc.teal.copy(alpha = 0.19f),
+                fc.mint.copy(alpha = 0.19f),
             )
         )
-        val activeBarBrush = Brush.horizontalGradient(
-            listOf(Color(0xFF0EA5E9), Color(0xFF14B8C4), Color(0xFF34D399))
-        )
+        val activeBarBrush = Brush.horizontalGradient(fc.brandGrad)
         Box(
             Modifier
                 .widthIn(max = 388.dp)
@@ -521,8 +517,8 @@ private fun PdBottomNavBar(
                     elevation = 18.dp,
                     shape = dockShape,
                     clip = false,
-                    ambientColor = Color(0xFF090B0E).copy(alpha = 0.50f),
-                    spotColor = Color(0xFF090B0E).copy(alpha = 0.55f),
+                    ambientColor = fc.obsidian.copy(alpha = 0.50f),
+                    spotColor = fc.obsidian.copy(alpha = 0.55f),
                 )
                 .clip(dockShape)
                 .background(dockBg)
@@ -556,7 +552,7 @@ private fun PdBottomNavBar(
                                 if (active) {
                                     Modifier
                                         .background(activePillBg)
-                                        .border(1.dp, Color(0xFF34D399).copy(alpha = 0.42f), itemShape)
+                                        .border(1.dp, fc.mint.copy(alpha = 0.42f), itemShape)
                                 } else {
                                     Modifier
                                 }
@@ -623,8 +619,8 @@ private fun PdBottomNavBar(
                                     .offset(x = (-6).dp, y = 4.dp)
                                     .defaultMinSize(minWidth = 16.dp, minHeight = 16.dp)
                                     .clip(CircleShape)
-                                    .background(Color(0xFFE11D48))
-                                    .border(1.5.dp, Color(0xFF131720), CircleShape)
+                                    .background(fc.rose)
+                                    .border(1.5.dp, fc.obsidian, CircleShape)
                                     .padding(horizontal = 3.5.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
