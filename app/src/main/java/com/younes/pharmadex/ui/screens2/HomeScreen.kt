@@ -829,6 +829,35 @@ fun HomeScreen(
                         })
                         Column(Modifier.padding(horizontal = 16.dp)) {
                             Spacer(Modifier.height(18.dp))
+                            // The two cards the sheet puts first, each with the number the pack can
+                            // answer. The calculator's count is real (dose_rule_engine rows); the
+                            // interactions card carries no number, because the count would have to
+                            // come from a part this screen does not open, and a blank beats a guess.
+                            val doseRules = remember(dbCtx, staticGeneration) {
+                                com.younes.pharmadex.data.OfflineBundle.doseRuleCount(dbCtx)
+                            }
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                com.younes.pharmadex.ui.components.FusionToolStatCard(
+                                    title = if (ar) "حاسبة الجرعات" else "Dose calculator",
+                                    subtitle = if (ar) "بالوزن والعمر وتعديل الكلى" else "By weight, age and renal function",
+                                    accent = tokens.accentAlerts,
+                                    stat = doseRules?.let { java.text.NumberFormat.getIntegerInstance(java.util.Locale.US).format(it) },
+                                    statLabel = if (ar) "قاعدة جرعة" else "dose rules",
+                                    modifier = Modifier.weight(1f),
+                                    onClick = { onTool("dose") },
+                                )
+                                com.younes.pharmadex.ui.components.FusionToolStatCard(
+                                    title = if (ar) "التداخلات الدوائية" else "Drug interactions",
+                                    subtitle = if (ar) "فحص فوري لزوج دوائين" else "Instant pair check",
+                                    accent = tokens.brand,
+                                    modifier = Modifier.weight(1f),
+                                    onClick = { onTool("interact") },
+                                )
+                            }
+                            Spacer(Modifier.height(16.dp))
                             HomeSectionLabel(if (ar) "الأدوات السريعة" else "QUICK TOOLS", tokens)
                             HomeQuickToolsGrid(homeQuickTools(tokens, ar, onTool) { onSelectTab("notifications") }, tokens)
 

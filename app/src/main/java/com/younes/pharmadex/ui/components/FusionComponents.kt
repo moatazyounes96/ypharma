@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -338,5 +339,54 @@ fun FusionSummaryRow(
             Text(title, color = colors.ink2, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
         Text(value, color = colors.ink, fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+    }
+}
+
+/**
+ * The two large cards the sheet puts above the quick tools: the calculator and the interactions
+ * checker, each with a number on it. The number is the real count the pack can answer - the dose
+ * rules today - and a card whose count cannot be read simply carries no number instead of a figure
+ * nothing supports (owner, 30 Dec 2026).
+ */
+@Composable
+fun FusionToolStatCard(
+    title: String,
+    subtitle: String,
+    accent: Color,
+    modifier: Modifier = Modifier,
+    stat: String? = null,
+    statLabel: String? = null,
+    onClick: () -> Unit = {},
+    colors: FusionColors = fusionColors(),
+) {
+    FusionCard(modifier, colors = colors, padding = 13.dp, onClick = onClick) {
+        Box(
+            Modifier
+                .size(30.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(accent.copy(alpha = 0.14f)),
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = title,
+            color = colors.ink,
+            fontSize = 12.5.sp,
+            fontWeight = FontWeight.ExtraBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = subtitle,
+            color = colors.ink3,
+            fontSize = 9.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (stat != null && statLabel != null) {
+            Spacer(Modifier.height(7.dp))
+            FusionStat(stat, statLabel, valueColor = accent, colors = colors)
+        }
     }
 }

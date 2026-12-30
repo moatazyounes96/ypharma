@@ -1,1 +1,1 @@
-batch 2b: the dose rule count (2026-12-30T00:31:05Z)
+batch 2c: the two tool cards with the real dose rule count (2026-12-30T00:34:45Z)
