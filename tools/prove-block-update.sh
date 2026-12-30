@@ -331,6 +331,21 @@ trace | grep -qE "$(installed_re)" || echo "PACK MISS: the $PART part was not in
 trace > "$OUT/trace-1-first-install.txt"
 cache_state "$OUT/cache-1.txt"
 
+echo "== repair: the cache is emptied, and the app has to fill it from the pack already on the phone"
+# The seed after a whole-file install is one shot: cut short by the app closing, it used to stay short
+# for the life of that install and every later update took the whole pack. This empties the cache on
+# purpose - the state a killed seed leaves - and relaunches: the repair runs at launch, before the
+# pack is encrypted, and cuts the blocks back out of the file the phone already holds. No network.
+adb shell run-as $PKG rm -rf files/chunks/$PART >> "$OUT/repair.txt" 2>&1 || true
+cache_state "$OUT/cache-repair-before.txt"
+adb logcat -c >/dev/null 2>&1 || true
+launch
+sleep 25
+trace > "$OUT/trace-repair.txt"
+cache_state "$OUT/cache-repair-after.txt"
+grep -E "cache repair|cache already covers|repair skipped|seeded [0-9]+ blocks" "$OUT/trace-repair.txt" > "$OUT/repair-verdict.txt" 2>/dev/null \
+  || echo "REPAIR MISS: no repair line in the trace after the cache was emptied" >> "$OUT/misses.txt"
+
 echo "== second run: the phone is put one version behind, so the published pack is an update"
 # What his phone does is an UPDATE, not a first install: it holds the pack and a newer one is
 # published. Removing the installed copy does not reproduce that - the app treats an absent part as
@@ -382,6 +397,12 @@ echo "== verdict"
   cat "$OUT/cache-2-before.txt"
   echo "--- cache after the second run"
   cat "$OUT/cache-2-after.txt"
+  echo "--- the repair after the cache was emptied"
+  cat "$OUT/repair-verdict.txt" 2>/dev/null || echo none
+  echo "--- cache before the repair"
+  cat "$OUT/cache-repair-before.txt" 2>/dev/null || echo none
+  echo "--- cache after the repair"
+  cat "$OUT/cache-repair-after.txt" 2>/dev/null || echo none
   echo "--- the block route on the second run"
   {
     grep -E "assembled from blocks|did not assemble|seed skipped|seed kept its own blocks|hash ok in .* bytes=" "$OUT/trace-2-after-removal.txt" 2>/dev/null || echo "none"
