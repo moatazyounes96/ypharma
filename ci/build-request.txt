@@ -1,6 +1,5 @@
-version_code=1547
-version_name=1.0.239
+version_code=1551
+version_name=1.0.243
 commit=HEAD
 publish=true
 abis=arm
-# hero round + leaflet accordions + strip-company + home fold state (30 Dec)
