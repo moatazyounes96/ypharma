@@ -40,20 +40,33 @@ object AppUpdateNotifier {
     private const val NOTIF_ID = 7401
 
     /** Blocking: the manifest read and the install are both I/O. Call from a worker thread. */
-    fun maybeNotify(ctx: Context, now: Long = System.currentTimeMillis()) {
+    fun maybeNotify(ctx: Context, now: Long = System.currentTimeMillis()) =
+        maybeNotify(ctx, now, AppUpdater.installedVersionCode(ctx), AppUpdater::check)
+
+    /**
+     * The same path with the two facts that come from outside supplied by the caller - the installed
+     * version code and the manifest read - so a test can drive every refusal without a phone and
+     * without a network. The public [maybeNotify] above is the only caller in the app; nothing about
+     * what gets drawn, posted or written changes.
+     */
+    internal fun maybeNotify(
+        ctx: Context,
+        now: Long,
+        installed: Long,
+        check: (Context) -> AppUpdater.Check,
+    ) {
         val app = ctx.applicationContext
         val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val last = prefs.getLong(KEY_LAST_CHECK, 0L)
         if (now - last in 0 until MIN_INTERVAL_MS) return
         prefs.edit().putLong(KEY_LAST_CHECK, now).apply()
 
-        val installed = AppUpdater.installedVersionCode(app)
-        val check = AppUpdater.check(app)
-        if (check !is AppUpdater.Check.Available) {
-            PdTrace.note("update.notice", "check=${check.javaClass.simpleName} installed=$installed")
+        val result = check(app)
+        if (result !is AppUpdater.Check.Available) {
+            PdTrace.note("update.notice", "check=${result.javaClass.simpleName} installed=$installed")
             return
         }
-        val update = check.update
+        val update = result.update
         if (update.versionCode <= installed) {
             PdTrace.note("update.notice", "published=${update.versionCode} installed=$installed: nothing to say")
             return

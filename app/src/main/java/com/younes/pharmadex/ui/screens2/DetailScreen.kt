@@ -1003,6 +1003,20 @@ fun DetailScreen(
                         val heroAvailPositive = availabilityStatus?.lowercase()?.contains("avail") == true &&
                             availabilityStatus?.lowercase()?.contains("unavail") != true
 
+                        // His white chrome: the top bar, then the class strip on the hero's shoulders. The hero
+                        // gives up its own back row and status-bar padding to them.
+                        DdDrugTopBar(
+                            ar = ar,
+                            title = headerTitle,
+                            saved = isSavedNow,
+                            onBack = onBack,
+                            onSaved = toggleSaveAction,
+                        )
+                        Column(Modifier.padding(horizontal = 18.dp)) {
+                            DdDrugClassStrip(
+                                classLine = headerTitle,
+                                strength = ddConc.firstOrNull(),
+                            )
                         DdObsidianDrugHero(
                             ar = ar,
                             categoryTitle = headerTitle,
@@ -1038,9 +1052,11 @@ fun DetailScreen(
                             onLanguage = toggleLangAction,
                             onSaved = toggleSaveAction,
                             onSelectConcentration = { ddConcSel = it },
+                            showChrome = false,
                         )
+                        }
 
-                        DdActiveIngredientCard(
+DdActiveIngredientCard(
                             label = if (ddRows.size > 1) (if (ar) "المواد الفعالة" else "Active ingredients") else (if (ar) "المادة الفعالة" else "Active ingredient"),
                             ingredients = ddRows,
                             unpairedStrength = unpairedStrengthLine(p, ar),
