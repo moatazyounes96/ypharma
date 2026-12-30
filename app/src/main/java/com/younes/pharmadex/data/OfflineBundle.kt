@@ -879,6 +879,62 @@ internal object OfflineBundle {
     }
 
     /**
+     * One price that changed, for the market pulse card: the product, its price and the date the pack
+     * says that price was recorded.
+     */
+    class PriceUpdate(
+        val productId: String,
+        val nameEn: String,
+        val nameAr: String?,
+        val priceEgp: Double,
+        val date: String,
+        val packEn: String?,
+    )
+
+    /**
+     * The most recently dated prices in the pack, newest first - the market pulse card's only source.
+     *
+     * The card was drawn with a "most searched" line, and we collect no search analytics, so that
+     * half does not exist and is not drawn. What the pack does carry is the date of every price it
+     * holds, in product_pack_price.price_date, and that is what this reads: the real, dated changes
+     * instead of a figure nothing supports (owner, 30 Dec 2026).
+     *
+     * Null when the medicines pack is not open, so the caller draws nothing rather than an empty card.
+     */
+    fun recentPriceUpdates(ctx: Context, limit: Int = 14): List<PriceUpdate>? {
+        val db = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: return null
+        return try {
+            val out = ArrayList<PriceUpdate>(limit)
+            db.rawQuery(
+                "SELECT k.pd_med, p.trade_name_en, p.trade_name_ar, k.price_egp, k.price_date, " +
+                    "k.pack_description_en FROM product_pack_price k " +
+                    "JOIN product p ON p.pd_med = k.pd_med " +
+                    "WHERE k.is_current = 1 AND k.price_egp > 0 AND k.price_date IS NOT NULL " +
+                    "AND TRIM(k.price_date) <> '' " +
+                    "ORDER BY k.price_date DESC, k.price_egp DESC LIMIT ?",
+                arrayOf(limit.toString()),
+            ).use { c ->
+                while (c.moveToNext()) {
+                    val name = c.getString(1)?.takeIf { it.isNotBlank() } ?: continue
+                    out.add(
+                        PriceUpdate(
+                            productId = c.getString(0),
+                            nameEn = name,
+                            nameAr = if (c.isNull(2)) null else c.getString(2),
+                            priceEgp = c.getDouble(3),
+                            date = c.getString(4) ?: "",
+                            packEn = if (c.isNull(5)) null else c.getString(5),
+                        )
+                    )
+                }
+            }
+            out
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /**
      * The result list, from the device. Null when the bundle is not loaded, so a caller can fall back
      * to the server rather than show an empty screen as if nothing matched.
      */
