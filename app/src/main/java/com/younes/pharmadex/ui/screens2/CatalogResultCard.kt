@@ -49,7 +49,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.appendInlineContent
+import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.SpanStyle
@@ -1543,8 +1543,10 @@ internal fun CatalogResultCard(
                             mapOf(
                                 COMPANY_MARK_ID to InlineTextContent(
                                     Placeholder(
-                                        width = markWidth,
-                                        height = markHeight,
+                                        // An inline placeholder is measured in TextUnit, not Dp.
+                                        // The sizes are the card's own: 11dp tall, 44dp wide at most.
+                                        width = markWidth.value.sp,
+                                        height = markHeight.value.sp,
                                         placeholderVerticalAlign = PlaceholderVerticalAlign.Center,
                                     )
                                 ) {
