@@ -115,7 +115,9 @@ internal fun DdDrugClassStrip(
         modifier
             .fillMaxWidth()
             .height(34.dp)
-            .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
+            // The strip is the head of the hero card, so its top corners take the card's own radius
+            // (24dp, 30 Dec 2026); a smaller radius here leaves a notch at each corner.
+            .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
             .background(Brush.horizontalGradient(listOf(Color(0xFF0DA3E7), Color(0xFF14B8C4))))
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -123,13 +124,16 @@ internal fun DdDrugHeroBlock(
 ) {
     // Square where the class strip sits on top of it, round at the bottom: the strip and this body
     // are one card, and the card's own shadow and its rounded top come from the caller that wraps
-    // both (his defect, 30 Dec 2026: the hero read as a cut-off band at the strip's seam).
-    val shape = RoundedCornerShape(topStart = 0.dp, topEnd = 0.dp, bottomStart = 20.dp, bottomEnd = 20.dp)
-    val ambientDirection = LocalLayoutDirection.current
+    // both. The radius is 24dp so the card reads as round rather than merely softened (his word,
+    // 30 Dec 2026: "make the dark card's corners round").
+    val shape = RoundedCornerShape(topStart = 0.dp, topEnd = 0.dp, bottomStart = 24.dp, bottomEnd = 24.dp)
     Box(
         modifier
             .fillMaxWidth()
-            .height(202.dp)
+            // The card grows with what it holds. A fixed 202dp cut the availability pill in half at
+            // the lower edge and squeezed a long class label into an ellipsis (his screenshot,
+            // 30 Dec 2026), so 202dp is now the floor and the content decides the rest.
+            .heightIn(min = 202.dp)
             .clip(shape)
             // One diagonal sweep from the top-start corner to the bottom-end, so the light falls
             // across the card instead of banding it horizontally.
@@ -139,133 +143,45 @@ internal fun DdDrugHeroBlock(
                 )
             ),
     ) {
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-            // The pack art. His own pack shot when the images pack holds one (a tap opens the
-            // preview window), the 3D dosage-form drawing when it does not, the line-art glyph last.
-            val art: @Composable () -> Unit = {
-                when {
-                    // The pack shot sits on a white chip: 8,814 of the pack's 46,614 photos carry
-                    // no alpha at all, so an opaque shot would otherwise read as a pasted rectangle
-                    // on the dark card, while a transparent cut-out is drawn for exactly this white
-                    // ground (main's call, 30 Dec 2026). The 6dp inside the chip keeps the photo off
-                    // the rounded edge so the white reads as a frame, not a seam.
-                    photo != null -> Image(
-                        bitmap = photo.asImageBitmap(),
-                        contentDescription = null,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize().padding(6.dp),
-                    )
-                    packDrawable != null -> Image(
-                        painter = painterResource(packDrawable),
-                        contentDescription = null,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                    else -> PdIcon(formIcon, null, Color.White.copy(alpha = 0.88f), size = 64.dp)
-                }
-            }
-            Box(
-                Modifier
-                    .align(if (ar) Alignment.CenterStart else Alignment.CenterEnd)
-                    .padding(start = if (ar) 37.dp else 0.dp, end = if (ar) 0.dp else 37.dp)
-                    .size(width = 80.dp, height = 135.dp)
-                    // The same 80x135dp slot as before, in the same place: only the pack shot gets
-                    // the white ground, and it is the chip itself that opens the preview window.
-                    .then(
-                        if (photo != null) Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Color.White)
-                        else Modifier
-                    )
-                    .then(if (photo != null) Modifier.clickable(onClick = onOpenPhoto) else Modifier),
-                contentAlignment = Alignment.Center,
-            ) { art() }
-
-            // The facts column, pinned to the opposite edge and laid out in the app's own direction
-            // so the Arabic pills and the price block keep their usual order inside it.
-            CompositionLocalProvider(LocalLayoutDirection provides ambientDirection) {
-                Column(
-                    Modifier
-                        .align(if (ar) Alignment.CenterEnd else Alignment.CenterStart)
-                        .padding(
-                            start = if (ar) 0.dp else 23.dp,
-                            end = if (ar) 23.dp else 0.dp,
-                        )
-                        .fillMaxWidth(0.60f),
-                    horizontalAlignment = if (ar) Alignment.End else Alignment.Start,
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
+        // One inset for every element in the card, so the ATC line, the name, the concentration, the
+        // form line and the price all start on the same edge (his word, 30 Dec 2026: "symmetric").
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                // The ATC code and the availability status share one line, opposite each other.
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                     atc?.takeIf { it.isNotBlank() }?.let { code ->
                         Box(
                             Modifier
                                 .heightIn(min = 22.dp)
-                                .widthIn(min = 105.dp)
                                 .clip(RoundedCornerShape(999.dp))
                                 .background(Color.White.copy(alpha = 0.08f))
                                 .padding(horizontal = 10.dp, vertical = 4.dp),
-                            contentAlignment = Alignment.Center,
                         ) {
                             val atcText: @Composable () -> Unit = {
                                 Text(
                                     code,
+                                    // Two lines, never a word cut in half: a long ATC group name
+                                    // ("Low-ceiling diuretics and …") was truncated mid-word.
                                     style = ddSt(
                                         9f,
                                         FontWeight.ExtraBold,
                                         Color.White.copy(alpha = 0.92f),
                                     ).copy(letterSpacing = 0.9.sp),
-                                    maxLines = 1,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
                             if (com.younes.pharmadex.hasArabicLetters(code)) atcText() else DdLtr { atcText() }
                         }
                     }
-
-                    Text(
-                        name,
-                        style = ddSt(30f, FontWeight.Black, Color.White, lh = 34f),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = if (ar) TextAlign.End else TextAlign.Start,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-
-                    strengthLine?.takeIf { it.isNotBlank() }?.let { line ->
-                        Text(
-                            line,
-                            style = ddSt(12.5f, FontWeight.Bold, Color.White.copy(alpha = 0.86f)),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            textAlign = if (ar) TextAlign.End else TextAlign.Start,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-
-                    formLine?.takeIf { it.isNotBlank() }?.let { line ->
-                        Text(
-                            line,
-                            style = ddSt(12f, FontWeight.Medium, Color.White.copy(alpha = 0.70f)),
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            textAlign = if (ar) TextAlign.End else TextAlign.Start,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-
-                    if (!priceNumber.isNullOrBlank()) {
-                        DdPriceLockup(
-                            number = priceNumber,
-                            currency = priceCurrency,
-                            priceColor = Color.White,
-                            currencyColor = Color.White.copy(alpha = 0.85f),
-                            intSize = 36f,
-                        )
-                    }
-
                     availabilityText?.takeIf { it.isNotBlank() }?.let { label ->
+                        Spacer(Modifier.weight(1f))
                         Row(
                             Modifier
                                 .heightIn(min = 24.dp)
-                                .widthIn(min = 70.dp)
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(MintText.copy(alpha = 0.12f))
                                 .padding(horizontal = 10.dp, vertical = 4.dp),
@@ -281,6 +197,79 @@ internal fun DdDrugHeroBlock(
                             )
                         }
                     }
+                }
+
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    name,
+                    style = ddSt(30f, FontWeight.Black, Color.White, lh = 34f),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Start,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                // The concentration sits exactly under the name, 2dp from it, and the form line takes
+                // the wider 6dp below (his correction, 30 Dec 2026).
+                strengthLine?.takeIf { it.isNotBlank() }?.let { line ->
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        line,
+                        style = ddSt(12.5f, FontWeight.Bold, Color.White.copy(alpha = 0.86f)),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Start,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                formLine?.takeIf { it.isNotBlank() }?.let { line ->
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        line,
+                        style = ddSt(12f, FontWeight.Medium, Color.White.copy(alpha = 0.70f)),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Start,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                if (!priceNumber.isNullOrBlank()) {
+                    Spacer(Modifier.height(8.dp))
+                    DdPriceLockup(
+                        number = priceNumber,
+                        currency = priceCurrency,
+                        priceColor = Color.White,
+                        currencyColor = Color.White.copy(alpha = 0.85f),
+                        intSize = 36f,
+                    )
+                }
+            }
+
+            Spacer(Modifier.width(12.dp))
+
+            // The pack art, a little larger and straight on the gradient: the white chip and its
+            // frame are gone (his correction, 30 Dec 2026). His own pack shot when the images pack
+            // holds one (a tap opens the preview window), the 3D dosage-form drawing when it does
+            // not, the line-art glyph last.
+            Box(
+                Modifier
+                    .size(width = 92.dp, height = 150.dp)
+                    .then(if (photo != null) Modifier.clickable(onClick = onOpenPhoto) else Modifier),
+                contentAlignment = Alignment.Center,
+            ) {
+                when {
+                    photo != null -> Image(
+                        bitmap = photo.asImageBitmap(),
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    packDrawable != null -> Image(
+                        painter = painterResource(packDrawable),
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    else -> PdIcon(formIcon, null, Color.White.copy(alpha = 0.88f), size = 72.dp)
                 }
             }
         }
