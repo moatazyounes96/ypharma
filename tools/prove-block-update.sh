@@ -346,6 +346,14 @@ cache_state "$OUT/cache-repair-after.txt"
 grep -E "cache repair|cache already covers|repair skipped|seeded [0-9]+ blocks" "$OUT/trace-repair.txt" > "$OUT/repair-verdict.txt" 2>/dev/null \
   || echo "REPAIR MISS: no repair line in the trace after the cache was emptied" >> "$OUT/misses.txt"
 
+# The pre-download repair, on its own: the cache is emptied again, so the update below has to
+# reconcile it from the installed pack itself before it decides what to fetch. This is the step the
+# owner asked for - the one that makes the downloaded number honest - and the launch repair above
+# would otherwise hide it.
+adb shell run-as $PKG rm -rf files/chunks/$PART >> "$OUT/repair.txt" 2>&1 || true
+cache_state "$OUT/cache-predownload-before.txt"
+adb shell run-as $PKG ls -l "files/$PART" > "$OUT/pack-before-download.txt" 2>&1 || true
+
 echo "== second run: the phone is put one version behind, so the published pack is an update"
 # What his phone does is an UPDATE, not a first install: it holds the pack and a newer one is
 # published. Removing the installed copy does not reproduce that - the app treats an absent part as
@@ -403,6 +411,10 @@ echo "== verdict"
   cat "$OUT/cache-repair-before.txt" 2>/dev/null || echo none
   echo "--- cache after the repair"
   cat "$OUT/cache-repair-after.txt" 2>/dev/null || echo none
+  echo "--- cache before the update downloaded anything (emptied on purpose)"
+  cat "$OUT/cache-predownload-before.txt" 2>/dev/null || echo none
+  echo "--- the pack on disk when the update started (encrypted or plain)"
+  cat "$OUT/pack-before-download.txt" 2>/dev/null || echo none
   echo "--- the block route on the second run"
   {
     grep -E "assembled from blocks|did not assemble|seed skipped|seed kept its own blocks|hash ok in .* bytes=" "$OUT/trace-2-after-removal.txt" 2>/dev/null || echo "none"
