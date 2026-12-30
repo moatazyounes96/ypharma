@@ -325,10 +325,9 @@ fun HomeScreen(
                         com.younes.pharmadex.data.PackStates.of(dbCtx, com.younes.pharmadex.data.DeviceDb.Part.Medicines)
                     }
                 }
-                val heroCount = heroPack?.takeIf { it.usable }
-                    ?.rowCount("product")
-                    ?.takeIf { it > 0L }
-                    ?.let { java.text.NumberFormat.getIntegerInstance(java.util.Locale.US).format(it) }
+                // No product count is read or drawn on this screen any more (his correction,
+                // 31 Dec 2026): the number is gone from home entirely, the line and the watermark
+                // both. Nothing here asks the pack for a row count for display.
                 val heroName = remember(ar) { com.younes.pharmadex.data.AuthStore.displayName(ar) }
                 // The page's own scroll, named so the hero can read it: the card folds as the page
                 // moves and comes back as it returns (his ask, 30 Dec 2026).
@@ -369,17 +368,23 @@ fun HomeScreen(
                 // height, and it fades as it goes: the height and the content move together, so
                 // nothing inside the card snaps when the fold finishes.
                 val heroHeight = with(heroDensity) { (heroFull * (1f - fold)).toDp() }
+                // The card is fully gone by 70% of the fold. A card that is still half-drawn while
+                // the box around it is half its height shows its own clipped rectangle - a dark band
+                // that travels with the search card and sits behind it (his report, 31 Dec 2026).
+                // Fading it out first, and not drawing it at all past that point, leaves the search
+                // card alone on the page, which is what he asked for.
+                val heroAlpha = (1f - fold / 0.70f).coerceIn(0f, 1f)
                 Box(
                     Modifier
                         .fillMaxWidth()
                         .height(heroHeight)
                         .clipToBounds(),
                 ) {
+                    if (heroAlpha > 0.01f) {
                     HomeHeroCard(
                         tokens = tokens,
                         ar = ar,
                         greeting = homeGreeting(heroName, ar),
-                        countText = heroCount,
                         packState = heroPack,
                         onOpenNotifications = { onSelectTab("notifications") },
                         onOpenSaved = onOpenSaved,
@@ -393,8 +398,9 @@ fun HomeScreen(
                         modifier = Modifier
                             .wrapContentHeight(unbounded = true)
                             .onSizeChanged { if (fold < 0.02f) heroFullPx = it.height.toFloat() }
-                            .graphicsLayer { alpha = (1f - fold).coerceIn(0f, 1f) },
+                            .graphicsLayer { alpha = heroAlpha },
                     )
+                    }
                 }
                 // The search field sits under the card and 16dp further in than the card's own 18dp.
                 // It is a sibling of the scrolling page, not part of it, so in search mode it is
@@ -823,13 +829,12 @@ fun HomeScreen(
                                 }
                             },
                         )
-                        // The department chips are page content, not header: they scroll up and away
-                        // with everything below the grey header.
-                        // His mock's "الأكثر استخداماً" card takes this slot: the dose calculator,
-                        // one tap away, on the page itself.
-                        HomeCalcBanner(ar = ar, onOpen = { onTool("dose") }, modifier = Modifier.padding(horizontal = 18.dp))
+                        // The dark "الأكثر استخداماً" dose banner that used to sit here is gone
+                        // (his word, 31 Dec 2026: شيله خالص). It was the only card between the slider
+                        // and the quick tools, and the dose tile in that row keeps the calculator one
+                        // tap away, so nothing became unreachable. Its spacer went with it: the quick
+                        // tools section follows the slider directly.
                         Column(Modifier.padding(horizontal = 16.dp)) {
-                            Spacer(Modifier.height(18.dp))
                             HomeSectionHeaderRow(
                                 title = if (ar) "الأدوات السريعة" else "Quick tools",
                                 actionLabel = if (ar) "كل الأدوات (${homeToolCount(ar)})" else "All tools (${homeToolCount(ar)})",
@@ -1129,10 +1134,51 @@ private fun HomeSlideRail(
         // idle. The rail is not even drawn there (the slide list is emptied for that runtime).
         if (touching || slides.size < 2 || robolectricRuntime) return@LaunchedEffect
         while (true) {
-            delay(4000)
+            // Slower than the four seconds it ran at (his voice note, 30 Dec 2026): seven seconds,
+            // which is long enough to read a line of body text before the card leaves.
+            delay(7000)
             state.animateScrollToItem((state.firstVisibleItemIndex + 1) % slides.size)
         }
     }
+    // The dots are the panel's own count: one per slide that came back, so three slides draw three
+    // and four draw four - nothing here is fixed to a number.
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().padding(bottom = 8.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val theme = com.younes.pharmadex.ui.theme.LocalAppTheme.current
+            val dotOn = theme.accent
+            val dotOff = theme.textMuted.copy(alpha = 0.30f)
+            val current = state.firstVisibleItemIndex.coerceIn(0, (slides.size - 1).coerceAtLeast(0))
+            slides.indices.forEach { index ->
+                val on = index == current
+                Box(
+                    Modifier
+                        .padding(horizontal = 3.dp)
+                        .height(6.dp)
+                        .width(if (on) 18.dp else 6.dp)
+                        .clip(CircleShape)
+                        .background(if (on) dotOn else dotOff),
+                )
+            }
+        }
+        HomeSlideRailBody(slides, arabic, onOpenTarget, state, touching, onTouchChange = { touching = it })
+    }
+}
+
+/** The rail itself, split out so the dots above it can read the same scroll state. */
+@Composable
+private fun HomeSlideRailBody(
+    slides: List<CloudCatalogRepository.HomeSlide>,
+    arabic: Boolean,
+    onOpenTarget: (String) -> Unit,
+    state: androidx.compose.foundation.lazy.LazyListState,
+    touching: Boolean,
+    onTouchChange: (Boolean) -> Unit,
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val gap = PdSpace.S10
         // One card fills the inset rail, with no part of a second card visible.
@@ -1144,12 +1190,12 @@ private fun HomeSlideRail(
             modifier = Modifier.pointerInput(Unit) {
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false)
-                    touching = true
+                    onTouchChange(true)
                     while (true) {
                         val e = awaitPointerEvent()
                         if (e.changes.none { it.pressed }) break
                     }
-                    touching = false
+                    onTouchChange(false)
                 }
             }
         ) {
@@ -1226,7 +1272,10 @@ private fun HomeSlideCard(
     val bitmapAspect = imageOverride?.let { bmp ->
         if (bmp.height > 0) bmp.width.toFloat() / bmp.height.toFloat() else null
     }
-    val aspect = slideAspect(imageUrl) ?: bitmapAspect ?: (3f / 2f)
+    // Half the height it had (his voice note, 30 Dec 2026): the same width, the ratio doubled, and
+    // the picture crops inside the shorter box exactly as it cropped inside the taller one.
+    val baseAspect = slideAspect(imageUrl) ?: bitmapAspect ?: (3f / 2f)
+    val aspect = baseAspect * 2f
     Box(
         Modifier
             .width(width)

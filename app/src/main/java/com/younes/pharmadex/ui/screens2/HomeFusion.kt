@@ -66,7 +66,6 @@ internal fun HomeHeroCard(
     tokens: DdTokens,
     ar: Boolean,
     greeting: String,
-    countText: String?,
     /** Null until the disk has been read: the badge says nothing rather than guessing. */
     packState: com.younes.pharmadex.data.PackState?,
     onOpenNotifications: () -> Unit,
@@ -89,19 +88,9 @@ internal fun HomeHeroCard(
             .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 14.dp)
             .testTag("home-hero"),
     ) {
-        // The watermark sits behind everything, half a letter-height off the top edge, at 5% white:
-        // the mock's "105K" is a texture, not a figure anyone reads.
-        val mark = countText?.let { homeWatermark(countNumber(it)) }
-        if (mark != null) {
-            Text(
-                text = mark,
-                style = ddSt(64f, FontWeight.Black, Color.White.copy(alpha = 0.05f)),
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .offset(y = 22.dp),
-                maxLines = 1,
-            )
-        }
+        // No watermark and no count anywhere on the hero (his correction, 31 Dec 2026): the number
+        // is gone from the home screen entirely. The capsule art and the greeting carry this space
+        // now, which is why the card closes up rather than leaving an empty corner.
         // The capsule art the mock floats on the end side, half out of the card's padding.
         androidx.compose.foundation.Image(
             painter = androidx.compose.ui.res.painterResource(com.younes.pharmadex.R.drawable.img_hero_capsule),
@@ -405,6 +394,9 @@ internal fun HomeCalcBanner(
     }
 }
 
+/** The interactions card's surface: a light wash of its own accent, not white. */
+private val InteractionsSurface = Color(0xFFE4E7FB)
+
 /**
  * The dose card's surface: his brand gradient family, #15A1F8 -> #23B3BE -> #64D262, with his
  * charcoal as the ink on it. Measured against the three stops, charcoal #111318 reads 6.62, 7.31 and
@@ -583,7 +575,13 @@ internal fun HomeToolsMixed(
                     .weight(1f)
                     .fillMaxHeight()
                     .clip(tallShape)
-                    .background(fc.glassSolid)
+                    // A light indigo wash instead of white (his ask, 31 Dec 2026): light, so it is
+                    // still the quiet card beside the dose gradient, and far enough from white to
+                    // read as its own surface. #E4E7FB is the interactions accent #6366F1 laid over
+                    // white at about 9%; ink #111318 measures 15.15 to 1 on it and the secondary grey
+                    // #525866 measures 5.81 to 1, both well past 4.5. Against white it is 1.23 to 1,
+                    // which is what makes the two tiles read as a pair without matching.
+                    .background(InteractionsSurface)
                     .border(1.dp, fc.glassBorder, tallShape)
                     .clickable(onClick = interactionsTool.onClick)
                     .then(if (interactionsTool.tag.isNotEmpty()) Modifier.testTag(interactionsTool.tag) else Modifier),
