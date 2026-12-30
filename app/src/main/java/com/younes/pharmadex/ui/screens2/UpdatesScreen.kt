@@ -743,6 +743,13 @@ fun UpdatesScreen(
                     DeviceDb.forgetPack(ctx, part)
                     downloadDb(listOf(part))
                 },
+                // The record the launch self-heal leaves when it had to forget a pack. The row shows it
+                // while the pack is being fetched again, so a repair that happened is visible and not a
+                // silent 200 MB (design review, 31 Dec 2026).
+                healedOf = { part ->
+                    java.io.File(ctx.filesDir, part.dbName + ".healed")
+                        .takeIf { it.isFile }?.readText()?.trim()
+                },
             )
 
             // Security & Auto-update verification pill
@@ -2035,6 +2042,7 @@ private fun UpdatesPacksBlock(
     onUpdatePart: (DeviceDb.Part) -> Unit,
     onStopPart: (DeviceDb.Part) -> Unit,
     onRedownloadPart: (DeviceDb.Part) -> Unit,
+    healedOf: (DeviceDb.Part) -> String? = { null },
 ) {
     val shape = RoundedCornerShape(22.dp)
     Column(
@@ -2128,6 +2136,18 @@ private fun UpdatesPacksBlock(
                     contentAlignment = Alignment.Center,
                 ) { PdIcon(packIcon(part), null, packAccent(part, tokens), size = 18.dp) }
                 Column(Modifier.weight(1f)) {
+                    // A pack the launch self-heal had to forget is being fetched again: say so, with the
+                    // version it was healed at, instead of letting a 200 MB repair happen invisibly.
+                    val healedAt = healedOf(part)
+                    if (!has && healedAt != null) {
+                        Text(
+                            (if (arabic) "أُعيد تنزيلها بعد تلف عند v" else "Re-downloaded after damage at v") +
+                                isolateNumbers(healedAt),
+                            style = ddSt(9.5f, FontWeight.Bold, tokens.accentDanger),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                         Text(
                             if (arabic) part.labelAr else part.labelEn,

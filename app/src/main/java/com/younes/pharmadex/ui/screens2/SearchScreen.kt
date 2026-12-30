@@ -145,6 +145,20 @@ fun SearchScreen(
     val changingMissing = remember(dbCtx, staticGeneration, anyGeneration) {
         databaseReady && DeviceDb.interactionsDb(dbCtx) == null
     }
+    // A search index can be on the phone and still be unreadable, and this screen used to answer
+    // "no results" for that - the same words it uses for a search that genuinely found nothing. The
+    // probe is the pack's own answer: open it with the key and read the schema through it, off the
+    // main thread because the open pays the cipher's key derivation (31 Dec 2026).
+    var searchIndexBroken by remember { mutableStateOf(false) }
+    var indexProbe by remember { mutableStateOf(0) }
+    LaunchedEffect(dbCtx, anyGeneration, indexProbe) {
+        searchIndexBroken = withContext(Dispatchers.IO) {
+            runCatching {
+                DeviceDb.hasDatabase(dbCtx, DeviceDb.Part.Search) &&
+                    !DeviceDb.probePack(dbCtx, DeviceDb.Part.Search)
+            }.getOrDefault(false)
+        }
+    }
     val installingStatic = DbRun.stage == DbStage.Downloading && !databaseReady
 
     var lastKey by remember { mutableStateOf(restore?.key) }
@@ -394,6 +408,12 @@ fun SearchScreen(
                                     onPickQuery = { text = it },
                                     onOpenHit = onOpenHit,
                                     onClearRecents = onClearRecents,
+                                    indexBroken = searchIndexBroken,
+                                    onRedownloadIndex = {
+                                        DeviceDb.forgetPack(dbCtx, DeviceDb.Part.Search)
+                                        com.younes.pharmadex.ui.screens2.DbRun.start(dbCtx, listOf(DeviceDb.Part.Search))
+                                        indexProbe++
+                                    },
                                 )
                             } else {
                                 CatalogResultsList(
@@ -746,6 +766,8 @@ private fun SearchEmptyAndRecents(
     onPickQuery: (String) -> Unit,
     onOpenHit: (SearchHit) -> Unit,
     onClearRecents: () -> Unit,
+    indexBroken: Boolean = false,
+    onRedownloadIndex: () -> Unit = {},
 ) {
     val blankState = query.isBlank() && selectedCategory == null && selectedFilter == "all"
 
@@ -757,12 +779,18 @@ private fun SearchEmptyAndRecents(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         PdHonestStateCard(
-            title = if (query.trim().isNotEmpty()) {
-                if (arabic) "لا توجد نتائج" else "No results found"
-            } else {
-                if (arabic) "ابدأ البحث في الأدوية" else "Search the official catalog"
+            title = when {
+                indexBroken -> if (arabic) "تعذّر قراءة فهرس البحث" else "The search index could not be read"
+                query.trim().isNotEmpty() -> if (arabic) "لا توجد نتائج" else "No results found"
+                else -> if (arabic) "ابدأ البحث في الأدوية" else "Search the official catalog"
             },
-            message = if (query.trim().isNotEmpty()) {
+            message = when {
+                indexBroken -> if (arabic) {
+                    "ملف البحث موجود على الجهاز لكنه لا يُقرأ، فالبحث لا يستطيع أن يجيب. إعادة تنزيله تصلحه، وهي لا تمسّ بياناتك ولا صورك."
+                } else {
+                    "The search file is on this phone but cannot be read, so search has nothing to answer from. Downloading it again repairs it, and it does not touch your data or your photos."
+                }
+                query.trim().isNotEmpty() -> {
                 if (selectedFilter != "all") {
                     if (arabic) "لا توجد نتائج بهذا الشكل الدوائي. جرّب اختيار «كل الأشكال»."
                     else "No matches for this dosage form. Try selecting \"All forms\"."
@@ -771,15 +799,22 @@ private fun SearchEmptyAndRecents(
                 } else {
                     "No medicine matched your search. Try another spelling or the active substance."
                 }
-            } else {
-                if (arabic) "اكتب الاسم التجاري أو المادة الفعالة للبحث الفوري بدون إنترنت."
-                else "Type a trade name or active ingredient for instant offline search."
+                else -> {
+                    if (arabic) "اكتب الاسم التجاري أو المادة الفعالة للبحث الفوري بدون إنترنت."
+                    else "Type a trade name or active ingredient for instant offline search."
+                }
             },
             arabic = arabic,
-            actionLabel = if (selectedFilter != "all" && hasUnfilteredHits) {
-                if (arabic) "عرض كل الأشكال" else "Show all forms"
-            } else null,
-            onAction = if (selectedFilter != "all" && hasUnfilteredHits) onResetFilter else null,
+            actionLabel = when {
+                indexBroken -> if (arabic) "إعادة تنزيل" else "Re-download"
+                selectedFilter != "all" && hasUnfilteredHits -> if (arabic) "عرض كل الأشكال" else "Show all forms"
+                else -> null
+            },
+            onAction = when {
+                indexBroken -> onRedownloadIndex
+                selectedFilter != "all" && hasUnfilteredHits -> onResetFilter
+                else -> null
+            },
             icon = PdIcons.Search,
             showIcon = true,
         )
