@@ -1103,6 +1103,7 @@ object DeviceDb {
             notePlainAtRest(ctx, part, note)
         }
         close(part)
+        recordInstalledSize(ctx, part)
         PdTrace.note("db.verify", "${part.key} installed v${meta.version} ${target.length()}B")
         // A pack just landed, so the "newer data available" line the open-time check raised has done
         // its job: clear it, or the home screen keeps offering an update that was already taken
@@ -1506,6 +1507,87 @@ object DeviceDb {
             written += runCatching { ChunkedFetch.repair(ctx, part, meta, f) }.getOrDefault(0)
         }
         return written
+    }
+
+    /**
+     * Where the size a pack had when it was installed is kept: beside its version marker.
+     *
+     * A pack's size on disk is not the version file's db_bytes: the install re-encrypts it with the
+     * device key, which makes the file larger by an amount that depends on the database's own pages.
+     * So the number a later launch compares against is the one this phone measured when the pack was
+     * installed, not a number the publisher could know (31 Dec 2026).
+     */
+    private fun sizeMarker(part: Part): String = part.dbName + ".size"
+
+    /** Records how large the settled file is, so a later launch can tell a damaged pack from a good one. */
+    fun recordInstalledSize(ctx: Context, part: Part) {
+        runCatching {
+            val f = File(ctx.filesDir, part.dbName)
+            if (f.isFile && f.length() > 0L) {
+                File(ctx.filesDir, sizeMarker(part)).writeText(f.length().toString())
+            }
+        }
+    }
+
+    /**
+     * Forgets one pack: the database, every name a download or a migration leaves beside it, and the
+     * block cache cut from it.
+     *
+     * Nothing else is touched. The user's own captures live outside these names, and no other part is
+     * affected - the manual re-download on the Updates page and the launch self-heal both come through
+     * here, so there is one list of what a pack owns, not two (31 Dec 2026).
+     */
+    fun forgetPack(ctx: Context, part: Part) {
+        try { synchronized(dbLock) { close(part) } } catch (_: Throwable) { }
+        val names = listOf(
+            part.dbName,
+            part.partName,
+            part.partName + ".part.sha",
+            part.dbName + ".old",
+            part.dbName + ".migrating",
+            part.dbName + PLAIN_BACKUP_SUFFIX,
+            part.dbName + ".plain-at-rest",
+            part.versionName,
+            part.metaName,
+            sizeMarker(part),
+        )
+        var removed = 0
+        for (name in names) {
+            val f = File(ctx.filesDir, name)
+            if (f.exists() && f.delete()) removed++
+        }
+        val blocks = runCatching { ChunkedFetch.forget(ctx, part) }.getOrDefault(0)
+        missingParts.remove(part)
+        PdTrace.note("db.heal", "${part.key} forgotten: $removed files, $blocks cached blocks")
+    }
+
+    /**
+     * The self-heal: a pack whose file is not the size it had when it was installed is not a pack, so
+     * it is forgotten and the caller downloads it again whole.
+     *
+     * This is the state a phone can reach without doing anything wrong - an install cut short, a file
+     * truncated by a full disk, a copy a killed process left half written - and until now the only way
+     * out of it was to reinstall the app, which costs the user everything he captured. It never runs on
+     * a pack whose size matches, and a pack installed before this build kept the number is adopted as
+     * it stands rather than deleted (31 Dec 2026).
+     */
+    fun healUnreadablePacks(ctx: Context): List<Part> {
+        val healed = ArrayList<Part>()
+        for (part in LIVE_PARTS) {
+            val f = File(ctx.filesDir, part.dbName)
+            if (!f.isFile || f.length() == 0L) continue
+            val marker = File(ctx.filesDir, sizeMarker(part))
+            val recorded = marker.takeIf { it.isFile }?.readText()?.trim()?.toLongOrNull()
+            if (recorded == null) {
+                recordInstalledSize(ctx, part)
+                continue
+            }
+            if (recorded == f.length()) continue
+            PdTrace.note("db.heal", "${part.key} is ${f.length()}B on disk, installed at ${recorded}B")
+            forgetPack(ctx, part)
+            healed.add(part)
+        }
+        return healed
     }
 
     /**

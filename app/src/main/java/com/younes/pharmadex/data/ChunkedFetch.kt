@@ -205,6 +205,21 @@ internal object ChunkedFetch {
      * though every block had been on the phone minutes earlier (proof run 52683133751, 30 Dec 2026:
      * cache 58 files before the second run, 24 after, "seeded 24 blocks from the whole file").
      */
+    /**
+     * Deletes every block cached for one part, and says how many went.
+     *
+     * Called when a pack is forgotten: a cache cut from a file that is about to be replaced describes
+     * bytes that will never be on the phone again, and a stale block that happens to match a new
+     * index would assemble a database out of two different files (31 Dec 2026).
+     */
+    fun forget(ctx: Context, part: DeviceDb.Part): Int {
+        var removed = 0
+        runCatching {
+            cacheDir(ctx, part).listFiles()?.forEach { if (it.isFile && it.delete()) removed++ }
+        }
+        return removed
+    }
+
     private fun cacheDir(ctx: Context, part: DeviceDb.Part): File {
         val root = File(ctx.filesDir, "chunks")
         // Loose files directly under chunks/ are the old flat layout: they can never hash to a block
