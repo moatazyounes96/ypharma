@@ -80,6 +80,12 @@ private val BlockBrand = Color(0xFF0284C7)
 private val BlockBrandSoft = Color(0xFFE0F2FE)
 private val MintText = Color(0xFF2FD0A7)
 private val SavingsTeal = Color(0xFF0F9E8E)
+private val PriceGoldTop = Color(0xFFFBF1D6)
+private val PriceGoldBottom = Color(0xFFEED9A0)
+private val PriceGoldEdge = Color(0xFFE6CE93)
+private val PriceGoldInk = Color(0xFF2F2405)
+private val PriceGoldMuted = Color(0xFF6B5717)
+private val PriceGoldBar = Color(0xFF7A4E00)
 
 /** A price as Latin digits with no trailing ".0", the way every other price on the page reads. */
 private fun ddMoney(v: Double): String =
@@ -128,7 +134,9 @@ internal fun DdDrugHeroBlock(
     // are one card, and the card's own shadow and its rounded top come from the caller that wraps
     // both. The radius is 24dp so the card reads as round rather than merely softened (his word,
     // 30 Dec 2026: "make the dark card's corners round").
-    val shape = RoundedCornerShape(topStart = 0.dp, topEnd = 0.dp, bottomStart = 24.dp, bottomEnd = 24.dp)
+    // All four corners, now that the sky band runs behind the card's top: the rounded top reads
+    // against the band instead of against the page (his correction, 30 Dec 2026).
+    val shape = RoundedCornerShape(24.dp)
     Box(
         modifier
             .fillMaxWidth()
@@ -147,13 +155,11 @@ internal fun DdDrugHeroBlock(
     ) {
         // One inset for every element in the card, so the ATC line, the name, the concentration, the
         // form line and the price all start on the same edge (his word, 30 Dec 2026: "symmetric").
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                // The ATC code and the availability status share one line, opposite each other.
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)) {
+            // The ATC code and the availability status share one line across the whole card, so the
+            // status sits at the card's far edge and not at the edge of the text column (his
+            // correction, 30 Dec 2026).
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                     atc?.takeIf { it.isNotBlank() }?.let { code ->
                         Box(
                             Modifier
@@ -201,7 +207,9 @@ internal fun DdDrugHeroBlock(
                     }
                 }
 
-                Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(10.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
                 Text(
                     name,
                     style = ddSt(30f, FontWeight.Black, Color.White, lh = 34f),
@@ -273,6 +281,7 @@ internal fun DdDrugHeroBlock(
                     )
                     else -> PdIcon(formIcon, null, Color.White.copy(alpha = 0.88f), size = 72.dp)
                 }
+            }
             }
         }
     }
@@ -405,14 +414,18 @@ internal fun DdDrugPriceCompareBlock(
             .fillMaxWidth()
             .ddCardShadow(shape)
             .clip(shape)
-            .background(Color.White)
-            .border(1.dp, BlockHairline, shape)
+            // A gold sweep across the card (his ask, 30 Dec 2026). Both stops stay light, so the
+            // dark-brown ink keeps its contrast: 11.0:1 for the range on the darker stop, 6.2:1 to
+            // 5.0:1 for the labels across the sweep, and the bars are a deep bronze at 5.2:1 to 6.4:1 so they
+            // still read as data marks on gold rather than as decoration.
+            .background(Brush.linearGradient(listOf(PriceGoldTop, PriceGoldBottom)))
+            .border(1.dp, PriceGoldEdge, shape)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(
             if (ar) "مقارنة السعر مع المثائل" else "Price against its similars",
-            style = ddSt(12f, FontWeight.SemiBold, BlockMuted),
+            style = ddSt(12f, FontWeight.SemiBold, PriceGoldMuted),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Start,
@@ -421,12 +434,12 @@ internal fun DdDrugPriceCompareBlock(
         Row(verticalAlignment = Alignment.Bottom) {
             Text(
                 "${ddMoney(lowest)} – ${ddMoney(dearest)}",
-                style = ddSt(22f, FontWeight.ExtraBold, BlockInk),
+                style = ddSt(22f, FontWeight.ExtraBold, PriceGoldInk),
                 maxLines = 1,
             )
             Text(
                 " $currency",
-                style = ddSt(11f, FontWeight.Bold, BlockMuted),
+                style = ddSt(11f, FontWeight.Bold, PriceGoldMuted),
                 modifier = Modifier.padding(bottom = 3.dp),
             )
         }
@@ -451,7 +464,7 @@ internal fun DdDrugPriceCompareBlock(
                             .width(6.dp)
                             .height(h)
                             .clip(RoundedCornerShape(3.dp))
-                            .background(BlockBrand),
+                            .background(PriceGoldBar),
                     )
                 }
             }
@@ -463,7 +476,7 @@ internal fun DdDrugPriceCompareBlock(
             listOf(drawn.first(), drawn[drawn.size / 2], drawn.last()).forEachIndexed { idx, row ->
                 Text(
                     label(row),
-                    style = ddSt(9f, FontWeight.Medium, BlockMuted),
+                    style = ddSt(9f, FontWeight.Medium, PriceGoldMuted),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = when (idx) {

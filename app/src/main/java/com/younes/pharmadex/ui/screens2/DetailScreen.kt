@@ -1038,7 +1038,8 @@ fun DetailScreen(
                         // shadow, and the strip's bottom edge meeting the body instead of a seam
                         // (his defect, 30 Dec 2026: the top card read as cut off).
                         val heroCardShape = RoundedCornerShape(24.dp)
-                        Column(
+                        val heroHasStrip = !heroCompany.isNullOrBlank()
+                        Box(
                             Modifier
                                 .padding(horizontal = 18.dp)
                                 .fillMaxWidth()
@@ -1054,8 +1055,13 @@ fun DetailScreen(
                                 DdDrugClassStrip(
                                     classLine = company,
                                     strength = null,
+                                    // The band runs 24dp behind the card's rounded top corners.
+                                    underlap = 24.dp,
                                 )
                             }
+                            // Pushed down by the strip's own 34dp so the band shows behind the
+                            // card's rounded top corners instead of the page.
+                            Column(Modifier.padding(top = if (heroHasStrip) 34.dp else 0.dp)) {
                             DdDrugHeroBlock(
                                 ar = ar,
                                 name = ddName,
@@ -1078,6 +1084,7 @@ fun DetailScreen(
                                 formIcon = formStyleFor(p, f.form).icon,
                                 onOpenPhoto = { heroPhotoOpen = true },
                             )
+                            }
                         }
                         if (heroPhotoOpen && ddPhoto != null) {
                             ProductPhotoPreview(ddPhoto!!, ddPhotoId, ar) { heroPhotoOpen = false }

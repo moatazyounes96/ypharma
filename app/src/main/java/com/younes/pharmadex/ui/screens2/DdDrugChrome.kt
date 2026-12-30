@@ -110,15 +110,24 @@ internal fun DdDrugClassStrip(
     classLine: String,
     strength: String?,
     modifier: Modifier = Modifier,
+    /**
+     * Extra gradient below the 34dp row. The dark card is drawn over this band, so the card's rounded
+     * top corners show sky behind them instead of the page (his correction, 30 Dec 2026: "the sky
+     * card goes under it and covers the corner radius"). Zero keeps the old 34dp bar.
+     */
+    underlap: Dp = 0.dp,
 ) {
-    Row(
+    Column(
         modifier
             .fillMaxWidth()
-            .height(34.dp)
-            // The strip is the head of the hero card, so its top corners take the card's own radius
-            // (24dp, 30 Dec 2026); a smaller radius here leaves a notch at each corner.
             .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
             .background(Brush.horizontalGradient(listOf(Color(0xFF0DA3E7), Color(0xFF14B8C4))))
+            .padding(bottom = underlap),
+    ) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(34.dp)
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -138,6 +147,7 @@ internal fun DdDrugClassStrip(
                 modifier = Modifier.padding(start = 10.dp),
             )
         }
+    }
     }
 }
 
