@@ -104,3 +104,18 @@ jobs:
             proof-out-notif/
             build.log
           if-no-files-found: warn
+
+      # The frames are also committed, so the proof can be read from the repository itself instead of
+      # only from an artifact that needs a signed-in download.
+      - name: Commit the proof to ci/notif-proof
+        if: always()
+        run: |
+          set -uo pipefail
+          git config user.name "proof"
+          git config user.email "proof@pharmadex"
+          rm -rf proof-notif && mkdir -p proof-notif
+          cp -a proof-out-notif/. proof-notif/ 2>/dev/null || true
+          cp build.log proof-notif/build.log 2>/dev/null || true
+          git add -A proof-notif
+          git -c commit.gpgsign=false commit -m "proof: data update row, present then gone (run ${{ github.run_id }})" || echo "nothing to commit"
+          git push -f origin HEAD:ci/notif-proof || echo "::warning::the proof branch push failed"
