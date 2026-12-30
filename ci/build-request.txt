@@ -1,7 +1,5 @@
 version_code=1555
 version_name=1.0.247
 commit=HEAD
-publish=true
+publish=false
 abis=arm
-notes_en=The updates page is rebuilt: each pack on its own row with its size, its state and its own button, and the whole set updating together. Home: the registered-items line is gone, the dose card sits on its own gradient, the dock icons are 32dp with no tile, the dark-mode crescent is redrawn from the centre, the hero fold follows the finger, and the home slider is wired at last - a slide published on the panel now reaches the home screen and opens what it points at. Talk and Settings now draw the dock the way every other screen does.
-notes_ar=صفحة التحديثات اتبنت من جديد: كل باكدج في صف لوحده بحجمه وحالته وزراره، والكل بيتحدث مع بعض. الرئيسية: سطر عدد المسجلين اتشال، وكارت الجرعة بقى على التدرج بتاعه، وأيقونات الدوك 32dp من غير خلفية، وهلال الوضع الليلي اتظبط من النص، والهيرو بيتحرك مع الصباع، والسلايدر اتوصل أخيرًا - أي سلايد تنشره على اللوحة بيوصل للرئيسية ويفتح اللي بيشاور عليه. توك والإعدادات بقوا بيرسموا الدوك زي باقي الشاشات.
