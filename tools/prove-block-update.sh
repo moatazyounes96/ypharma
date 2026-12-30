@@ -205,6 +205,15 @@ adb logcat -c >/dev/null 2>&1 || true
 launch
 sleep 10
 shot first-launch
+# The download only starts from the button on the app's own setup page, which sits below the fold.
+# Nothing seeded and no tap means no download at all (run 52662286820: files/ empty, no chunks), and a
+# seeded pack installs without ever filling the cache (run 52658068987). So the walk signs in, scrolls
+# to the button, taps it, and only then waits for the install.
+signin
+sleep 3
+shot setup-before
+start_download setup-started
+shot setup-started
 i=0
 while [ "$i" -lt 60 ]; do
   trace | grep -qE "db.secure search installed" && break
