@@ -2014,9 +2014,28 @@ object DeviceDb {
 
     private val dbLock = Any()
     private val openDbs = java.util.EnumMap<Part, DbHandle>(Part::class.java)
+    // A part that is not on the phone, noted once instead of on every call. The logo store asks for
+    // the logos pack for each card it draws, and a pack nobody installed was answering "failed"
+    // fourteen times in one minute of the trace (30 Dec 2026).
+    private val missingParts = java.util.concurrent.ConcurrentHashMap.newKeySet<Part>()
 
     /** A read-only handle for one file, or null when there is no usable file. Opens once per part and stays open. */
-    fun open(ctx: Context, part: Part): DbHandle? = synchronized(dbLock) {
+    fun open(ctx: Context, part: Part): DbHandle? {
+        // A pack that is not on the phone cannot be opened. Answering that here, before the lock and
+        // before the open, keeps an absent pack out of the open path entirely: the file is not there,
+        // so nothing is attempted and nothing is reported per caller.
+        val f = File(ctx.filesDir, part.dbName)
+        if ((!f.isFile || f.length() == 0L)) {
+            val backup = File(ctx.filesDir, part.dbName + PLAIN_BACKUP_SUFFIX)
+            if (!backup.isFile || backup.length() == 0L) {
+                if (missingParts.add(part)) PdTrace.note("db.open", "${part.key} is not on the phone, so it is not attempted")
+                return null
+            }
+        }
+        return openLocked(ctx, part)
+    }
+
+    private fun openLocked(ctx: Context, part: Part): DbHandle? = synchronized(dbLock) {
         val t0 = System.currentTimeMillis()
         val cached = openDbs[part]?.let { it.isOpen }
         val handle = openInner(ctx, part)

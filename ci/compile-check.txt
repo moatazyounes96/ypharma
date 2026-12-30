@@ -1,1 +1,1 @@
-compile check: trace every key attempt and its time on the pack open
+compile check: absent pack is not attempted, every key attempt traced
