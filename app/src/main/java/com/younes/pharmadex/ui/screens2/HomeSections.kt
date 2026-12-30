@@ -160,18 +160,17 @@ private data class HomeCatPreview(
     val groupId: String,
     val ar: String,
     val en: String,
-    val count: String,
     val icon: ImageVector,
     val accent: Color,
 )
 
 private val HOME_TOP_CATEGORIES = listOf(
-    HomeCatPreview("infect", "مضادات حيوية", "Antibiotics", "1,240", PdIcons.Pill, Color(0xFF0EA5E9)),
-    HomeCatPreview("pain", "مسكنات", "Analgesics", "890", PdIcons.Thermometer, Color(0xFFF59E0B)),
-    HomeCatPreview("cardio", "قلب وضغط", "Cardiology", "1,120", PdIcons.HeartPulse, Color(0xFFE11D48)),
-    HomeCatPreview("gi", "جهاز هضمي", "Gastrointestinal", "760", PdIcons.Stethoscope, Color(0xFF10B981)),
-    HomeCatPreview("resp", "تنفسي", "Respiratory", "580", PdIcons.Inhaler, Color(0xFF06B6D4)),
-    HomeCatPreview("vit", "أطفال وفيتامينات", "Pediatrics", "640", PdIcons.Baby, Color(0xFF8B5CF6)),
+    HomeCatPreview("infect", "مضادات حيوية", "Antibiotics", PdIcons.Pill, Color(0xFF0EA5E9)),
+    HomeCatPreview("pain", "مسكنات", "Analgesics", PdIcons.Thermometer, Color(0xFFF59E0B)),
+    HomeCatPreview("cardio", "قلب وضغط", "Cardiology", PdIcons.HeartPulse, Color(0xFFE11D48)),
+    HomeCatPreview("gi", "جهاز هضمي", "Gastrointestinal", PdIcons.Stethoscope, Color(0xFF10B981)),
+    HomeCatPreview("resp", "تنفسي", "Respiratory", PdIcons.Inhaler, Color(0xFF06B6D4)),
+    HomeCatPreview("vit", "أطفال وفيتامينات", "Pediatrics", PdIcons.Baby, Color(0xFF8B5CF6)),
 )
 
 @Composable
@@ -181,6 +180,23 @@ internal fun HomeTherapeuticSection(
     onOpenDirectory: (String?) -> Unit,
 ) {
     val totalClasses = remember { PHARMADEX_CLINICAL_GROUPS.sumOf { it.items.size } }
+    // Measured, never typed. The six figures the mock shows used to sit in the source as strings,
+    // which is exactly why the frame agreed with the mock on them; they are gone.
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var classCounts by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
+    LaunchedEffect(Unit) {
+        val override = HomeTherapeuticCountsOverride
+        classCounts = if (override != null) override else withContext(kotlinx.coroutines.Dispatchers.IO) {
+            HOME_TOP_CATEGORIES.associate { cat ->
+                val seeds = PHARMADEX_CLINICAL_GROUPS
+                    .filter { it.id == cat.groupId }
+                    .flatMap { g -> g.items.map { it.searchQuery } }
+                val measured = if (seeds.isEmpty()) emptyMap()
+                else com.younes.pharmadex.data.TherapeuticCounts.counts(ctx, seeds)
+                cat.groupId to (if (measured.isEmpty()) -1 else measured.values.filter { it > 0 }.sum())
+            }
+        }
+    }
     Column(Modifier.fillMaxWidth()) {
         HomeSectionHeaderRow(
             title = if (arabic) "التصنيفات العلاجية" else "Therapeutic Classes",
@@ -206,7 +222,14 @@ internal fun HomeTherapeuticSection(
                         )
                         com.younes.pharmadex.ui.components.FusionOrganCategoryCard(
                             title = if (arabic) cat.ar else cat.en,
-                            countText = if (arabic) "${cat.count} صنف" else "${cat.count} items",
+                            countText = run {
+                                val n = classCounts[cat.groupId]
+                                when {
+                                    n == null || n < 0 -> if (arabic) "لا بيانات" else "No data"
+                                    n == 0 -> if (arabic) "لا نتائج" else "No results"
+                                    else -> if (arabic) "$n صنف" else "$n items"
+                                }
+                            },
                             organ = organ,
                             isDark = tokens.isDark,
                             textPrimary = tokens.textPrimary,
@@ -318,7 +341,15 @@ internal fun HomeCompaniesSection(
                     }
                     // His call, 24 Dec 2026: no frame or background behind the company mark, and
                     // the mark itself bigger so it reads on the tile.
-                    Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) {
+                    // The illustration slot: one fixed 56dp rounded container. His three PNGs drop in
+                    // here with no layout change; until then the pack's mono logo, then the code.
+                    Box(
+                        Modifier
+                            .size(56.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(if (tokens.isDark) Color(0xFF1A1D24) else Color(0xFFF1F4F7)),
+                        contentAlignment = Alignment.Center,
+                    ) {
                         val bmp = logo
                         if (bmp != null) {
                             androidx.compose.foundation.Image(
@@ -328,7 +359,7 @@ internal fun HomeCompaniesSection(
                                     if (tokens.isDark) Color.White else Color(0xFF0F172A),
                                     androidx.compose.ui.graphics.BlendMode.SrcIn,
                                 ),
-                                modifier = Modifier.size(52.dp),
+                                modifier = Modifier.size(44.dp),
                             )
                         } else {
                             Text(
@@ -346,18 +377,14 @@ internal fun HomeCompaniesSection(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Spacer(Modifier.height(2.dp))
+                    // The Latin name under the Arabic one. The count line this tile used to carry
+                    // ("لا بيانات") is gone: with no pack read there was nothing honest to print
+                    // there, and the mock prints a name instead.
                     Text(
-                        text = when {
-                            !countsLoaded -> "…"
-                            (counts[com.younes.pharmadex.data.CompanyKey.routeKey(co.aliases)] ?: -1) < 0 ->
-                                if (arabic) "لا بيانات" else "No data"
-                            else -> {
-                                val n = counts[com.younes.pharmadex.data.CompanyKey.routeKey(co.aliases)] ?: 0
-                                if (arabic) com.younes.pharmadex.isolateNumbers("$n صنف") else "$n products"
-                            }
-                        },
-                        style = ddSt(10.5f, FontWeight.Bold, tokens.textSecondary),
+                        text = co.en.uppercase(),
+                        style = ddSt(9.5f, FontWeight.Bold, tokens.textSecondary),
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -571,3 +598,6 @@ internal fun HomeSectionHeaderRow(
         }
     }
 }
+
+/** Frame seam: a measured map for the six therapeutic cards, keyed by the card's groupId. */
+internal var HomeTherapeuticCountsOverride: Map<String, Int>? = null
