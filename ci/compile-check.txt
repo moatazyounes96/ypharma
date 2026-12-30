@@ -1,1 +1,1 @@
-compile check: availability cells size to their own label so the Arabic No data reads whole
+compile check: repair a short block cache from the installed pack, resumable

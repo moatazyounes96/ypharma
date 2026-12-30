@@ -1464,6 +1464,31 @@ object DeviceDb {
     }
 
     /**
+     * Fills a block cache that a whole-file install left short, from the file the phone already has.
+     *
+     * A seed that was cut short - the app closed, a read error, a full disk - used to stay short for
+     * the life of that install, and every update after it took the whole pack instead of the changed
+     * blocks. Nothing was ever going to look again, so this looks on every launch and on the updates
+     * page, off the main thread, and finishes the job while the pack is still plaintext. No network
+     * beyond the small signed index, and no bytes downloaded: the blocks come out of the installed
+     * file (his 203 MB images update, 30 Dec 2026).
+     *
+     * Returns how many blocks were written this time, so a caller can trace it.
+     */
+    fun repairBlockCaches(ctx: Context): Int {
+        var written = 0
+        for (part in LIVE_PARTS) {
+            val meta = storedMeta(ctx, part) ?: continue
+            val f = File(ctx.filesDir, part.dbName)
+            // An encrypted pack cannot be cut back into the build's blocks: the bytes on disk are no
+            // longer the bytes the index describes. Only the plaintext window can be repaired.
+            if (!isPlainSqliteHeader(f)) continue
+            written += runCatching { ChunkedFetch.repair(ctx, part, meta, f) }.getOrDefault(0)
+        }
+        return written
+    }
+
+    /**
      * The parts this phone holds as plaintext right now, in the order the securing screen takes them.
      *
      * Read once when the app opens and again whenever a pack finishes installing. An empty list is the

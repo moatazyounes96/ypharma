@@ -360,11 +360,20 @@ internal object ChunkedFetch {
         }
         val cache = cacheDir(ctx, part)
         var written = 0
+        var already = 0
         try {
             plain.inputStream().use { input ->
                 ChunkCdc.blocks(input) { block ->
-                    File(cache, sha256(block)).writeBytes(block)
-                    written++
+                    // A block the cache already holds is not written again. That is what makes a
+                    // second run cheap: an interrupted seed is finished by re-cutting the file and
+                    // skipping everything it already wrote, not by copying 242 MB a second time
+                    // (30 Dec 2026 - the seed used to run once and never again).
+                    val f = File(cache, sha256(block))
+                    if (f.isFile && f.length() == block.size.toLong()) already++
+                    else {
+                        f.writeBytes(block)
+                        written++
+                    }
                 }
             }
         } catch (e: Exception) {
@@ -376,8 +385,45 @@ internal object ChunkedFetch {
         val index = loadIndex(baseUrl, part, meta, DeviceDb.pinnedManifestKeys())
         if (index != null) prune(cache, index)
         else PdTrace.note("db.verify", "${part.key} seed kept its own blocks: no usable index for ${meta.version}")
-        PdTrace.note("db.verify", "${part.key} seeded $written blocks from the whole file")
+        PdTrace.note("db.verify", "${part.key} seeded $written blocks from the whole file, $already already there")
         return written
+    }
+
+    /**
+     * Fill a cache that a killed seed left short, while the pack is still plaintext.
+     *
+     * seed() runs once, right after a whole-file install, on an IO thread with no resumption: closing
+     * the app, a read error or a full disk leaves it part-done, and nothing ever looked again - so the
+     * next update took the whole file instead of the changed blocks (his 203 MB images update, 30 Dec
+     * 2026: the index shared 46 of its 56 blocks with the previous version, so a seeded phone would
+     * have pulled about 36 MB).
+     *
+     * Only a plaintext pack can be cut back into the blocks the build cut, so this runs while the pack
+     * is still awaiting encryption and leaves an encrypted one alone, saying so in the trace. It is
+     * resumable by construction: it re-cuts the file and writes only the blocks the cache lacks, so a
+     * run cut short is finished by the next one.
+     */
+    fun repair(ctx: Context, part: DeviceDb.Part, meta: DeviceDb.Meta, plain: File): Int {
+        if (!plain.isFile) return 0
+        if (meta.dbBytes <= 0L || plain.length() != meta.dbBytes) {
+            PdTrace.note(
+                "db.verify",
+                "${part.key} repair skipped: ${plain.length()} bytes on disk, the version file says ${meta.dbBytes}",
+            )
+            return 0
+        }
+        val index = loadIndex(DeviceDb.WORKER_BASE, part, meta, DeviceDb.pinnedManifestKeys()) ?: run {
+            PdTrace.note("db.verify", "${part.key} repair skipped: no usable index for ${meta.version}")
+            return 0
+        }
+        val cache = cacheDir(ctx, part)
+        val held = index.chunks.count { File(cache, it).isFile }
+        if (held * 2 >= index.chunkCount) {
+            PdTrace.note("db.verify", "${part.key} cache already covers $held of ${index.chunkCount} blocks")
+            return 0
+        }
+        PdTrace.note("db.verify", "${part.key} cache repair: $held of ${index.chunkCount} blocks, seeding from the installed file")
+        return seed(ctx, part, meta, plain)
     }
 
     private fun prune(cache: File, index: Index) {
