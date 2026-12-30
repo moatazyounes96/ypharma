@@ -121,13 +121,15 @@ internal fun DdDrugHeroBlock(
     onOpenPhoto: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(20.dp)
+    // Square where the class strip sits on top of it, round at the bottom: the strip and this body
+    // are one card, and the card's own shadow and its rounded top come from the caller that wraps
+    // both (his defect, 30 Dec 2026: the hero read as a cut-off band at the strip's seam).
+    val shape = RoundedCornerShape(topStart = 0.dp, topEnd = 0.dp, bottomStart = 20.dp, bottomEnd = 20.dp)
     val ambientDirection = LocalLayoutDirection.current
     Box(
         modifier
             .fillMaxWidth()
             .height(202.dp)
-            .ddCardShadow(shape)
             .clip(shape)
             // One diagonal sweep from the top-start corner to the bottom-end, so the light falls
             // across the card instead of banding it horizontally.

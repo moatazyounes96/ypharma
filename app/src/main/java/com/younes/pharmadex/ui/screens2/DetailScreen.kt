@@ -1022,7 +1022,17 @@ fun DetailScreen(
                             heroPack?.takeIf { it.isNotBlank() },
                         ).joinToString(" · ").takeIf { it.isNotBlank() }
                         var heroPhotoOpen by remember(stateKey) { mutableStateOf(false) }
-                        Column(Modifier.padding(horizontal = 18.dp)) {
+                        // The strip and the hero body are one card: one 20dp radius all round, one
+                        // shadow, and the strip's bottom edge meeting the body instead of a seam
+                        // (his defect, 30 Dec 2026: the top card read as cut off).
+                        val heroCardShape = RoundedCornerShape(20.dp)
+                        Column(
+                            Modifier
+                                .padding(horizontal = 18.dp)
+                                .fillMaxWidth()
+                                .ddCardShadow(heroCardShape)
+                                .clip(heroCardShape),
+                        ) {
                             // The strip is the class only: the concentration moved under the trade
                             // name in the hero (his correction, 30 Dec 2026).
                             DdDrugClassStrip(
