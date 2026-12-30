@@ -1,1 +1,1 @@
-compile check: inline company mark in the card meta line
+compile check: inline mark, import fixed and TextUnit sizes
