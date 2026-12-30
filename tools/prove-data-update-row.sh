@@ -279,39 +279,23 @@ inbox_rows > "$OUT/inbox-before-rows.txt" 2>/dev/null || true
 trace | grep -iE 'data_update|notif|offer' > "$OUT/trace-before.txt" 2>/dev/null || true
 adb shell input keyevent 4; sleep 3
 
-echo "== take the offer: tap the row itself, which opens the Updates page, then the pack's Update"
-# There is no download bar on home, and the update card is not on Settings & Data either (that page
-# holds language, theme and the notification switches - run 30 Dec, 15:39). The phone's own route is
-# the row the app wrote: a data_update row routes to the Updates page (MainActivity), and the pack's
-# row there carries the Update button.
-adb shell input keyevent 4; sleep 3
-tap_re 'nav-notifications|Notifications|التنبيهات|Alerts' >/dev/null 2>&1 || true
-sleep 8
-shot 11-notifications-again
-if tap_re 'تحديث بيانات جديد|New data update'; then
-  sleep 8
-else
-  echo "OFFER MISS: the data update row could not be tapped to open the Updates page" >> "$OUT/misses.txt"
-  cp /tmp/ui.xml "$OUT/11-notifications-dump.xml" 2>/dev/null || true
-fi
-grep -o 'text="[^"]*\(تحديث بيانات جديد\|New data update\)[^"]*"' /tmp/ui.xml | head -3 > "$OUT/11-row.txt" 2>/dev/null || true
-shot 12-updates-page
-# The log is cleared here, not only at the first run: the first run already printed "search installed
-# v2026122825", and the wait below matched that line and moved on before this update had begun
-# (run 52787257632 - the row was still in the list because nothing had been downloaded).
+echo "== take the offer from the card's own Update button, staying on the list"
+# The card carries its own Update button, and that is the shortest true route: the row is on screen,
+# the button is on the row, and the list is exactly what the second frame photographs. Going through
+# the Updates page cost three runs (the page's "Update all now" moved nothing: run 52789644720 left no
+# search line in the trace at all).
 adb logcat -c >/dev/null 2>&1 || true
-if tap_re 'Update all now|حدّث الكل الآن|تحديث الكل'; then
-  echo "tapped the all-packs update" >> "$OUT/download.txt"
-elif tap_re_x 'تحديث|Update'; then
-  echo "tapped the pack's own Update" >> "$OUT/download.txt"
+if tap_re_x 'Update|تحديث'; then
+  echo "tapped the card's Update" >> "$OUT/download.txt"
 else
-  echo "OFFER MISS: the Updates page has no update button for the pack" >> "$OUT/misses.txt"
-  cp /tmp/ui.xml "$OUT/12-updates-dump.xml" 2>/dev/null || true
+  echo "OFFER MISS: the card has no Update button on it" >> "$OUT/misses.txt"
+  cp /tmp/ui.xml "$OUT/12-card-dump.xml" 2>/dev/null || true
 fi
-sleep 6
+sleep 8
 # A confirmation sheet can stand in front of the transfer; it is taken only when nothing moved.
-if ! trace | grep -qE 'db\.(verify|fetch|secure) search'; then
-  if tap_re_x 'Download|تحميل|تنزيل|Continue|متابعة'; then
+if ! trace | grep -qE 'db\.(verify|fetch|secure|chunk) search'; then
+  cp /tmp/ui.xml "$OUT/12-after-tap.xml" 2>/dev/null || true
+  if tap_re_x 'Download|تحميل|تنزيل|Continue|متابعة|نزّل'; then
     echo "took the confirmation sheet" >> "$OUT/download.txt"
     sleep 3
   fi
@@ -326,11 +310,10 @@ trace > "$OUT/trace-after-update.txt" 2>/dev/null || true
 
 echo "== frame 2: the row is gone"
 sleep 5
-# The Updates page has no bottom bar, so the list is reached by backing out first.
-adb shell input keyevent 4; sleep 3
-adb shell input keyevent 4; sleep 3
-open_notifications cleared || { sleep 6; open_notifications cleared; }
-sleep 4
+# The run never left the notifications list, so the same screen is photographed again.
+shot 20-notifications-cleared
+sleep 2
+shot 20-notifications-cleared
 shot 20-notifications-cleared
 dump > "$OUT/20-notifications-cleared.xml"
 grep -o 'text="[^"]*"' "$OUT/20-notifications-cleared.xml" 2>/dev/null | sed 's/text="//;s/"$//' | grep -v '^$' > "$OUT/20-notifications-cleared-texts.txt" || true
