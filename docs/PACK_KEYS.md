@@ -10,12 +10,25 @@ the key. It exists because the key state has had to be rediscovered twice: the p
 |---|---|---|
 | medicines | 2026122504 | `pharmadex-db-2026c` |
 | search | 2026122503 | `pharmadex-db-2026c` |
-| images | 2026122504 | `pharmadex-db-2026c` |
+| images | 2026123001 | `pharmadex-db-2026b` |
 | doses | 2026122501 | `pharmadex-db-2026c` |
 
 Verify with a cache-buster: `https://cdn.pharmadex.workers.dev/<part>.version.txt?v=<version>`.
 A bare URL can return a stale edge copy - on 25 Dec the bare `medicines.version.txt` still served
 2026122014 signed with `pharmadex-db-2026a`. The app always appends `?v=<version>` for this reason.
+
+## 30 Dec 2026 - images rebuilt and signed with 2026b
+
+The images pack was rebuilt (45,814 photos, 200,612,424 bytes) and published as 2026123001 signed
+with `pharmadex-db-2026b`, not the part's own 2026c, because the 2026c private key is not on the
+publishing machine and every installed build pins 2026b: a pack signed with the key the build pins
+verifies without relying on the fallback path. The same commit's build notes record two other facts
+about this pack: 391 products got a photograph that matches their trade name and strength where the
+old pack had none, and the 800 photos whose product code the catalogue does not carry were removed
+on the owner's instruction (30 Dec 2026, «شيلهم») - no screen could ever have shown them, and
+`ci/check_image_refs.py` refuses an images build while they are present. No block index was
+published for 2026123001, so that update is a full download; publishing a matching index waits on
+R2 S3 credentials for this machine.
 
 ## What each build trusts
 
