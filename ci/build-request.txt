@@ -1,7 +1,5 @@
 version_code=1557
 version_name=1.0.249
 commit=HEAD
-publish=true
+publish=false
 abis=arm
-notes_en=The company mark now sits inline immediately before the company name on the search result card, inside the same meta line, so the line wraps as before. The publish also writes versions.json itself now, which is what the app reads to offer an update.
-notes_ar=لوجو الشركة بقى جنب اسم الشركة على طول في كارت نتيجة البحث، جوه نفس سطر البيانات، والسطر بيلف زي ما كان. والنشر بقى بيكتب versions.json بنفسه، وهو اللي التطبيق بيقرأه عشان يعرض التحديث.
