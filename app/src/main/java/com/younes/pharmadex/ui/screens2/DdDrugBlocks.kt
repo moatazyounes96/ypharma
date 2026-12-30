@@ -86,6 +86,8 @@ private val PriceGoldEdge = Color(0xFFE6CE93)
 private val PriceGoldInk = Color(0xFF2F2405)
 private val PriceGoldMuted = Color(0xFF6B5717)
 private val PriceGoldBar = Color(0xFF7A4E00)
+/** The hero's price ink: the gold card's family, light enough to read on the dark sweep. */
+private val HeroPriceGold = Color(0xFFF2D07A)
 
 /** A price as Latin digits with no trailing ".0", the way every other price on the page reads. */
 private fun ddMoney(v: Double): String =
@@ -247,8 +249,10 @@ internal fun DdDrugHeroBlock(
                     DdPriceLockup(
                         number = priceNumber,
                         currency = priceCurrency,
-                        priceColor = Color.White,
-                        currencyColor = Color.White.copy(alpha = 0.85f),
+                        // The figure takes the gold of the price card it belongs to, not white (his
+                        // ask, 30 Dec 2026); the currency keeps the same ink at 75% so the number leads.
+                        priceColor = HeroPriceGold,
+                        currencyColor = HeroPriceGold.copy(alpha = 0.75f),
                         intSize = 36f,
                     )
                 }
@@ -395,6 +399,8 @@ internal fun DdDrugPriceCompareBlock(
     ar: Boolean,
     rows: List<Pair<String?, Double>>,
     modifier: Modifier = Modifier,
+    /** Opens the similar-products comparison. Null keeps the card a plain panel. */
+    onClick: (() -> Unit)? = null,
 ) {
     val drawn = rows.filter { it.second > 0.0 }.sortedBy { it.second }.let { if (it.size > 11) it.take(11) else it }
     if (drawn.size < 2) return
@@ -412,6 +418,7 @@ internal fun DdDrugPriceCompareBlock(
     Column(
         modifier
             .fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .ddCardShadow(shape)
             .clip(shape)
             // A gold sweep across the card (his ask, 30 Dec 2026). Both stops stay light, so the

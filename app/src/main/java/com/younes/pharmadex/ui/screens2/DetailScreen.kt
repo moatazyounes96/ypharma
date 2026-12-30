@@ -1279,6 +1279,10 @@ fun DetailScreen(
                             ownPriceValue?.takeIf { it > 0.0 }?.let { ddName to it }
                         ),
                         modifier = Modifier.padding(start = PdSpace.ScreenPadding, end = PdSpace.ScreenPadding, top = 14.dp),
+                        // The card opens the similar-products comparison the app already has: the
+                        // alternatives list, where every similar carries its own recorded price and
+                        // can be ordered cheapest first (his ask, 30 Dec 2026).
+                        onClick = { onAlternatives(rowNo, p.category, productId, p.tradeNameEn) },
                     )
                     Box(Modifier.padding(start = PdSpace.ScreenPadding, end = PdSpace.ScreenPadding, top = 16.dp)) {
                         DdToolsGrid(ddTools, dd, neutralFrame = true)
