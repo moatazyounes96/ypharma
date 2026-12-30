@@ -1017,6 +1017,18 @@ fun DetailScreen(
                         // the ingredient card. The strip is the chrome file's; the two blocks below it
                         // are DdDrugBlocks.kt.
                         val heroPrice = ArNum.digitsOrNull((p.priceEgp ?: p.finalPrice)?.let { priceDisplay(it.toString()) ?: it.toString() } ?: f.priceNum?.let { priceDisplay(it) ?: it }, ar)
+                        // The strip carries the product's company, not the department: "Human
+                        // Medicines" told the reader nothing about the box in their hand (his word,
+                        // 30 Dec 2026). Same language first, then the other language's value, then
+                        // the manufacturer the facts block resolved; a product with no company
+                        // anywhere leaves the strip empty rather than naming the department.
+                        val heroCompany = listOfNotNull(
+                            if (ar) p.companyAr else p.companyEn,
+                            if (ar) p.manufacturerAr else p.manufacturerEn,
+                            if (ar) p.companyEn else p.companyAr,
+                            if (ar) p.manufacturerEn else p.manufacturerAr,
+                            f.manufacturer,
+                        ).mapNotNull { it?.trim()?.takeIf { v -> v.isNotEmpty() } }.firstOrNull()
                         val heroFormLine = listOfNotNull(
                             f.form?.takeIf { it.isNotBlank() },
                             heroPack?.takeIf { it.isNotBlank() },
@@ -1035,10 +1047,15 @@ fun DetailScreen(
                         ) {
                             // The strip is the class only: the concentration moved under the trade
                             // name in the hero (his correction, 30 Dec 2026).
-                            DdDrugClassStrip(
-                                classLine = headerTitle,
-                                strength = null,
-                            )
+                            // Drawn only when there is a company to name: a bare gradient band says
+                            // nothing and reads as a defect. With no strip the card's own top is
+                            // rounded by the wrapper above, so the card is still a whole card.
+                            heroCompany?.takeIf { it.isNotBlank() }?.let { company ->
+                                DdDrugClassStrip(
+                                    classLine = company,
+                                    strength = null,
+                                )
+                            }
                             DdDrugHeroBlock(
                                 ar = ar,
                                 name = ddName,
