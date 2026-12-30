@@ -592,8 +592,11 @@ private fun PdBottomNavBar(
                                 painter = painterResource(dockIcon(item.id, true, true)),
                                 contentDescription = null,
                                 contentScale = ContentScale.Fit,
+                                // His ask, 30 Dec 2026: the artwork itself is bigger; the tile, the
+                                // indicator and the glow keep the geometry they were built with, and
+                                // the 56dp tile still holds a 28dp mark with room around it.
                                 modifier = Modifier
-                                    .size(24.dp)
+                                    .size(28.dp)
                                     .graphicsLayer {
                                         scaleX = scale
                                         scaleY = scale

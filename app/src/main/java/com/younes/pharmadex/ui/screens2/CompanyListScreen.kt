@@ -156,6 +156,15 @@ internal fun CompanyListScreen(
                                 .padding(horizontal = 10.dp, vertical = 9.dp),
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
+                                // His correction, 30 Dec 2026: the company's mark is a small icon at
+                                // the start of the row, the name beside it, the count after the name.
+                                // Nothing is drawn for a company the logos pack has no row for.
+                                CompanyLogoMark(
+                                    names = listOf(row.nameEn, row.nameAr),
+                                    tokens = tokens,
+                                    box = 28.dp,
+                                )
+                                Spacer(Modifier.width(9.dp))
                                 Text(
                                     if (arabic) (row.nameAr?.takeIf { it.isNotBlank() } ?: row.nameEn) else row.nameEn,
                                     style = ddSt(15.5f, FontWeight.ExtraBold, tokens.textPrimary),

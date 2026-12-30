@@ -317,82 +317,47 @@ internal fun HomeCompaniesSection(
         ) {
             HOME_COMPANIES.forEach { co ->
                 val shape = RoundedCornerShape(18.dp)
-                Column(
+                // His correction, 30 Dec 2026: the company's mark is a small icon at the start of a
+                // row, the name beside it, and the name's Latin line under it - not a large tile with
+                // the name below the logo. The mark is fitted inside one small fixed box, untinted,
+                // and a company the logos pack has no row for keeps its code chip in that same box.
+                Row(
                     Modifier
-                        .width(110.dp)
+                        .width(172.dp)
                         .then(if (tokens.cardShadow > 0.dp) Modifier.shadow(tokens.cardShadow, shape, clip = false) else Modifier)
                         .clip(shape)
                         .background(tokens.card)
                         .border(1.dp, tokens.cardBorder, shape)
                         .clickable { onSelectCompany(co) }
-                        .padding(horizontal = 10.dp, vertical = 12.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                        .padding(horizontal = 10.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    // The company's own mark, monochrome, from the logos table in the medicine pack
-                    // and from nowhere else. A company the pack has no logo for keeps the code chip,
-                    // which is what this tile drew before (his instruction, 24 Dec 2026).
-                    val logo by produceState<android.graphics.Bitmap?>(initialValue = null, co.searchQuery) {
-                        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                            runCatching {
-                                com.younes.pharmadex.data.CompanyLogoStore.forManufacturer(
-                                    // His call on 1.0.227: the rail shows the company's COLOUR logo.
-                                    // It still comes only from the logos data inside the medicines
-                                    // pack - the table's png column, not png_mono - and a company the
-                                    // pack has no logo for draws the code letters, never a web lookup.
-                                    ctx.applicationContext, co.en, monochrome = false,
-                                )
-                            }.getOrNull()
-                        }
-                    }
-                    // His call, 24 Dec 2026: no frame or background behind the company mark, and
-                    // the mark itself bigger so it reads on the tile.
-                    // The illustration slot: one fixed 56dp rounded container. His three PNGs drop in
-                    // here with no layout change; until then the pack's mono logo, then the code.
-                    Box(
-                        Modifier
-                            .size(56.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(if (tokens.isDark) Color(0xFF1A1D24) else Color(0xFFF1F4F7)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        val bmp = logo
-                        if (bmp != null) {
-                            // His rule, 1.0.229: the colour logo is drawn as it is - no tint, no
-                            // ColorFilter at all. A SrcIn tint over a colour PNG is what turned it
-                            // into a flat silhouette. Fit inside the container keeps its own shape,
-                            // and the container behind it is neutral so a transparent PNG shows the
-                            // tile, not a white square.
-                            androidx.compose.foundation.Image(
-                                bitmap = bmp.asImageBitmap(),
-                                contentDescription = null,
-                                contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-                                modifier = Modifier.fillMaxSize().padding(6.dp),
-                            )
-                        } else {
-                            Text(
-                                text = co.code,
-                                style = ddSt(16f, FontWeight.Black, co.accent),
-                                maxLines = 1,
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = if (arabic) co.ar else co.en,
-                        style = ddSt(12f, FontWeight.ExtraBold, tokens.textPrimary),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                    CompanyLogoMark(
+                        names = listOf(co.en, co.ar),
+                        tokens = tokens,
+                        box = 30.dp,
+                        code = co.code,
+                        codeInk = co.accent,
                     )
-                    Spacer(Modifier.height(2.dp))
-                    // The Latin name under the Arabic one. The count line this tile used to carry
-                    // ("لا بيانات") is gone: with no pack read there was nothing honest to print
-                    // there, and the mock prints a name instead.
-                    Text(
-                        text = co.en.uppercase(),
-                        style = ddSt(9.5f, FontWeight.Bold, tokens.textSecondary),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Spacer(Modifier.width(9.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = if (arabic) co.ar else co.en,
+                            style = ddSt(12.5f, FontWeight.ExtraBold, tokens.textPrimary),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        // The Latin name under the Arabic one. The count line this tile used to carry
+                        // ("لا بيانات") is gone: with no pack read there was nothing honest to print
+                        // there, and the mock prints a name instead.
+                        Text(
+                            text = co.en.uppercase(),
+                            style = ddSt(9.5f, FontWeight.Bold, tokens.textSecondary),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
         }
