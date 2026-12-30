@@ -19,32 +19,31 @@ compile check 2026-12-30T10:44:04Z
 compile check 2026-12-30T10:47:45Z
 
 compile check 2026-12-30T12:41:01Z
-commit: 1472431
+
+compile check 2026-12-30T12:43:52Z
+
+compile check 2026-12-30T13:34:46Z
+commit: 030205b
 gradle exit: 1
 ---- errors ----
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/data/ChunkCdc.kt:112:50 Argument type mismatch: actual type is 'kotlin.Int', but 'kotlin.Long' was expected.
 > Task :app:compileDebugKotlin FAILED
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/DdDrugBlocks.kt:180:25 Unresolved reference 'Spacer'.
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/DdDrugBlocks.kt:201:17 Unresolved reference 'Spacer'.
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/DdDrugBlocks.kt:213:21 Unresolved reference 'Spacer'.
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/DdDrugBlocks.kt:224:21 Unresolved reference 'Spacer'.
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/DdDrugBlocks.kt:235:21 Unresolved reference 'Spacer'.
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/DdDrugBlocks.kt:246:13 Unresolved reference 'Spacer'.
-BUILD FAILED in 58s
+BUILD FAILED in 1m 28s
 ---- tail ----
+> Task :app:mergeDebugResources
+> Task :app:createDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksDebug
+> Task :app:parseDebugLocalResources
 > Task :app:processDebugMainManifest
 > Task :app:processDebugManifest
 > Task :app:processDebugManifestForPackage
 > Task :app:processDebugResources
 > Task :app:kspDebugKotlin
+> Task :app:compileDebugKotlin
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/data/ChunkCdc.kt:112:50 Argument type mismatch: actual type is 'kotlin.Int', but 'kotlin.Long' was expected.
 
 > Task :app:compileDebugKotlin FAILED
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/DdDrugBlocks.kt:180:25 Unresolved reference 'Spacer'.
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/DdDrugBlocks.kt:201:17 Unresolved reference 'Spacer'.
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/DdDrugBlocks.kt:213:21 Unresolved reference 'Spacer'.
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/DdDrugBlocks.kt:224:21 Unresolved reference 'Spacer'.
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/DdDrugBlocks.kt:235:21 Unresolved reference 'Spacer'.
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/DdDrugBlocks.kt:246:13 Unresolved reference 'Spacer'.
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798634484883.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798637716612.json
 
 FAILURE: Build failed with an exception.
 
@@ -59,5 +58,5 @@ Execution failed for task ':app:compileDebugKotlin'.
 > Run with --scan to get full insights.
 > Get more help at https://help.gradle.org.
 
-BUILD FAILED in 58s
+BUILD FAILED in 1m 28s
 17 actionable tasks: 17 executed
