@@ -1,0 +1,73 @@
+# Writes versions.json beside the packs on the CDN: the file the app falls back to when the
+# database host is blocked. It is a cumulative manifest, newest first, so it is built from the
+# live file plus the new head rather than from the database (the publishable key can read the
+# active row only). Trigger: a push that changes ci/manifest-request.txt, which names the
+# version the committed ci/versions.json must carry at its head.
+name: Publish manifest
+
+permissions:
+  contents: read
+
+on:
+  push:
+    paths:
+      - ci/manifest-request.txt
+  workflow_dispatch:
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+      R2_ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+      R2_BUCKET: ${{ secrets.R2_BUCKET }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The committed manifest must name the requested version at its head
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, re
+          req = dict(re.findall(r'^(\w+)=(.*)$', open('ci/manifest-request.txt').read(), re.M))
+          want_code, want_name = req.get('version_code', '').strip(), req.get('version_name', '').strip()
+          if not want_code or not want_name:
+              raise SystemExit('::error::ci/manifest-request.txt names no version')
+          d = json.load(open('ci/versions.json'))
+          head = d[0]
+          assert str(head['version_code']) == want_code, f"head code {head['version_code']} != {want_code}"
+          assert head['version_name'] == want_name, f"head name {head['version_name']} != {want_name}"
+          assert head.get('is_active') is True, 'head is not active'
+          assert sum(1 for r in d if r.get('is_active')) == 1, 'more than one active entry'
+          print(f"manifest head {head['version_name']}/{head['version_code']}, {len(d)} entries")
+          PY
+
+      - name: Upload versions.json to the bucket root
+        run: |
+          set -euo pipefail
+          aws s3 cp ci/versions.json "s3://${R2_BUCKET}/versions.json" \
+            --endpoint-url "$R2_ENDPOINT" \
+            --content-type application/json \
+            --cache-control "public, max-age=60" \
+            --checksum-algorithm CRC32
+
+      - name: Read it back the way the app does
+        run: |
+          set -euo pipefail
+          want=$(sed -n 's/^version_name=//p' ci/manifest-request.txt | tr -d '[:space:]')
+          for i in 1 2 3 4 5 6; do
+            BODY=$(curl -fsS -A pharmadex-ci "https://cdn.pharmadex.workers.dev/versions.json?cb=$(date +%s%N)" || true)
+            if [ -n "$BODY" ]; then
+              head_name=$(printf '%s' "$BODY" | python3 -c "import json,sys; d=json.load(sys.stdin); h=d[0]; print(h['version_name'], h['version_code'], h.get('is_active'), len(d))" || true)
+              echo "cdn head: $head_name"
+              case "$head_name" in
+                "$want "*) echo "the CDN serves $want at its head"; exit 0 ;;
+              esac
+            fi
+            sleep 10
+          done
+          echo "::error::the CDN did not serve $want at the head of versions.json"
+          exit 1
