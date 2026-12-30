@@ -92,6 +92,15 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      # Marks the two places a run can die before it does anything: the emulator step not starting at
+      # all, and the script inside it never running. Without these, an empty proof branch says only
+      # "nothing happened" (31 Dec 2026).
+      - name: Mark the run
+        run: |
+          mkdir -p proof-out
+          date -u > proof-out/emulator-requested.txt
+          echo "requested" >> proof-out/emulator-requested.txt
+
       - name: Boot, break the search pack, and watch the app repair it
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -103,6 +112,8 @@ jobs:
           # artifact instead of leaving only "exit code 1" behind (first run, 29 Dec 2026).
           script: |
             mkdir -p proof-out
+            date -u > proof-out/script-started.txt
+            adb version >> proof-out/script-started.txt 2>&1 || true
             # The search pack is the one his phone cannot read, so it is the part under test.
             PART=search APK=app/build/outputs/apk/debug/app-debug.apk \
               sh tools/prove-selfheal.sh 2>&1 | tee proof-out/run.log || true
