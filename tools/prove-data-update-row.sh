@@ -277,7 +277,9 @@ grep -o 'text="[^"]*"' "$OUT/10-notifications-row.xml" 2>/dev/null | sed 's/text
 inbox > "$OUT/inbox-before.xml" 2>/dev/null || true
 inbox_rows > "$OUT/inbox-before-rows.txt" 2>/dev/null || true
 trace | grep -iE 'data_update|notif|offer' > "$OUT/trace-before.txt" 2>/dev/null || true
-adb shell input keyevent 4; sleep 3
+# No back press here: this used to send the app home right after frame 1, so the card and its Update
+# button were gone by the time the next step looked for them (run 52794400350 photographed the list,
+# then dumped the home screen two lines later). The run stays on the list from here to the end.
 
 echo "== take the offer from the card's own Update button, staying on the list"
 # The card carries its own Update button, and that is the shortest true route: the row is on screen,
