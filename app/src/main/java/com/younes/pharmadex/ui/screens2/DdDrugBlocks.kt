@@ -61,8 +61,15 @@ import java.util.Locale
 //   * a block or a label whose data is missing is not drawn at all, never drawn empty.
 // =================================================================================================
 
-private val HeroInkTop = Color(0xFF111F29)
-private val HeroInkBottom = Color(0xFF101A20)
+/**
+ * The hero's two stops (his ask, 30 Dec 2026: a professional gradient instead of the flat fill).
+ * A deep teal-ink that lightens towards the top edge and falls to near-black at the bottom, so the
+ * card reads as a lit surface rather than a painted rectangle. Both stops stay dark enough for the
+ * white name, the 86% concentration line, the 70% form line and the price: contrast against white
+ * is 13.8:1 at the top stop and 19.1:1 at the bottom.
+ */
+private val HeroGradientTop = Color(0xFF16303C)
+private val HeroGradientBottom = Color(0xFF0A1017)
 private val BlockInk = Color(0xFF111318)
 private val BlockMuted = Color(0xFF6B7280)
 private val BlockHairline = Color(0xFFEBF0F4)
@@ -122,7 +129,13 @@ internal fun DdDrugHeroBlock(
             .height(202.dp)
             .ddCardShadow(shape)
             .clip(shape)
-            .background(Brush.verticalGradient(listOf(HeroInkTop, HeroInkBottom))),
+            // One diagonal sweep from the top-start corner to the bottom-end, so the light falls
+            // across the card instead of banding it horizontally.
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(HeroGradientTop, HeroGradientBottom),
+                )
+            ),
     ) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             // The pack art. His own pack shot when the images pack holds one (a tap opens the
