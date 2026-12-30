@@ -181,26 +181,42 @@ for n in tree.iter('node'):
     if len(m) < 4:
         continue
     exact = 1 if any(f.strip().lower() == pat.pattern.lower() for f in fields) else 0
-    hits.append((exact, int(m[0]), int(m[1]), int(m[2]), int(m[3]), ' '.join(fields).strip()))
+    clickable = 1 if (n.get('clickable') or '').lower() == 'true' else 0
+    hits.append((exact, clickable, int(m[0]), int(m[1]), int(m[2]), int(m[3]), ' '.join(fields).strip()))
 if not hits:
     print('MISS', pat.pattern); sys.exit(3)
-hits.sort(key=lambda h: -h[0])
-_, x1, y1, x2, y2, label = hits[0]
+hits.sort(key=lambda h: (-h[0], -h[1]))
+_, _, x1, y1, x2, y2, label = hits[0]
 x, y = (x1 + x2) // 2, (y1 + y2) // 2
 subprocess.run(['adb', 'shell', 'input', 'tap', str(x), str(y)], check=False)
 print('TAP', pat.pattern, x, y, label[:70])
 PYTAP
 
+# uiautomator's file is one XML document. Splitting it on '>' (which the greps below need) makes it
+# unparseable, and the tap helper was reading that split copy: every tap failed with PARSE_FAIL, so
+# the run reported "no entry on screen" while the entry was there (run 52776382143).
+dump_raw() {
+  n=0
+  while [ "$n" -lt 4 ]; do
+    if adb shell uiautomator dump /sdcard/ui.xml 2>&1 | grep -q "dumped to"; then
+      adb shell cat /sdcard/ui.xml > /tmp/ui.xml 2>/dev/null && return 0
+    fi
+    sleep 2
+    n=$((n + 1))
+  done
+  return 1
+}
+
 tap_re() {  # $1 regex over text, content-desc and resource-id
-  dump > /tmp/ui.xml 2>/dev/null || return 1
+  dump_raw || return 1
   python3 /tmp/tap_re.py "$1"
 }
 
 open_notifications() {
-  if tap_re 'التنبيهات|Alerts|Notifications|nav-notifications'; then sleep 10; return 0; fi
+  if tap_re 'nav-notifications|Notifications|التنبيهات|Alerts'; then sleep 10; return 0; fi
   # The bar can be scrolled off; the quick tool row carries the same entry.
   adb shell input swipe 540 900 540 1600 250; sleep 2
-  if tap_re 'التنبيهات|Alerts|Notifications|nav-notifications'; then sleep 10; return 0; fi
+  if tap_re 'nav-notifications|Notifications|التنبيهات|Alerts'; then sleep 10; return 0; fi
   echo "NOTIF MISS: no notifications entry on screen ($1)" >> "$OUT/misses.txt"
   dump > "$OUT/$1-home-dump.txt"
   return 1
@@ -264,12 +280,12 @@ echo "== take the offer: settings -> the banner -> the Updates page -> the pack'
 # Updates page, and the pack's own row there carries the Update button. That is the route the phone
 # takes; looking for a button on home found nothing (run 52773049626).
 shot 11-home
-tap_re 'Settings|الإعدادات' >/dev/null 2>&1 || echo "SETUP MISS: no settings entry on the bottom bar" >> "$OUT/misses.txt"
+tap_re 'nav-more|Settings|الإعدادات' >/dev/null 2>&1 || echo "SETUP MISS: no settings entry on the bottom bar" >> "$OUT/misses.txt"
 sleep 6
 shot 11-settings
 i=0
 while [ "$i" -lt 12 ]; do
-  dump > /tmp/ui.xml 2>/dev/null || true
+  dump_raw >/dev/null 2>&1 || true
   grep -qE 'text="[^"]*(تحديث بيانات متاح|Data update available)' /tmp/ui.xml 2>/dev/null && break
   sleep 3
   i=$((i + 1))
