@@ -1,35 +1,16 @@
-request: doses pack key acceptance test 2026-12-26T16:55:55Z
-compile check 2026-12-26T17:24:11Z
-weight-led band check 2026-12-26T17:40:10Z
-max font pill fit 2026-12-26T17:48:20Z
-max font empty card 2026-12-26T18:10:32Z
-who prefill 2026-12-26T18:27:40Z
-cdc segment 2026-12-26T18:30:02Z
-nchs segment 2026-12-26T18:30:19Z
-setup scroll revert 2026-12-26T19:03:01Z
-estimate flag 2026-12-26T20:42:38Z
-freq and renal line 2026-12-26T22:08:42Z
-
-compile check 2026-12-30T10:25:03Z
-
-compile check 2026-12-30T10:37:31Z
-
-compile check 2026-12-30T10:44:04Z
-
-compile check 2026-12-30T10:47:45Z
-
-compile check 2026-12-30T12:41:01Z
-
-compile check 2026-12-30T12:43:52Z
-
-compile check 2026-12-30T13:34:46Z
-commit: 030205b
-gradle exit: 1
+request: compile check: home shows the real search failure and keeps the shimmer; the result card drops the watermark for a mark beside the company name
+commit: ce87806
+gradle exit: 0
 ---- errors ----
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/data/ChunkCdc.kt:112:50 Argument type mismatch: actual type is 'kotlin.Int', but 'kotlin.Long' was expected.
-> Task :app:compileDebugKotlin FAILED
-BUILD FAILED in 1m 28s
+BUILD SUCCESSFUL in 1m 42s
 ---- tail ----
+> Task :app:generateDebugBuildConfig
+> Task :app:generateDebugResValues
+> Task :app:processDebugGoogleServices
+> Task :app:checkDebugAarMetadata
+> Task :app:mapDebugSourceSetPaths
+> Task :app:generateDebugResources
+> Task :app:packageDebugResources
 > Task :app:mergeDebugResources
 > Task :app:createDebugCompatibleScreenManifests
 > Task :app:extractDeepLinksDebug
@@ -40,23 +21,16 @@ BUILD FAILED in 1m 28s
 > Task :app:processDebugResources
 > Task :app:kspDebugKotlin
 > Task :app:compileDebugKotlin
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/data/ChunkCdc.kt:112:50 Argument type mismatch: actual type is 'kotlin.Int', but 'kotlin.Long' was expected.
+w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/AppUpdater.kt:490:27 'static field ACTION_INSTALL_PACKAGE: String' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/reminders/ui/BatteryOptimizationGuideScreen.kt:48:55 'val LocalLifecycleOwner: ProvidableCompositionLocal<LifecycleOwner>' is deprecated. Moved to lifecycle-runtime-compose library in androidx.lifecycle.compose package.
+w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/CatalogResultCard.kt:1794:27 Condition is always 'true'.
+w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/DbUpdateBar.kt:211:55 Java type mismatch: inferred type is 'com.younes.pharmadex.data.DeviceDb.Part?', but 'com.younes.pharmadex.data.DeviceDb.Part' was expected.
+w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/DoseScreen.kt:3261:25 Condition is always 'true'.
+w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/DoseSimpleScreen.kt:870:26 Condition is always 'true'.
+w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/SettingsScreen.kt:163:55 'val LocalLifecycleOwner: ProvidableCompositionLocal<LifecycleOwner>' is deprecated. Moved to lifecycle-runtime-compose library in androidx.lifecycle.compose package.
+w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/UpdatesScreen.kt:1639:23 Condition is always 'true'.
+w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/UpdatesScreen.kt:1665:31 Condition is always 'true'.
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798660394870.json
 
-> Task :app:compileDebugKotlin FAILED
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798637716612.json
-
-FAILURE: Build failed with an exception.
-
-* What went wrong:
-Execution failed for task ':app:compileDebugKotlin'.
-> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.GradleCompilerRunnerWithWorkers$GradleKotlinCompilerWorkAction
-   > Compilation error. See log for more details
-
-* Try:
-> Run with --stacktrace option to get the stack trace.
-> Run with --info or --debug option to get more log output.
-> Run with --scan to get full insights.
-> Get more help at https://help.gradle.org.
-
-BUILD FAILED in 1m 28s
+BUILD SUCCESSFUL in 1m 42s
 17 actionable tasks: 17 executed
