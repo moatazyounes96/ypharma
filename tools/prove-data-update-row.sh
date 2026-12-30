@@ -18,7 +18,11 @@ set -u
 set -x
 
 PKG=com.pharmadex.app
-PART=doses
+# The search index is the part under test: it is the required one, so it is on the phone after the
+# first run whatever the optional switches did. The first attempt used the dose pack and it was never
+# installed at all ("doses " with no version), so there was no update to offer (run 52770160914).
+# 31.6 MB still finishes inside the run.
+PART=search
 OUT=proof-out-notif
 mkdir -p "$OUT"
 
@@ -157,17 +161,45 @@ wait_installed() {  # $1 part, $2 seconds
   return 1
 }
 
-# Opens the notifications screen from home: the sixth quick tool is التنبيهات / Alerts, and the
-# bottom bar carries the same label.
+# Opens the notifications screen. The bottom bar draws its entries as icons, so the label is a
+# content-desc ("Notifications", "التنبيهات"), never a text node - matching only text="..." found
+# nothing and cost the first attempt both frames (run 52770160914). The quick tool row carries the
+# same label when the bar is scrolled away.
+cat > /tmp/tap_re.py <<'PYTAP'
+import re, sys, subprocess, xml.etree.ElementTree as ET
+pat = re.compile(sys.argv[1])
+try:
+    tree = ET.parse('/tmp/ui.xml')
+except Exception as e:
+    print('PARSE_FAIL', e); sys.exit(4)
+hits = []
+for n in tree.iter('node'):
+    hay = ' '.join([n.get('text') or '', n.get('content-desc') or '', n.get('resource-id') or ''])
+    if pat.search(hay):
+        m = re.findall(r'-?\d+', n.get('bounds') or '')
+        if len(m) >= 4:
+            hits.append((int(m[0]), int(m[1]), int(m[2]), int(m[3]), hay.strip()))
+if not hits:
+    print('MISS', pat.pattern); sys.exit(3)
+x1, y1, x2, y2, label = hits[0]
+x, y = (x1 + x2) // 2, (y1 + y2) // 2
+subprocess.run(['adb', 'shell', 'input', 'tap', str(x), str(y)], check=False)
+print('TAP', pat.pattern, x, y, label[:60])
+PYTAP
+
+tap_re() {  # $1 regex over text, content-desc and resource-id
+  dump > /tmp/ui.xml 2>/dev/null || return 1
+  python3 /tmp/tap_re.py "$1"
+}
+
 open_notifications() {
-  C=$(dump | grep 'text="' | grep -E 'text="(التنبيهات|Alerts)"' | bounds_to_center | head -1)
-  if [ -z "$C" ]; then
-    echo "NOTIF MISS: no notifications entry on screen ($1)" >> "$OUT/misses.txt"
-    dump > "$OUT/$1-home-dump.txt"
-    return 1
-  fi
-  tap $C; sleep 10
-  return 0
+  if tap_re 'التنبيهات|Alerts|Notifications|nav-notifications'; then sleep 10; return 0; fi
+  # The bar can be scrolled off; the quick tool row carries the same entry.
+  adb shell input swipe 540 900 540 1600 250; sleep 2
+  if tap_re 'التنبيهات|Alerts|Notifications|nav-notifications'; then sleep 10; return 0; fi
+  echo "NOTIF MISS: no notifications entry on screen ($1)" >> "$OUT/misses.txt"
+  dump > "$OUT/$1-home-dump.txt"
+  return 1
 }
 
 echo "== first run: sign in, install the core parts, keep the dose rules on"
@@ -196,7 +228,12 @@ LIVE=$(curl -s -A pd-proof "https://cdn.pharmadex.workers.dev/$PART.version.txt"
 echo "live $PART version: $LIVE" | tee "$OUT/live-version.txt"
 
 echo "== put the phone one version behind, so the app offers the update"
-adb shell "run-as $PKG sh -c 'echo 2026122001 > files/$PART.version.txt'" >> "$OUT/setback.txt" 2>&1 || true
+HELD=$(stored_version "$PART")
+if [ -z "$HELD" ]; then
+  echo "SETUP MISS: the phone holds no $PART version, so no update can be offered" >> "$OUT/misses.txt"
+else
+  adb shell "run-as $PKG sh -c 'echo $((HELD - 1)) > files/$PART.version.txt'" >> "$OUT/setback.txt" 2>&1 || true
+fi
 adb shell run-as $PKG rm -f shared_prefs/catalogue_auto_update.xml >> "$OUT/setback.txt" 2>&1 || true
 echo "after setback: $(stored_version $PART)" >> "$OUT/setback.txt"
 cat "$OUT/setback.txt"
