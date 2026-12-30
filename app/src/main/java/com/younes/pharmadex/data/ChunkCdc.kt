@@ -21,7 +21,7 @@ import java.io.InputStream
 object ChunkCdc {
     const val MIN_BLOCK = 1 shl 20
     const val MAX_BLOCK = 8 shl 20
-    private const val AVG_MASK = (1 shl 22) - 1
+    private const val AVG_MASK = ((1 shl 22) - 1).toLong()
 
     private val GEAR = longArrayOf(
         6927949032130971888L, 1295014547452068093L, 4858033014803567700L, 4016161368316496626L,
