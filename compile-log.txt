@@ -1,8 +1,8 @@
-request: compile check: availability cells size to their own label so the Arabic No data reads whole
-commit: 6704270
+request: compile check: the five owner patches on build/release, plus the manifest write in publish
+commit: 710f87c
 gradle exit: 0
 ---- errors ----
-BUILD SUCCESSFUL in 2m 28s
+BUILD SUCCESSFUL in 2m 31s
 ---- tail ----
 > Task :app:generateDebugBuildConfig
 > Task :app:generateDebugResValues
@@ -28,9 +28,9 @@ w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmad
 w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/DoseScreen.kt:3261:25 Condition is always 'true'.
 w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/DoseSimpleScreen.kt:870:26 Condition is always 'true'.
 w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/SettingsScreen.kt:163:55 'val LocalLifecycleOwner: ProvidableCompositionLocal<LifecycleOwner>' is deprecated. Moved to lifecycle-runtime-compose library in androidx.lifecycle.compose package.
-w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/UpdatesScreen.kt:1639:23 Condition is always 'true'.
-w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/UpdatesScreen.kt:1665:31 Condition is always 'true'.
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798665013281.json
+w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/UpdatesScreen.kt:1583:23 Condition is always 'true'.
+w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/UpdatesScreen.kt:1609:31 Condition is always 'true'.
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798667321008.json
 
-BUILD SUCCESSFUL in 2m 28s
+BUILD SUCCESSFUL in 2m 31s
 17 actionable tasks: 17 executed
