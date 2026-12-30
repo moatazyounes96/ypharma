@@ -48,18 +48,13 @@ object TierRemote {
 
     fun init(ctx: Context) {
         prefs = ctx.getSharedPreferences("pd_tier_remote", Context.MODE_PRIVATE)
-        json = try { prefs?.getString("cfg", null)?.let { org.json.JSONObject(it) } } catch (_: Exception) { null }
-        Thread {
-            try {
-                val c = okhttp3.OkHttpClient.Builder().callTimeout(10, java.util.concurrent.TimeUnit.SECONDS).build()
-                val r = c.newCall(okhttp3.Request.Builder().url(URL).build()).execute()
-                r.use { if (it.isSuccessful) {
-                    val body = it.body?.string().orEmpty()
-                    val j = org.json.JSONObject(body)
-                    if (j.has("tiers")) { json = j; prefs?.edit()?.putString("cfg", body)?.apply(); version++ }
-                } }
-            } catch (_: Exception) { /* offline: keep cached/default */ }
-        }.start()
+        // The endpoint this used to read (tiers-api.php) answers Cloudflare 1016 - its origin does not
+        // resolve - so it has been sending nothing for a long time, and a phone that fetched it while
+        // it worked still carries a cached copy that says -1 for unlimited. A dead override is worse
+        // than none: the app owns the numbers now (his decision, 31 Dec 2026), so the cached copy is
+        // cleared here and nothing is fetched. The plan names and ceilings live in [UserTier].
+        json = null
+        prefs?.edit()?.remove("cfg")?.apply()
     }
 
     private fun row(id: String): org.json.JSONObject? {
