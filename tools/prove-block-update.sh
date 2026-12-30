@@ -214,18 +214,35 @@ for n in tree.iter('node'):
     if len(m) < 4:
         continue
     exact = 1 if any(f.strip().lower() == pat.pattern.lower() for f in fields) else 0
-    hits.append((exact, int(m[0]), int(m[1]), int(m[2]), int(m[3]), ' '.join(fields).strip()))
+    clickable = 1 if (n.get('clickable') or '').lower() == 'true' else 0
+    hits.append((exact, clickable, int(m[0]), int(m[1]), int(m[2]), int(m[3]), ' '.join(fields).strip()))
 if not hits:
     print('MISS', pat.pattern); sys.exit(3)
-hits.sort(key=lambda h: -h[0])
-_, x1, y1, x2, y2, label = hits[0]
+hits.sort(key=lambda h: (-h[0], -h[1]))
+_, _, x1, y1, x2, y2, label = hits[0]
 x, y = (x1 + x2) // 2, (y1 + y2) // 2
 subprocess.run(['adb', 'shell', 'input', 'tap', str(x), str(y)], check=False)
 print('TAP', pat.pattern, x, y, label[:70])
 PYTAP
 
-tap_re() {  # $1 regex over text, content-desc and resource-id; exact label matches win
-  dump > /tmp/ui.xml 2>/dev/null || return 1
+# uiautomator's file is one XML document. Splitting it on '>' (which the greps below need) makes it
+# unparseable, and the tap helper was reading that split copy: every tap failed with PARSE_FAIL, and
+# the run reported "no entry on screen" while the entry was there (run 52776382143). So the raw
+# document goes to /tmp/ui.xml for the helper, and the split copy is only ever grepped.
+dump_raw() {
+  n=0
+  while [ "$n" -lt 4 ]; do
+    if adb shell uiautomator dump /sdcard/ui.xml 2>&1 | grep -q "dumped to"; then
+      adb shell cat /sdcard/ui.xml > /tmp/ui.xml 2>/dev/null && return 0
+    fi
+    sleep 2
+    n=$((n + 1))
+  done
+  return 1
+}
+
+tap_re() {  # $1 regex over text, content-desc and resource-id; exact and clickable win
+  dump_raw || return 1
   python3 /tmp/tap_re.py "$1"
 }
 
@@ -236,7 +253,7 @@ tap_re() {  # $1 regex over text, content-desc and resource-id; exact label matc
 wait_offer() {  # $1 label for the dump name
   i=0
   while [ "$i" -lt 12 ]; do
-    dump > /tmp/ui.xml 2>/dev/null || true
+    dump_raw >/dev/null 2>&1 || true
     if grep -qE 'text="[^"]*(تحديث بيانات متاح|Data update available)' /tmp/ui.xml 2>/dev/null; then
       return 0
     fi
@@ -249,7 +266,7 @@ wait_offer() {  # $1 label for the dump name
 }
 
 open_updates_page() {
-  tap_re 'Settings|الإعدادات' >/dev/null 2>&1 || true
+  tap_re 'nav-more|Settings|الإعدادات' >/dev/null 2>&1 || true
   sleep 6
   shot "$1-settings"
   wait_offer "$1" || return 1
