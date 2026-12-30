@@ -17,6 +17,9 @@ set -u
 set -x
 
 PKG=com.pharmadex.app
+# Which pack this run measures. search by default (the run this harness was built for); images
+# measures the photo pack, whose update is the one the owner is asking about (30 Dec 2026).
+PART=${PART:-search}
 OUT=proof-out
 mkdir -p "$OUT"
 
@@ -70,7 +73,14 @@ launch() {
   sleep 8
 }
 
-trace() { adb logcat -d -s PdTrace -t 6000 2>/dev/null | grep -iE "medicines|search"; }
+trace() { adb logcat -d -s PdTrace -t 6000 2>/dev/null | grep -iE "medicines|search|images"; }
+
+# The line that says this part is installed, whichever route it took.
+# Only the line that says the part is INSTALLED counts. "hash ok" and "assembled from blocks" both
+# fire before the unpack and the copy finish, so waiting on them moved the harness on while the
+# images part was still installing (proof run 30 Dec, 13:41: "the images part was not installed on
+# the second run" while its .part was still being written).
+installed_re() { echo "db.verify $PART installed v|db.secure $PART installed encrypted|selfcheck.pack $PART v[0-9]+ installed=true"; }
 
 # Wait until the screen offers a node with this text, then print its centre.
 wait_text() {  # $1 text, $2 seconds, $3 which (head|tail)
@@ -147,8 +157,12 @@ switch_off_row() {  # $1 = row label
 }
 
 cache_state() {
-  adb shell run-as $PKG ls files/chunks 2>/dev/null | tr -d '\r' | wc -l > "$1" 2>&1 || true
-  adb shell run-as $PKG du -sk files/chunks 2>/dev/null >> "$1" 2>&1 || true
+  # The cache is one directory per part since the 1.0.226 fix (files/chunks/<part>/), so the count
+  # that matters is this part's own blocks, not everything under files/chunks.
+  echo "part $PART" > "$1"
+  adb shell run-as $PKG ls files/chunks/$PART 2>/dev/null | tr -d '\r' | wc -l >> "$1" 2>&1 || true
+  adb shell run-as $PKG du -sk files/chunks/$PART 2>/dev/null >> "$1" 2>&1 || true
+  adb shell run-as $PKG ls files/chunks 2>/dev/null | tr -d '\r' >> "$1" 2>&1 || true
   adb shell run-as $PKG ls -l files 2>/dev/null >> "$1" 2>&1 || true
 }
 
@@ -182,33 +196,40 @@ start_download() {
   tap $BTN; sleep 3
 }
 
-echo "== first run: the search index is downloaded and the cache fills from it"
+echo "== first run: $PART is downloaded whole and the cache fills from it"
 adb logcat -c >/dev/null 2>&1 || true
 launch
 shot first-launch
 signin
 sleep 3
 shot setup-before
-switch_off_row "Product photos"
-switch_off_row "Interactions"
-switch_off_row "Dose rules"
+if [ "$PART" = "images" ]; then
+  # The photo pack is the part under test here, so it stays on and the other optional parts go off,
+  # leaving the required search index plus the photos.
+  switch_off_row "Interactions"
+  switch_off_row "Dose rules"
+else
+  switch_off_row "Product photos"
+  switch_off_row "Interactions"
+  switch_off_row "Dose rules"
+fi
 shot setup-optional-off
 start_download setup-started
 shot setup-started
 i=0
 while [ "$i" -lt 60 ]; do
-  trace | grep -qE "db.secure search installed|selfcheck.pack search v[0-9]+ installed=true" && break
+  trace | grep -qE "$(installed_re)" && break
   sleep 10
   i=$((i + 1))
 done
-trace | grep -qE "db.secure search installed|selfcheck.pack search v[0-9]+ installed=true" || echo "PACK MISS: the search part was not installed on the first run" >> "$OUT/misses.txt"
+trace | grep -qE "$(installed_re)" || echo "PACK MISS: the $PART part was not installed on the first run" >> "$OUT/misses.txt"
 trace > "$OUT/trace-1-first-install.txt"
 cache_state "$OUT/cache-1.txt"
 
 echo "== second run: the installed copy is removed, the block cache is kept"
 # The app keeps the installed pack in files/ and the blocks it fetched in files/chunks. Only the
 # installed copy goes; the cache is the thing under test.
-adb shell run-as $PKG rm -f files/search.v1.db.part files/search.v1.db.part.sha files/search.v1.db.plain files/search.v1.version > "$OUT/removed.txt" 2>&1 || true
+adb shell run-as $PKG rm -f files/$PART.v1.db.part files/$PART.v1.db.part.sha files/$PART.v1.db.plain files/$PART.version.txt files/$PART.v1.version files/$PART.meta files/$PART.v1.meta > "$OUT/removed.txt" 2>&1 || true
 adb shell run-as $PKG ls -l files >> "$OUT/removed.txt" 2>&1 || true
 cache_state "$OUT/cache-2-before.txt"
 adb logcat -c >/dev/null 2>&1 || true
@@ -219,11 +240,11 @@ start_download second-started
 shot second-started
 i=0
 while [ "$i" -lt 60 ]; do
-  trace | grep -qE "db.secure search installed|selfcheck.pack search v[0-9]+ installed=true" && break
+  trace | grep -qE "$(installed_re)" && break
   sleep 10
   i=$((i + 1))
 done
-trace | grep -qE "db.secure search installed|selfcheck.pack search v[0-9]+ installed=true" || echo "PACK MISS: the search part was not installed on the second run" >> "$OUT/misses.txt"
+trace | grep -qE "$(installed_re)" || echo "PACK MISS: the $PART part was not installed on the second run" >> "$OUT/misses.txt"
 trace > "$OUT/trace-2-after-removal.txt"
 cache_state "$OUT/cache-2-after.txt"
 

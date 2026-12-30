@@ -133,7 +133,10 @@ jobs:
           # artifact instead of leaving only "exit code 1" behind (first run, 29 Dec 2026).
           script: |
             mkdir -p proof-out
-            sh tools/prove-block-update.sh 2>&1 | tee proof-out/run.log || true
+            # PART names the pack under test. The owner's question is about the photo pack, so this
+            # run measures images: its setup keeps Product photos on and switches the other optional
+            # parts off (30 Dec 2026).
+            PART=images sh tools/prove-block-update.sh 2>&1 | tee proof-out/run.log || true
             ls -l proof-out >> proof-out/run.log 2>&1 || true
 
       - name: Upload the proof
