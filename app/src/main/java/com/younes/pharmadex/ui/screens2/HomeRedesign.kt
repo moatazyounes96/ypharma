@@ -126,6 +126,12 @@ internal fun HomeSearchField(
     /** The mock's dark round refine control at the end of the field. Null draws nothing. */
     onFilter: (() -> Unit)? = null,
     activeFilters: Int = 0,
+    /**
+     * True while the field is the page's header (the hero folded away): the card then carries the
+     * page's own soft shadow, so its bounds are the field's rounded shape rather than a solid area
+     * (his word, 30 Dec 2026).
+     */
+    elevated: Boolean = false,
 ) {
     val shape = RoundedCornerShape(16.dp)
     // One field, present from the first frame (Moa, 20 Dec 2026, on 1.0.21: the bar took a tap and a
@@ -147,6 +153,15 @@ internal fun HomeSearchField(
         modifier
             .fillMaxWidth()
             .height(48.dp)
+            .then(
+                if (elevated) Modifier.shadow(
+                    elevation = 10.dp,
+                    shape = shape,
+                    clip = false,
+                    ambientColor = Color(0x1A111318),
+                    spotColor = Color(0x14111318),
+                ) else Modifier
+            )
             .clip(shape)
             .background(tokens.searchField)
             .border(if (focused) 1.5.dp else 1.dp, fieldBorder, shape)

@@ -293,7 +293,10 @@ fun HomeScreen(
                 // Search mode: entering the field lifts the bar to the top of the page and folds the
                 // hero away, so the results sit directly under the bar. Leaving restores the page and
                 // keeps whatever he typed until he clears it.
-                var searchMode by remember { mutableStateOf(false) }
+                // Saved, not remembered: coming back from a drug page rebuilt the home from
+                // scratch and the hero was drawn fully expanded again, losing the fold the person
+                // left (his report, 30 Dec 2026). It survives the same way the typed query does.
+                var searchMode by rememberSaveable { mutableStateOf(false) }
                 LaunchedEffect(panelOpen, query) {
                     if (panelOpen) searchMode = true
                 }
@@ -386,6 +389,9 @@ fun HomeScreen(
                             else if (query.isEmpty()) searchMode = false
                         },
                         onFilter = { filterSheet = true },
+                        // Folded, the field is the header: it carries its own card shape and shadow
+                        // and there is no solid band behind it (his word, 30 Dec 2026).
+                        elevated = searchMode,
                     )
                 }
                 // Department chips, directly under the search as the mock sets them.
