@@ -110,7 +110,7 @@ jobs:
         id: render
         run: |
           set -uo pipefail
-          classes="${{ inputs.classes }}"
+          classes="SweepMatrixShotTest DoseFlowFramesShotTest DoseStagesShotTest"
           if [ -z "$classes" ]; then
             classes="SweepMatrixShotTest DoseFlowFramesShotTest DoseStagesShotTest"
           fi
