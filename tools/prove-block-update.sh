@@ -29,27 +29,12 @@ sleep 3
 adb install -r app/build/outputs/apk/debug/app-debug.apk > "$OUT/install.txt" 2>&1
 grep -q Success "$OUT/install.txt" || { echo "install failed"; cat "$OUT/install.txt"; exit 1; }
 
-# The pack is seeded, not downloaded. Run 52640388697 had an empty files/: with nothing seeded the app
-# had to fetch the pack itself, and when the emulator's network did not answer in time it never did, so
-# nothing installed, nothing filled the cache, and the second run had nothing to remove. The workflow
-# builds medicines.v1.db from the published sealed pack before this runs; writing it into the app's own
-# files takes the network out of the experiment and makes both runs start from a known pack.
-if [ -f medicines.v1.db ] && [ -f medicines.v1.version ]; then
-  adb shell run-as $PKG mkdir -p files >/dev/null 2>&1 || true
-  adb shell "run-as $PKG sh -c 'cat > files/medicines.v1.db'" < medicines.v1.db || echo "SEED MISS: medicines db" >> "$OUT/misses.txt"
-  adb shell "run-as $PKG sh -c 'cat > files/medicines.v1.version'" < medicines.v1.version || echo "SEED MISS: medicines version" >> "$OUT/misses.txt"
-else
-  echo "SEED MISS: no medicines.v1.db in the working directory" >> "$OUT/misses.txt"
-fi
-# The search index is its own part and it is the one under test. With only medicines seeded the app
-# never fetches search, so there is no cache to measure (run 52649469189, 30 Dec 2026). Every part is
-# sealed with the same file key, so the same code opens it.
-if [ -f search.v1.db ] && [ -f search.v1.version ]; then
-  adb shell "run-as $PKG sh -c 'cat > files/search.v1.db'" < search.v1.db || echo "SEED MISS: search db" >> "$OUT/misses.txt"
-  adb shell "run-as $PKG sh -c 'cat > files/search.v1.version'" < search.v1.version || echo "SEED MISS: search version" >> "$OUT/misses.txt"
-else
-  echo "SEED MISS: no search.v1.db in the working directory" >> "$OUT/misses.txt"
-fi
+# Nothing is seeded, and that is the finding of run 52658068987: a seeded plaintext pack installs, but
+# it installs WITHOUT cutting the file into blocks - files/chunks never appears - so the cache stays
+# empty and the second run has nothing to reuse. The block cache is filled by the download path, which
+# is the path the app takes on a fresh install with network. So the walk lets the app fetch the packs
+# itself, and the run that did that (52636373092) is the one that ended with 24 blocks and 138,552 KB
+# in files/chunks.
 adb shell run-as $PKG ls -l files > "$OUT/seeded.txt" 2>&1 || true
 
 # uiautomator writes the view tree; one node per line so shell can read it. It refuses to dump while
