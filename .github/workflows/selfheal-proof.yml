@@ -115,8 +115,12 @@ jobs:
             date -u > proof-out/script-started.txt
             adb version >> proof-out/script-started.txt 2>&1 || true
             # The search pack is the one his phone cannot read, so it is the part under test.
-            PART=search APK=app/build/outputs/apk/debug/app-debug.apk \
-              sh tools/prove-selfheal.sh 2>&1 | tee proof-out/run.log || true
+            echo "about to run the proof" >> proof-out/script-started.txt
+            # One line on purpose: the backslash continuation in the previous attempt left the command
+            # unexecuted and the step ended four seconds after it started, with nothing but the markers
+            # to show for it (run 2, 31 Dec 2026).
+            PART=search APK=app/build/outputs/apk/debug/app-debug.apk sh tools/prove-selfheal.sh > proof-out/run.log 2>&1 || echo "proof command exited $?" >> proof-out/script-started.txt
+            echo "proof command finished" >> proof-out/script-started.txt
             ls -l proof-out >> proof-out/run.log 2>&1 || true
 
       - name: Upload the proof
