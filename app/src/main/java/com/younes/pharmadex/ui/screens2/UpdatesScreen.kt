@@ -724,7 +724,13 @@ fun UpdatesScreen(
                 newer = newerDb,
                 onDisk = onDiskMap,
                 requiredOf = { PackPrefs.required(it) },
-                progressOf = { DbRun.progressOf(it) },
+                // The block draws a 0..1 bar, and DbRun keeps a PartProgress (stage, done, total),
+                // so the fraction is taken here. The patch passed the PartProgress itself and did
+                // not compile (30 Dec 2026).
+                progressOf = { part ->
+                    val pr = DbRun.progressOf(part)
+                    if (pr != null && pr.total > 0L) (pr.done.toFloat() / pr.total).coerceIn(0f, 1f) else 0f
+                },
                 runningOf = { DbRun.isRunning(it) },
                 bytesOf = { partBytes(it) },
                 counts = liveCounts,

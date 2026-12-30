@@ -375,14 +375,11 @@ fun CommunityScreen(
         )
     }
 
+    // One root Box so the dock is a sibling of the page, the same arrangement home and
+    // search use, rather than a slot the page can cover.
+    Box(Modifier.fillMaxSize()) {
     Scaffold(containerColor = Color.Transparent, 
-        bottomBar = {
-            com.younes.pharmadex.ui.components.PdBottomNavOverlay(
-                activeId = "community",
-                onSelect = onSelectTab,
-                arabic = arabic
-            )
-        }
+        bottomBar = {},
     ) { padding ->
         Column(
             modifier = Modifier
@@ -757,6 +754,19 @@ fun CommunityScreen(
                 }
             }
         }
+    }
+
+        // The dock is drawn here, over the page, instead of in the Scaffold's bottomBar slot.
+        // In the slot it was painted but its taps did not reach it on this screen (his report,
+        // 30 Dec 2026: Talk would not navigate), and a slot whose height is zero is the one thing
+        // this screen had that the working screens do not. Here it is a sibling of the page, with
+        // real bounds, exactly as home and search draw it.
+        com.younes.pharmadex.ui.components.PdBottomNavOverlay(
+            activeId = "community",
+            onSelect = onSelectTab,
+            arabic = arabic,
+            modifier = Modifier.align(Alignment.BottomCenter),
+        )
     }
 
     if (composeOpen) {

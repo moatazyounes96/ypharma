@@ -24,6 +24,10 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import com.younes.pharmadex.Perf
@@ -326,42 +330,71 @@ fun HomeScreen(
                     ?.takeIf { it > 0L }
                     ?.let { java.text.NumberFormat.getIntegerInstance(java.util.Locale.US).format(it) }
                 val heroName = remember(ar) { com.younes.pharmadex.data.AuthStore.displayName(ar) }
-                // The page's own scroll, named so the hero can read it: the card folds once the page
-                // has moved off the top and comes back when it returns (his ask, 30 Dec 2026).
+                // The page's own scroll, named so the hero can read it: the card folds as the page
+                // moves and comes back as it returns (his ask, 30 Dec 2026).
                 val homeScroll = androidx.compose.foundation.rememberScrollState()
-                val scrolledDown = homeScroll.value > 16
+                // The fold is a fraction of the card's own height, driven by the scroll itself, not
+                // a threshold that flips a boolean: the card shrinks with the finger instead of
+                // waiting for 16px and then collapsing in one step (his report, 30 Dec 2026). The
+                // typing path has no scroll to follow, so there it springs to closed.
+                // The card's own height is the fold's distance and its scale, so it is measured
+                // once at rest rather than assumed: a card that grew by a line would otherwise be
+                // clipped at the bottom before anyone scrolled.
+                var heroFullPx by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+                val heroDensity = androidx.compose.ui.platform.LocalDensity.current
+                val heroFull = if (heroFullPx > 0f) heroFullPx else with(heroDensity) { 232.dp.toPx() }
+                val foldTarget = if (searchMode) 1f
+                else (homeScroll.value.toFloat() / heroFull).coerceIn(0f, 1f)
+                val fold by androidx.compose.animation.core.animateFloatAsState(
+                    targetValue = foldTarget,
+                    animationSpec = if (searchMode) {
+                        // A spring with no bounce: fast, and it lands without overshooting the page.
+                        androidx.compose.animation.core.spring(
+                            dampingRatio = 0.9f,
+                            stiffness = 700f,
+                        )
+                    } else {
+                        // Following the finger: no tween at all, so the card is never behind the
+                        // scroll it is supposed to be tracking.
+                        androidx.compose.animation.core.tween(0)
+                    },
+                    label = "hero-fold",
+                )
                 // Two independent causes, one state: typing hides the card wherever the page is, and
                 // the scroll hides it while the page is down. Clearing the search while the page is
                 // still scrolled therefore leaves it folded - the card never reappears in the middle
                 // of the list - and it returns only when the page is back at the top.
-                val heroHidden = searchMode || scrolledDown
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = !heroHidden,
-                    enter = androidx.compose.animation.expandVertically(
-                        animationSpec = androidx.compose.animation.core.tween(280)
-                    ) + androidx.compose.animation.fadeIn(
-                        animationSpec = androidx.compose.animation.core.tween(280)
-                    ),
-                    exit = androidx.compose.animation.shrinkVertically(
-                        animationSpec = androidx.compose.animation.core.tween(280)
-                    ) + androidx.compose.animation.fadeOut(
-                        animationSpec = androidx.compose.animation.core.tween(280)
-                    ),
+                val heroHidden = searchMode || fold > 0.995f
+                // The card is drawn at its full height inside a box that is clipped to the folded
+                // height, and it fades as it goes: the height and the content move together, so
+                // nothing inside the card snaps when the fold finishes.
+                val heroHeight = with(heroDensity) { (heroFull * (1f - fold)).toDp() }
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(heroHeight)
+                        .clipToBounds(),
                 ) {
-                HomeHeroCard(
-                    tokens = tokens,
-                    ar = ar,
-                    greeting = homeGreeting(heroName, ar),
-                    countText = heroCount,
-                    packState = heroPack,
-                    onOpenNotifications = { onSelectTab("notifications") },
-                    onOpenSaved = onOpenSaved,
-                    onCycleLanguage = onCycleLanguage,
-                    selectedCategory = category,
-                    availableOnly = filter.availability.contains(AVAIL_AVAILABLE),
-                    onSelectCategory = { selectCategory(it) },
-                    onToggleAvailability = { filter = filter.toggleAvailability(AVAIL_AVAILABLE) },
-                )
+                    HomeHeroCard(
+                        tokens = tokens,
+                        ar = ar,
+                        greeting = homeGreeting(heroName, ar),
+                        countText = heroCount,
+                        packState = heroPack,
+                        onOpenNotifications = { onSelectTab("notifications") },
+                        onOpenSaved = onOpenSaved,
+                        onCycleLanguage = onCycleLanguage,
+                        selectedCategory = category,
+                        availableOnly = filter.availability.contains(AVAIL_AVAILABLE),
+                        onSelectCategory = { selectCategory(it) },
+                        onToggleAvailability = { filter = filter.toggleAvailability(AVAIL_AVAILABLE) },
+                        // Measured unbounded so the clip above cuts the card instead of squeezing
+                        // its content: the rows inside keep their own height all the way down.
+                        modifier = Modifier
+                            .wrapContentHeight(unbounded = true)
+                            .onSizeChanged { if (fold < 0.02f) heroFullPx = it.height.toFloat() }
+                            .graphicsLayer { alpha = (1f - fold).coerceIn(0f, 1f) },
+                    )
                 }
                 // The search field sits under the card and 16dp further in than the card's own 18dp.
                 // It is a sibling of the scrolling page, not part of it, so in search mode it is
@@ -371,11 +404,9 @@ fun HomeScreen(
                 val statusTop = with(androidx.compose.ui.platform.LocalDensity.current) {
                     WindowInsets.statusBars.getTop(this).toDp()
                 }
-                val barTopPad by androidx.compose.animation.core.animateDpAsState(
-                    targetValue = if (heroHidden) statusTop + 6.dp else 6.dp,
-                    animationSpec = androidx.compose.animation.core.tween(280),
-                    label = "bar-top",
-                )
+                // The field's resting place is the same fraction: 6dp under the band while the hero
+                // is out, the status bar plus 6dp once it is folded, and every point in between.
+                val barTopPad = androidx.compose.ui.unit.lerp(6.dp, statusTop + 6.dp, fold)
                 Box(
                     Modifier
                         .fillMaxWidth()
