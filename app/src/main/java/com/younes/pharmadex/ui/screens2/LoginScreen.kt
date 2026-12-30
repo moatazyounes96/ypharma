@@ -120,7 +120,7 @@ fun SignupCropScreen(
     var userScale by remember { mutableStateOf(1f) }
     var offset by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
     var framePx by remember { mutableStateOf(0f) }
-    Box(modifier = Modifier.fillMaxSize().background(Color(0xF2071332))) {
+    Box(modifier = Modifier.fillMaxSize().background(Color(0xF20B0D11))) {
         Column(
             modifier = Modifier.fillMaxSize().padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -230,7 +230,7 @@ fun LoginScreen(
     onToggleLanguage: () -> Unit = {},
     initialMode: Int = 0 // 0 = sign in, 1 = register (also used by screenshot tests)
 ) {
-    com.younes.pharmadex.ui.theme.HeaderStatusBarColor(Color(0xFF071332))
+    com.younes.pharmadex.ui.theme.HeaderStatusBarColor(Color(0xFF0B0D11))
     // A new account is a plain user unless the person says otherwise (Moa, 20 Dec 2026).
     var selectedPersona by rememberSaveable { mutableStateOf(UserPersona.PATIENT) }
     // A photo picked instead of a drawn avatar. The account does not exist yet at signup, so the
@@ -464,8 +464,8 @@ fun LoginScreen(
     // Sign-in / register sit on the same plant photo as the splash, so the page is always dark.
     val photoTheme = remember {
         GlassDarkPalette.copy(
-            bgPage = Color(0xFF071332),
-            bgSurface = if (AppThemeState.style == ThemeStyle.GLASS) Color(0xCC0A1838) else Color(0xF20A1838),
+            bgPage = Color(0xFF0B0D11),
+            bgSurface = if (AppThemeState.style == ThemeStyle.GLASS) Color(0xCC111318) else Color(0xF2111318),
             bgCard = photoPanelFill(),
             borderCard = Color(0x40FFFFFF),
             textMain = Color(0xFFF8FAFC),
@@ -798,7 +798,7 @@ fun LoginScreen(
                         Spacer(Modifier.height(5.dp))
                         Text(
                             text = err,
-                            color = Color(0xFFFF9B9B),
+                            color = Color(0xFFF87171),
                             fontSize = 11.5.sp,
                             fontFamily = if (arabic) CairoApoth else QuicksandApoth,
                         )
@@ -1080,7 +1080,7 @@ fun LoginScreen(
                         Spacer(Modifier.height(12.dp))
                         Text(
                             text = message!!,
-                            color = if (messageIsError) Color(0xFFFF9B9B) else Apoth.Mint,
+                            color = if (messageIsError) Color(0xFFF87171) else Apoth.Mint,
                             fontSize = 12.sp,
                             lineHeight = 18.sp,
                             fontWeight = FontWeight.W600,
