@@ -23,6 +23,7 @@ import com.younes.pharmadex.ui.components.PdIcon
 import com.younes.pharmadex.ui.components.PdIcons
 import com.younes.pharmadex.ui.theme.FusionColors
 import com.younes.pharmadex.ui.theme.fusionColors
+import androidx.compose.ui.graphics.drawscope.scale
 
 // =================================================================================================
 // Home, composed to his Fusion mock (the 13-image set, 30 Dec 2026)
@@ -257,15 +258,37 @@ private fun HeroCircle(
         contentAlignment = Alignment.Center,
     ) {
         when {
+            // A real crescent glyph, not two discs: one filled path at the bell's optical size and
+            // in the same ink, so the two icons read as one family.
+            // A real icon that follows the mode, as every app does: a crescent while the app is
+            // light, a sun while it is dark, both at the bell's optical size and in its ink.
             moon -> androidx.compose.foundation.Canvas(Modifier.size(17.dp)) {
-                val r = size.minDimension / 2f
-                drawCircle(Color.White, radius = r)
-                // A second disc, offset, cuts the crescent out of the first.
-                drawCircle(
-                    Color(0xFF111318),
-                    radius = r * 0.86f,
-                    center = androidx.compose.ui.geometry.Offset(r * 1.42f, -r * 0.34f),
-                )
+                if (com.younes.pharmadex.ui.theme.AppThemeState.isDark) {
+                    val c = center
+                    val core = size.minDimension * 0.20f
+                    drawCircle(Color.White, radius = core, center = c)
+                    val inner = core * 1.70f
+                    val outer = size.minDimension * 0.48f
+                    for (i in 0 until 8) {
+                        val a = Math.toRadians((i * 45).toDouble())
+                        val dx = kotlin.math.cos(a).toFloat()
+                        val dy = kotlin.math.sin(a).toFloat()
+                        drawLine(
+                            color = Color.White,
+                            start = androidx.compose.ui.geometry.Offset(c.x + dx * inner, c.y + dy * inner),
+                            end = androidx.compose.ui.geometry.Offset(c.x + dx * outer, c.y + dy * outer),
+                            strokeWidth = size.minDimension * 0.11f,
+                            cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                        )
+                    }
+                } else {
+                    val crescent = androidx.compose.ui.graphics.vector.PathParser()
+                        .parsePathString("M20.5,15.2 A9,9 0 0,1 8.8,3.5 A9.2,9.2 0 1,0 20.5,15.2 Z")
+                        .toPath()
+                    scale(size.minDimension / 24f) {
+                        drawPath(crescent, Color.White)
+                    }
+                }
             }
             icon != null -> PdIcon(icon, contentDescription, Color.White, size = 17.dp)
             else -> Text(label.orEmpty(), style = ddSt(11f, FontWeight.Black, Color.White))
