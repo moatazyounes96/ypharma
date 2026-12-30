@@ -63,23 +63,27 @@ fun PostCreateScreen(
     }
 
     val cairo = if (arabic) PdFont.Cairo else PdFont.Quicksand
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            .padding(horizontal = PdDs.Inset, vertical = 14.dp)
-    ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                if (arabic) "إنشاء منشور في Talk" else "Create a post in Talk",
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold, fontFamily = cairo),
-                color = theme.textMain, modifier = Modifier.weight(1f)
-            )
-            Text(
-                if (arabic) "إلغاء" else "Cancel",
-                style = MaterialTheme.typography.bodyMedium.copy(fontFamily = cairo),
-                color = theme.textMuted, modifier = Modifier.clickable { onClose() }.padding(6.dp)
-            )
-        }
-        Spacer(Modifier.height(12.dp))
+    // The identity's band, the same header every page draws (30 Dec 2026). Cancel stays where it
+    // was, in the header's trailing slot, and the composer below it is untouched.
+    Column(Modifier.fillMaxSize()) {
+        DdCurvedHeader(
+            tokens = ddTokens(),
+            ar = arabic,
+            title = if (arabic) "إنشاء منشور في Talk" else "Create a post in Talk",
+            onBack = onClose,
+            trailing = {
+                Text(
+                    if (arabic) "إلغاء" else "Cancel",
+                    style = MaterialTheme.typography.bodyMedium.copy(fontFamily = cairo),
+                    color = ddTokens().headerInk.copy(alpha = 0.80f),
+                    modifier = Modifier.clickable { onClose() }.padding(6.dp)
+                )
+            },
+        )
+        Column(
+            Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())
+                .padding(horizontal = PdDs.Inset, vertical = 14.dp)
+        ) {
         Text(
             if (arabic) "الموضوع" else "Topic",
             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold, fontFamily = cairo),
@@ -258,7 +262,8 @@ fun PostCreateScreen(
                 color = (if (0.2126f * theme.accent.red + 0.7152f * theme.accent.green + 0.0722f * theme.accent.blue > 0.48f) Color(0xFF06281F) else Color.White)
             )
         }
-        Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(24.dp))
+        }
     }
 }
 
