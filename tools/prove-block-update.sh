@@ -196,6 +196,36 @@ start_download() {
   tap $BTN; sleep 3
 }
 
+# The update bar carries "تحديث بيانات متاح: <names>" / "Data update available: <names>" and a
+# button labelled تنزيل / Download. The bar is drawn from the offer the start-up check built, so the
+# run waits for the offer before it looks for the button.
+wait_offer() {
+  i=0
+  while [ "$i" -lt 15 ]; do
+    dump | grep 'text="' | grep -qE 'text="[^"]*(تحديث بيانات متاح|Data update available)' && return 0
+    sleep 3
+    i=$((i + 1))
+  done
+  echo "SETUP MISS: no update bar appeared, so no offer was built" >> "$OUT/misses.txt"
+  dump > "$OUT/$1-no-bar-dump.txt"
+  return 1
+}
+
+# The button in the bar. A confirmation sheet may follow it, so the same word is looked for once
+# more and taken when it is the action on the screen.
+take_offer() {
+  BTN=$(dump | grep 'text="' | grep -E 'text="(تنزيل|Download)"' | bounds_to_center | head -1)
+  if [ -z "$BTN" ]; then
+    echo "SETUP MISS: the update bar is up but has no download button" >> "$OUT/misses.txt"
+    dump > "$OUT/$1-bar-dump.txt"
+    return 1
+  fi
+  tap $BTN; sleep 5
+  C2=$(dump | grep 'text="' | grep -E 'text="(تحميل|تنزيل|Download)"' | bounds_to_center | tail -1)
+  if [ -n "$C2" ]; then tap $C2; sleep 3; fi
+  return 0
+}
+
 echo "== first run: $PART is downloaded whole and the cache fills from it"
 adb logcat -c >/dev/null 2>&1 || true
 launch
@@ -226,17 +256,37 @@ trace | grep -qE "$(installed_re)" || echo "PACK MISS: the $PART part was not in
 trace > "$OUT/trace-1-first-install.txt"
 cache_state "$OUT/cache-1.txt"
 
-echo "== second run: the installed copy is removed, the block cache is kept"
-# The app keeps the installed pack in files/ and the blocks it fetched in files/chunks. Only the
-# installed copy goes; the cache is the thing under test.
-adb shell run-as $PKG rm -f files/$PART.v1.db files/$PART.v1.db-journal files/$PART.v1.db-wal files/$PART.v1.db.part files/$PART.v1.db.part.sha files/$PART.v1.db.plain files/$PART.version.txt files/$PART.v1.version files/$PART.meta files/$PART.v1.meta > "$OUT/removed.txt" 2>&1 || true
+echo "== second run: the phone is put one version behind, so the published pack is an update"
+# What his phone does is an UPDATE, not a first install: it holds the pack and a newer one is
+# published. Removing the installed copy does not reproduce that - the app treats an absent part as
+# "not installed", not as an update, and never offers it (proof run 30 Dec, 14:20: "the images part
+# was not installed on the second run", and the app's own selfcheck said "images v0 installed=false").
+# So the installed copy stays and only the version file on the phone is set one number back: the
+# quiet check at start then sees the published version as newer, exactly as it would on his phone
+# the day after a pack is published. The block cache from the first run is untouched - it is the
+# thing under test.
+HELD=$(adb shell run-as $PKG cat "files/$PART.version.txt" 2>/dev/null | tr -d '\r\n')
+if [ -z "$HELD" ]; then
+  echo "SETUP MISS: no stored $PART version on the phone, so no update could be offered" >> "$OUT/misses.txt"
+  BEHIND=0
+else
+  BEHIND=$((HELD - 1))
+  adb shell "run-as $PKG sh -c 'echo $BEHIND > files/$PART.version.txt'" >> "$OUT/removed.txt" 2>&1 || true
+fi
+# The quiet check runs once an hour, and the first launch already stamped it, so the stamp goes too -
+# otherwise the second run would wait an hour for the offer it is here to take.
+adb shell run-as $PKG rm -f shared_prefs/catalogue_auto_update.xml >> "$OUT/removed.txt" 2>&1 || true
+echo "stored $PART version was $HELD, set to $(adb shell run-as $PKG cat files/$PART.version.txt 2>/dev/null | tr -d '\r\n')" >> "$OUT/removed.txt"
 adb shell run-as $PKG ls -l files >> "$OUT/removed.txt" 2>&1 || true
 cache_state "$OUT/cache-2-before.txt"
 adb logcat -c >/dev/null 2>&1 || true
 launch
-sleep 5
+sleep 12
 shot second-before
-start_download second-started
+# The offer is taken from the bar's own button, the way the phone takes it. The setup page's "Start
+# the download" does not exist on this launch: the phone already has its catalogue.
+wait_offer
+take_offer second-started
 shot second-started
 i=0
 while [ "$i" -lt 60 ]; do
@@ -258,6 +308,14 @@ echo "== verdict"
   cat "$OUT/cache-2-before.txt"
   echo "--- cache after the second run"
   cat "$OUT/cache-2-after.txt"
+  echo "--- the block route on the second run"
+  {
+    grep -E "assembled from blocks|did not assemble|seed skipped|seed kept its own blocks|hash ok in .* bytes=" "$OUT/trace-2-after-removal.txt" 2>/dev/null || echo "none"
+  }
+  echo "--- the whole-file route on the first run, for comparison"
+  {
+    grep -E "assembled from blocks|hash ok in .* bytes=|seeded [0-9]+ blocks" "$OUT/trace-1-first-install.txt" 2>/dev/null || echo "none"
+  }
   echo "--- misses"
   cat "$OUT/misses.txt" 2>/dev/null || echo none
 } > "$OUT/verdict.txt" 2>&1
