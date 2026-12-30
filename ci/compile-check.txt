@@ -1,1 +1,1 @@
-compile check: availability cells size to their own label so the Arabic No data reads whole
+compile check: updates page redesign and the four home fixes from the owner patch
