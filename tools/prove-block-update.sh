@@ -105,7 +105,16 @@ wait_text() {  # $1 text, $2 seconds, $3 which (head|tail)
 #     could never pass, so the run typed the password twice, tapped Sign In with a doubled password,
 #     and reported a miss that was not there (proof run 52603520528, 29 Dec 2026).
 signin() {
-  EMAIL=$(class_centers android.widget.EditText | sed -n 1p)
+  # The debug build can take half a minute to draw its first screen on a cold emulator, and the run
+  # that gave up after one look reported "SIGN-IN MISS: no email field on screen" while the app was
+  # still starting (run 30 Dec, 16:33). So the field is waited for, not sampled once.
+  i=0
+  while [ "$i" -lt 8 ]; do
+    EMAIL=$(class_centers android.widget.EditText | sed -n 1p)
+    [ -n "$EMAIL" ] && break
+    sleep 5
+    i=$((i + 1))
+  done
   if [ -z "$EMAIL" ]; then
     echo "SIGN-IN MISS: no email field on screen" >> "$OUT/misses.txt"
     dump > "$OUT/signin-dump.txt"
