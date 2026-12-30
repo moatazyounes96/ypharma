@@ -735,6 +735,14 @@ fun UpdatesScreen(
                 onStopAll = { DbRun.stop() },
                 onUpdatePart = { downloadDb(listOf(it)) },
                 onStopPart = { DbRun.stop(it) },
+                // The manual repair: forget this one pack - its own files and the blocks cut from it -
+                // and take it again whole. The same list the launch self-heal uses, so a phone that
+                // reached a bad state can be put right from here without waiting for a launch
+                // (main, 31 Dec 2026).
+                onRedownloadPart = { part ->
+                    DeviceDb.forgetPack(ctx, part)
+                    downloadDb(listOf(part))
+                },
             )
 
             // Security & Auto-update verification pill
@@ -2026,6 +2034,7 @@ private fun UpdatesPacksBlock(
     onStopAll: () -> Unit,
     onUpdatePart: (DeviceDb.Part) -> Unit,
     onStopPart: (DeviceDb.Part) -> Unit,
+    onRedownloadPart: (DeviceDb.Part) -> Unit,
 ) {
     val shape = RoundedCornerShape(22.dp)
     Column(
@@ -2196,7 +2205,23 @@ private fun UpdatesPacksBlock(
                             .padding(horizontal = 12.dp, vertical = 6.dp)
                             .testTag("db-part-${part.key}"),
                     ) { Text(if (arabic) "تنزيل" else "Get", style = ddSt(10.5f, FontWeight.ExtraBold, Color.White), maxLines = 1) }
-                    else -> UpdatesStatePill(if (arabic) "محدّثة" else "Up to date", tokens.emerald, tokens.emeraldSurface)
+                    else -> Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        UpdatesStatePill(if (arabic) "محدّثة" else "Up to date", tokens.emerald, tokens.emeraldSurface)
+                        // A pack can be on the phone and still be unreadable, and nothing else on this
+                        // page can put that right: this deletes the copy and fetches it again whole.
+                        // It is the only route he has that does not cost him his own data (31 Dec 2026).
+                        Box(
+                            Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(tokens.recessed)
+                                .clickable { onRedownloadPart(part) }
+                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                                .testTag("db-redownload-${part.key}"),
+                        ) { Text(if (arabic) "إعادة تنزيل" else "Re-download", style = ddSt(10.5f, FontWeight.ExtraBold, tokens.textSecondary), maxLines = 1) }
+                    }
                 }
             }
             if (index < parts.lastIndex) {
