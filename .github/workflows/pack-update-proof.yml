@@ -115,6 +115,44 @@ jobs:
           echo "$V" > medicines.v1.version
           chmod 644 medicines.v1.db medicines.v1.version
 
+      # The search index is its own part, and it is the one this proof is about: with only the
+      # medicines pack seeded the app goes straight to home, never fetches search, and there is no
+      # block cache to measure (run 52649469189, 30 Dec 2026). Every part is sealed with the same file
+      # key the app carries, so the same code opens this one.
+      - name: Fetch and open the live search pack
+        run: |
+          set -euo pipefail
+          curl -sL -A pharmadex-capture -o search.pdenc \
+            "https://cdn.pharmadex.workers.dev/pd_search.db.xz.pdenc"
+          curl -sL -A pharmadex-capture -o search.version \
+            "https://cdn.pharmadex.workers.dev/search.version.txt"
+          python3 - <<'PY'
+          import base64, lzma, struct
+          from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+          key = base64.b64decode("lzDk+mRW6P/YDEiP9mNAUkqljX8p9wDUf7a+f8xZim8=")
+          data = open('search.pdenc', 'rb').read()
+          assert data[:6] == b'PDENC1', data[:6]
+          nonce0 = data[8:20]
+          total = struct.unpack('>Q', data[20:28])[0]
+          body = data[28:]
+          out = bytearray(); i = 0; idx = 0; CH = 65536; TAG = 16
+          while len(out) < total:
+              plain = min(CH, total - len(out)); size = plain + TAG
+              chunk = body[i:i + size]; i += size
+              n = bytearray(nonce0)
+              n[8] ^= (idx >> 24) & 0xFF; n[9] ^= (idx >> 16) & 0xFF
+              n[10] ^= (idx >> 8) & 0xFF; n[11] ^= idx & 0xFF
+              out += AESGCM(key).decrypt(bytes(n), chunk, None)
+              idx += 1
+          raw = lzma.decompress(bytes(out))
+          open('search.v1.db', 'wb').write(raw)
+          print('search db bytes', len(raw))
+          PY
+          V=$(python3 -c "import json;print(json.load(open('search.version'))['version'])")
+          echo "search version $V"
+          echo "$V" > search.v1.version
+          chmod 644 search.v1.db search.v1.version
+
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \

@@ -41,6 +41,15 @@ if [ -f medicines.v1.db ] && [ -f medicines.v1.version ]; then
 else
   echo "SEED MISS: no medicines.v1.db in the working directory" >> "$OUT/misses.txt"
 fi
+# The search index is its own part and it is the one under test. With only medicines seeded the app
+# never fetches search, so there is no cache to measure (run 52649469189, 30 Dec 2026). Every part is
+# sealed with the same file key, so the same code opens it.
+if [ -f search.v1.db ] && [ -f search.v1.version ]; then
+  adb shell "run-as $PKG sh -c 'cat > files/search.v1.db'" < search.v1.db || echo "SEED MISS: search db" >> "$OUT/misses.txt"
+  adb shell "run-as $PKG sh -c 'cat > files/search.v1.version'" < search.v1.version || echo "SEED MISS: search version" >> "$OUT/misses.txt"
+else
+  echo "SEED MISS: no search.v1.db in the working directory" >> "$OUT/misses.txt"
+fi
 adb shell run-as $PKG ls -l files > "$OUT/seeded.txt" 2>&1 || true
 
 # uiautomator writes the view tree; one node per line so shell can read it. It refuses to dump while
