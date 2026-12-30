@@ -314,8 +314,17 @@ fun HomeScreen(
                     ?.takeIf { it > 0L }
                     ?.let { java.text.NumberFormat.getIntegerInstance(java.util.Locale.US).format(it) }
                 val heroName = remember(ar) { com.younes.pharmadex.data.AuthStore.displayName(ar) }
+                // The page's own scroll, named so the hero can read it: the card folds once the page
+                // has moved off the top and comes back when it returns (his ask, 30 Dec 2026).
+                val homeScroll = androidx.compose.foundation.rememberScrollState()
+                val scrolledDown = homeScroll.value > 16
+                // Two independent causes, one state: typing hides the card wherever the page is, and
+                // the scroll hides it while the page is down. Clearing the search while the page is
+                // still scrolled therefore leaves it folded - the card never reappears in the middle
+                // of the list - and it returns only when the page is back at the top.
+                val heroHidden = searchMode || scrolledDown
                 androidx.compose.animation.AnimatedVisibility(
-                    visible = !searchMode,
+                    visible = !heroHidden,
                     enter = androidx.compose.animation.expandVertically(
                         animationSpec = androidx.compose.animation.core.tween(280)
                     ) + androidx.compose.animation.fadeIn(
@@ -351,7 +360,7 @@ fun HomeScreen(
                     WindowInsets.statusBars.getTop(this).toDp()
                 }
                 val barTopPad by androidx.compose.animation.core.animateDpAsState(
-                    targetValue = if (searchMode) statusTop + 6.dp else 6.dp,
+                    targetValue = if (heroHidden) statusTop + 6.dp else 6.dp,
                     animationSpec = androidx.compose.animation.core.tween(280),
                     label = "bar-top",
                 )
@@ -391,7 +400,7 @@ fun HomeScreen(
                         onFilter = { filterSheet = true },
                         // Folded, the field is the header: it carries its own card shape and shadow
                         // and there is no solid band behind it (his word, 30 Dec 2026).
-                        elevated = searchMode,
+                        elevated = heroHidden,
                     )
                 }
                 // Department chips, directly under the search as the mock sets them.
@@ -737,7 +746,7 @@ fun HomeScreen(
                     Column(
                         Modifier
                             .fillMaxSize()
-                            .verticalScroll(rememberScrollState())
+                            .verticalScroll(homeScroll)
                             .testTag("home-scroll"),
                     ) {
                         // The space under the band belongs to the page, not to the header: the grey
