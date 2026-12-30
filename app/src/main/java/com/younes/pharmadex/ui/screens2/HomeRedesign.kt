@@ -121,6 +121,8 @@ internal fun HomeSearchField(
     focusSignal: Int = 0,
     /** Fired the moment the field is entered - a tap, a focus - not only on the first character. */
     onActivate: (() -> Unit)? = null,
+    /** Fired when the field gains or loses focus. This is the signal the tap cannot swallow. */
+    onFocusChange: ((Boolean) -> Unit)? = null,
     /** The mock's dark round refine control at the end of the field. Null draws nothing. */
     onFilter: (() -> Unit)? = null,
     activeFilters: Int = 0,
@@ -191,7 +193,12 @@ internal fun HomeSearchField(
                 modifier = Modifier
                     .fillMaxWidth()
                     .focusRequester(focusRequester)
-                    .onFocusChanged { state -> focused = state.isFocused }
+                    .onFocusChanged { state ->
+                        focused = state.isFocused
+                        // The BasicTextField inside a clickable row consumes the tap, so the row's
+                        // clickable can miss it. Focus is the system's own signal and always fires.
+                        onFocusChange?.invoke(state.isFocused)
+                    }
                     .testTag("home-search-input"),
                 decorationBox = { inner ->
                     if (query.isEmpty()) {

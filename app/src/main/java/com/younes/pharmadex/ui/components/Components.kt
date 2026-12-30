@@ -554,11 +554,26 @@ private fun PdBottomNavBar(
                             .semantics { contentDescription = label },
                         contentAlignment = Alignment.Center,
                     ) {
+                        // 4. a soft glow behind the active icon, so the tab reads as lit
                         if (active) {
                             Box(
                                 Modifier
-                                    .align(Alignment.TopCenter)
-                                    .padding(top = 2.dp)
+                                    .align(Alignment.Center)
+                                    .size(44.dp)
+                                    .background(
+                                        Brush.radialGradient(
+                                            listOf(Color(0x5534D399), Color(0x0014B8C4))
+                                        ),
+                                        CircleShape,
+                                    )
+                            )
+                        }
+                        // 3. the active indicator is a bar under the icon, not a pill above it
+                        if (active) {
+                            Box(
+                                Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .padding(bottom = 3.dp)
                                     .width(22.dp)
                                     .height(2.5.dp)
                                     .clip(CircleShape)
@@ -570,26 +585,19 @@ private fun PdBottomNavBar(
                             verticalArrangement = Arrangement.Center,
                             modifier = Modifier.padding(top = 2.dp),
                         ) {
+                            // 1 and 2: no label under any icon, and every tab keeps its own
+                            // colour artwork whether it is active or not - the bar and the glow are
+                            // what say which one is current.
                             Image(
-                                painter = painterResource(dockIcon(item.id, active, true)),
+                                painter = painterResource(dockIcon(item.id, true, true)),
                                 contentDescription = null,
                                 contentScale = ContentScale.Fit,
                                 modifier = Modifier
-                                    .size(22.dp)
+                                    .size(24.dp)
                                     .graphicsLayer {
                                         scaleX = scale
                                         scaleY = scale
-                                        alpha = if (active) 1f else 0.78f
                                     },
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = label,
-                                color = if (active) Color.White else Color(0xFF94A3B8),
-                                fontSize = 9.sp,
-                                fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                         if (item.id == "notifications" && unread > 0) {

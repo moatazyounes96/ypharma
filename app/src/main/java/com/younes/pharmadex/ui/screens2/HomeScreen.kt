@@ -374,6 +374,12 @@ fun HomeScreen(
                         onClear = { query = ""; dosageFilter = "all"; panelOpen = false; searchMode = false },
                         focusSignal = searchFocusSignal,
                         onActivate = { searchMode = true },
+                        onFocusChange = { focused ->
+                            // One flag, set by focus: gained means search mode, lost with nothing
+                            // typed means back to the page. The tap callback stays as a second way in.
+                            if (focused) searchMode = true
+                            else if (query.isEmpty()) searchMode = false
+                        },
                         onFilter = { filterSheet = true },
                     )
                 }
