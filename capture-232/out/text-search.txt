@@ -1,0 +1,13 @@
+AR
+Sign in to your account
+Your medicines and reminders in one place
+Sign In
+Sign Up
+Email Address
+name@example.com
+Password
+Enter your password
+Keep me signed in
+Forgot password?
+Sign In
+For reference and reminders only — not a substitute for medical advice.

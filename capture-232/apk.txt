@@ -1,0 +1,3 @@
+5027d87280a25e0a49001a84c4347f416c577e284ded42fd378640a05bb8c04e  /tmp/emu/app.apk
+-rw-r--r-- 1 runner runner 26937825 Dec 30 11:04 /tmp/emu/app.apk
+/tmp/emu/app.apk: OK
