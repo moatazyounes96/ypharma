@@ -1,1 +1,1 @@
-batch 2a: the market pulse LIVE card (2026-12-30T00:23:09Z)
+batch 2a retry: the card is internal like the bundle it reads (2026-12-30T00:25:31Z)

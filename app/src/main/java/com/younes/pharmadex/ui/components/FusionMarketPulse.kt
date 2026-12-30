@@ -48,7 +48,7 @@ import kotlinx.coroutines.delay
  * where the sheet shows a product would be a worse lie than the card simply not being there.
  */
 @Composable
-fun FusionMarketPulseCard(
+internal fun FusionMarketPulseCard(
     updates: List<OfflineBundle.PriceUpdate>?,
     arabic: Boolean,
     modifier: Modifier = Modifier,
