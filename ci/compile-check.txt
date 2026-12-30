@@ -1,1 +1,1 @@
-compile check: slider shorter + dots + 7s, hero band fade, calc banner removed, interactions tile surface
+compile check: second series with the CircleShape import fixed
