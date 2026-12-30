@@ -669,6 +669,9 @@ jobs:
           VN: ${{ env.VN }}
         run: |
           set -euo pipefail
+          # Everything this step says also goes to a file, because the job log is not readable from
+          # outside without a GitHub token and this step went silent once already (1.0.248, 30 Dec).
+          exec > >(tee -a /tmp/manifest.log) 2>&1
           EP="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
           # The version comes from the request file, not from an env context: on the 1.0.248 run this
           # step produced nothing at all, and an empty VC is the one way it could fail without the
@@ -714,10 +717,28 @@ jobs:
           print('manifest entry', vc, vn, size, entry['sha256'][:16], 'rows', len(out))
           PYMANIFEST
           echo "writing $(wc -c < /tmp/versions.new.json) bytes back"
-          aws s3 cp /tmp/versions.new.json "s3://${R2_BUCKET}/versions.json" \
-            --endpoint-url "$EP" --content-type 'application/json; charset=utf-8' \
-            --cache-control 'public, max-age=60'
-          echo "manifest written; head is $VN ($VC)"
+          for attempt in 1 2 3; do
+            if aws s3 cp /tmp/versions.new.json "s3://${R2_BUCKET}/versions.json" \
+              --endpoint-url "$EP" --content-type 'application/json; charset=utf-8' \
+              --cache-control 'public, max-age=60'; then
+              echo "manifest upload attempt $attempt: ok"
+              break
+            fi
+            echo "manifest upload attempt $attempt failed"
+            [ "$attempt" = "3" ] && { echo "::error::versions.json could not be written to the bucket after three attempts"; exit 1; }
+            sleep 10
+          done
+          # Read it back from the bucket itself, not from the CDN: the CDN is the second question and
+          # the publish check below asks it. This one answers whether the write landed at all.
+          aws s3 cp "s3://${R2_BUCKET}/versions.json" /tmp/versions.back.json --endpoint-url "$EP" || \
+            { echo "::error::versions.json could not be read back from the bucket"; exit 1; }
+          BACK_CODE=$(python3 -c "import json;d=json.load(open('/tmp/versions.back.json'));print(d[0].get('version_code') if isinstance(d,list) else d['versions'][0].get('version_code'))" 2>/dev/null || echo "")
+          echo "read back head version_code=${BACK_CODE:-unreadable}"
+          if [ "$BACK_CODE" != "$VC" ]; then
+            echo "::error::versions.json in the bucket heads at ${BACK_CODE:-unreadable}, expected $VC"
+            exit 1
+          fi
+          echo "manifest written and read back; head is $VN ($VC)"
 
       # The upload above puts the APK on the CDN; it does not write the app_versions row, and a run
       # that ends there is a release nobody receives: the phone reads versions.json, finds the old
@@ -821,6 +842,37 @@ jobs:
           if-no-files-found: warn
           name: room-schemas
           path: app/schemas/
+
+      # The job log needs a GitHub login to read, and the build that ships the app is the one place
+      # nobody can look inside. Every log this job writes goes up as one file on the CDN when anything
+      # failed, so the next red build can be read from outside instead of guessed at (31 Dec 2026).
+      - name: Every log this job wrote, to the bucket (only when something failed)
+        if: failure()
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+        run: |
+          set -uo pipefail
+          : > /tmp/job.log
+          for f in compile.log real-file-test.log retire-packs-test.log dose-tests.log \
+                   strength-test.log updates-rules-test.log pack-migrations-test.log \
+                   manifest.log test-build.log; do
+            if [ -f "$f" ]; then
+              { echo "===== $f ($(wc -c < "$f") bytes) ====="; tail -n 200 "$f"; echo; } >> /tmp/job.log
+            else
+              echo "===== $f: not written =====" >> /tmp/job.log
+            fi
+          done
+          { echo "===== request file ====="; cat ci/build-request.txt; } >> /tmp/job.log
+          aws s3 cp /tmp/job.log \
+            "s3://${{ secrets.R2_BUCKET }}/releases/diag/job-${GITHUB_SHA::8}.log" \
+            --endpoint-url "https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com" \
+            --content-type text/plain --only-show-errors || true
+          aws s3 cp /tmp/job.log \
+            "s3://${{ secrets.R2_BUCKET }}/releases/diag/job.log" \
+            --endpoint-url "https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com" \
+            --content-type text/plain --only-show-errors || true
 
 
   form-vocabulary:
