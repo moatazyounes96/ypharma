@@ -97,7 +97,9 @@ internal fun TherapeuticClassScreen(
         value = if (logoName.isNullOrBlank()) null else withContext(Dispatchers.IO) {
             runCatching {
                 com.younes.pharmadex.data.CompanyLogoStore.forManufacturer(
-                    ctx.applicationContext, logoName, monochrome = true,
+                    // Colour, from the pack's own logos table - his rule of 1.0.229. The mono
+                    // column stays for the search card's watermark, which is a different job.
+                    ctx.applicationContext, logoName, monochrome = false,
                 )
             }.getOrNull()
         }
@@ -162,13 +164,12 @@ internal fun TherapeuticClassScreen(
                     }
                     val bmp = logo
                     if (kind == GroupKind.COMPANY && bmp != null) {
+                        // Colour logo: no tint, no ColorFilter. Fit keeps the company's own shape
+                        // instead of stretching it into the 30dp band.
                         androidx.compose.foundation.Image(
                             bitmap = bmp.asImageBitmap(),
                             contentDescription = null,
-                            colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(
-                                logoInk,
-                                androidx.compose.ui.graphics.BlendMode.SrcIn,
-                            ),
+                            contentScale = androidx.compose.ui.layout.ContentScale.Fit,
                             modifier = Modifier.height(30.dp).widthIn(max = 140.dp),
                         )
                     } else {
