@@ -799,6 +799,7 @@ private fun SearchEmptyAndRecents(
                 } else {
                     "No medicine matched your search. Try another spelling or the active substance."
                 }
+                }
                 else -> {
                     if (arabic) "اكتب الاسم التجاري أو المادة الفعالة للبحث الفوري بدون إنترنت."
                     else "Type a trade name or active ingredient for instant offline search."
