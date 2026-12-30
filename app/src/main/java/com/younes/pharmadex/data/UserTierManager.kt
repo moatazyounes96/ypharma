@@ -69,7 +69,13 @@ object TierRemote {
     }
     fun nameEn(id: String): String? = row(id)?.optString("name_en")?.takeIf { it.isNotBlank() }
     fun nameAr(id: String): String? = row(id)?.optString("name_ar")?.takeIf { it.isNotBlank() }
-    fun limit(id: String): Int? = row(id)?.takeIf { it.has("daily_limit") }?.optInt("daily_limit")
+    /**
+     * A limit has to be a real positive ceiling. The endpoint this reads (tiers-api.php) has been
+     * answering Cloudflare 1016 for a while, so a phone that fetched it back when it worked may still
+     * carry a cached -1 for "unlimited" - and a -1 read as a ceiling blocks every search at once. A
+     * number that cannot be a ceiling is ignored, and the plan's own default stands (31 Dec 2026).
+     */
+    fun limit(id: String): Int? = row(id)?.takeIf { it.has("daily_limit") }?.optInt("daily_limit")?.takeIf { it > 0 }
     /**
      * F9: this used to end in `?: (id == "free" || true)`, a tautology that made the whole expression
      * always true and hid the real default. The default is now stated once: a tier the admin
