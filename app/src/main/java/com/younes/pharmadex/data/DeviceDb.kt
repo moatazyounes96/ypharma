@@ -675,6 +675,18 @@ object DeviceDb {
         // not already hold are fetched and the database is assembled here. Every doubt inside it - no
         // index, a signature that does not verify, a block that fails its hash, a stop - answers
         // false, and the whole-file path below then runs exactly as it always did.
+        // Before a byte is asked for, the cache is reconciled with the file this phone already has:
+        // if the pack is still plaintext and the cache does not cover half of the new index, its
+        // blocks are cut back out of the installed file, with no network at all. Only then is the
+        // missing-block count what the download really costs (the owner, 30 Dec 2026: a phone that
+        // holds the pack should never re-download it because a cache was left short).
+        val installed = File(ctx.filesDir, part.dbName)
+        if (chunksAllowed && installed.isFile && isPlainSqliteHeader(installed)) {
+            val heldMeta = storedMeta(ctx, part)
+            if (heldMeta != null) {
+                runCatching { ChunkedFetch.repair(ctx, part, heldMeta, installed) }
+            }
+        }
         val plain = File(ctx.filesDir, part.partName + ".plain")
         val dbDigest = MessageDigest.getInstance("SHA-256")
         plain.delete()
@@ -1091,6 +1103,7 @@ object DeviceDb {
             notePlainAtRest(ctx, part, note)
         }
         close(part)
+        recordInstalledSize(ctx, part)
         PdTrace.note("db.verify", "${part.key} installed v${meta.version} ${target.length()}B")
         // A pack just landed, so the "newer data available" line the open-time check raised has done
         // its job: clear it, or the home screen keeps offering an update that was already taken
@@ -1431,6 +1444,14 @@ object DeviceDb {
                 break
             }
             if (plainAtRest(ctx, part) == null) continue
+            // A pack whose block cache is short is not encrypted yet: encrypting it is what makes the
+            // short cache permanent, because an encrypted pack cannot be cut back into the blocks the
+            // index names. It stays plaintext for one more launch, where the repair fills the cache
+            // from it (30 Dec 2026).
+            if (!ChunkedFetch.covers(ctx, part, storedMeta(ctx, part))) {
+                PdTrace.note("db.secure", "${part.key} left plaintext: its block cache is short, so the next launch can still fill it")
+                continue
+            }
             val f = File(ctx.filesDir, part.dbName)
             // An interrupted in-place swap leaves the plaintext copy under the backup name and
             // nothing at the real name. That case used to be skipped here for good, so the card
@@ -1461,6 +1482,165 @@ object DeviceDb {
             }
         }
         converted
+    }
+
+    /**
+     * Fills a block cache that a whole-file install left short, from the file the phone already has.
+     *
+     * A seed that was cut short - the app closed, a read error, a full disk - used to stay short for
+     * the life of that install, and every update after it took the whole pack instead of the changed
+     * blocks. Nothing was ever going to look again, so this looks on every launch and on the updates
+     * page, off the main thread, and finishes the job while the pack is still plaintext. No network
+     * beyond the small signed index, and no bytes downloaded: the blocks come out of the installed
+     * file (his 203 MB images update, 30 Dec 2026).
+     *
+     * Returns how many blocks were written this time, so a caller can trace it.
+     */
+    fun repairBlockCaches(ctx: Context): Int {
+        var written = 0
+        for (part in LIVE_PARTS) {
+            val meta = storedMeta(ctx, part) ?: continue
+            val f = File(ctx.filesDir, part.dbName)
+            // An encrypted pack cannot be cut back into the build's blocks: the bytes on disk are no
+            // longer the bytes the index describes. Only the plaintext window can be repaired.
+            if (!isPlainSqliteHeader(f)) continue
+            written += runCatching { ChunkedFetch.repair(ctx, part, meta, f) }.getOrDefault(0)
+        }
+        return written
+    }
+
+    /**
+     * Where the size a pack had when it was installed is kept: beside its version marker.
+     *
+     * A pack's size on disk is not the version file's db_bytes: the install re-encrypts it with the
+     * device key, which makes the file larger by an amount that depends on the database's own pages.
+     * So the number a later launch compares against is the one this phone measured when the pack was
+     * installed, not a number the publisher could know (31 Dec 2026).
+     */
+    private fun sizeMarker(part: Part): String = part.dbName + ".size"
+
+    /** Records how large the settled file is, so a later launch can tell a damaged pack from a good one. */
+    fun recordInstalledSize(ctx: Context, part: Part) {
+        runCatching {
+            val f = File(ctx.filesDir, part.dbName)
+            if (f.isFile && f.length() > 0L) {
+                File(ctx.filesDir, sizeMarker(part)).writeText(f.length().toString())
+            }
+        }
+    }
+
+    /**
+     * Forgets one pack: the database, every name a download or a migration leaves beside it, and the
+     * block cache cut from it.
+     *
+     * Nothing else is touched. The user's own captures live outside these names, and no other part is
+     * affected - the manual re-download on the Updates page and the launch self-heal both come through
+     * here, so there is one list of what a pack owns, not two (31 Dec 2026).
+     */
+    fun forgetPack(ctx: Context, part: Part) {
+        try { synchronized(dbLock) { close(part) } } catch (_: Throwable) { }
+        val names = listOf(
+            part.dbName,
+            part.partName,
+            part.partName + ".part.sha",
+            part.dbName + ".old",
+            part.dbName + ".migrating",
+            part.dbName + PLAIN_BACKUP_SUFFIX,
+            part.dbName + ".plain-at-rest",
+            part.versionName,
+            part.metaName,
+            sizeMarker(part),
+            // The broken note goes with the pack it describes; the healed note stays, because it is the
+            // record that stops the same version being deleted twice (31 Dec 2026).
+            brokenMarker(part),
+        )
+        var removed = 0
+        for (name in names) {
+            val f = File(ctx.filesDir, name)
+            if (f.exists() && f.delete()) removed++
+        }
+        val blocks = runCatching { ChunkedFetch.forget(ctx, part) }.getOrDefault(0)
+        missingParts.remove(part)
+        PdTrace.note("db.heal", "${part.key} forgotten: $removed files, $blocks cached blocks")
+    }
+
+    /** Where the version at which this pack was last healed is kept, so a heal cannot repeat. */
+    private fun healMarker(part: Part): String = part.dbName + ".healed"
+
+    /** Set when a pack failed to open, so the next launch looks at it instead of forgetting it now. */
+    private fun brokenMarker(part: Part): String = part.dbName + ".broken"
+
+    /**
+     * True when this pack's own pages can be read with this phone's key.
+     *
+     * Size is not integrity. A truncated file, or one a half-finished swap left behind, can hold the
+     * size it was installed at and still be unreadable inside, so the check that answers "is this pack
+     * usable" is the pack's own: open it with the key - which is SQLCipher verifying the page itself -
+     * and read the schema through it. The size is only the cheap filter that decides whether to look
+     * (main, 31 Dec 2026).
+     */
+    fun probePack(ctx: Context, part: Part): Boolean {
+        val f = File(ctx.filesDir, part.dbName)
+        if (!f.isFile || f.length() == 0L) return false
+        val handle = open(ctx, part) ?: return false
+        return runCatching {
+            handle.rawQuery("SELECT count(*) FROM sqlite_master").use { c -> c.moveToFirst() }
+        }.getOrDefault(false)
+    }
+
+    /**
+     * Forgets a pack that will not open - at most once per installed version - and records that it did.
+     *
+     * A false positive costs him the whole pack over his own connection, so the heal cannot be allowed
+     * to repeat: the version it fired at is written beside the pack, and a pack already at that version
+     * is reported and left alone rather than deleted again on every launch. The record goes to the
+     * error reports, which the panel already lists, so the heal is visible instead of silent.
+     */
+    fun healPack(ctx: Context, part: Part, why: String): Boolean {
+        val version = storedVersion(ctx, part)
+        val marker = File(ctx.filesDir, healMarker(part))
+        val last = marker.takeIf { it.isFile }?.readText()?.trim()?.toLongOrNull()
+        if (last != null && last == version && version > 0L) {
+            PdTrace.note("db.heal", "${part.key} unreadable at v$version and already healed once there: left alone")
+            return false
+        }
+        PdTrace.note("db.heal", "${part.key} unusable ($why) at v$version: forgetting it")
+        forgetPack(ctx, part)
+        runCatching { marker.writeText(version.toString()) }
+        runCatching {
+            com.younes.pharmadex.ErrorReporter.enqueue(ctx, "updates", "pack_heal", "${part.key} v$version $why")
+        }
+        return true
+    }
+
+    /**
+     * The launch sweep: a pack is looked at when its size is not the one it was installed at, or when
+     * an open failed during the last session, and it is forgotten only when it also will not open.
+     *
+     * The size alone never deletes anything, and a pack that opens is simply re-measured and kept.
+     */
+    fun healUnreadablePacks(ctx: Context): List<Part> {
+        val healed = ArrayList<Part>()
+        for (part in LIVE_PARTS) {
+            val f = File(ctx.filesDir, part.dbName)
+            if (!f.isFile || f.length() == 0L) continue
+            val sizeMarkerFile = File(ctx.filesDir, sizeMarker(part))
+            val recorded = sizeMarkerFile.takeIf { it.isFile }?.readText()?.trim()?.toLongOrNull()
+            val broken = File(ctx.filesDir, brokenMarker(part)).isFile
+            if (recorded == null) {
+                recordInstalledSize(ctx, part)
+                continue
+            }
+            if (recorded == f.length() && !broken) continue
+            if (probePack(ctx, part)) {
+                File(ctx.filesDir, brokenMarker(part)).delete()
+                recordInstalledSize(ctx, part)
+                continue
+            }
+            val why = if (recorded == f.length()) "will not open" else "${f.length()}B on disk, installed at ${recorded}B, will not open"
+            if (healPack(ctx, part, why)) healed.add(part)
+        }
+        return healed
     }
 
     /**
@@ -2031,6 +2211,11 @@ object DeviceDb {
             val f = File(ctx.filesDir, part.dbName)
             if (!f.isFile || f.length() == 0L) {
                 PdTrace.note("db.open", "${part.key} is not on the phone, so nothing was opened")
+            } else {
+                // On the phone and would not open: that is the state the launch self-heal repairs, so
+                // leave the note it looks for rather than deleting a 240 MB pack from inside a query.
+                runCatching { File(ctx.filesDir, brokenMarker(part)).writeText("${f.length()}") }
+                PdTrace.note("db.open", "${part.key} is on the phone and did not open; the next launch looks at it")
             }
         }
         return handle

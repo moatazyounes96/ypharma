@@ -1,1 +1,1 @@
-compile check: logo match normalised on both sides
+search error card: branch closed

@@ -613,6 +613,28 @@ private fun AppNavHost(
             // A database this phone could not encrypt when it arrived (no space at the time) is
             // encrypted here, on a launch where the space is there. Best-effort and off the main
             // thread; the note beside the file keeps saying so until it succeeds.
+            // A whole-file install seeds the block cache so the next update can fetch only what
+            // changed. That seed used to be one shot: cut short by the app closing, it stayed short
+            // and every later update took the whole pack. This finishes it from the file already on
+            // the phone, before the pack is encrypted and the blocks are gone (30 Dec 2026).
+            // A pack whose file is not the size it was installed at cannot be read, and nothing in the
+            // app could repair it. This deletes that part's own files and its block cache and downloads
+            // it again whole - no button, no question, and nothing of his own in the path (main, 31 Dec).
+            try {
+                val healed = com.younes.pharmadex.data.DeviceDb.healUnreadablePacks(appCtx)
+                if (healed.isNotEmpty()) {
+                    android.util.Log.i("PdChunks", "self-heal: re-downloading " + healed.joinToString(",") { it.key })
+                    com.younes.pharmadex.ui.screens2.DbRun.start(appCtx, healed)
+                }
+            } catch (_: Throwable) { }
+
+            try {
+                val repaired = com.younes.pharmadex.data.DeviceDb.repairBlockCaches(appCtx)
+                if (repaired > 0) {
+                    android.util.Log.i("PdChunks", "repaired $repaired block(s) from an installed pack")
+                }
+            } catch (_: Throwable) { }
+
             try {
                 val converted = com.younes.pharmadex.data.DeviceDb.retryEncryption(appCtx)
                 if (converted > 0) {
