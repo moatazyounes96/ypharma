@@ -186,6 +186,8 @@ for n in tree.iter('node'):
     exact = 1 if any(f.strip().lower() == pat.pattern.lower() for f in fields) else 0
     clickable = 1 if (n.get('clickable') or '').lower() == 'true' else 0
     hits.append((exact, clickable, int(m[0]), int(m[1]), int(m[2]), int(m[3]), ' '.join(fields).strip()))
+if len(sys.argv) > 2 and sys.argv[2] == 'exact':
+    hits = [h for h in hits if h[0] == 1]
 if not hits:
     print('MISS', pat.pattern); sys.exit(3)
 hits.sort(key=lambda h: (-h[0], -h[1]))
@@ -294,7 +296,14 @@ else
 fi
 grep -o 'text="[^"]*\(تحديث بيانات جديد\|New data update\)[^"]*"' /tmp/ui.xml | head -3 > "$OUT/11-row.txt" 2>/dev/null || true
 shot 12-updates-page
-tap_re 'تحديث|Update' >/dev/null 2>&1 || echo "OFFER MISS: the Updates page has no Update button" >> "$OUT/misses.txt"
+if tap_re 'Update all now|حدّث الكل الآن|تحديث الكل'; then
+  echo "tapped the all-packs update" >> "$OUT/download.txt"
+elif tap_re_x 'تحديث|Update'; then
+  echo "tapped the pack's own Update" >> "$OUT/download.txt"
+else
+  echo "OFFER MISS: the Updates page has no update button for the pack" >> "$OUT/misses.txt"
+  cp /tmp/ui.xml "$OUT/12-updates-dump.xml" 2>/dev/null || true
+fi
 sleep 5
 shot 12-download-started
 if wait_installed "$PART" 900; then
@@ -306,7 +315,10 @@ trace > "$OUT/trace-after-update.txt" 2>/dev/null || true
 
 echo "== frame 2: the row is gone"
 sleep 5
-open_notifications cleared
+# The Updates page has no bottom bar, so the list is reached by backing out first.
+adb shell input keyevent 4; sleep 3
+adb shell input keyevent 4; sleep 3
+open_notifications cleared || { sleep 6; open_notifications cleared; }
 sleep 4
 shot 20-notifications-cleared
 dump > "$OUT/20-notifications-cleared.xml"
