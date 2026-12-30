@@ -219,6 +219,8 @@ for n in tree.iter('node'):
     exact = 1 if any(f.strip().lower() == pat.pattern.lower() for f in fields) else 0
     clickable = 1 if (n.get('clickable') or '').lower() == 'true' else 0
     hits.append((exact, clickable, int(m[0]), int(m[1]), int(m[2]), int(m[3]), ' '.join(fields).strip()))
+if len(sys.argv) > 2 and sys.argv[2] == 'exact':
+    hits = [h for h in hits if h[0] == 1]
 if not hits:
     print('MISS', pat.pattern); sys.exit(3)
 hits.sort(key=lambda h: (-h[0], -h[1]))
@@ -291,9 +293,13 @@ open_updates_page() {
 # The per-pack button on the Updates page. Only the pack with an update is labelled Update; the
 # others are Current.
 take_update() {  # $1 label for the dump name
-  if ! tap_re 'تحديث|Update'; then
-    echo "SETUP MISS: the Updates page has no Update button" >> "$OUT/misses.txt"
-    dump > "$OUT/$1-updates-dump.xml" 2>/dev/null || true
+  if tap_re 'Update all now|حدّث الكل الآن|تحديث الكل'; then
+    echo "tapped the all-packs update" >> "$OUT/download.txt"
+  elif tap_re_x 'تحديث|Update'; then
+    echo "tapped the pack's own Update" >> "$OUT/download.txt"
+  else
+    echo "SETUP MISS: the Updates page has no update button for the pack" >> "$OUT/misses.txt"
+    cp /tmp/ui.xml "$OUT/$1-updates-dump.xml" 2>/dev/null || true
     return 1
   fi
   sleep 5
