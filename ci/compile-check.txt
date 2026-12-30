@@ -1,1 +1,1 @@
-compile check: reconcile the cache against the installed pack before any download
+compile check: keep a short-seeded pack plaintext so the cache can still be filled from it
