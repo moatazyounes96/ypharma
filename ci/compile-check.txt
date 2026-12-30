@@ -1,1 +1,1 @@
-compile check: logo match normalised on both sides
+compile check: 12-hour quota window, 20/50/100, reset clock time
