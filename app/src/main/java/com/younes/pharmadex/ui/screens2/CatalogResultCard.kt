@@ -1542,7 +1542,11 @@ internal fun CatalogResultCard(
                             Text(
                                 text = resultMetaLineStyled(form, route, packLine, companyNotIngredient),
                                 style = ddSt(11.2f, FontWeight.SemiBold, tokens.textSecondary, lh = 15f),
-                                maxLines = 1,
+                                // The mark took width off this line and the manufacturer name came
+                                // back as "Alexan..." (owner, 30 Dec 2026: a card that says "Alexan..."
+                                // is worse than no logo). Two lines give the name room instead of
+                                // shortening what precedes it, so the form and the route stay whole.
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f, fill = false),
                             )
