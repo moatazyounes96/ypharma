@@ -2,10 +2,10 @@
 // renders whichever section is chosen. Every number on screen came from that one response, which
 // came from the app's own tables and pack files.
 
-const SB = 'https://uzzjhfreypqxzswfkqgf.supabase.co';
-const KEY = 'sb_publishable_jna_Z0dITT4j3zU60DylXw_l_dYjfQU';
+// Nothing in this file talks to Supabase. Every read and write goes through this Worker, which is
+// also where the panel's own sign-in lives (owner, 30 Dec 2026).
 
-const state = { token: sessionStorage.getItem('pd_admin_token') || '', me: null, data: null, view: 'overview', releases: null, relForm: null, relFile: null };
+const state = { me: null, data: null, view: 'overview', releases: null, relForm: null, relFile: null };
 
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => (n == null ? '—' : Number(n).toLocaleString('en-US'));
@@ -13,8 +13,9 @@ const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&':
 
 async function api(path, opts = {}) {
   const r = await fetch(path, {
+    credentials: 'same-origin',
     ...opts,
-    headers: { 'content-type': 'application/json', ...(state.token ? { authorization: 'Bearer ' + state.token } : {}), ...(opts.headers || {}) },
+    headers: { 'content-type': 'application/json', ...(opts.headers || {}) },
   });
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'http ' + r.status);
   return r.json();
@@ -23,50 +24,50 @@ async function api(path, opts = {}) {
 function showLogin(msg) {
   $('login').hidden = false;
   $('app').hidden = true;
+  const setup = $('setup-box');
+  if (setup) setup.hidden = !state.needsSetup;
+  const h2 = document.querySelector('#login-form h2');
+  if (h2) h2.textContent = state.needsSetup ? 'تهيئة اللوحة' : 'تسجيل الدخول';
   if (msg) { $('login-error').textContent = msg; $('login-error').hidden = false; }
 }
 
-async function signIn(email, password) {
-  const r = await fetch(`${SB}/auth/v1/token?grant_type=password`, {
+async function signIn(password, setupToken) {
+  const r = await fetch('/api/login', {
     method: 'POST',
-    headers: { apikey: KEY, 'content-type': 'application/json' },
-    body: JSON.stringify({ email, password }),
+    credentials: 'same-origin',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ password, setup_token: setupToken || '' }),
   });
-  const d = await r.json();
-  if (!r.ok || !d.access_token) throw new Error(d.msg || d.error_description || 'بيانات الدخول غير صحيحة');
-  state.token = d.access_token;
-  sessionStorage.setItem('pd_admin_token', state.token);
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const why = {
+      wrong_password: 'كلمة المرور غلط',
+      password_too_short: 'كلمة المرور ٨ حروف على الأقل',
+      setup_token_required: 'كود التهيئة مطلوب أول مرة',
+    }[d.error] || d.error || 'http ' + r.status;
+    throw new Error(why);
+  }
 }
 
 async function boot() {
-  if (!state.token) return showLogin();
+  let me = null;
   try {
-    state.me = await api('/api/me');
-    await load();
-    return;
+    me = await api('/api/me');
   } catch (e) {
-    // No /api here (the copy served from the CDN): the session is proved with Supabase itself and
-    // the tables are read directly, so the sections still work. Nothing is invented to fill the gap.
-    try {
-      const u = await fetch(SB + '/auth/v1/user', { headers: { apikey: KEY, authorization: 'Bearer ' + state.token } })
-        .then((r) => (r.ok ? r.json() : null));
-      if (!u || !u.email) throw new Error('session');
-      state.me = { email: u.email };
-      const versions = await sbRest('app_versions?select=*&order=version_code.desc&limit=12');
-      state.data = { me: state.me, versions, active: versions.find((v) => v.is_active) || null, packs: [], prices: null, catalog: null };
-      $('login').hidden = true;
-      $('app').hidden = false;
-      $('who').textContent = state.me.email;
-      const a = state.data.active;
-      $('sync-pill').textContent = 'متزامن مع التطبيق · ' + (a ? a.version_name : '—');
-      const want = (location.hash || '').replace('#', '');
-      if (SECTIONS[want] || VIEWS.includes(want)) state.view = want;
-      render();
-    } catch (e2) {
-      state.token = '';
-      sessionStorage.removeItem('pd_admin_token');
-      showLogin('انتهت الجلسة، سجّل الدخول تاني');
-    }
+    me = null;
+  }
+  if (!me) {
+    let setup = { needsSetup: false };
+    try { setup = await api('/api/setup-state'); } catch (e) {}
+    state.needsSetup = !!setup.needsSetup;
+    showLogin();
+    return;
+  }
+  state.me = me;
+  try {
+    await load();
+  } catch (e) {
+    showLogin('تعذر تحميل اللوحة: ' + String(e.message || e));
   }
 }
 
@@ -166,54 +167,11 @@ const SECTIONS = {
 const sectionCache = {};
 
 /** The app's own REST endpoint, called with the signed-in session's token. */
-async function sbRest(path) {
-  const r = await fetch(SB + '/rest/v1/' + path, {
-    headers: { apikey: KEY, authorization: 'Bearer ' + (state.token || KEY) },
-  });
-  const body = await r.json().catch(() => null);
-  if (!r.ok) throw new Error((body && (body.message || body.hint)) || 'http ' + r.status);
-  return body;
-}
-
-async function sbRpc(name, params) {
-  const r = await fetch(SB + '/rest/v1/rpc/' + name, {
-    method: 'POST',
-    headers: { apikey: KEY, authorization: 'Bearer ' + (state.token || KEY), 'content-type': 'application/json' },
-    body: JSON.stringify(params || {}),
-  });
-  const body = await r.json().catch(() => null);
-  if (!r.ok) throw new Error((body && (body.message || body.hint)) || 'http ' + r.status);
-  return body;
-}
-
-/** Rows out of whatever shape the RPC answers with: an array, or an object holding one. */
-function rowsOf(body) {
-  if (Array.isArray(body)) return body;
-  if (body && typeof body === 'object') {
-    for (const k of ['rows', 'items', 'data', 'list', 'result']) if (Array.isArray(body[k])) return body[k];
-  }
-  return null;
-}
-
 async function loadSection(view) {
-  const def = SECTIONS[view];
-  if (!def) return null;
+  if (!SECTIONS[view]) return null;
   if (sectionCache[view]) return sectionCache[view];
-  let out;
-  if (def.table) {
-    out = { rows: await sbRest(def.table + '?select=*&limit=50&order=' + (def.order || 'id')) };
-  } else {
-    let last = null;
-    out = null;
-    for (const args of def.args || [{}]) {
-      try {
-        const body = await sbRpc(def.rpc, args);
-        out = { rows: rowsOf(body) };
-        break;
-      } catch (e) { last = e; }
-    }
-    if (!out) throw last || new Error('unavailable');
-  }
+  const out = await api('/api/section/' + view);
+  if (!out.ok) throw new Error(out.error || 'unavailable');
   sectionCache[view] = out;
   return out;
 }
@@ -241,10 +199,10 @@ function renderSection(view) {
   loadSection(view)
     .then((out) => paintSection(view, out))
     .catch((e) => {
-      body.innerHTML = '<div class="empty-state"><b>مفيش بيانات</b><div class="muted small">' +
+      body.innerHTML = '<div class="empty-state"><b>القسم مش قادر يقرأ دلوقتي</b><div class="muted small">' +
         esc(String(e && e.message ? e.message : e)) + '</div>' +
-        '<div class="muted small">' + esc(def.note || 'القسم بيقرأ من جداول التطبيق مباشرة؛ القراءة محتاجة جلسة إدارة متحققة.') +
-        ' مفيش أي رقم معروض هنا لأن مفيش رقم مقروء.</div></div>';
+        '<div class="muted small">' + esc(def.note || 'القسم ده بيقرا من جداول التطبيق. لو المشروع بيرد بخطأ، مفيش رقم معروض — مش صفر.') +
+        '</div></div>';
     });
 }
 
@@ -528,7 +486,7 @@ async function relPickFile(file) {
   try {
     const r = await fetch('/api/releases/inspect', {
       method: 'POST',
-      headers: state.token ? { authorization: 'Bearer ' + state.token } : {},
+      credentials: 'same-origin',
       body,
     });
     const d = await r.json();
@@ -560,7 +518,7 @@ async function relPublish() {
   try {
     const r = await fetch('/api/releases', {
       method: 'POST',
-      headers: state.token ? { authorization: 'Bearer ' + state.token } : {},
+      credentials: 'same-origin',
       body,
     });
     const d = await r.json();
@@ -633,7 +591,7 @@ $('login-form').addEventListener('submit', async (ev) => {
   const btn = ev.target.querySelector('button');
   btn.disabled = true;
   try {
-    await signIn($('email').value.trim(), $('password').value);
+    await signIn($('password').value, ($('setup-token') || {}).value);
     await boot();
   } catch (e) {
     showLogin(e.message);
@@ -653,9 +611,11 @@ document.querySelectorAll('.nav').forEach((b) => b.addEventListener('click', clo
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDrawer(); });
 window.addEventListener('resize', () => { if (window.innerWidth > 760) closeDrawer(); });
 
-$('logout').onclick = () => {
-  state.token = '';
-  sessionStorage.removeItem('pd_admin_token');
+$('logout').onclick = async () => {
+  try { await fetch('/api/logout', { method: 'POST', credentials: 'same-origin' }); } catch (e) {}
+  state.me = null;
+  state.data = null;
+  state.releases = null;
   showLogin();
 };
 
