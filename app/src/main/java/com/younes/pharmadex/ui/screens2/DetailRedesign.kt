@@ -1369,7 +1369,11 @@ internal fun DdObsidianDrugHero(
     onSaved: () -> Unit,
     onSelectConcentration: (Int) -> Unit,
     leadingVisual: (@Composable () -> Unit)? = null,
-) {
+    /**
+     * False when the page draws his white top bar and class strip above this hero: the hero then
+     * drops its own back/wordmark row and its status-bar padding, because the bar owns both.
+     */
+    showChrome: Boolean = true,) {
     com.younes.pharmadex.ui.theme.HeaderStatusBarColor(tokens.header, tokens.headerTop)
     val shape = RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)
     Box(
@@ -1377,14 +1381,16 @@ internal fun DdObsidianDrugHero(
             .fillMaxWidth()
             .clip(shape)
             .background(tokens.header)
-            .statusBarsPadding(),
+            .then(if (showChrome) Modifier.statusBarsPadding() else Modifier),
     ) {
         Column(
             Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 12.dp),
         ) {
-            // Row 1: Back | Centered original PNG pharmadex wordmark | EN + Bookmark
+            
+            if (showChrome) {
+// Row 1: Back | Centered original PNG pharmadex wordmark | EN + Bookmark
             Box(
                 Modifier
                     .fillMaxWidth()
@@ -1452,6 +1458,9 @@ internal fun DdObsidianDrugHero(
                         )
                     }
                 }
+            }
+
+            
             }
 
             // Row 2: Category pill + live availability pill

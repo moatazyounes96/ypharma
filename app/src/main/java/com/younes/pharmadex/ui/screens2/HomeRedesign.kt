@@ -232,7 +232,13 @@ internal fun HomeSearchField(
             Box(
                 Modifier
                     .size(44.dp)
-                    .clickable(onClick = onClear)
+                    // Clearing also leaves the field: with focus driving search mode, emptying the
+                    // text alone would leave the page folded with nothing in the bar.
+                    .clickable {
+                        onClear()
+                        focusRequester.freeFocus()
+                        keyboard?.hide()
+                    }
                     .testTag("home-search-clear"),
                 contentAlignment = Alignment.Center,
             ) {
