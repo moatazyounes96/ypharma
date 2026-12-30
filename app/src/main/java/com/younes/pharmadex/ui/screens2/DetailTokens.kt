@@ -122,7 +122,9 @@ internal val StandardLight = DdTokens(
     navBar = Color.White.copy(alpha = 0.95f),
     navBarBorder = Color(0xFFE2E8F0),
     searchField = Color.White,
-    searchFieldBorder = Color.White,
+    // His mock's field carries a 1dp sky hairline (#BAE6FD), not a white one: on a white page the
+    // white border left the field with no edge at all.
+    searchFieldBorder = Color(0xFFBAE6FD),
     accentLookalike = Color(0xFFF59E0B),
     navActive = BrandBlue,
     panel = Color.White.copy(alpha = 0.98f),

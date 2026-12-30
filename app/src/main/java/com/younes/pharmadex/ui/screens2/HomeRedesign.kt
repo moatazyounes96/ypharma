@@ -119,6 +119,9 @@ internal fun HomeSearchField(
     onClear: () -> Unit,
     modifier: Modifier = Modifier,
     focusSignal: Int = 0,
+    /** The mock's dark round refine control at the end of the field. Null draws nothing. */
+    onFilter: (() -> Unit)? = null,
+    activeFilters: Int = 0,
 ) {
     val shape = RoundedCornerShape(16.dp)
     // One field, present from the first frame (Moa, 20 Dec 2026, on 1.0.21: the bar took a tap and a
@@ -232,6 +235,11 @@ internal fun HomeSearchField(
                     PdIcon(PdIcons.Close, if (ar) "مسح" else "Clear", tokens.textSecondary, size = 12.dp)
                 }
             }
+        }
+        // The mock's round refine control: 40dp of obsidian at the end of the white field.
+        if (onFilter != null) {
+            Spacer(Modifier.width(8.dp))
+            HomeFilterCircle(activeCount = activeFilters, onClick = onFilter)
         }
     }
 }

@@ -51,7 +51,7 @@ import com.younes.pharmadex.ui.components.PdBottomNavOverlay
  * Routes are unchanged: every card opens exactly what the old list opened, and the bottom bar keeps
  * its five tabs with Tools active.
  */
-private data class ToolCard(
+internal data class ToolCard(
     val key: String,
     /** The owner's own artwork for this tool (24 Dec 2026), a PNG in drawable-nodpi. */
     val iconRes: Int,
@@ -76,7 +76,7 @@ private data class ToolCard(
     val countDot: Boolean = false,
 )
 
-private fun toolCards(
+internal fun toolCards(
     arabic: Boolean,
     dosesToday: Int?,
     savedCount: Int?,
