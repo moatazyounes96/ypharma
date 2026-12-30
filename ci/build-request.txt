@@ -3,3 +3,4 @@ version_name=1.0.239
 commit=HEAD
 publish=true
 abis=arm
+# leaflet accordions folded in (30 Dec)
