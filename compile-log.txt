@@ -1,8 +1,8 @@
-request: compile check: availability filter draws the No data cell so the counts add up
-commit: 8274052
+request: compile check: the availability read waits once for a pack that is on the phone but not open
+commit: 0f759c6
 gradle exit: 0
 ---- errors ----
-BUILD SUCCESSFUL in 2m 28s
+BUILD SUCCESSFUL in 1m 48s
 ---- tail ----
 > Task :app:generateDebugBuildConfig
 > Task :app:generateDebugResValues
@@ -30,7 +30,7 @@ w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmad
 w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/SettingsScreen.kt:163:55 'val LocalLifecycleOwner: ProvidableCompositionLocal<LifecycleOwner>' is deprecated. Moved to lifecycle-runtime-compose library in androidx.lifecycle.compose package.
 w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/UpdatesScreen.kt:1639:23 Condition is always 'true'.
 w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/UpdatesScreen.kt:1665:31 Condition is always 'true'.
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798661966545.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798663611877.json
 
-BUILD SUCCESSFUL in 2m 28s
+BUILD SUCCESSFUL in 1m 48s
 17 actionable tasks: 17 executed
