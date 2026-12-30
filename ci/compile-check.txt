@@ -1,1 +1,1 @@
-compile check: logo match normalised on both sides
+self-heal: pack size marker, forgetPack, heal at launch
