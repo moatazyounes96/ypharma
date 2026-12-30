@@ -1,5 +1,7 @@
-version_code=1555
-version_name=1.0.247
+version_code=1556
+version_name=1.0.248
 commit=HEAD
-publish=false
+publish=true
 abis=arm
+notes_en=The home screen is rebuilt around the slider: shorter rail with page dots and a 7 second advance, the count watermark gone, the hero band fading out behind the search field, the quick-dose banner removed so the tools follow the slider directly, and the interactions tile on a surface of its own. Company logos now match their company even when the catalogue spells the name with punctuation the pack does not use.
+notes_ar=الرئيسية اتبنت حوالين السلايدر: شريط أقصر بنقط تحت و٧ ثواني للتبديل، وعلامة العدد اتشالت، وشريط الهيرو بيختفي ورا خانة البحث، وبانر الجرعة السريعة اتشال فالأدوات بقت بعد السلايدر على طول، وكارت التداخلات بقى على سطح لوحده. لوجوهات الشركات بقت تتطابق مع الشركة حتى لو الاسم في الكتالوج فيه علامات مش موجودة في الباكدج.
