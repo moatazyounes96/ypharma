@@ -23,6 +23,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -328,7 +329,7 @@ private fun ToolTile(
         modifier = modifier
             .heightIn(min = 108.dp)
             .then(
-                if (!fc.isDark) androidx.compose.ui.draw.shadow(
+                if (!fc.isDark) Modifier.shadow(
                     elevation = 10.dp,
                     shape = shape,
                     clip = false,

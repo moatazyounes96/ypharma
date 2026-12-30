@@ -90,6 +90,7 @@ internal fun DosageFormListScreen(
                     onValueChange = { query = it },
                     placeholder = if (arabic) "ابحث باسم الشكل..." else "Search a form...",
                     tokens = tokens,
+                    accent = Color(0xFF0EA5E9),
                     modifier = Modifier.testTag("form-search"),
                 )
             }

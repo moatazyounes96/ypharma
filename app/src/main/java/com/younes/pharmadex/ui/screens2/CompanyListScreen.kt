@@ -96,6 +96,7 @@ internal fun CompanyListScreen(
                     onValueChange = { query = it },
                     placeholder = if (arabic) "ابحث باسم الشركة..." else "Search a company...",
                     tokens = tokens,
+                    accent = Color(0xFF0EA5E9),
                     modifier = Modifier.testTag("company-search"),
                 )
             }
