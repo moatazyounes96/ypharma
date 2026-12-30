@@ -832,6 +832,17 @@ internal object LocalDetail {
      * Every classification skips the reference's own packs (same trade name at the same company) and
      * a classification with no rows is left out of [counts] by the screen, never shown empty.
      */
+    /**
+     * The counts every classification would show for this product, and nothing else.
+     *
+     * One implementation behind both callers: this returns the map [altPage] itself returns for the
+     * same product, so a count printed on the drug page can never disagree with the list behind the
+     * alternatives tile. The drug page asks for the numbers alone instead of a page of rows it never
+     * draws; the rows are still read inside altPage, which is the only place the count queries live.
+     */
+    fun altCounts(ctx: Context, productId: String, category: String): Map<AltClass, Int>? =
+        altPage(ctx, productId, category, AltClass.COMBINATION, AltSort.CLOSEST, limit = 1)?.counts
+
     fun altPage(
         ctx: Context,
         productId: String,

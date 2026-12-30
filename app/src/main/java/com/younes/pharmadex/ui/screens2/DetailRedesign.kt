@@ -1736,7 +1736,7 @@ private fun RowScope.DdHeroSpecCell(
  * a calm dark so the panel reads as a card (his word, 22:09).
  */
 @Composable
-private fun ProductPhotoPreview(
+internal fun ProductPhotoPreview(
     bitmap: android.graphics.Bitmap,
     productId: String?,
     ar: Boolean,
