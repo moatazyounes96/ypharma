@@ -158,7 +158,17 @@ internal fun DdFilterScreen(
                             selected = draft.availability.isEmpty(),
                             tag = "filter-avail-all",
                         ) { draft = draft.copy(availability = emptySet()) })
-                        listOf(AVAIL_AVAILABLE, AVAIL_SCARCE, AVAIL_UNAVAILABLE).forEach { bucket ->
+                        // The statuses the pack records, plus the products that carry none. Without
+                        // that last cell the counts did not add up: All 20 against Available 5, Scarce
+                        // 7 and Not found 3 left five rows with no cell to explain them (the owner,
+                        // 30 Dec 2026). "No data" is a status the rest of the app already draws.
+                        val buckets = buildList {
+                            add(AVAIL_AVAILABLE)
+                            add(AVAIL_SCARCE)
+                            add(AVAIL_UNAVAILABLE)
+                            if ((facets.availability[AVAIL_NODATA] ?: 0) > 0) add(AVAIL_NODATA)
+                        }
+                        buckets.forEach { bucket ->
                             add(FilterCellModel(
                                 label = availLabel(bucket, arabic),
                                 count = facets.availability[bucket] ?: 0,
