@@ -11,7 +11,7 @@ on:
       - '.github/workflows/capture-232.yml'
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   capture:
@@ -156,6 +156,21 @@ jobs:
             echo "### FATAL EXCEPTION / ANR"
             echo '```'; grep -nE "FATAL EXCEPTION|ANR in" "$OUT/logcat.txt" 2>/dev/null | head -20 || echo "none found"; echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Commit the frames to the branch
+        if: always()
+        run: |
+          set -euo pipefail
+          git config user.name "Instinct Agent"
+          git config user.email "agent@instinct.com"
+          mkdir -p capture-232
+          cp -r /tmp/emu/out capture-232/out 2>/dev/null || true
+          cp /tmp/emu/apk.txt capture-232/apk.txt 2>/dev/null || true
+          git add -A capture-232
+          if git diff --cached --quiet; then echo "nothing to commit"; else
+            git commit -qm "capture: 1.0.232 frames [skip ci]"
+            git push origin HEAD:refs/heads/ci/capture-232
+          fi
 
       - name: Upload the frames
         if: always()
