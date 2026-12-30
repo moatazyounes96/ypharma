@@ -1,1 +1,1 @@
-compile check: tier endpoint retired, quota window, cached-limit guard
+compile check: inline company mark in the card meta line
