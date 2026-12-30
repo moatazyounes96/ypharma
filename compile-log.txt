@@ -1,49 +1,41 @@
-request: doses pack key acceptance test 2026-12-26T16:55:55Z
-compile check 2026-12-26T17:24:11Z
-weight-led band check 2026-12-26T17:40:10Z
-max font pill fit 2026-12-26T17:48:20Z
-max font empty card 2026-12-26T18:10:32Z
-who prefill 2026-12-26T18:27:40Z
-cdc segment 2026-12-26T18:30:02Z
-nchs segment 2026-12-26T18:30:19Z
-setup scroll revert 2026-12-26T19:03:01Z
-estimate flag 2026-12-26T20:42:38Z
-freq and renal line 2026-12-26T22:08:42Z
-
-compile check 2026-12-30T10:25:03Z
-
-compile check 2026-12-30T10:37:31Z
-
-compile check 2026-12-30T10:44:04Z
-
-compile check 2026-12-30T10:47:45Z
-
-compile check 2026-12-30T12:41:01Z
-
-compile check 2026-12-30T12:43:52Z
-
-compile check 2026-12-30T13:34:46Z
-commit: 030205b
+request: search-filter-redesign: compile check on 2026-12-30T16:22:58Z
+commit: 6f878af
 gradle exit: 1
 ---- errors ----
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/data/ChunkCdc.kt:112:50 Argument type mismatch: actual type is 'kotlin.Int', but 'kotlin.Long' was expected.
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/DdFilterScreen.kt:73:17 Cannot infer type for this parameter. Please specify it explicitly.
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/DdFilterScreen.kt:73:40 Cannot infer type for this parameter. Please specify it explicitly.
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/DdFilterScreen.kt:73:42 Unresolved reference 'formCountsOf'.
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/DdFilterScreen.kt:74:21 Cannot infer type for this parameter. Please specify it explicitly.
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/DdFilterScreen.kt:74:37 Cannot infer type for this parameter. Please specify it explicitly.
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/DdFilterScreen.kt:74:45 Overload resolution ambiguity between candidates:
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/DdFilterScreen.kt:126:57 Function invocation 'size(...)' expected.
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/DdFilterScreen.kt:126:96 Function invocation 'size(...)' expected.
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/DdFilterScreen.kt:131:46 Unresolved reference 'forms'.
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/DdFilterScreen.kt:133:48 No parameter with name 'forms' found.
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/DdFilterScreen.kt:133:56 Cannot infer type for this parameter. Please specify it explicitly.
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/DdFilterScreen.kt:134:35 Overload resolution ambiguity between candidates:
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/DdFilterScreen.kt:134:45 Cannot infer type for this parameter. Please specify it explicitly.
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/DdFilterScreen.kt:134:45 Function 'component1()' is ambiguous for this expression: 
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/DdFilterScreen.kt:134:45 Function 'component2()' is ambiguous for this expression: 
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/DdFilterScreen.kt:138:50 Unresolved reference 'forms'.
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/DdFilterScreen.kt:140:47 Unresolved reference 'toggleForm'.
 > Task :app:compileDebugKotlin FAILED
-BUILD FAILED in 1m 28s
+BUILD FAILED in 1m 16s
 ---- tail ----
-> Task :app:mergeDebugResources
-> Task :app:createDebugCompatibleScreenManifests
-> Task :app:extractDeepLinksDebug
-> Task :app:parseDebugLocalResources
-> Task :app:processDebugMainManifest
-> Task :app:processDebugManifest
-> Task :app:processDebugManifestForPackage
-> Task :app:processDebugResources
-> Task :app:kspDebugKotlin
-> Task :app:compileDebugKotlin
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/data/ChunkCdc.kt:112:50 Argument type mismatch: actual type is 'kotlin.Int', but 'kotlin.Long' was expected.
+fun IntArray.component2(): Int
+fun LongArray.component2(): Long
+fun ShortArray.component2(): Short
+fun <T> List<T>.component2(): T
+fun <K, V> Map.Entry<K, V>.component2(): V
+fun UByteArray.component2(): UByte
+fun UIntArray.component2(): UInt
+fun ULongArray.component2(): ULong
+fun UShortArray.component2(): UShort.
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/DdFilterScreen.kt:138:50 Unresolved reference 'forms'.
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/DdFilterScreen.kt:140:47 Unresolved reference 'toggleForm'.
 
 > Task :app:compileDebugKotlin FAILED
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798637716612.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798647809087.json
 
 FAILURE: Build failed with an exception.
 
@@ -58,5 +50,5 @@ Execution failed for task ':app:compileDebugKotlin'.
 > Run with --scan to get full insights.
 > Get more help at https://help.gradle.org.
 
-BUILD FAILED in 1m 28s
+BUILD FAILED in 1m 16s
 17 actionable tasks: 17 executed
