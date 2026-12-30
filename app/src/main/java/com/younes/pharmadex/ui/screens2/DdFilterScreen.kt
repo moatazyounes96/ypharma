@@ -151,7 +151,12 @@ internal fun DdFilterScreen(
                 // 2) Availability: All plus the three statuses the pack records.
                 FilterCard(tokens, shape, if (arabic) "التوافر" else "Availability",
                     if (arabic) "الحالة المسجّلة" else "recorded status") {
-                    FilterGrid(cellsPerRow = 2, tokens = tokens, cells = buildList {
+                    // Chips as wide as their own label, the same rule the dosage forms follow: the
+                    // equal two-across grid cut the Arabic status to "مفيش بـ…" while English "No data"
+                    // fitted, so the two languages showed different words for one status (sweep
+                    // frames, 30 Dec 2026). "مفيش بيانات" is the app's own status name and it reads
+                    // whole here now.
+                    FilterFlow(tokens = tokens, cells = buildList {
                         add(FilterCellModel(
                             label = if (arabic) "الكل" else "All",
                             count = rows.size,
