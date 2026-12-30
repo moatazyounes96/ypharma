@@ -26,10 +26,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.withContext
 import com.younes.pharmadex.SearchHit
 import com.younes.pharmadex.ui.components.PdIcon
 import com.younes.pharmadex.ui.components.PdIcons
+import kotlinx.coroutines.withContext
 
 // =================================================================================================
 // 1. Upgraded Quick Tools Grid (tinted duotone-style icon badges + clean non-overlapping watermark)
@@ -357,14 +357,16 @@ internal fun HomeCompaniesSection(
                     ) {
                         val bmp = logo
                         if (bmp != null) {
+                            // His rule, 1.0.229: the colour logo is drawn as it is - no tint, no
+                            // ColorFilter at all. A SrcIn tint over a colour PNG is what turned it
+                            // into a flat silhouette. Fit inside the container keeps its own shape,
+                            // and the container behind it is neutral so a transparent PNG shows the
+                            // tile, not a white square.
                             androidx.compose.foundation.Image(
                                 bitmap = bmp.asImageBitmap(),
                                 contentDescription = null,
-                                colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(
-                                    if (tokens.isDark) Color.White else Color(0xFF0F172A),
-                                    androidx.compose.ui.graphics.BlendMode.SrcIn,
-                                ),
-                                modifier = Modifier.size(44.dp),
+                                contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                                modifier = Modifier.fillMaxSize().padding(6.dp),
                             )
                         } else {
                             Text(

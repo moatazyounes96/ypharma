@@ -290,11 +290,31 @@ fun HomeScreen(
                 val suggestions = HomeSuggestionOverride ?: rankedSuggestions
 
                 // ===== HERO: his Fusion mock's dark card — greeting, count, ECG, pills =====
+                // Search mode: entering the field lifts the bar to the top of the page and folds the
+                // hero away, so the results sit directly under the bar. Leaving restores the page and
+                // keeps whatever he typed until he clears it.
+                var searchMode by remember { mutableStateOf(false) }
+                LaunchedEffect(panelOpen, query) {
+                    if (panelOpen) searchMode = true
+                }
                 val heroCount = remember(staticGeneration) {
                     val n = com.younes.pharmadex.data.OfflineBundle.all().size
                     if (n > 0) java.text.NumberFormat.getIntegerInstance(java.util.Locale.US).format(n) else null
                 }
                 val heroName = remember(ar) { com.younes.pharmadex.data.AuthStore.displayName(ar) }
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = !searchMode,
+                    enter = androidx.compose.animation.expandVertically(
+                        animationSpec = androidx.compose.animation.core.tween(280)
+                    ) + androidx.compose.animation.fadeIn(
+                        animationSpec = androidx.compose.animation.core.tween(280)
+                    ),
+                    exit = androidx.compose.animation.shrinkVertically(
+                        animationSpec = androidx.compose.animation.core.tween(280)
+                    ) + androidx.compose.animation.fadeOut(
+                        animationSpec = androidx.compose.animation.core.tween(280)
+                    ),
+                ) {
                 HomeHeroCard(
                     tokens = tokens,
                     ar = ar,
@@ -309,19 +329,24 @@ fun HomeScreen(
                     onSelectCategory = { selectCategory(it) },
                     onToggleAvailability = { filter = filter.toggleAvailability(AVAIL_AVAILABLE) },
                 )
+                }
                 // The search field sits under the card and 16dp further in than the card's own 18dp.
-                // Once something is typed it rises 10dp over 220ms, so the results move up under it
-                // instead of the field jumping when the panel opens.
-                val searchRise by androidx.compose.animation.core.animateDpAsState(
-                    targetValue = if (panelOpen) (-10).dp else 0.dp,
-                    animationSpec = androidx.compose.animation.core.tween(durationMillis = 220),
-                    label = "search-rise",
+                // It is a sibling of the scrolling page, not part of it, so in search mode it is
+                // pinned: the hero folds away above it and it settles under the status bar, with the
+                // results scrolling in the space beneath. The top padding animates with the hero, so
+                // the bar rises in one motion instead of snapping up when the fold ends.
+                val statusTop = with(androidx.compose.ui.platform.LocalDensity.current) {
+                    WindowInsets.statusBars.getTop(this).toDp()
+                }
+                val barTopPad by androidx.compose.animation.core.animateDpAsState(
+                    targetValue = if (searchMode) statusTop + 6.dp else 6.dp,
+                    animationSpec = androidx.compose.animation.core.tween(280),
+                    label = "bar-top",
                 )
                 Box(
                     Modifier
                         .fillMaxWidth()
-                        .padding(start = 34.dp, end = 34.dp, top = 6.dp)
-                        .offset(y = searchRise),
+                        .padding(start = 34.dp, end = 34.dp, top = barTopPad),
                 ) {
                     HomeSearchField(
                         tokens = tokens,
@@ -337,8 +362,9 @@ fun HomeScreen(
                             panelOpen = false
                             focus.clearFocus()
                         },
-                        onClear = { query = ""; dosageFilter = "all"; panelOpen = false },
+                        onClear = { query = ""; dosageFilter = "all"; panelOpen = false; searchMode = false },
                         focusSignal = searchFocusSignal,
+                        onActivate = { searchMode = true },
                         onFilter = { filterSheet = true },
                     )
                 }
@@ -716,6 +742,37 @@ fun HomeScreen(
                             )
 
 
+
+                            // Market pulse last, where the mock puts it: LIVE, built on the pack's
+                            // own dated prices, flipping through them. Nothing is drawn when the
+                            // pack carries no dated price.
+                            val priceUpdates = remember(dbCtx, staticGeneration) {
+                                com.younes.pharmadex.data.OfflineBundle.recentPriceUpdates(dbCtx)
+                            }
+
+                            // Market pulse, from the panel's public document. The pack's own dated
+                            // prices stay as the fallback for a phone that cannot reach it, and
+                            // nothing is drawn when neither has a row.
+                            var pulse by remember { mutableStateOf<List<PulseItem>?>(null) }
+                            LaunchedEffect(Unit) { pulse = fetchPulseItems() }
+                            val pulseRows = pulse
+                            if (!pulseRows.isNullOrEmpty()) {
+                                Spacer(Modifier.height(20.dp))
+                                FusionPulseSection(
+                                    items = pulseRows,
+                                    ar = ar,
+                                    tokens = tokens,
+                                    onOpen = { row -> row.productId?.let { onOpenDetail(it, 0L, row.nameEn, row.nameAr) } },
+                                )
+                            } else if (!priceUpdates.isNullOrEmpty()) {
+                                Spacer(Modifier.height(20.dp))
+                                com.younes.pharmadex.ui.components.FusionMarketPulseCard(
+                                    updates = priceUpdates,
+                                    arabic = ar,
+                                    onOpen = { u -> onOpenDetail(u.productId, 0L, u.nameEn, u.nameAr) },
+                                )
+                            }
+
                             Spacer(Modifier.height(20.dp))
                             HomeTherapeuticSection(
                                 arabic = ar,
@@ -773,36 +830,6 @@ fun HomeScreen(
                                     onOpenHit = onOpenHit,
                                 )
                             }
-
-                            // Market pulse last, where the mock puts it: LIVE, built on the pack's
-                            // own dated prices, flipping through them. Nothing is drawn when the
-                            // pack carries no dated price.
-                            val priceUpdates = remember(dbCtx, staticGeneration) {
-                                com.younes.pharmadex.data.OfflineBundle.recentPriceUpdates(dbCtx)
-                            }
-                            // Market pulse, from the panel's public document. The pack's own dated
-                            // prices stay as the fallback for a phone that cannot reach it, and
-                            // nothing is drawn when neither has a row.
-                            var pulse by remember { mutableStateOf<List<PulseItem>?>(null) }
-                            LaunchedEffect(Unit) { pulse = fetchPulseItems() }
-                            val pulseRows = pulse
-                            if (!pulseRows.isNullOrEmpty()) {
-                                Spacer(Modifier.height(20.dp))
-                                FusionPulseSection(
-                                    items = pulseRows,
-                                    ar = ar,
-                                    tokens = tokens,
-                                    onOpen = { row -> row.productId?.let { onOpenDetail(it, 0L, row.nameEn, row.nameAr) } },
-                                )
-                            } else if (!priceUpdates.isNullOrEmpty()) {
-                                Spacer(Modifier.height(20.dp))
-                                com.younes.pharmadex.ui.components.FusionMarketPulseCard(
-                                    updates = priceUpdates,
-                                    arabic = ar,
-                                    onOpen = { u -> onOpenDetail(u.productId, 0L, u.nameEn, u.nameAr) },
-                                )
-                            }
-
                             // The bottom nav sits over the end of this list, so the last row of
                             // recent searches was cut off behind it (his design notes, 20 Dec 2026).
                             // Clear the nav's height plus a margin instead of a token 24dp.

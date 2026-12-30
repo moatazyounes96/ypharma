@@ -119,6 +119,8 @@ internal fun HomeSearchField(
     onClear: () -> Unit,
     modifier: Modifier = Modifier,
     focusSignal: Int = 0,
+    /** Fired the moment the field is entered - a tap, a focus - not only on the first character. */
+    onActivate: (() -> Unit)? = null,
     /** The mock's dark round refine control at the end of the field. Null draws nothing. */
     onFilter: (() -> Unit)? = null,
     activeFilters: Int = 0,
@@ -151,6 +153,8 @@ internal fun HomeSearchField(
                 // and the padding beside them all lead to the same cursor.
                 focusRequester.requestFocus()
                 keyboard?.show()
+                // The tap is the trigger for search mode, not the first character typed.
+                onActivate?.invoke()
             }
             .padding(horizontal = 14.dp)
             .testTag("home-search-field"),
