@@ -1,1 +1,1 @@
-compile check: the availability read waits once for a pack that is on the phone but not open
+compile check: availability cells size to their own label so the Arabic No data reads whole
