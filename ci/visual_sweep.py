@@ -92,6 +92,23 @@ def find_all(xml, needles, skip_input=False):
     return out
 
 
+def top_point(xml, needles):
+    """A point just inside the top edge of the first matching node: where its first child sits."""
+    if isinstance(needles, str):
+        needles = [needles]
+    for tag in nodes(xml):
+        if not any(n in tag for n in needles):
+            continue
+        b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', tag)
+        if not b:
+            continue
+        x1, y1, x2, y2 = map(int, b.groups())
+        if x2 <= x1 or y2 <= y1:
+            continue
+        return (x1 + x2) // 2, min(y1 + 140, y2 - 10)
+    return None
+
+
 def tap_xy(c):
     adb("shell", "input", "tap", str(c[0]), str(c[1]))
     time.sleep(1.5)
@@ -394,6 +411,15 @@ def search_and_open(query="panadol"):
         if cards:
             break
         time.sleep(1)
+    if not cards:
+        # The results are drawn inline on home, where a card carries no test tag: this step found no
+        # card on every pass, so the drug page was never opened and never photographed (30 Dec 2026).
+        # The results block's own id is the anchor - tap just inside its top edge, which is the first
+        # card - and the same check below still reports honestly if the page does not open.
+        p = top_point(ui(), ['resource-id="home-catalog-results"'])
+        if p:
+            cards = [p]
+            WARN.append("opened the drug page from the inline results block, not a tagged card")
     if cards:
         tap_xy(cards[0])
         time.sleep(9)
