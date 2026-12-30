@@ -532,20 +532,14 @@ private fun PdBottomNavBar(
                         label = "dock-scale",
                     )
                     val itemShape = RoundedCornerShape(16.dp)
-                    val activeTileBrush = Brush.verticalGradient(
-                        listOf(Color(0x3614B8C4), Color(0x140EA5E9))
-                    )
                     Box(
+                        // No tile and no circle behind the artwork (owner, 30 Dec 2026): the icons
+                        // themselves sit on the dock's own surface. The tile stays as the touch
+                        // target and as the frame the indicator and the glow are measured against.
                         Modifier
                             .weight(1f)
                             .height(56.dp)
                             .clip(itemShape)
-                            .then(
-                                if (active) Modifier
-                                    .background(activeTileBrush)
-                                    .border(1.dp, Color(0x7334D399), itemShape)
-                                else Modifier
-                            )
                             .testTag(tagPrefix + item.id)
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
@@ -592,11 +586,13 @@ private fun PdBottomNavBar(
                                 painter = painterResource(dockIcon(item.id, true, true)),
                                 contentDescription = null,
                                 contentScale = ContentScale.Fit,
-                                // His ask, 30 Dec 2026: the artwork itself is bigger; the tile, the
-                                // indicator and the glow keep the geometry they were built with, and
-                                // the 56dp tile still holds a 28dp mark with room around it.
+                                // His ask, 30 Dec 2026: bigger again, and on the dock's own
+                                // surface rather than in a tile. 32dp centred in the 56dp tile
+                                // leaves 12dp clear above and below, so the enlarged mark never
+                                // reaches the bar's rounded edge, and the indicator keeps its 3dp
+                                // gap under it.
                                 modifier = Modifier
-                                    .size(28.dp)
+                                    .size(32.dp)
                                     .graphicsLayer {
                                         scaleX = scale
                                         scaleY = scale

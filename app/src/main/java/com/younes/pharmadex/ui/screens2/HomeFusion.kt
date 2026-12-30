@@ -9,10 +9,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -190,18 +193,10 @@ internal fun HomeHeroCard(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (countText != null) {
-                Spacer(Modifier.height(2.dp))
-                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(countText, style = ddSt(30f, FontWeight.Black, Color.White), maxLines = 1)
-                    Text(
-                        text = if (ar) "صنف مسجل" else "registered items",
-                        style = ddSt(11.5f, FontWeight.Bold, Color(0xFF94A3B8)),
-                        modifier = Modifier.padding(bottom = 4.dp),
-                        maxLines = 1,
-                    )
-                }
-            }
+            // The count line is gone (owner, 30 Dec 2026): he does not want the number on the home
+            // screen at all. The faint "105K" behind the hero stays - it is a texture, not a figure
+            // anyone reads. The 12dp below is the gap the greeting already had to the pills, so the
+            // card closes up instead of leaving a hole where the line was.
             Spacer(Modifier.height(12.dp))
             // Last row: the ECG at the start and the two pills at the end, as the mock sets them.
             Row(
@@ -282,12 +277,23 @@ private fun HeroCircle(
                         )
                     }
                 } else {
-                    val crescent = androidx.compose.ui.graphics.vector.PathParser()
-                        .parsePathString("M20.5,15.2 A9,9 0 0,1 8.8,3.5 A9.2,9.2 0 1,0 20.5,15.2 Z")
-                        .toPath()
-                    scale(size.minDimension / 24f) {
-                        drawPath(crescent, Color.White)
+                    // A crescent centred by construction: one disc with a second taken out of it,
+                    // both placed from the canvas centre, so the glyph sits on the same optical
+                    // centre as the bell's 17dp icon at any density. The hand-written path it
+                    // replaces had its ink off that centre, which is what he saw as the control
+                    // sitting up and to the left of the row (his report, 30 Dec 2026).
+                    val r = size.minDimension * 0.44f
+                    val disc = Path().apply {
+                        addOval(Rect(center.x - r, center.y - r, center.x + r, center.y + r))
                     }
+                    val biteR = r * 0.86f
+                    val bx = center.x + r * 0.52f
+                    val by = center.y - r * 0.30f
+                    val bite = Path().apply {
+                        addOval(Rect(bx - biteR, by - biteR, bx + biteR, by + biteR))
+                    }
+                    val crescent = Path().apply { op(disc, bite, PathOperation.Difference) }
+                    drawPath(crescent, Color.White)
                 }
             }
             icon != null -> PdIcon(icon, contentDescription, Color.White, size = 17.dp)
@@ -399,6 +405,16 @@ internal fun HomeCalcBanner(
 }
 
 /**
+ * The dose card's surface: his brand gradient family, #15A1F8 -> #23B3BE -> #64D262, with his
+ * charcoal as the ink on it. Measured against the three stops, charcoal #111318 reads 6.62, 7.31 and
+ * 9.68 to 1; white would read 2.81, 2.54 and 1.92 to 1, which is why the ink is charcoal.
+ */
+private val DoseTop = Color(0xFF15A1F8)
+private val DoseMid = Color(0xFF23B3BE)
+private val DoseEnd = Color(0xFF64D262)
+private val DoseInk = Color(0xFF111318)
+
+/**
  * The quick tools as the mock sets them: two large cards on the first row, three small tiles on the
  * second. The first card takes the dark treatment and the second the brand gradient; the rest keep
  * the sheet's white tile. No figure is drawn that the app does not hold.
@@ -442,7 +458,17 @@ internal fun HomeToolsMixed(
                                 .weight(1f)
                                 .heightIn(min = 104.dp)
                                 .clip(RoundedCornerShape(20.dp))
-                                .background(Brush.linearGradient(listOf(Color(0xFF0EA5E9), Color(0xFF14B8C4), Color(0xFF38BDF8))))
+                                // His own gradient family, blue to teal to green, on the diagonal: the flat
+                                // cyan it replaces read cheap (owner, 30 Dec 2026). The ink is his
+                                // charcoal, because white on these stops measures 1.92 to 2.81 to 1
+                                // and charcoal measures 6.62 to 9.68 to 1.
+                                .background(
+                                    Brush.linearGradient(
+                                        colors = listOf(DoseTop, DoseMid, DoseEnd),
+                                        start = Offset(0f, 0f),
+                                        end = Offset.Infinite,
+                                    )
+                                )
                                 .clickable(onClick = doseTool.onClick)
                                 .then(if (doseTool.tag.isNotEmpty()) Modifier.testTag(doseTool.tag) else Modifier),
                         ) {
@@ -450,7 +476,7 @@ internal fun HomeToolsMixed(
                                 androidx.compose.foundation.Image(
                                     painter = androidx.compose.ui.res.painterResource(art),
                                     contentDescription = null,
-                                    alpha = 0.28f,
+                                    alpha = 0.20f,
                                     modifier = Modifier
                                         .align(Alignment.BottomEnd)
                                         .size(64.dp)
@@ -464,25 +490,25 @@ internal fun HomeToolsMixed(
                                 Box(
                                     Modifier
                                         .clip(RoundedCornerShape(999.dp))
-                                        .background(Color.White.copy(alpha = 0.22f))
+                                        .background(DoseInk.copy(alpha = 0.14f))
                                         .padding(horizontal = 8.dp, vertical = 2.5.dp),
                                 ) {
                                     Text(
                                         text = if (ar) "قاعدة الجرعات" else "Dose rules",
-                                        style = ddSt(9f, FontWeight.ExtraBold, Color.White),
+                                        style = ddSt(9f, FontWeight.ExtraBold, DoseInk),
                                         maxLines = 1,
                                     )
                                 }
                                 Column {
                                     Text(
                                         text = doseTool.title,
-                                        style = ddSt(13.5f, FontWeight.Black, Color.White),
+                                        style = ddSt(13.5f, FontWeight.Black, DoseInk),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
                                     Text(
                                         text = doseTool.sub,
-                                        style = ddSt(9.5f, FontWeight.SemiBold, Color.White.copy(alpha = 0.88f)),
+                                        style = ddSt(9.5f, FontWeight.SemiBold, DoseInk.copy(alpha = 0.82f)),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )

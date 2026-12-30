@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -308,8 +309,9 @@ fun UpdatesScreen(
     var dbMessage by remember { mutableStateOf<String?>(null) }
     var liveCounts by remember { mutableStateOf(Triple(0L, 0L, 0L)) }
 
-    // Active tab: 0 = Packs & data, 1 = Release notes
-    var selectedTab by remember { mutableIntStateOf(0) }
+    // The page is one view now; the release notes open over it from the app block (his approved
+    // mock, 30 Dec 2026), so there is no tab switcher to explain.
+    var showNotes by remember { mutableStateOf(false) }
 
     // Notification tap focus (consumed once on entry)
     val focus = remember { com.younes.pharmadex.UpdateFocus.take() }
@@ -618,65 +620,28 @@ fun UpdatesScreen(
     val medicinesBytes = partBytes(DeviceDb.Part.Medicines)
     val interactionsBytes = partBytes(DeviceDb.Part.Interactions)
     val otherBytes = partBytes(DeviceDb.Part.Doses)
-    val totalStorageBytes = leafletsBytes + medicinesBytes + interactionsBytes + otherBytes
+    // Every live pack counts, not just the four the old card drew: the bar under the pack list
+    // divides each pack's bytes by this total, so a pack left out here would push the bar past
+    // its own end.
+    val totalStorageBytes = UPDATES_LIVE_PARTS.sumOf { partBytes(it) }
 
     DdScreenFrame(
         tokens = tokens,
         header = {
-            UpdatesCockpitHeader(
+            UpdatesSimpleHeader(
                 tokens = tokens,
                 arabic = arabic,
-                appVersion = current,
-                dbVersionLabel = dbVersionLabel,
-                update = update,
-                apkFile = apkFile,
-                apkDownloading = apkDownloading,
-                apkProgress = apkProgress,
-                anyDbDownloading = anyDbDownloading,
-                activeDbPartsCount = activeDbPartsCount,
-                anyChecking = anyChecking,
-                hasUpdates = hasUpdates,
-                pendingPacks = packsNeedingUpdate.size,
-                anyFailed = anyFailed,
-                pendingBytes = pendingBytes,
-                statusMessage = appMessage ?: dbMessage,
-                onBack = onBack,
+                title = if (showNotes) (if (arabic) "ملاحظات الإصدار" else "Release notes")
+                else (if (arabic) "التحديثات" else "Updates"),
+                busy = checkingApp || checkingDb,
+                onBack = { if (showNotes) showNotes = false else onBack() },
                 onRefresh = { checkAll() },
-                onPrimaryAction = {
-                    val readyApk = apkFile
-                    when {
-                        readyApk != null -> {
-                            if (!AppUpdater.canInstall(ctx)) {
-                                AppUpdater.openInstallPermission(ctx)
-                            } else if (!AppUpdater.install(ctx, readyApk)) {
-                                AppUpdater.openInstallPermission(ctx)
-                            }
-                        }
-                        anyDownloading -> {
-                            if (anyDbDownloading) DbRun.stop()
-                        }
-                        hasUpdates -> {
-                            update?.let { downloadApk(it) }
-                            if (pendingDbParts.isNotEmpty()) downloadDb(pendingDbParts)
-                        }
-                        else -> checkAll()
-                    }
-                },
             )
         },
         bottomBar = null,
         spacing = 12.dp,
     ) {
-        // 2-Tab Segmented Switcher
-        UpdatesTabSwitcher(
-            tokens = tokens,
-            arabic = arabic,
-            selectedTab = selectedTab,
-            packCount = UPDATES_LIVE_PARTS.size,
-            onSelect = { selectedTab = it },
-        )
-
-        if (selectedTab == 0) {
+        if (!showNotes) {
             // Focus banner when opened from a pack-update notification
             if (focusPart != null) {
                 val targetPart = UPDATES_LIVE_PARTS.firstOrNull { it.key.equals(focusPart, ignoreCase = true) }
@@ -726,72 +691,51 @@ fun UpdatesScreen(
                 }
             }
 
-            // Visual Storage Breakdown Card
-            UpdatesStorageCard(
+            // Two blocks, two actions (his approved mock, 30 Dec 2026): the app updates on its
+            // own button and the packs update on theirs, and neither can start the other.
+            UpdatesAppBlock(
                 tokens = tokens,
                 arabic = arabic,
-                totalBytes = totalStorageBytes,
-                leafletsBytes = leafletsBytes,
-                medicinesBytes = medicinesBytes,
-                interactionsBytes = interactionsBytes,
-                otherBytes = otherBytes,
-            )
-
-            // 3-Metric Live Catalogue Strip
-            UpdatesMetricsStrip(
-                tokens = tokens,
-                arabic = arabic,
-                products = liveCounts.first,
-                interactions = liveCounts.second,
-                doseRules = liveCounts.third,
-            )
-
-            // 2-Column Bento Grid for the 6 Offline Packs
-            Column(
-                Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                UPDATES_LIVE_PARTS.chunked(2).forEach { pair ->
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        pair.forEach { part ->
-                            UpdatesPackBentoCard(
-                                // An odd pack out takes the whole row instead of half a card with an
-                                // empty half beside it.
-                                modifier = if (pair.size == 1) Modifier.fillMaxWidth() else Modifier.weight(1f),
-                                part = part,
-                                tokens = tokens,
-                                arabic = arabic,
-                                meta = metas[part],
-                                newerMeta = newerDb[part],
-                                onDisk = onDiskMap[part] == true,
-                                chosen = chosenMap[part] != false,
-                                required = PackPrefs.required(part),
-                                progress = DbRun.progressOf(part),
-                                leafletUnavailable = part.optional && leafletUnavailable,
-                                bytesOnDisk = partBytes(part),
-                                onToggleChosen = if (PackPrefs.required(part)) null else {
-                                    {
-                                        val next = chosenMap[part] != true
-                                        PackPrefs.setChosen(ctx, part, next)
-                                        chosenMap = chosenMap + (part to next)
-                                    }
-                                },
-                                onDownload = { downloadDb(listOf(part)) },
-                                onStop = { DbRun.stop(part) },
-                            )
-                        }
+                current = current,
+                update = update,
+                apkFile = apkFile,
+                apkDownloading = apkDownloading,
+                apkProgress = apkProgress,
+                checking = checkingApp,
+                failed = appFailed,
+                message = appMessage,
+                notesAvailable = update != null || remoteReleases.isNotEmpty(),
+                onUpdate = { update?.let { downloadApk(it) } },
+                onInstall = {
+                    val ready = apkFile
+                    if (ready != null) {
+                        if (!AppUpdater.canInstall(ctx)) AppUpdater.openInstallPermission(ctx)
+                        else if (!AppUpdater.install(ctx, ready)) AppUpdater.openInstallPermission(ctx)
                     }
-                }
+                },
+                onOpenNotes = { showNotes = true },
+            )
 
-                // What the app can actually see, pack by pack: installed version, whether it opened,
-                // and the row count it reads. This is the line that turns "it does not work" into an
-                // answer on one screenshot instead of another round trip (main, 23 Dec 2026).
-                Spacer(Modifier.height(10.dp))
-                PackDiagnostics(arabic = arabic, tokens = tokens)
-            }
+            UpdatesPacksBlock(
+                tokens = tokens,
+                arabic = arabic,
+                parts = UPDATES_LIVE_PARTS,
+                metas = metas,
+                newer = newerDb,
+                onDisk = onDiskMap,
+                requiredOf = { PackPrefs.required(it) },
+                progressOf = { DbRun.progressOf(it) },
+                runningOf = { DbRun.isRunning(it) },
+                bytesOf = { partBytes(it) },
+                counts = liveCounts,
+                pendingCount = pendingDbParts.size,
+                totalBytes = totalStorageBytes,
+                anyDownloading = anyDbDownloading,
+                onUpdateAll = { downloadDb(pendingDbParts) },
+                onStopAll = { DbRun.stop() },
+                onUpdatePart = { downloadDb(listOf(it)) },
+                onStopPart = { DbRun.stop(it) },
+            )
 
             // Security & Auto-update verification pill
             val anyPlain = UPDATES_LIVE_PARTS.any { onDiskMap[it] == true && !plainMap[it].isNullOrBlank() }
@@ -1782,6 +1726,510 @@ private fun UpdatesPackBentoCard(
                     style = ddSt(10.5f, FontWeight.Medium, tokens.textSecondary),
                     maxLines = 1,
                 )
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// The approved page (his mock, 30 Dec 2026): one header, two blocks, two independent actions.
+// ---------------------------------------------------------------------------------------------
+
+/** A small state pill: the words, and the tint that belongs to the state. */
+@Composable
+private fun UpdatesStatePill(text: String, ink: Color, surface: Color) {
+    Box(
+        Modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(surface)
+            .border(1.dp, ink.copy(alpha = 0.24f), RoundedCornerShape(999.dp))
+            .padding(horizontal = 9.dp, vertical = 4.dp),
+    ) {
+        Text(text, style = ddSt(10f, FontWeight.ExtraBold, ink), maxLines = 1)
+    }
+}
+
+/**
+ * The header, and nothing else: the title, one back control and one refresh. The cockpit card that
+ * held the versions and a single "update everything" button is gone, because that button was the
+ * fault he reported: one tap started the app download and every pack at once.
+ */
+@Composable
+private fun UpdatesSimpleHeader(
+    tokens: DdTokens,
+    arabic: Boolean,
+    title: String,
+    busy: Boolean,
+    onBack: () -> Unit,
+    onRefresh: () -> Unit,
+) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp))
+            .background(tokens.header)
+            .statusBarsPadding()
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.10f))
+                    .clickable(onClick = onBack)
+                    .testTag("updates-back"),
+                contentAlignment = Alignment.Center,
+            ) {
+                PdIcon(
+                    if (arabic) PdIcons.ArrowRight else PdIcons.ArrowLeft,
+                    if (arabic) "رجوع" else "Back",
+                    Color.White,
+                    size = 17.dp,
+                )
+            }
+            Text(
+                title,
+                style = ddSt(19f, FontWeight.Black, Color.White),
+                modifier = Modifier.weight(1f),
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Box(
+                Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.10f))
+                    .clickable(enabled = !busy, onClick = onRefresh)
+                    .testTag("updates-refresh"),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (busy) {
+                    CircularProgressIndicator(Modifier.size(15.dp), strokeWidth = 2.dp, color = Color.White)
+                } else {
+                    PdIcon(PdIcons.Refresh, if (arabic) "فحص التحديثات" else "Check for updates", Color.White, size = 16.dp)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The app block: its own icon, its own version and state, and its own button. It never downloads a
+ * pack. The button is the only thing on the block that acts, and it says what it will do before it
+ * is pressed: update, install what was verified, or nothing at all when the app is current.
+ */
+@Composable
+private fun UpdatesAppBlock(
+    tokens: DdTokens,
+    arabic: Boolean,
+    current: String,
+    update: AppUpdate?,
+    apkFile: File?,
+    apkDownloading: Boolean,
+    apkProgress: Float,
+    checking: Boolean,
+    failed: Boolean,
+    message: String?,
+    notesAvailable: Boolean,
+    onUpdate: () -> Unit,
+    onInstall: () -> Unit,
+    onOpenNotes: () -> Unit,
+) {
+    val shape = RoundedCornerShape(22.dp)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .ddCardShadow(shape)
+            .clip(shape)
+            .background(tokens.card)
+            .border(1.dp, tokens.cardBorder, shape)
+            .padding(13.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Box(
+                Modifier
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(tokens.brand.copy(alpha = 0.10f)),
+                contentAlignment = Alignment.Center,
+            ) { PdIcon(PdIcons.Package, null, tokens.brand, size = 19.dp) }
+            Column(Modifier.weight(1f)) {
+                Text(
+                    if (arabic) "التطبيق" else "The app",
+                    style = ddSt(13.5f, FontWeight.ExtraBold, tokens.textPrimary),
+                    maxLines = 1,
+                )
+                Text(
+                    (if (arabic) "الإصدار الحالي " else "Current version ") + current,
+                    style = ddSt(10.5f, FontWeight.SemiBold, tokens.textSecondary),
+                    maxLines = 1,
+                )
+            }
+            when {
+                apkFile != null -> UpdatesStatePill(
+                    if (arabic) "جاهز للتثبيت" else "Ready to install", tokens.emerald, tokens.emeraldSurface,
+                )
+                update != null -> UpdatesStatePill(
+                    if (arabic) "متاح ${update.versionName}" else "${update.versionName} available",
+                    Color(0xFFB45309), Color(0xFFF59E0B).copy(alpha = 0.12f),
+                )
+                failed -> UpdatesStatePill(
+                    if (arabic) "تعذر التحقق" else "Check failed", tokens.accentDanger,
+                    tokens.accentDanger.copy(alpha = 0.10f),
+                )
+                else -> UpdatesStatePill(
+                    if (arabic) "محدّث" else "Up to date", tokens.emerald, tokens.emeraldSurface,
+                )
+            }
+        }
+
+        Spacer(Modifier.height(10.dp))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(tokens.divider))
+        Spacer(Modifier.height(10.dp))
+
+        when {
+            apkDownloading -> {
+                LinearProgressIndicator(
+                    progress = { apkProgress },
+                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
+                    color = tokens.brand,
+                    trackColor = tokens.recessed,
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    if (arabic) "جارٍ تحميل التطبيق…" else "Downloading the app…",
+                    style = ddSt(11f, FontWeight.Bold, tokens.textSecondary),
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.Center,
+                )
+            }
+            apkFile != null -> {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(tokens.emerald)
+                        .clickable(onClick = onInstall)
+                        .padding(vertical = 12.dp)
+                        .testTag("app-install"),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    PdIcon(PdIcons.Check, null, Color.White, size = 16.dp)
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        if (arabic) "تثبيت التحديث الآن" else "Install the update",
+                        style = ddSt(12.5f, FontWeight.ExtraBold, Color.White),
+                        maxLines = 1,
+                    )
+                }
+            }
+            update != null -> {
+                // The one number that matters before a download: how big it is. It comes from the
+                // release's own JSON, not from a typed string.
+                Text(
+                    (if (arabic) "من $current إلى ${update.versionName}" else "from $current to ${update.versionName}") +
+                        " · " + formatMbShort(update.sizeBytes),
+                    style = ddSt(10.5f, FontWeight.SemiBold, tokens.textSecondary),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(9.dp))
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(tokens.brand)
+                        .clickable(enabled = !checking, onClick = onUpdate)
+                        .padding(vertical = 12.dp)
+                        .testTag("app-update"),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    PdIcon(PdIcons.Download, null, Color.White, size = 16.dp)
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        if (arabic) "تحديث التطبيق" else "Update the app",
+                        style = ddSt(12.5f, FontWeight.ExtraBold, Color.White),
+                        maxLines = 1,
+                    )
+                }
+            }
+            else -> {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    PdIcon(PdIcons.Check, null, tokens.emerald, size = 15.dp)
+                    Text(
+                        if (arabic) "أنت على آخر إصدار" else "You are on the latest version",
+                        style = ddSt(11f, FontWeight.Bold, tokens.emerald),
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+
+        if (!message.isNullOrBlank()) {
+            Spacer(Modifier.height(8.dp))
+            Text(message, style = ddSt(10.5f, FontWeight.SemiBold, tokens.textSecondary))
+        }
+
+        if (notesAvailable) {
+            Spacer(Modifier.height(10.dp))
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable(onClick = onOpenNotes)
+                    .padding(vertical = 6.dp)
+                    .testTag("app-notes"),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    if (arabic) "ما الجديد في ${update?.versionName ?: current}" else "What's new in ${update?.versionName ?: current}",
+                    style = ddSt(11.5f, FontWeight.ExtraBold, tokens.brand),
+                    maxLines = 1,
+                )
+                Spacer(Modifier.width(4.dp))
+                PdIcon(PdIcons.ChevronDown, null, tokens.brand, size = 14.dp)
+            }
+        }
+    }
+}
+
+/**
+ * The data block: its own icon and its own action in the header, then one row per pack, each with
+ * the pack's own icon and its own action. Nothing here installs the app, and nothing here starts a
+ * pack the person did not point at.
+ *
+ * Every figure on a row is read from that pack on the phone: its version from the stored meta, its
+ * size from the file on disk, and its row count from the pack itself when the screen has already
+ * read it. A figure the screen does not hold is not drawn.
+ */
+@Composable
+private fun UpdatesPacksBlock(
+    tokens: DdTokens,
+    arabic: Boolean,
+    parts: List<DeviceDb.Part>,
+    metas: Map<DeviceDb.Part, DeviceDb.Meta?>,
+    newer: Map<DeviceDb.Part, DeviceDb.Meta>,
+    onDisk: Map<DeviceDb.Part, Boolean>,
+    requiredOf: (DeviceDb.Part) -> Boolean,
+    progressOf: (DeviceDb.Part) -> Float,
+    runningOf: (DeviceDb.Part) -> Boolean,
+    bytesOf: (DeviceDb.Part) -> Long,
+    counts: Triple<Long, Long, Long>,
+    pendingCount: Int,
+    totalBytes: Long,
+    anyDownloading: Boolean,
+    onUpdateAll: () -> Unit,
+    onStopAll: () -> Unit,
+    onUpdatePart: (DeviceDb.Part) -> Unit,
+    onStopPart: (DeviceDb.Part) -> Unit,
+) {
+    val shape = RoundedCornerShape(22.dp)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .ddCardShadow(shape)
+            .clip(shape)
+            .background(tokens.card)
+            .border(1.dp, tokens.cardBorder, shape)
+            .padding(13.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Box(
+                Modifier
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color(0xFF6366F1).copy(alpha = 0.10f)),
+                contentAlignment = Alignment.Center,
+            ) { PdIcon(PdIcons.Layers, null, Color(0xFF6366F1), size = 19.dp) }
+            Column(Modifier.weight(1f)) {
+                Text(
+                    if (arabic) "حزم البيانات" else "Data packs",
+                    style = ddSt(13.5f, FontWeight.ExtraBold, tokens.textPrimary),
+                    maxLines = 1,
+                )
+                Text(
+                    if (arabic) "${isolateNumbers(parts.size.toString())} حزم" else "${parts.size} packs",
+                    style = ddSt(10.5f, FontWeight.SemiBold, tokens.textSecondary),
+                    maxLines = 1,
+                )
+            }
+            // The block's own action: packs only, and it stops what it started.
+            when {
+                anyDownloading -> Box(
+                    Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(tokens.accentDanger.copy(alpha = 0.10f))
+                        .clickable(onClick = onStopAll)
+                        .padding(horizontal = 11.dp, vertical = 5.dp)
+                        .testTag("packs-stop"),
+                ) { Text(if (arabic) "إيقاف" else "Stop", style = ddSt(10f, FontWeight.ExtraBold, tokens.accentDanger), maxLines = 1) }
+                pendingCount > 0 -> Box(
+                    Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(tokens.brand)
+                        .clickable(onClick = onUpdateAll)
+                        .padding(horizontal = 11.dp, vertical = 5.dp)
+                        .testTag("packs-update-all"),
+                ) {
+                    Text(
+                        if (arabic) "تحديث ${isolateNumbers(pendingCount.toString())} حزم" else "Update $pendingCount packs",
+                        style = ddSt(10f, FontWeight.ExtraBold, Color.White),
+                        maxLines = 1,
+                    )
+                }
+                else -> UpdatesStatePill(if (arabic) "محدّثة" else "Up to date", tokens.emerald, tokens.emeraldSurface)
+            }
+        }
+
+        Spacer(Modifier.height(10.dp))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(tokens.divider))
+
+        parts.forEachIndexed { index, part ->
+            val meta = metas[part]
+            val next = newer[part]
+            val has = onDisk[part] == true
+            val running = runningOf(part)
+            val progress = progressOf(part)
+            val size = bytesOf(part)
+            val count = when (part) {
+                DeviceDb.Part.Medicines -> counts.first
+                DeviceDb.Part.Interactions -> counts.second
+                DeviceDb.Part.Doses -> counts.third
+                else -> -1L
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Box(
+                    Modifier
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(11.dp))
+                        .background(packAccent(part, tokens).copy(alpha = 0.12f)),
+                    contentAlignment = Alignment.Center,
+                ) { PdIcon(packIcon(part), null, packAccent(part, tokens), size = 18.dp) }
+                Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Text(
+                            if (arabic) part.labelAr else part.labelEn,
+                            style = ddSt(12.5f, FontWeight.ExtraBold, tokens.textPrimary),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        val version = meta?.version
+                        if (version != null) {
+                            Text(
+                                "v" + isolateNumbers(version.toString()),
+                                style = ddSt(10f, FontWeight.Bold, tokens.textSecondary),
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                    Text(
+                        buildString {
+                            if (!has) append(if (arabic) "مش منزّلة" else "not downloaded")
+                            else {
+                                if (count >= 0L) {
+                                    append(isolateNumbers(formatCount(count)))
+                                    append(if (arabic) " صف" else " rows")
+                                    if (size > 0L) append(" · ")
+                                }
+                                if (size > 0L) append(formatMbShort(size))
+                                if (count < 0L && size <= 0L) append(if (arabic) "موجودة" else "installed")
+                            }
+                        },
+                        style = ddSt(10f, FontWeight.SemiBold, tokens.textSecondary),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (running) {
+                        Spacer(Modifier.height(5.dp))
+                        LinearProgressIndicator(
+                            progress = { progress },
+                            modifier = Modifier.fillMaxWidth().height(5.dp).clip(CircleShape),
+                            color = tokens.brand,
+                            trackColor = tokens.recessed,
+                        )
+                    }
+                }
+                // The row's own action: this pack, nothing else.
+                when {
+                    running -> Box(
+                        Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(tokens.accentDanger.copy(alpha = 0.10f))
+                            .clickable { onStopPart(part) }
+                            .padding(horizontal = 11.dp, vertical = 6.dp),
+                    ) { Text(if (arabic) "إيقاف" else "Stop", style = ddSt(10.5f, FontWeight.ExtraBold, tokens.accentDanger), maxLines = 1) }
+                    next != null -> Box(
+                        Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(tokens.brand)
+                            .clickable { onUpdatePart(part) }
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                            .testTag("db-part-${part.key}"),
+                    ) { Text(if (arabic) "تحديث" else "Update", style = ddSt(10.5f, FontWeight.ExtraBold, Color.White), maxLines = 1) }
+                    !has -> Box(
+                        Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(tokens.brand)
+                            .clickable { onUpdatePart(part) }
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                            .testTag("db-part-${part.key}"),
+                    ) { Text(if (arabic) "تنزيل" else "Get", style = ddSt(10.5f, FontWeight.ExtraBold, Color.White), maxLines = 1) }
+                    else -> UpdatesStatePill(if (arabic) "محدّثة" else "Up to date", tokens.emerald, tokens.emeraldSurface)
+                }
+            }
+            if (index < parts.lastIndex) {
+                Box(Modifier.fillMaxWidth().height(1.dp).background(tokens.divider.copy(alpha = 0.6f)))
+            }
+        }
+
+        Spacer(Modifier.height(10.dp))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(tokens.divider))
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PdIcon(PdIcons.Chart, null, tokens.textSecondary, size = 13.dp)
+            Text(
+                if (arabic) "المساحة المستخدمة" else "Space used",
+                style = ddSt(10f, FontWeight.Bold, tokens.textSecondary),
+                modifier = Modifier.weight(1f),
+                maxLines = 1,
+            )
+            Text(
+                formatMbShort(totalBytes),
+                style = ddSt(10f, FontWeight.ExtraBold, tokens.textPrimary),
+                maxLines = 1,
+            )
+        }
+        Spacer(Modifier.height(7.dp))
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(6.dp)
+                .clip(CircleShape)
+                .background(tokens.recessed),
+        ) {
+            // One segment per pack, each as wide as its own bytes: the bar cannot claim a share the
+            // files do not have.
+            Row(Modifier.fillMaxWidth().height(6.dp)) {
+                parts.forEach { part ->
+                    val share = if (totalBytes > 0L) bytesOf(part).toFloat() / totalBytes.toFloat() else 0f
+                    if (share > 0f) {
+                        Box(
+                            Modifier
+                                .weight(share)
+                                .height(6.dp)
+                                .background(packAccent(part, tokens)),
+                        )
+                    }
+                }
             }
         }
     }
