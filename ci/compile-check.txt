@@ -1,1 +1,1 @@
-self-heal: pack size marker, forgetPack, heal at launch, re-download on the updates page
+self-heal: probe by opening the pack, once per version
