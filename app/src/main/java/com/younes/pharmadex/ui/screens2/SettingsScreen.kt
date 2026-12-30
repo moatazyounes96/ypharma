@@ -59,6 +59,11 @@ import com.younes.pharmadex.ui.components.PdIcons
 import com.younes.pharmadex.ui.components.RoleAvatars
 import com.younes.pharmadex.ui.components.UserIdentity
 import com.younes.pharmadex.ui.components.VerifiedBadge
+import com.younes.pharmadex.ui.components.FusionObsidianCard
+import com.younes.pharmadex.ui.components.FusionRingGauge
+import com.younes.pharmadex.ui.components.FusionSectionTitle
+import com.younes.pharmadex.ui.components.FusionTopBar
+import com.younes.pharmadex.ui.components.FusionTrailingPill
 import com.younes.pharmadex.ui.theme.AppThemeState
 import com.younes.pharmadex.ui.theme.LocalAppTheme
 import com.younes.pharmadex.ui.theme.PdFont
@@ -373,11 +378,12 @@ fun SettingsScreen(
 
 @Composable
 private fun SettingsHeader(arabic: Boolean, tokens: DdTokens, onBack: () -> Unit) {
-    DdCurvedHeader(
-        tokens = tokens,
-        ar = arabic,
-        title = if (arabic) "الإعدادات والمظهر" else "Settings & Appearance",
+    FusionTopBar(
+        title = if (arabic) "الإعدادات والبيانات" else "Settings & Data",
         onBack = onBack,
+        trailing = {
+            FusionTrailingPill(text = "v" + com.younes.pharmadex.BuildConfig.VERSION_NAME)
+        },
     )
 }
 
@@ -476,17 +482,22 @@ private fun SettingsProfileAndQuotaCard(
     @Suppress("UNUSED_VARIABLE") val tierVer = TierRemote.version
     val planUntil = TierServer.fmtPlanDate(UserTierManager.planExpiresIso, arabic)
 
-    DdCard(tokens, radius = 20.dp, padding = 0.dp) {
-        // Top Profile Row (clean, zero overlapping watermarks)
+    FusionObsidianCard(radius = 22.dp, padding = 0.dp, glowColor = Color(0xFF0EA5E9)) {
+        // Top Profile Row (Obsidian Hero with cyan Ring Gauge)
         Row(
             Modifier
                 .fillMaxWidth()
                 .clickable(onClick = onOpenProfile)
-                .padding(14.dp),
+                .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box {
-                SettingsAvatar(52.dp, 16.dp)
+                Box(
+                    Modifier
+                        .border(2.dp, Color(0xFF38BDF8).copy(alpha = 0.65f), RoundedCornerShape(16.dp))
+                ) {
+                    SettingsAvatar(52.dp, 16.dp)
+                }
                 if (verified) {
                     Box(
                         Modifier
@@ -506,14 +517,14 @@ private fun SettingsProfileAndQuotaCard(
             Column(Modifier.weight(1f)) {
                 Text(
                     text = name,
-                    style = ddSt(15.5f, FontWeight.ExtraBold, tokens.textPrimary),
+                    style = ddSt(16f, FontWeight.Black, Color.White),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(Modifier.height(1.dp))
+                Spacer(Modifier.height(2.dp))
                 Text(
                     text = AuthStore.signedInId ?: (if (arabic) "غير مسجّل" else "Not signed in"),
-                    style = ddSt(11f, FontWeight.Medium, tokens.textSecondary).copy(
+                    style = ddSt(11f, FontWeight.Medium, Color.White.copy(alpha = 0.72f)).copy(
                         textDirection = TextDirection.Ltr
                     ),
                     textAlign = if (arabic) TextAlign.Right else TextAlign.Left,
@@ -530,30 +541,35 @@ private fun SettingsProfileAndQuotaCard(
                     onClick = if (!verified) onOpenVerification else null,
                 )
             }
-            Spacer(Modifier.width(8.dp))
-            Box(
-                Modifier
-                    .size(36.dp)
-                    .clip(RoundedCornerShape(11.dp))
-                    .background(tokens.recessed)
-                    .border(1.dp, tokens.recessedBorder, RoundedCornerShape(11.dp))
-                    .clickable(onClick = onOpenEditAccount)
-                    .semantics {
-                        contentDescription = if (arabic) "الملف العام" else "Public Profile"
-                    },
-                contentAlignment = Alignment.Center,
+            Spacer(Modifier.width(10.dp))
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                PdIcon(PdIcons.User, null, accent, size = 17.dp)
+                FusionRingGauge(
+                    progress = pct / 100f,
+                    centerValue = if (limit == -1) "∞" else "$pct%",
+                    centerLabel = if (arabic) "الحصة" else "quota",
+                    size = 64.dp,
+                    strokeWidth = 5.5.dp,
+                    activeColor = Color(0xFF0EA5E9),
+                    secondaryColor = Color(0xFF34D399),
+                    modifier = Modifier
+                        .clickable(onClick = onOpenEditAccount)
+                        .semantics {
+                            contentDescription = if (arabic) "الملف العام" else "Public Profile"
+                        },
+                )
             }
         }
 
-        // Integrated Quota & Invite Strip
-        SettingsDivider(tokens)
+        // Integrated Quota & Invite Strip (dark glass on Obsidian hero)
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.08f)))
         Column(
             Modifier
                 .fillMaxWidth()
-                .background(tokens.recessed.copy(alpha = if (tokens.isDark) 0.45f else 0.55f))
-                .padding(horizontal = 14.dp, vertical = 11.dp)
+                .background(Color.White.copy(alpha = 0.05f))
+                .padding(horizontal = 16.dp, vertical = 12.dp)
         ) {
             Row(
                 Modifier.fillMaxWidth(),
@@ -567,7 +583,7 @@ private fun SettingsProfileAndQuotaCard(
                 ) {
                     Text(
                         text = if (arabic) curTier.nameAr else curTier.nameEn,
-                        style = ddSt(12f, FontWeight.ExtraBold, tokens.textPrimary),
+                        style = ddSt(12f, FontWeight.ExtraBold, Color.White),
                         maxLines = 1,
                     )
                     Text(
@@ -583,7 +599,7 @@ private fun SettingsProfileAndQuotaCard(
                     )
                 }
                 Spacer(Modifier.width(6.dp))
-                DdLtr { Text("$pct%", style = ddSt(11f, FontWeight.ExtraBold, accent)) }
+                DdLtr { Text("$pct%", style = ddSt(11f, FontWeight.ExtraBold, Color(0xFF38BDF8))) }
             }
 
             Spacer(Modifier.height(7.dp))
@@ -592,14 +608,14 @@ private fun SettingsProfileAndQuotaCard(
                     .fillMaxWidth()
                     .height(6.dp)
                     .clip(CircleShape)
-                    .background(tokens.textSecondary.copy(alpha = 0.18f))
+                    .background(Color.White.copy(alpha = 0.14f))
             ) {
                 Box(
                     Modifier
                         .fillMaxWidth(pct / 100f)
                         .fillMaxHeight()
                         .clip(CircleShape)
-                        .background(accent)
+                        .background(Brush.horizontalGradient(listOf(Color(0xFF0EA5E9), Color(0xFF34D399))))
                 )
             }
 
@@ -616,7 +632,7 @@ private fun SettingsProfileAndQuotaCard(
                         if (arabic) "حماية قاعدة البيانات بحد استعلام يومي"
                         else "Daily query protection"
                     },
-                    style = ddSt(10.5f, FontWeight.Medium, tokens.textSecondary),
+                    style = ddSt(10.5f, FontWeight.Medium, Color.White.copy(alpha = 0.68f)),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
@@ -631,13 +647,13 @@ private fun SettingsProfileAndQuotaCard(
                 ) {
                     Text(
                         text = if (arabic) "عندك كود دعوة؟" else "Invite code?",
-                        style = ddSt(11f, FontWeight.ExtraBold, accent),
+                        style = ddSt(11f, FontWeight.ExtraBold, Color(0xFF38BDF8)),
                     )
                     Spacer(Modifier.width(3.dp))
                     PdIcon(
                         PdIcons.ChevronDown,
                         null,
-                        accent,
+                        Color(0xFF38BDF8),
                         size = 13.dp,
                         modifier = Modifier.graphicsLayer(rotationZ = if (inviteOpen) 180f else 0f),
                     )
@@ -1242,10 +1258,9 @@ private fun SearchDiagnosticsRow(arabic: Boolean, tokens: DdTokens) {
 
 @Composable
 private fun SettingsSectionHeading(text: String, tokens: DdTokens) {
-    Text(
-        text = text,
-        style = ddSt(11.5f, FontWeight.ExtraBold, tokens.textSecondary),
-        modifier = Modifier.padding(horizontal = 6.dp),
+    FusionSectionTitle(
+        title = text,
+        modifier = Modifier.padding(horizontal = 2.dp, vertical = 2.dp),
     )
 }
 

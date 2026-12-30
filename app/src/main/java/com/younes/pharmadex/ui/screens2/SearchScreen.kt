@@ -484,54 +484,37 @@ private fun SearchHeader(
     val dbCtx = LocalContext.current
     var searchFocused by remember { mutableStateOf(false) }
 
+    val fc = fusionColors()
     Column(
         Modifier
             .fillMaxWidth()
             .testTag("search-header")
-            .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
-            .background(tokens.header)
-            .statusBarsPadding()
-            .padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 14.dp),
+            .background(fc.canvas)
+            .padding(bottom = 10.dp),
     ) {
-        HeaderStatusBarColor(tokens.header, tokens.headerTop)
-
-        // Top Row: Back / Wordmark / Language Toggle
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(Modifier.width(56.dp), contentAlignment = Alignment.CenterStart) {
-                HomeHeaderButton(
-                    tokens = tokens,
-                    icon = PdIcons.ArrowBack,
-                    contentDescription = if (arabic) "رجوع" else "Back",
-                    onClick = onBack,
-                )
-            }
-            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                HomeWordmark(tokens, arabic)
-            }
-            Box(Modifier.width(56.dp), contentAlignment = Alignment.CenterEnd) {
-                HomeHeaderButton(
-                    tokens = tokens,
-                    label = if (arabic) "EN" else "ع",
-                    contentDescription = if (arabic) "English" else "العربية",
+        FusionTopBar(
+            title = if (arabic) "البحث في الدليل" else "Search catalog",
+            onBack = onBack,
+            colors = fc,
+            trailing = {
+                FusionTrailingPill(
+                    text = if (arabic) "EN" else "عربي",
                     onClick = onToggleLanguage,
                 )
-            }
-        }
+            },
+        )
 
         // Prompt + Sections Dropdown Row
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(top = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
                 text = if (arabic) "تبحث عن ماذا؟" else "What are you looking for?",
-                style = ddSt(16.5f, FontWeight.ExtraBold, tokens.headerInk),
+                style = ddSt(14f, FontWeight.Black, fc.ink),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),
@@ -545,13 +528,14 @@ private fun SearchHeader(
             )
         }
 
-        // Unified 48dp Search Pill with focus border feedback
-        val pillShape = RoundedCornerShape(16.dp)
+        // Unified 48dp Full-Pill Fusion Search Bar
+        val pillShape = RoundedCornerShape(999.dp)
         val pillBorder = if (searchFocused) tokens.brand.copy(alpha = 0.60f) else tokens.searchFieldBorder
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(top = 10.dp)
+                .padding(horizontal = 16.dp)
+                .padding(top = 8.dp)
                 .height(48.dp)
                 .clip(pillShape)
                 .background(tokens.searchField)

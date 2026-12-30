@@ -18,6 +18,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -32,6 +33,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.material3.minimumInteractiveComponentSize
 import com.younes.pharmadex.ui.components.PdBottomNavOverlay
+import com.younes.pharmadex.ui.components.FusionTopBar
+import com.younes.pharmadex.ui.theme.fusionColors
 
 enum class CommunityTab(val titleEn: String, val titleAr: String) {
     FOR_YOU("For you", "لك"),
@@ -391,48 +394,63 @@ fun CommunityScreen(
         ) {
             // The identity's band (30 Dec 2026), carrying Talk's own lockup at the start and the
             // three controls where they already were, with the page title and its line under them.
-            DdCurvedHeader(
-                tokens = ddTokens(),
-                ar = arabic,
-                // The title is the lockup's own word, Latin in both languages (owner, 30 Dec 2026).
+            val fc = fusionColors()
+            FusionTopBar(
                 title = "talk",
-                subtitle = if (arabic) "نقاش الصيادلة عن الأدوية" else "Pharmacists talking about medicines",
                 onBack = onBack,
-                brand = {
+                colors = fc,
+                centerContent = {
                     com.younes.pharmadex.ui.components.TalkWordmark(
-                        letterColor = ddTokens().headerInk,
-                        height = 34.dp,
+                        letterColor = fc.ink,
+                        height = 30.dp,
                     )
                 },
-                topEndAction = {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Box(Modifier.size(36.dp).minimumInteractiveComponentSize().clip(CircleShape).background(Color.White.copy(alpha = 0.10f)).clickable { onSelectTab("dm") }
-                            .semantics { contentDescription = if (arabic) "الرسائل" else "Messages" }, contentAlignment = Alignment.Center) {
-                            com.younes.pharmadex.ui.components.PdGlyph(com.younes.pharmadex.ui.components.PdIcons.Chat, 18.dp, ddTokens().headerInk)
-                        }
-                        Box(Modifier.size(36.dp).minimumInteractiveComponentSize().clip(CircleShape).background(Color.White.copy(alpha = 0.10f)).clickable { onSelectTab("search") }
-                            .semantics { contentDescription = if (arabic) "بحث" else "Search" }, contentAlignment = Alignment.Center) {
-                            com.younes.pharmadex.ui.components.PdGlyph(com.younes.pharmadex.ui.components.PdIcons.Search, 18.dp, ddTokens().headerInk)
-                        }
-                        Box(
-                            modifier = Modifier.size(38.dp).minimumInteractiveComponentSize().clip(CircleShape)
-                                .clickable { onOpenProfile() }
-                                .semantics { contentDescription = if (arabic) "الملف الشخصي" else "Profile" },
-                            contentAlignment = Alignment.Center
-                        ) { com.younes.pharmadex.ui.components.MyAvatar(38.dp) }
+                trailing = {
+                    Box(
+                        Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(fc.glassSolid)
+                            .border(1.dp, fc.glassBorder, CircleShape)
+                            .clickable { onSelectTab("dm") }
+                            .semantics { contentDescription = if (arabic) "الرسائل" else "Messages" },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        com.younes.pharmadex.ui.components.PdGlyph(com.younes.pharmadex.ui.components.PdIcons.Chat, 18.dp, fc.ink)
                     }
+                    Box(
+                        Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(fc.glassSolid)
+                            .border(1.dp, fc.glassBorder, CircleShape)
+                            .clickable { onSelectTab("search") }
+                            .semantics { contentDescription = if (arabic) "بحث" else "Search" },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        com.younes.pharmadex.ui.components.PdGlyph(com.younes.pharmadex.ui.components.PdIcons.Search, 18.dp, fc.ink)
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .border(1.5.dp, Color(0xFF6366F1).copy(alpha = 0.45f), CircleShape)
+                            .clickable { onOpenProfile() }
+                            .semantics { contentDescription = if (arabic) "الملف الشخصي" else "Profile" },
+                        contentAlignment = Alignment.Center,
+                    ) { com.younes.pharmadex.ui.components.MyAvatar(36.dp) }
                 },
             )
 
             // REDESIGNED TALK PILL TABS (cyan-to-purple Talk brand identity)
             val talkActiveGrad = androidx.compose.ui.graphics.Brush.horizontalGradient(
-                listOf(Color(0xFF00B4D8), Color(0xFF3B6BFF), Color(0xFF7C3AED))
+                listOf(Color(0xFF6366F1), Color(0xFF7C3AED), Color(0xFF8B5CF6))
             )
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .background(theme.bgSurface)
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                    .background(fc.canvas)
+                    .padding(horizontal = 14.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -536,9 +554,9 @@ fun CommunityScreen(
                     item {
                         val allOn = tagFilter == null
                         Box(
-                            Modifier.clip(RoundedCornerShape(20.dp))
+                            Modifier.clip(RoundedCornerShape(22.dp))
                                 .background(if (allOn) theme.textMain else theme.bgSurface)
-                                .border(1.dp, if (allOn) theme.textMain else theme.borderCard, RoundedCornerShape(20.dp))
+                                .border(1.dp, if (allOn) theme.textMain else theme.borderCard, RoundedCornerShape(22.dp))
                                 .clickable { tagFilter = null }
                                 .padding(horizontal = 12.dp, vertical = 5.dp)
                         ) {
@@ -561,9 +579,9 @@ fun CommunityScreen(
                         // width worked out from the label's length ignored the font scale, which is
                         // how a tag was cut in half at 200% text.
                         Box(
-                            Modifier.clip(RoundedCornerShape(20.dp))
+                            Modifier.clip(RoundedCornerShape(22.dp))
                                 .background(if (on) theme.accent else theme.bgSurface)
-                                .border(1.dp, if (on) theme.accent else theme.borderCard, RoundedCornerShape(20.dp))
+                                .border(1.dp, if (on) theme.accent else theme.borderCard, RoundedCornerShape(22.dp))
                                 .clickable { tagFilter = if (on) null else tg }
                                 .padding(horizontal = 12.dp, vertical = 5.dp)
                         ) {
@@ -838,7 +856,8 @@ fun CommunityPostCard(
         if (pr.ok && ca != null) threadComments = (0 until ca.length()).map { k -> ca.getJSONObject(k).let { ThreadComment(it.optString("id"), (if (it.optString("role") in listOf("pharmacist", "doctor", "dentist")) (if (arabic) com.younes.pharmadex.data.NameTitle.AR else com.younes.pharmadex.data.NameTitle.EN) + " " else "") + com.younes.pharmadex.data.NameTitle.strip(com.younes.pharmadex.data.NameTitle.pick(arabic, it)), it.optString("body"), it.optInt("vote_score"), if (it.isNull("my_vote")) 0 else it.optInt("my_vote"), it.optString("public_author_id").takeIf { a -> a.isNotBlank() && a != "null" } ?: "", it.optBoolean("verified"), it.optString("role"), if (it.isNull("avatar_variant")) null else it.optInt("avatar_variant")) } }
         threadLoading = false
     }
-    val shape = RoundedCornerShape(18.dp)
+    val fc = fusionColors()
+    val shape = RoundedCornerShape(22.dp)
     val name = (if (arabic) post.authorNameAr else post.authorNameEn).ifBlank { if (arabic) "مستخدم" else "User" }
     val roleLabel = when (post.authorRoleEn.lowercase()) {
         "pharmacist" -> if (arabic) "صيدلي" else "Pharmacist"
@@ -880,8 +899,22 @@ fun CommunityPostCard(
         androidx.compose.ui.platform.LocalLayoutDirection provides (if (arabic) androidx.compose.ui.unit.LayoutDirection.Rtl else androidx.compose.ui.unit.LayoutDirection.Ltr)
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().clip(shape).background(theme.bgSurface).border(1.dp, theme.borderCard, shape).padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(
+                    if (!fc.isDark) Modifier.shadow(
+                        elevation = 8.dp,
+                        shape = shape,
+                        clip = false,
+                        ambientColor = Color(0x16111318),
+                        spotColor = Color(0x12111318),
+                    ) else Modifier
+                )
+                .clip(shape)
+                .background(fc.glassSolid)
+                .border(1.dp, fc.glassBorder, shape)
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (post.authorId.isNotBlank() && post.authorId == com.younes.pharmadex.data.CommunityApi.currentUserId()) {
@@ -983,7 +1016,7 @@ fun CommunityPostCard(
                             Box(Modifier.matchParentSize()) {
                                 Box(
                                     Modifier.fillMaxWidth(pct / 100f).fillMaxHeight().clip(RoundedCornerShape(12.dp))
-                                        .background(if (chosen) theme.accent.copy(alpha = 0.18f) else theme.textMuted.copy(alpha = 0.15f))
+                                        .background(if (chosen) Color(0xFF0EA5E9).copy(alpha = 0.22f) else Color(0xFF6366F1).copy(alpha = 0.10f))
                                 )
                             }
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -1000,7 +1033,8 @@ fun CommunityPostCard(
             }
 
             var savedLocal by remember(saved) { mutableStateOf(saved) }
-            Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Box(Modifier.fillMaxWidth().padding(top = 2.dp).height(1.dp).background(fc.glassBorder))
+            Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     // The active vote colours the thumb itself; there is no circle behind it (Moa, 11 Dec 2026).
                     Box(Modifier.size(30.dp).clickable { onVote(if (myVote == 1) 0 else 1) }, contentAlignment = Alignment.Center) {
@@ -1103,7 +1137,7 @@ private fun SkeletonCard() {
     val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "sk")
     val a by t.animateFloat(initialValue = 0.35f, targetValue = 0.8f, animationSpec = androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(800), androidx.compose.animation.core.RepeatMode.Reverse), label = "a")
     val c = theme.textMuted.copy(alpha = 0.18f * a)
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(theme.bgSurface).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(theme.bgSurface).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(40.dp).clip(CircleShape).background(c))
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {

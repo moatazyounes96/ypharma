@@ -59,6 +59,9 @@ import com.younes.pharmadex.ui.components.PdBottomNavOverlay
 import com.younes.pharmadex.ui.components.PdIcon
 import com.younes.pharmadex.ui.components.PdIcons
 import com.younes.pharmadex.ui.components.PdPullRefresh
+import com.younes.pharmadex.ui.components.FusionTopBar
+import com.younes.pharmadex.ui.components.FusionTrailingPill
+import com.younes.pharmadex.ui.theme.fusionColors
 import kotlinx.coroutines.launch
 
 /**
@@ -395,85 +398,42 @@ fun NotificationsScreen(
     val tokens = ddTokens()
 
     Column(Modifier.fillMaxSize().background(tokens.canvas).ddGlassLights(tokens)) {
-        DdCurvedHeader(
-            tokens = tokens,
-            ar = arabic,
+        val fc = fusionColors()
+        FusionTopBar(
             title = if (arabic) "الإشعارات" else "Notifications",
-            onBack = null,
+            onBack = onBack,
+            colors = fc,
             trailing = {
-                // His spec item 1: the count of newly arrived unread items as a compact mint pill
-                // next to the title, hidden at zero, and two glass action pills. The pill counts the
-                // rows this visit arrived with that are still on screen, so it is derived from the
-                // list rather than frozen at the visit's start: dismissing a row (or deleting all)
-                // takes it out of the count at the moment it leaves the list. freshUnreadIds still
-                // drives the row highlight, because opening the inbox reads the rows and a highlight
-                // must not go grey under the reader's eyes.
                 val unreadCount = items.count { it.id in freshUnreadIds }
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (unreadCount > 0) {
-                        Box(
-                            Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(Color(0xFF15A1F8))
-                                .padding(horizontal = 8.dp, vertical = 5.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                if (arabic) "$unreadCount جديد" else "$unreadCount new",
-                                style = ddSt(10f, FontWeight.ExtraBold, Color(0xFF06281F)),
-                                maxLines = 1,
-                            )
-                        }
-                    }
-                    if (items.isNotEmpty()) {
-                        Box(
-                            Modifier
-                                .height(32.dp)
-                                .clip(RoundedCornerShape(11.dp))
-                                .background(Color.White.copy(alpha = 0.16f))
-                                .border(1.dp, Color.White.copy(alpha = 0.30f), RoundedCornerShape(11.dp))
-                                .clickable {
-                                    scope.launch {
-                                        val localIds = items.filter { it.unread && it.id.startsWith(DOSE_ROW_PREFIX) }
-                                            .mapNotNull { it.target.removePrefix(DOSE_TARGET_PREFIX).toLongOrNull() }
-                                        com.younes.pharmadex.reminders.data.markDoseRowsSeen(localDb, localIds)
-                                        com.younes.pharmadex.data.LocalPushInbox.markAllRead(context)
-                                        items.filter { it.unread && !it.id.startsWith(DOSE_ROW_PREFIX) && !it.id.startsWith(PUSH_ROW_PREFIX) }
-                                            .forEach { CommunityApi.markNotificationRead(it.id) }
-                                        items = items.map { it.copy(unread = false) }
-                                        freshUnreadIds = emptySet()
-                                        NotifBadge.count = 0
-                                    }
-                                }
-                                .padding(horizontal = 9.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                if (arabic) "قراءة الكل" else "Mark all read",
-                                style = ddSt(10.5f, FontWeight.ExtraBold, tokens.headerInk),
-                                maxLines = 1,
-                            )
-                        }
-                        Box(
-                            Modifier
-                                .height(32.dp)
-                                .clip(RoundedCornerShape(11.dp))
-                                .background(Color.White.copy(alpha = 0.16f))
-                                .border(1.dp, Color.White.copy(alpha = 0.30f), RoundedCornerShape(11.dp))
-                                .clickable { confirmAll = true }
-                                .padding(horizontal = 9.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                if (arabic) "حذف الكل" else "Delete all",
-                                style = ddSt(10.5f, FontWeight.ExtraBold, tokens.headerInk),
-                                maxLines = 1,
-                            )
-                        }
-                    }
+                if (unreadCount > 0) {
+                    FusionTrailingPill(
+                        text = if (arabic) "$unreadCount جديد" else "$unreadCount new",
+                        tint = fc.sky,
+                    )
+                }
+                if (items.isNotEmpty()) {
+                    FusionTrailingPill(
+                        text = if (arabic) "قراءة الكل" else "Read all",
+                        tint = fc.sky,
+                        onClick = {
+                            scope.launch {
+                                val localIds = items.filter { it.unread && it.id.startsWith(DOSE_ROW_PREFIX) }
+                                    .mapNotNull { it.target.removePrefix(DOSE_TARGET_PREFIX).toLongOrNull() }
+                                com.younes.pharmadex.reminders.data.markDoseRowsSeen(localDb, localIds)
+                                com.younes.pharmadex.data.LocalPushInbox.markAllRead(context)
+                                items.filter { it.unread && !it.id.startsWith(DOSE_ROW_PREFIX) && !it.id.startsWith(PUSH_ROW_PREFIX) }
+                                    .forEach { CommunityApi.markNotificationRead(it.id) }
+                                items = items.map { it.copy(unread = false) }
+                                freshUnreadIds = emptySet()
+                                NotifBadge.count = 0
+                            }
+                        },
+                    )
+                    FusionTrailingPill(
+                        text = if (arabic) "حذف" else "Clear",
+                        tint = Color(0xFFE11D48),
+                        onClick = { confirmAll = true },
+                    )
                 }
             },
         )
@@ -489,10 +449,10 @@ fun NotificationsScreen(
                 Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp)
-                    .padding(top = 10.dp, bottom = 2.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(tokens.recessed)
-                    .border(1.dp, tokens.cardBorder, RoundedCornerShape(16.dp))
+                    .padding(top = 6.dp, bottom = 4.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(fc.canvas2)
+                    .border(1.dp, fc.glassBorder, RoundedCornerShape(999.dp))
                     .padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
@@ -510,8 +470,8 @@ fun NotificationsScreen(
                     Row(
                         Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(12.dp))
-                            .then(if (active) Modifier.background(tokens.card) else Modifier)
+                            .clip(RoundedCornerShape(999.dp))
+                            .then(if (active) Modifier.background(fc.obsidian) else Modifier)
                             .clickable { filter = key }
                             .padding(vertical = 8.dp),
                         horizontalArrangement = Arrangement.Center,
@@ -522,12 +482,16 @@ fun NotificationsScreen(
                             style = ddSt(
                                 11.5f,
                                 if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                if (active) tokens.textPrimary else tokens.textSecondary,
+                                if (active) Color.White else fc.ink2,
                             ),
                             maxLines = 1,
                         )
                         Spacer(Modifier.width(5.dp))
-                        Text(count.toString(), style = ddSt(10f, FontWeight.ExtraBold, tokens.emerald), maxLines = 1)
+                        Text(
+                            count.toString(),
+                            style = ddSt(10f, FontWeight.ExtraBold, if (active) Color(0xFF34D399) else fc.sky),
+                            maxLines = 1,
+                        )
                     }
                 }
             }
@@ -1143,7 +1107,7 @@ private fun NotifHeroCard(
         Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(Brush.linearGradient(listOf(Color(0xFF0E2747), Color(0xFF0B4A42), Color(0xFF0A7A4F))))
+            .background(Brush.horizontalGradient(listOf(Color(0xFF0EA5E9), Color(0xFF14B8C4), Color(0xFF10B981))))
             .drawWithContent {
                 drawContent()
                 // The card's hairline. On an unread hero the row's own signal goes on the start edge
@@ -1182,12 +1146,12 @@ private fun NotifHeroCard(
                         .background(Color.White.copy(alpha = 0.12f)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    PdIcon(PdIcons.Refresh, null, Color(0xFF15A1F8), size = 22.dp)
+                    PdIcon(PdIcons.Refresh, null, Color.White, size = 22.dp)
                 }
                 Spacer(Modifier.width(10.dp))
                 Text(
                     text = kicker,
-                    style = ddSt(10.5f, FontWeight.ExtraBold, Color(0xFF15A1F8))
+                    style = ddSt(10.5f, FontWeight.ExtraBold, Color.White.copy(alpha = 0.92f))
                         .copy(textDirection = if (arabic) TextDirection.Rtl else TextDirection.Ltr),
                     textAlign = TextAlign.Start,
                     maxLines = 1,

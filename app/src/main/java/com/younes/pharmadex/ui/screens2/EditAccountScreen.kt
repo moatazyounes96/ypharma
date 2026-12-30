@@ -474,49 +474,10 @@ fun EditAccountContent(
 
 @Composable
 private fun EditHeader(tokens: FourTokens, arabic: Boolean, onBack: () -> Unit) {
-    FourHeader(tokens) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .then(PdTestStatusBarInset.current?.let { Modifier.padding(top = it) } ?: Modifier.statusBarsPadding())
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-        ) {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 36.dp),
-            ) {
-                val shape = RoundedCornerShape(12.dp)
-                Box(
-                    Modifier
-                        .align(Alignment.CenterStart)
-                        .size(36.dp)
-                        .clip(shape)
-                        .background(Color(0x1AFFFFFF))
-                        .border(1.dp, Color(0x1AFFFFFF), shape)
-                        .clickable(onClick = onBack),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    PdIcon(
-                        if (arabic) PdIcons.ArrowRight else PdIcons.ArrowLeft,
-                        contentDescription = if (arabic) "رجوع" else "Back",
-                        tint = Color.White,
-                        size = 20.dp,
-                    )
-                }
-                com.younes.pharmadex.ui.components.PdWordmark(
-                    sizeSp = 24f,
-                    onDark = true,
-                    modifier = Modifier.align(Alignment.Center),
-                )
-            }
-            Text(
-                if (arabic) "تعديل الحساب" else "Edit account",
-                style = fourStyle(arabic, 16f, FontWeight.ExtraBold, Color.White, lineHeight = 20f),
-                modifier = Modifier.padding(top = 8.dp),
-            )
-        }
-    }
+    com.younes.pharmadex.ui.components.FusionTopBar(
+        title = if (arabic) "تعديل الحساب" else "Edit account",
+        onBack = onBack,
+    )
 }
 
 @Composable

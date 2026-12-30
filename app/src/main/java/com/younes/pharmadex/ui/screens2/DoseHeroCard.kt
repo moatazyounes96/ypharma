@@ -119,12 +119,12 @@ internal fun DoseHeroCard(
     /** Source cells are full recorded phrases, not compact formatted calculation results. */
     sourceCells: Boolean = false,
 ) {
-    val shape = RoundedCornerShape(24.dp)
+    val shape = RoundedCornerShape(22.dp)
     val cardBrush = Brush.linearGradient(
         colorStops = arrayOf(
-            0.0f to Color(0xFF141926),
-            0.55f to Color(0xFF22172A),
-            1.0f to Color(0xFF9F1836),
+            0.0f to Color(0xFF171B24),
+            0.55f to Color(0xFF111622),
+            1.0f to Color(0xFF0D1F2D),
         ),
     )
     Column(
@@ -138,6 +138,7 @@ internal fun DoseHeroCard(
             )
             .clip(shape)
             .background(cardBrush)
+            .border(1.dp, Color.White.copy(alpha = 0.10f), shape)
             .padding(16.dp),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
@@ -174,6 +175,13 @@ internal fun DoseHeroCard(
                         style = ddSt(11f, FontWeight.Medium, Color.White.copy(alpha = 0.80f)),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (figureText == null && !figure.isNullOrBlank()) {
+                    Spacer(Modifier.height(6.dp))
+                    com.younes.pharmadex.ui.components.FusionHeroEcgWave(
+                        color = Color(0xFF38BDF8),
+                        modifier = Modifier.fillMaxWidth(0.72f).height(20.dp),
                     )
                 }
                 if (!alert.isNullOrBlank()) {
@@ -268,7 +276,7 @@ internal fun DoseHeroCard(
                     // The drawn volume, from the plunger towards the tip.
                     val fillW = (barrelRight - barrelLeft) * syringeFill.coerceIn(0f, 1f)
                     drawRoundRect(
-                        color = Color(0xFFE11D48).copy(alpha = 0.85f),
+                        color = Color(0xFF0EA5E9).copy(alpha = 0.88f),
                         topLeft = Offset(barrelLeft, barrelTop),
                         size = Size(fillW, barrelBottom - barrelTop),
                         cornerRadius = CornerRadius(h * 0.10f),

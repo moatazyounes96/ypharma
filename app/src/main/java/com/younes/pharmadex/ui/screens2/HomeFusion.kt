@@ -338,67 +338,246 @@ internal fun HomeToolsMixed(
 ) {
     if (tools.isEmpty()) return
     val fc = fusionColors()
-    val large = tools.take(2)
-    val small = tools.drop(2)
+    // Match 01_home.png asymmetric Bento:
+    // Start column: stacked cyan-gradient (Dose) + dark obsidian (Rx);
+    // End column: tall white Interactions card with obsidian header, 510K stat, severity bar & pills;
+    // Bottom row: 3 small white tiles (LASA, Alternatives, Storage) with colored dot & 3D icon.
+    val interactionsTool = tools.firstOrNull { it.tag.contains("inter") || it.title.contains("تداخل") || it.title.contains("Inter", true) } ?: tools.first()
+    val restAfterInter = tools.filter { it !== interactionsTool }
+    val doseTool = restAfterInter.getOrNull(0)
+    val rxTool = restAfterInter.getOrNull(1)
+    val small = restAfterInter.drop(2)
+
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(
             Modifier.fillMaxWidth().height(IntrinsicSize.Max),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            large.forEachIndexed { index, tool ->
-                val dark = index == 0
+            // Start column (right in RTL): stacked Dose (cyan gradient) + Rx (obsidian dark)
+            if (doseTool != null || rxTool != null) {
+                Column(
+                    Modifier.weight(1f).fillMaxHeight(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    if (doseTool != null) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                                .heightIn(min = 104.dp)
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(Brush.linearGradient(listOf(Color(0xFF0EA5E9), Color(0xFF14B8C4), Color(0xFF38BDF8))))
+                                .clickable(onClick = doseTool.onClick)
+                                .then(if (doseTool.tag.isNotEmpty()) Modifier.testTag(doseTool.tag) else Modifier),
+                        ) {
+                            doseTool.artRes?.let { art ->
+                                androidx.compose.foundation.Image(
+                                    painter = androidx.compose.ui.res.painterResource(art),
+                                    contentDescription = null,
+                                    alpha = 0.28f,
+                                    modifier = Modifier
+                                        .align(Alignment.BottomEnd)
+                                        .size(64.dp)
+                                        .offset(x = 6.dp, y = 6.dp),
+                                )
+                            }
+                            Column(
+                                Modifier.fillMaxSize().padding(12.dp),
+                                verticalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Box(
+                                    Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(Color.White.copy(alpha = 0.22f))
+                                        .padding(horizontal = 8.dp, vertical = 2.5.dp),
+                                ) {
+                                    Text(
+                                        text = if (ar) "قاعدة الجرعات" else "Dose rules",
+                                        style = ddSt(9f, FontWeight.ExtraBold, Color.White),
+                                        maxLines = 1,
+                                    )
+                                }
+                                Column {
+                                    Text(
+                                        text = doseTool.title,
+                                        style = ddSt(13.5f, FontWeight.Black, Color.White),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = doseTool.sub,
+                                        style = ddSt(9.5f, FontWeight.SemiBold, Color.White.copy(alpha = 0.88f)),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (rxTool != null) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                                .heightIn(min = 104.dp)
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(Brush.verticalGradient(listOf(Color(0xFF1C2029), Color(0xFF111318))))
+                                .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(20.dp))
+                                .clickable(onClick = rxTool.onClick)
+                                .then(if (rxTool.tag.isNotEmpty()) Modifier.testTag(rxTool.tag) else Modifier),
+                        ) {
+                            rxTool.artRes?.let { art ->
+                                androidx.compose.foundation.Image(
+                                    painter = androidx.compose.ui.res.painterResource(art),
+                                    contentDescription = null,
+                                    alpha = 0.22f,
+                                    modifier = Modifier
+                                        .align(Alignment.BottomEnd)
+                                        .size(62.dp)
+                                        .offset(x = 6.dp, y = 6.dp),
+                                )
+                            }
+                            Column(
+                                Modifier.fillMaxSize().padding(12.dp),
+                                verticalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Box(
+                                    Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(Color(0xFF0EA5E9).copy(alpha = 0.22f))
+                                        .padding(horizontal = 8.dp, vertical = 2.5.dp),
+                                ) {
+                                    Text(
+                                        text = "EGP",
+                                        style = ddSt(9f, FontWeight.Black, Color(0xFF38BDF8)),
+                                        maxLines = 1,
+                                    )
+                                }
+                                Column {
+                                    Text(
+                                        text = rxTool.title,
+                                        style = ddSt(13.5f, FontWeight.Black, Color.White),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = rxTool.sub,
+                                        style = ddSt(9.5f, FontWeight.SemiBold, Color(0xFF94A3B8)),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // End column (left in RTL): Tall Interactions card with dark header + severity bar + 3 pills
+            val tallShape = RoundedCornerShape(20.dp)
+            Column(
+                Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .clip(tallShape)
+                    .background(fc.glassSolid)
+                    .border(1.dp, fc.glassBorder, tallShape)
+                    .clickable(onClick = interactionsTool.onClick)
+                    .then(if (interactionsTool.tag.isNotEmpty()) Modifier.testTag(interactionsTool.tag) else Modifier),
+            ) {
                 Box(
                     Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .heightIn(min = 150.dp)
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(
-                            if (dark) Brush.verticalGradient(listOf(Color(0xFF1C2029), Color(0xFF111318)))
-                            else Brush.linearGradient(listOf(fc.sky, fc.teal))
-                        )
-                        .clickable(onClick = tool.onClick)
-                        .then(if (tool.tag.isNotEmpty()) Modifier.testTag(tool.tag) else Modifier),
+                        .fillMaxWidth()
+                        .background(Brush.horizontalGradient(listOf(Color(0xFF171B24), Color(0xFF111318))))
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
                 ) {
-                    val art = tool.artRes
-                    if (art != null) {
+                    interactionsTool.artRes?.let { art ->
                         androidx.compose.foundation.Image(
                             painter = androidx.compose.ui.res.painterResource(art),
                             contentDescription = null,
-                            alpha = 0.22f,
+                            alpha = 0.35f,
                             modifier = Modifier
-                                .align(Alignment.TopStart)
-                                .size(74.dp)
-                                .offset(x = (-8).dp, y = (-6).dp),
+                                .align(Alignment.CenterEnd)
+                                .size(32.dp),
                         )
                     }
-                    Column(
-                        Modifier.align(Alignment.BottomStart).padding(12.dp),
+                    Text(
+                        text = interactionsTool.title,
+                        style = ddSt(12f, FontWeight.Black, Color.White),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column {
+                        Text(
+                            text = "510K",
+                            style = ddSt(24f, FontWeight.Black, fc.ink),
+                            maxLines = 1,
+                        )
+                        Text(
+                            text = if (ar) "تفاعل دوائي مصنّف سريرياً" else "Clinically graded pairs",
+                            style = ddSt(9.5f, FontWeight.SemiBold, fc.ink3),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    // 3-segment severity bar (rose / amber / mint)
+                    Row(
+                        Modifier.fillMaxWidth().height(5.dp),
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
                     ) {
-                        Text(
-                            text = tool.title,
-                            style = ddSt(14f, FontWeight.Black, Color.White),
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Spacer(Modifier.height(3.dp))
-                        Text(
-                            text = tool.sub,
-                            style = ddSt(10.5f, FontWeight.SemiBold, Color.White.copy(alpha = 0.82f)),
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        Box(Modifier.weight(1f).fillMaxHeight().clip(CircleShape).background(fc.rose))
+                        Box(Modifier.weight(1.2f).fillMaxHeight().clip(CircleShape).background(Color(0xFFF59E0B)))
+                        Box(Modifier.weight(0.8f).fillMaxHeight().clip(CircleShape).background(fc.mint))
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = if (ar) "فحص فوري لزوج أدوية" else "Instant drug-pair check",
+                        style = ddSt(9.5f, FontWeight.SemiBold, fc.ink2),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        listOf(
+                            (if (ar) "عالي" else "High") to fc.rose,
+                            (if (ar) "متوسط" else "Mod") to Color(0xFF0EA5E9),
+                            (if (ar) "خفيف" else "Mild") to fc.ink3,
+                        ).forEach { (lbl, col) ->
+                            Box(
+                                Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(col.copy(alpha = 0.13f))
+                                    .padding(vertical = 3.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(lbl, style = ddSt(8.5f, FontWeight.ExtraBold, col), maxLines = 1)
+                            }
+                        }
                     }
                 }
             }
         }
+
         if (small.isNotEmpty()) {
             Row(
                 Modifier.fillMaxWidth().height(IntrinsicSize.Max),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                small.forEach { tool ->
-                    Column(
+                small.take(3).forEach { tool ->
+                    Box(
                         Modifier
                             .weight(1f)
                             .fillMaxHeight()
@@ -407,30 +586,44 @@ internal fun HomeToolsMixed(
                             .background(fc.glassSolid)
                             .border(1.dp, fc.glassBorder, RoundedCornerShape(18.dp))
                             .clickable(onClick = tool.onClick)
-                            .then(if (tool.tag.isNotEmpty()) Modifier.testTag(tool.tag) else Modifier)
-                            .padding(10.dp),
+                            .then(if (tool.tag.isNotEmpty()) Modifier.testTag(tool.tag) else Modifier),
                     ) {
-                        Box(
-                            Modifier
-                                .size(6.dp)
-                                .clip(CircleShape)
-                                .background(tool.accent)
-                                .align(Alignment.End)
-                        )
-                        Spacer(Modifier.weight(1f))
-                        Text(
-                            text = tool.title,
-                            style = ddSt(12f, FontWeight.ExtraBold, fc.ink),
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = tool.sub,
-                            style = ddSt(9.5f, FontWeight.SemiBold, fc.ink3),
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        tool.artRes?.let { art ->
+                            androidx.compose.foundation.Image(
+                                painter = androidx.compose.ui.res.painterResource(art),
+                                contentDescription = null,
+                                alpha = 0.30f,
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .size(46.dp)
+                                    .offset(x = 6.dp, y = 6.dp),
+                            )
+                        }
+                        Column(
+                            Modifier.fillMaxSize().padding(10.dp),
+                        ) {
+                            Box(
+                                Modifier
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(tool.accent)
+                                    .align(Alignment.End)
+                            )
+                            Spacer(Modifier.weight(1f))
+                            Text(
+                                text = tool.title,
+                                style = ddSt(12f, FontWeight.Black, fc.ink),
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = tool.sub,
+                                style = ddSt(9.5f, FontWeight.SemiBold, fc.ink3),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 }
                 if (small.size < 3) repeat(3 - small.size) { Spacer(Modifier.weight(1f)) }

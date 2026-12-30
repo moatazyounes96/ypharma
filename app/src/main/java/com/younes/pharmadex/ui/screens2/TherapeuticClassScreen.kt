@@ -26,6 +26,8 @@ import com.younes.pharmadex.ui.components.PdHonestStateCard
 import com.younes.pharmadex.ui.components.PdIcon
 import com.younes.pharmadex.ui.components.PdIcons
 import com.younes.pharmadex.ui.components.PdWordmark
+import com.younes.pharmadex.ui.components.FusionTopBar
+import com.younes.pharmadex.ui.components.FusionTrailingPill
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -116,54 +118,24 @@ internal fun TherapeuticClassScreen(
             .background(tokens.canvas)
     ) {
         Column(Modifier.fillMaxSize()) {
+            FusionTopBar(
+                title = title,
+                onBack = onBack,
+                trailing = {
+                    FusionTrailingPill(
+                        text = when {
+                            list == null -> "…"
+                            unreadable -> if (arabic) "تعذر العد" else "—"
+                            else -> if (arabic) isolateNumbers("${visible.size} صنف") else "${visible.size}"
+                        },
+                    )
+                },
+            )
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(Color(0xFF12151D), Color(0xFF111318))
-                        )
-                    )
-                    .statusBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
             ) {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Box(
-                        Modifier
-                            .size(38.dp)
-                            .clip(RoundedCornerShape(13.dp))
-                            .background(Color.White.copy(alpha = 0.08f))
-                            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(13.dp))
-                            .clickable(onClick = onBack),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        PdIcon(
-                            if (arabic) PdIcons.ChevronRight else PdIcons.ChevronLeft,
-                            contentDescription = if (arabic) "رجوع" else "Back",
-                            tint = Color.White,
-                            size = 20.dp,
-                        )
-                    }
-
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        PdWordmark(sizeSp = 22f, onDark = true)
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = title,
-                            style = ddSt(13f, FontWeight.ExtraBold, Color.White.copy(alpha = 0.9f)),
-                            maxLines = 1,
-                        )
-                    }
-
-                    Spacer(Modifier.size(38.dp))
-                }
-
-                Spacer(Modifier.height(12.dp))
 
                 // The counter, and what it counts: the ingredient this class is.
                 Row(

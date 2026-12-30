@@ -42,6 +42,10 @@ import com.younes.pharmadex.data.Resource
 import com.younes.pharmadex.data.SearchIdxRow
 import com.younes.pharmadex.ui.components.PdBottomNavOverlay
 import com.younes.pharmadex.ui.components.PdIcons
+import com.younes.pharmadex.ui.components.FusionObsidianCard
+import com.younes.pharmadex.ui.components.FusionPriceSpreadBars
+import com.younes.pharmadex.ui.components.FusionTopBar
+import com.younes.pharmadex.ui.components.FusionTrailingPill
 import kotlinx.coroutines.delay
 import java.util.Locale
 
@@ -194,22 +198,22 @@ fun AlternativesScreen(
     DdScreenFrame(
         tokens = tokens,
         header = {
-            DdCurvedHeader(
-                tokens = tokens,
-                ar = arabic,
-                // The header names the medicine and the strength it is being compared on, on one
-                // line (owner, 24 Dec 2026); the line under it says what the list is grouped by.
+            FusionTopBar(
                 title = pickedName?.takeIf { it.isNotBlank() }?.let { n ->
                     val st = localizedStrength(refStrength, arabic)?.takeIf { it.isNotBlank() }
-                    if (st == null) n else if (arabic) n + " " + st else n + " " + "\u2066" + st + "\u2069"
-                } ?: (if (arabic) "البدائل" else "Alternatives"),
-                artRes = com.younes.pharmadex.R.drawable.ic_alt_3d,
-                subtitle = if (arabic) "نفس التركيبة، وليس نفس الجزيء بالضرورة"
-                           else "Same combination, not necessarily the same molecule",
+                    if (st == null) n else if (arabic) "$n $st" else "$n \u2066$st\u2069"
+                } ?: (if (arabic) "المثائل والبدائل" else "Alternatives"),
                 onBack = {
                     // Back steps out of the picked medicine first, then out of the screen.
                     if (picked != null) { picked = null; peers = emptyList(); peersLoaded = false } else onBack()
                 },
+                trailing = if (picked != null && peers.isNotEmpty()) {
+                    {
+                        FusionTrailingPill(
+                            text = if (arabic) "${peers.size} مثيل" else "${peers.size} peers",
+                        )
+                    }
+                } else null,
             )
         },
         bottomBar = { PdBottomNavOverlay(activeId = "tools", arabic = arabic, onSelect = onSelectTab) },
@@ -464,6 +468,53 @@ fun AlternativesScreen(
             }
             if (peers.isNotEmpty()) {
                 val refPrice = picked?.price?.toDoubleOrNull()
+                val peerPrices = peers.mapNotNull { it.price?.takeIf { v -> v > 0.0 } }.sorted()
+                if (peerPrices.isNotEmpty()) {
+                    val minP = peerPrices.first()
+                    val maxP = peerPrices.last()
+                    val midP = peerPrices[peerPrices.size / 2]
+
+                    FusionObsidianCard(
+                        radius = 22.dp,
+                        padding = 16.dp,
+                        glowColor = Color(0xFF0EA5E9),
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    if (arabic) "نطاق الأسعار · EGP" else "PRICE SPREAD · EGP",
+                                    style = ddSt(10f, FontWeight.ExtraBold, Color(0xFF38BDF8)),
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                DdLtr {
+                                    Text(
+                                        if (minP == maxP) priceLabel(minP, arabic)
+                                        else "${ArNum.digits(String.format(Locale.US, "%.0f", minP), arabic)} – ${ArNum.digits(String.format(Locale.US, "%.0f", maxP), arabic)} ${if (arabic) "ج.م" else "EGP"}",
+                                        style = ddSt(22f, FontWeight.Black, Color.White),
+                                    )
+                                }
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    if (arabic) "أقل: ${priceLabel(minP, true)} · متوسط: ${priceLabel(midP, true)}"
+                                    else "Min: ${priceLabel(minP, false)} · Mid: ${priceLabel(midP, false)}",
+                                    style = ddSt(10.5f, FontWeight.SemiBold, Color.White.copy(alpha = 0.70f)),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            FusionPriceSpreadBars(
+                                prices = peerPrices,
+                                modifier = Modifier.width(96.dp),
+                                height = 52.dp,
+                            )
+                        }
+                    }
+                }
                 val cat = picked?.category?.ifBlank { "drugs" } ?: "drugs"
                 peers.forEach { a -> AltPeerCard(a, refPrice, tokens, arabic, onClick = if (a.rowNo > 0L || !a.productId.isNullOrBlank()) ({ onOpenDetailWithId?.invoke(a.rowNo, cat, a.productId) ?: onOpenDetail(a.rowNo, cat) }) else null) }
             }

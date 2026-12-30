@@ -97,7 +97,7 @@ fun OtpCodeScreen(
         }
     }
 
-    com.younes.pharmadex.ui.theme.HeaderStatusBarColor(navy)
+    com.younes.pharmadex.ui.theme.HeaderStatusBarColor(Color(0xFF0B0D11))
     Box(Modifier.fillMaxSize().background(navy)) {
         PlantPhoto(SplashPlants.all[SplashPlants.current.mod(SplashPlants.all.size)])
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
@@ -109,8 +109,8 @@ fun OtpCodeScreen(
             PdHeroLogo(onDark = true, arabic = arabic)
             Spacer(Modifier.height(28.dp))
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(com.younes.pharmadex.ui.theme.photoPanelFill())
-                    .border(1.dp, Color(0x40FFFFFF), RoundedCornerShape(24.dp)).padding(22.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(com.younes.pharmadex.ui.theme.photoPanelFill())
+                    .border(1.dp, Color(0x40FFFFFF), RoundedCornerShape(22.dp)).padding(22.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
@@ -173,7 +173,7 @@ fun OtpCodeScreen(
                     onClick = { verify() },
                     enabled = !busy && code.length >= OTP_LENGTH,
                     modifier = Modifier.fillMaxWidth().height(50.dp),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(999.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = mint, disabledContainerColor = Color(0x334FD39C))
                 ) {
                     Text(if (arabic) "تأكيد" else "Verify", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Color(0xFF06281F), fontFamily = ff)

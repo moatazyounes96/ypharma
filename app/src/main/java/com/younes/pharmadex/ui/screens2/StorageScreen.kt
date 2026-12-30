@@ -72,132 +72,204 @@ fun StorageScreen(arabic: Boolean, onBack: () -> Unit, onSelectTab: (String) -> 
         val t = storageText(h)
         t != null && t.length >= 15 && !t.equals(h.name, true)
     }
-    Column(Modifier.fillMaxSize()) {
-        DdCurvedHeader(
-            tokens = ddTokens(),
-            ar = arabic,
-            title = if (arabic) "التخزين" else "Storage",
-            artRes = com.younes.pharmadex.R.drawable.ic_store_3d,
-            onBack = onBack,
-        )
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = PdSpace.ScreenPadding)) {
-            Spacer(Modifier.height(PdSpace.S12))
-            // Obsidian Cold-Chain Quick Summary Hero
-            val heroShape = RoundedCornerShape(20.dp)
+    val fc = com.younes.pharmadex.ui.theme.fusionColors()
+    val tokens = ddTokens()
+    val dockInset = com.younes.pharmadex.ui.components.rememberDockInset()
+    Box(Modifier.fillMaxSize().background(fc.canvas)) {
+        Column(Modifier.fillMaxSize()) {
+            // Fusion Flat Top Bar (09_storage.png)
+            com.younes.pharmadex.ui.components.FusionTopBar(
+                title = if (arabic) "شروط التخزين" else "Storage Conditions",
+                onBack = onBack,
+                trailing = {
+                    com.younes.pharmadex.ui.components.FusionTrailingPill(text = "2–8°C")
+                },
+            )
             Column(
                 Modifier
-                    .fillMaxWidth()
-                    .clip(heroShape)
-                    .background(
-                        androidx.compose.ui.graphics.Brush.verticalGradient(
-                            listOf(
-                                androidx.compose.ui.graphics.Color(0xFF1C2029),
-                                androidx.compose.ui.graphics.Color(0xFF111318),
-                            )
-                        )
-                    )
-                    .border(1.dp, androidx.compose.ui.graphics.Color(0xFF0EA5E9).copy(alpha = 0.28f), heroShape)
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 20.dp + dockInset),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text(
-                    text = if (arabic) "دليل سلسلة التبريد وشروط الحفظ" else "Cold-Chain & Storage Summary",
-                    style = PdType.Body.copy(fontWeight = FontWeight.ExtraBold, color = androidx.compose.ui.graphics.Color.White),
-                )
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val quickTiers = listOf(
-                        Triple("fridge", if (arabic) "2–8°م" else "2–8°C", if (arabic) "سلسلة التبريد" else "Cold chain"),
-                        Triple("b25", if (arabic) "< 25°م" else "< 25°C", if (arabic) "حرارة الغرفة" else "Room temp"),
-                        Triple("light", if (arabic) "ضوء" else "Light", if (arabic) "بعيداً عن الضوء" else "Protect light"),
-                    )
-                    quickTiers.forEach { (fid, valTxt, lblTxt) ->
-                        val activeTier = filter == fid
-                        Column(
-                            Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(
-                                    if (activeTier) androidx.compose.ui.graphics.Color(0xFF0EA5E9).copy(alpha = 0.26f)
-                                    else androidx.compose.ui.graphics.Color.White.copy(alpha = 0.07f)
+                // Obsidian Cold-Chain Summary Hero with Ring Gauge (09_storage.png)
+                com.younes.pharmadex.ui.components.FusionObsidianCard(radius = 24.dp, padding = 16.dp) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Box(
+                                Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(androidx.compose.ui.graphics.Color(0xFF0EA5E9).copy(alpha = 0.16f))
+                                    .border(1.dp, androidx.compose.ui.graphics.Color(0xFF0EA5E9).copy(alpha = 0.35f), RoundedCornerShape(999.dp))
+                                    .padding(horizontal = 9.dp, vertical = 3.dp),
+                            ) {
+                                Text(
+                                    text = "COLD CHAIN SUMMARY",
+                                    style = ddSt(9f, FontWeight.ExtraBold, androidx.compose.ui.graphics.Color(0xFF38BDF8)),
+                                    maxLines = 1,
                                 )
-                                .border(
-                                    1.dp,
-                                    if (activeTier) androidx.compose.ui.graphics.Color(0xFF38BDF8)
-                                    else androidx.compose.ui.graphics.Color.White.copy(alpha = 0.12f),
-                                    RoundedCornerShape(14.dp),
-                                )
-                                .clickable { filter = if (activeTier) "all" else fid }
-                                .padding(vertical = 8.dp, horizontal = 6.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Text(valTxt, style = PdType.Body.copy(fontWeight = FontWeight.Black, color = androidx.compose.ui.graphics.Color(0xFF38BDF8)))
-                            Text(lblTxt, style = PdType.Secondary.copy(color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.78f)), maxLines = 1)
+                            }
+                            Text(
+                                text = if (arabic) "ملخص سلسلة التبريد والثبات" else "Cold-Chain & Stability Summary",
+                                style = ddSt(16f, FontWeight.Black, androidx.compose.ui.graphics.Color.White),
+                            )
+                            Text(
+                                text = if (arabic) "متابعة درجات الحفظ المعتمدة للصيدلية" else "Verified pharmacy storage temperatures",
+                                style = ddSt(11f, FontWeight.SemiBold, androidx.compose.ui.graphics.Color(0xFF94A3B8)),
+                            )
+                        }
+                        com.younes.pharmadex.ui.components.FusionRingGauge(
+                            progress = 0.72f,
+                            centerValue = "2–8°C",
+                            centerLabel = if (arabic) "تبريد" else "Cold",
+                            size = 76.dp,
+                        )
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val quickTiers = listOf(
+                            Triple("fridge", "2–8°C", if (arabic) "ثلاجة 2–8°م" else "Fridge 2–8°C"),
+                            Triple("b25", "< 25°C", if (arabic) "غرفة <25°م" else "Room <25°C"),
+                            Triple("freeze", if (arabic) "لا يُجمّد" else "No freeze", if (arabic) "تحذير تجميد" else "Freeze guard"),
+                        )
+                        quickTiers.forEach { (fid, valTxt, lblTxt) ->
+                            val activeTier = filter == fid
+                            Column(
+                                Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(
+                                        if (activeTier) androidx.compose.ui.graphics.Color(0xFF0EA5E9).copy(alpha = 0.24f)
+                                        else androidx.compose.ui.graphics.Color.White.copy(alpha = 0.06f)
+                                    )
+                                    .border(
+                                        1.dp,
+                                        if (activeTier) androidx.compose.ui.graphics.Color(0xFF38BDF8)
+                                        else androidx.compose.ui.graphics.Color.White.copy(alpha = 0.12f),
+                                        RoundedCornerShape(16.dp),
+                                    )
+                                    .clickable { filter = if (activeTier) "all" else fid }
+                                    .padding(vertical = 10.dp, horizontal = 6.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Text(valTxt, style = ddSt(13f, FontWeight.Black, androidx.compose.ui.graphics.Color.White), maxLines = 1)
+                                Spacer(Modifier.height(2.dp))
+                                Text(lblTxt, style = ddSt(9.5f, FontWeight.SemiBold, androidx.compose.ui.graphics.Color(0xFF94A3B8)), maxLines = 1)
+                            }
                         }
                     }
                 }
-            }
-            Spacer(Modifier.height(PdSpace.S12))
-            Box(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(com.younes.pharmadex.ui.theme.LocalAppTheme.current.bgCard)
-                    .border(PdStroke.CardBorder, PdColor.Border, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 12.dp)
-            ) {
-                if (query.isEmpty()) Text(if (arabic) "ابحث باسم الدواء" else "Search by drug name", style = PdType.Body.copy(color = PdColor.TextMuted))
-                BasicTextField(query, { query = it }, singleLine = true, textStyle = PdType.Body.copy(color = PdColor.Text), cursorBrush = androidx.compose.ui.graphics.SolidColor(PdColor.Text), modifier = Modifier.fillMaxWidth())
-            }
-            Spacer(modifier = Modifier.height(PdSpace.S10))
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                storageFilters.forEach { f ->
-                    val on = f.id == filter
-                    Box(
-                        Modifier.clip(RoundedCornerShape(PdRadius.Chip))
-                            .background(if (on) PdColor.MintDark else PdColor.Surface)
-                            .border(PdStroke.CardBorder, PdColor.Border, RoundedCornerShape(PdRadius.Chip))
-                            .clickable { filter = f.id }.padding(horizontal = 12.dp, vertical = 6.dp)
-                    ) { Text(if (arabic) f.ar else f.en, style = PdType.Secondary.copy(fontWeight = FontWeight.W600, color = if (on) androidx.compose.ui.graphics.Color.White else PdColor.Text)) }
-                }
-            }
-            Spacer(modifier = Modifier.height(PdSpace.S12))
-            if (loading) {
-                Box(Modifier.fillMaxWidth().padding(vertical = PdSpace.S16), contentAlignment = Alignment.Center) {
-                    androidx.compose.material3.CircularProgressIndicator(modifier = Modifier.size(28.dp), color = PdColor.Mint, strokeWidth = 2.5.dp)
-                }
-            }
-            if (failed) {
-                Column(Modifier.fillMaxWidth().padding(vertical = PdSpace.S16), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        if (arabic) "حزمة الأدوية غير محمّلة على هذا الهاتف، ومنها تأتي بيانات التخزين. نزّلها من صفحة قواعد البيانات."
-                        else "The medicines pack is not on this phone, and the storage text comes from it. Download it from the database page.",
-                        style = (if (arabic) PdType.Secondary.ar() else PdType.Secondary).copy(color = PdColor.TextMuted),
-                        textAlign = TextAlign.Center
-                    )
-                    Spacer(Modifier.height(PdSpace.S12))
-                    PdMintButton(
-                        text = if (arabic) "إعادة المحاولة" else "Try again",
-                        onClick = { reloadTick++ },
-                        arabic = arabic
-                    )
-                }
-            }
-            if (!loading && !failed && shown.isEmpty()) {
-                Text(if (arabic) "لا توجد نتائج" else "No results", style = PdType.Secondary.copy(color = PdColor.TextMuted), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
-            }
-            shown.forEach { h ->
-                PdCard {
-                    // The catalogue stores a few names HTML-encoded (`&amp;Honey ...`), so the row
-                    // decodes what it prints instead of showing the entity (user crawl, 21 Dec 2026).
-                    Text(decodeEntities(if (arabic) (h.nameAr ?: h.name) else h.name), style = (if (arabic) PdType.BodyStrong.ar() else PdType.BodyStrong).copy(fontWeight = FontWeight.W700), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start)
-                    Spacer(modifier = Modifier.height(PdSpace.S6))
-                    // An English line on an Arabic screen is labelled as English, with the same chip the
-                    // detail page uses: foreign text may appear only when it says it is foreign.
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (arabic && h.storageAr.isNullOrBlank()) Box(Modifier.padding(top = 2.dp)) { EnTag() }
-                        Text(storageText(h)?.take(400).orEmpty(), style = (if (arabic) PdType.Secondary.ar() else PdType.Secondary).copy(color = PdColor.TextMuted), modifier = Modifier.weight(1f), textAlign = TextAlign.Start)
+
+                // Full-pill sky-bordered search bar
+                DdSearchField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = if (arabic) "ابحث عن دواء لمعرفة شروط تخزينه…" else "Search for a drug's storage conditions…",
+                    tokens = tokens,
+                    accent = fc.sky,
+                    onClear = { query = "" },
+                )
+
+                // Obsidian-active filter pills
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    storageFilters.forEach { f ->
+                        DdChip(
+                            label = if (arabic) f.ar else f.en,
+                            selected = f.id == filter,
+                            tokens = tokens,
+                            accent = fc.sky,
+                            onClick = { filter = f.id },
+                        )
                     }
                 }
-                Spacer(modifier = Modifier.height(PdSpace.S8))
+
+                if (loading) {
+                    Box(Modifier.fillMaxWidth().padding(vertical = 16.dp), contentAlignment = Alignment.Center) {
+                        androidx.compose.material3.CircularProgressIndicator(modifier = Modifier.size(28.dp), color = fc.sky, strokeWidth = 2.5.dp)
+                    }
+                }
+                if (failed) {
+                    com.younes.pharmadex.ui.components.FusionCard(colors = fc, radius = 22.dp, padding = 16.dp) {
+                        Text(
+                            if (arabic) "حزمة الأدوية غير محمّلة على هذا الهاتف، ومنها تأتي بيانات التخزين. نزّلها من صفحة قواعد البيانات."
+                            else "The medicines pack is not on this phone, and the storage text comes from it. Download it from the database page.",
+                            style = ddSt(12f, FontWeight.Medium, fc.ink2),
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        DdPrimaryButton(
+                            label = if (arabic) "إعادة المحاولة" else "Try again",
+                            tokens = tokens,
+                            onClick = { reloadTick++ },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+                if (!loading && !failed && shown.isEmpty()) {
+                    Text(if (arabic) "لا توجد نتائج" else "No results", style = ddSt(12.5f, FontWeight.SemiBold, fc.ink3), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+                }
+
+                // Unified Grouped Sheet of Storage Rows (09_storage.png)
+                if (shown.isNotEmpty()) {
+                    com.younes.pharmadex.ui.components.FusionCard(colors = fc, radius = 22.dp, padding = 0.dp) {
+                        shown.forEachIndexed { idx, h ->
+                            if (idx > 0) com.younes.pharmadex.ui.components.FusionHairline(colors = fc)
+                            val txt = storageText(h)?.take(400).orEmpty()
+                            val isCold = txt.contains("2-8") || txt.contains("2 - 8") || txt.contains("refrigerat", true) || txt.contains("ثلاجة")
+                            val badgeText = when {
+                                isCold -> if (arabic) "2–8°م" else "2–8°C"
+                                txt.contains("25") -> if (arabic) "<25°م" else "<25°C"
+                                txt.contains("30") -> if (arabic) "<30°م" else "<30°C"
+                                else -> null
+                            }
+                            Row(
+                                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                androidx.compose.foundation.Image(
+                                    painter = androidx.compose.ui.res.painterResource(com.younes.pharmadex.R.drawable.ic_tool_storage),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(34.dp),
+                                )
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text(
+                                        decodeEntities(if (arabic) (h.nameAr ?: h.name) else h.name),
+                                        style = ddSt(13.5f, FontWeight.Black, fc.ink),
+                                        maxLines = 2,
+                                    )
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        if (arabic && h.storageAr.isNullOrBlank()) Box(Modifier.padding(top = 2.dp)) { EnTag() }
+                                        Text(txt, style = ddSt(11.5f, FontWeight.Medium, fc.ink2), modifier = Modifier.weight(1f))
+                                    }
+                                }
+                                if (badgeText != null) {
+                                    val pillTint = if (isCold) fc.sky else fc.mint
+                                    com.younes.pharmadex.ui.components.FusionTrailingPill(
+                                        text = badgeText,
+                                        colors = fc,
+                                        tint = pillTint,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Bottom Brand-Gradient Advisory Banner (09_storage.png)
+                com.younes.pharmadex.ui.components.FusionBrandBanner(
+                    text = if (arabic) "لا تُجمّد مستحضرات الإنسولين أو اللقاحات أبداً — التجميد يُتلف الفعالية الدوائية فوراً."
+                    else "Never freeze insulin or vaccines — freezing destroys potency immediately.",
+                )
             }
-            Spacer(modifier = Modifier.height(PdSpace.S14))
         }
-        PdBottomNavOverlay(activeId = "tools", arabic = arabic, onSelect = onSelectTab)
+        Box(Modifier.align(Alignment.BottomCenter)) {
+            PdBottomNavOverlay(activeId = "tools", arabic = arabic, onSelect = onSelectTab)
+        }
     }
 }
