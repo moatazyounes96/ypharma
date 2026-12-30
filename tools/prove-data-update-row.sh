@@ -34,6 +34,9 @@ sleep 3
 
 adb install -r app/build/outputs/apk/debug/app-debug.apk > "$OUT/install.txt" 2>&1
 grep -q Success "$OUT/install.txt" || { echo "install failed"; cat "$OUT/install.txt"; exit 1; }
+# The app asks for the notification permission on a first launch, and that system dialog covered the
+# screen the second frame was meant to photograph (run 52780332315). Granted up front.
+adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
 
 # The view tree, one node per line so shell can read it. uiautomator refuses to dump mid-animation.
 dump() {
@@ -274,30 +277,22 @@ inbox_rows > "$OUT/inbox-before-rows.txt" 2>/dev/null || true
 trace | grep -iE 'data_update|notif|offer' > "$OUT/trace-before.txt" 2>/dev/null || true
 adb shell input keyevent 4; sleep 3
 
-echo "== take the offer: settings -> the banner -> the Updates page -> the pack's own Update button"
-# There is no download bar on home: the offer lives on the settings page as a banner
-# ("Data update available · <size> · <names> · installed: X · available: Y") whose tap opens the
-# Updates page, and the pack's own row there carries the Update button. That is the route the phone
-# takes; looking for a button on home found nothing (run 52773049626).
-shot 11-home
-tap_re 'nav-more|Settings|الإعدادات' >/dev/null 2>&1 || echo "SETUP MISS: no settings entry on the bottom bar" >> "$OUT/misses.txt"
-sleep 6
-shot 11-settings
-i=0
-while [ "$i" -lt 12 ]; do
-  dump_raw >/dev/null 2>&1 || true
-  grep -qE 'text="[^"]*(تحديث بيانات متاح|Data update available)' /tmp/ui.xml 2>/dev/null && break
-  sleep 3
-  i=$((i + 1))
-done
-if grep -qE 'text="[^"]*(تحديث بيانات متاح|Data update available)' /tmp/ui.xml 2>/dev/null; then
-  grep -o 'text="[^"]*تحديث بيانات متاح[^"]*"\|text="[^"]*Data update available[^"]*"' /tmp/ui.xml | head -3 > "$OUT/11-banner.txt" 2>/dev/null || true
-else
-  echo "OFFER MISS: no update banner on the settings page, so no offer was built" >> "$OUT/misses.txt"
-  cp /tmp/ui.xml "$OUT/11-settings-dump.xml" 2>/dev/null || true
-fi
-tap_re 'تحديث بيانات متاح|Data update available' >/dev/null 2>&1 || true
+echo "== take the offer: tap the row itself, which opens the Updates page, then the pack's Update"
+# There is no download bar on home, and the update card is not on Settings & Data either (that page
+# holds language, theme and the notification switches - run 30 Dec, 15:39). The phone's own route is
+# the row the app wrote: a data_update row routes to the Updates page (MainActivity), and the pack's
+# row there carries the Update button.
+adb shell input keyevent 4; sleep 3
+tap_re 'nav-notifications|Notifications|التنبيهات|Alerts' >/dev/null 2>&1 || true
 sleep 8
+shot 11-notifications-again
+if tap_re 'تحديث بيانات جديد|New data update'; then
+  sleep 8
+else
+  echo "OFFER MISS: the data update row could not be tapped to open the Updates page" >> "$OUT/misses.txt"
+  cp /tmp/ui.xml "$OUT/11-notifications-dump.xml" 2>/dev/null || true
+fi
+grep -o 'text="[^"]*\(تحديث بيانات جديد\|New data update\)[^"]*"' /tmp/ui.xml | head -3 > "$OUT/11-row.txt" 2>/dev/null || true
 shot 12-updates-page
 tap_re 'تحديث|Update' >/dev/null 2>&1 || echo "OFFER MISS: the Updates page has no Update button" >> "$OUT/misses.txt"
 sleep 5
