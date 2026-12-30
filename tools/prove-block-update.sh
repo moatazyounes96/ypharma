@@ -180,6 +180,23 @@ find_start_button() {
   return 1
 }
 
+# A run is not finished when the part it cares about installs: the optional photo part keeps
+# downloading afterwards, and a second run started then measures the tail of the first one's
+# download instead of its own (proof run 52674526393: images.v1.db.part grew by 533,688 bytes
+# between the two cache snapshots). This waits until no .part file is left, so "before the second
+# run" means a quiet phone.
+wait_parts_settle() {
+  i=0
+  while [ "$i" -lt 60 ]; do
+    P=$(adb shell run-as $PKG ls files 2>/dev/null | tr -d '\r' | grep -c '\.part$' || true)
+    [ "${P:-0}" = "0" ] && return 0
+    sleep 10
+    i=$((i + 1))
+  done
+  echo "SETUP NOTE: a part file was still downloading after 10 minutes" >> "$OUT/misses.txt"
+  return 0
+}
+
 start_download() {
   BTN=$(find_start_button)
   if [ -z "$BTN" ]; then
@@ -222,6 +239,8 @@ while [ "$i" -lt 60 ]; do
 done
 trace | grep -qE "db.secure search installed" || echo "PACK MISS: the search part did not install on the first run" >> "$OUT/misses.txt"
 trace > "$OUT/trace-1-first-install.txt"
+# The first run is only over when nothing is still downloading.
+wait_parts_settle
 cache_state "$OUT/cache-1.txt"
 
 echo "== second run: the installed copy is removed, the block cache is kept"
@@ -234,8 +253,20 @@ adb shell run-as $PKG ls -l files >> "$OUT/removed.txt" 2>&1 || true
 cache_state "$OUT/cache-2-before.txt"
 adb logcat -c >/dev/null 2>&1 || true
 launch
-sleep 5
+sleep 8
 shot second-before
+# The relaunched app opens on the same setup page, and nothing starts a download but that button
+# (proof run 52674526393 waited ten minutes with "Start the download" on screen, untouched, and
+# recorded a miss that was the harness's, not the app's). Press it, then wait.
+if BTN2=$(find_start_button); then
+  tap $BTN2
+  echo "second run: pressed Start the download" >> "$OUT/pressed.txt"
+  sleep 3
+  shot second-started
+else
+  echo "second run: no Start the download button - the app may already be fetching" >> "$OUT/pressed.txt"
+  dump > "$OUT/second-started-dump.txt"
+fi
 i=0
 while [ "$i" -lt 60 ]; do
   trace | grep -qE "db.secure search installed" && break
@@ -246,8 +277,25 @@ trace | grep -qE "db.secure search installed" || echo "PACK MISS: the search par
 trace > "$OUT/trace-2-after-removal.txt"
 cache_state "$OUT/cache-2-after.txt"
 
+# Which of the three things actually happened on the second run. The whole-file path leaves a
+# trace of its own ("seeded N blocks from the whole file"); an install with no such line is the
+# block path; no install at all is the third outcome.
+if grep -qE "search seeded [0-9]+ blocks from the whole file" "$OUT/trace-2-after-removal.txt" 2>/dev/null; then
+  OUTCOME="fell back to the whole file"
+elif grep -qE "db.secure search installed" "$OUT/trace-2-after-removal.txt" 2>/dev/null; then
+  OUTCOME="assembled the search index from the cached blocks"
+else
+  OUTCOME="the search part did not install on the second run"
+fi
+echo "second run outcome: $OUTCOME"
+
 echo "== verdict"
 {
+  echo "--- second run outcome"
+  echo "$OUTCOME"
+  echo "--- was the Start button pressed on the second run"
+  cat "$OUT/pressed.txt" 2>/dev/null || echo "no record"
+
   echo "--- first run: seeded pack installed, cache filled"
   cat "$OUT/trace-1-first-install.txt"
   echo "--- second run: installed copy removed, cache kept"
