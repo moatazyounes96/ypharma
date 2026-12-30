@@ -498,3 +498,5 @@ if __name__ == "__main__":
 # sweep trigger: cold-start numbers on the build that traces every key attempt and skips an absent pack (30 Dec 2026)
 
 # Walk the build that carries the two-line meta and the No data cell (30 Dec 2026).
+
+# Walk the build that ships the availability wait (1.0.245), 30 Dec 2026.
