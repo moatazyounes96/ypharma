@@ -12,10 +12,14 @@
 name: Publish pack
 
 on:
+  # A push that changes the request file runs the same publish with the values in that file, so a
+  # pack can be published from a branch without a token (30 Dec 2026, images pack).
+  push:
+    paths: [ 'ci/publish-pack-request.txt' ]
   workflow_dispatch:
     inputs:
       pack:
-        description: 'Pack: medicines, doses, interactions, prices or leaflets'
+        description: 'Pack: medicines, images, doses, interactions, prices or leaflets'
         type: string
         required: true
       drive_folder_id:
@@ -46,11 +50,25 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Refuse a pack name that is not one of the five
+      - name: Read the request file when this run came from a push
+        if: github.event_name == 'push'
+        run: |
+          set -euo pipefail
+          f=ci/publish-pack-request.txt
+          test -f "$f" || { echo "::error::no request file at $f"; exit 1; }
+          pack=$(sed -n 's/^pack=//p' "$f" | tr -d '[:space:]')
+          folder=$(sed -n 's/^folder=//p' "$f" | tr -d '[:space:]')
+          object=$(sed -n 's/^object=//p' "$f" | tr -d '[:space:]')
+          test -n "$pack" && test -n "$folder" || { echo "::error::the request file needs pack= and folder="; exit 1; }
+          { echo "PACK=$pack"; echo "FOLDER=$folder"; } >> "$GITHUB_ENV"
+          if [ -n "$object" ]; then echo "OBJECT_ID=$object" >> "$GITHUB_ENV"; fi
+          echo "request: pack=$pack folder=$folder object=${object:-none}"
+
+      - name: Refuse a pack name that is not one of the six
         run: |
           set -euo pipefail
           case "$PACK" in
-            medicines|doses|interactions|prices|leaflets) echo "pack: $PACK" ;;
+            medicines|images|doses|interactions|prices|leaflets) echo "pack: $PACK" ;;
             *) echo "::error::unknown pack '$PACK'"; exit 1 ;;
           esac
           test -n "$FOLDER" || { echo "::error::no Drive folder id"; exit 1; }
