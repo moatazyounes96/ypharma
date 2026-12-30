@@ -258,10 +258,21 @@ internal object OfflineBundle {
         val tLoad = System.currentTimeMillis()
         PdTrace.note("bundle.load", "start: reading the whole catalogue into memory")
         val db = DeviceDb.openSearch(ctx) ?: run {
-            PdTrace.note("bundle.load", "no handle after ${System.currentTimeMillis() - tLoad}ms")
+            // Named, not swallowed: "the pack is there and would not open" is a different fact from
+            // "nothing has been downloaded", and the badge now says which one happened.
+            PdTrace.note(
+                "bundle.load",
+                "open failed: no handle after ${System.currentTimeMillis() - tLoad}ms - " +
+                    "installed=${PackStates.of(ctx, DeviceDb.Part.Medicines).installed}",
+            )
             return
         }
-        val loaded = try { readAll(db, DeviceDb.pricePrefix(ctx)) } catch (_: Exception) { emptyList() }
+        val loaded = try {
+            readAll(db, DeviceDb.pricePrefix(ctx))
+        } catch (e: Exception) {
+            PdTrace.note("bundle.load", "read failed: ${e.javaClass.simpleName}: ${e.message}")
+            emptyList()
+        }
         PdTrace.note("bundle.load", "rows=${loaded.size} in ${System.currentTimeMillis() - tLoad}ms")
         rows = loaded
         searchHandle = db

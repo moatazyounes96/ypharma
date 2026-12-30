@@ -62,7 +62,8 @@ internal fun HomeHeroCard(
     ar: Boolean,
     greeting: String,
     countText: String?,
-    packLoaded: Boolean,
+    /** Null until the disk has been read: the badge says nothing rather than guessing. */
+    packState: com.younes.pharmadex.data.PackState?,
     onOpenNotifications: () -> Unit,
     onOpenSaved: () -> Unit,
     onCycleLanguage: () -> Unit,
@@ -138,10 +139,20 @@ internal fun HomeHeroCard(
                 }
             }
             Spacer(Modifier.height(12.dp))
-            // Offline badge: mint when a pack is open, amber when there is none. Same copy the
-            // screen already used, restyled to the mock's pill.
-            val ink = if (packLoaded) Color(0xFF34D399) else Color(0xFFF59E0B)
-            Row(
+            // The offline badge states what the phone actually holds, in three states: ready, never
+            // downloaded, and present but will not open. The third is not the second - one of them a
+            // download fixes and the other it does not (owner, 30 Dec 2026).
+            // PackStates.of is the one place that reads the pack off the disk, so the badge and the
+            // count cannot disagree with the settings screen or with each other.
+            val state = packState
+            val ready = state?.usable == true
+            val wontOpen = state != null && state.installed && !state.usable
+            val ink = when {
+                ready -> Color(0xFF34D399)
+                wontOpen -> Color(0xFFF87171)
+                else -> Color(0xFFF59E0B)
+            }
+            if (state != null) Row(
                 modifier = Modifier
                     .clip(RoundedCornerShape(999.dp))
                     .background(ink.copy(alpha = 0.14f))
@@ -152,12 +163,22 @@ internal fun HomeHeroCard(
             ) {
                 Box(Modifier.size(6.dp).clip(CircleShape).background(ink))
                 Text(
-                    text = if (packLoaded) {
-                        if (ar) "أوفلاين · قاعدة الأدوية جاهزة" else "Offline · Catalog ready"
-                    } else {
-                        if (ar) "أوفلاين · قاعدة الأدوية لسه ما نزلتش" else "Offline · Catalog not downloaded yet"
+                    text = when {
+                        ready -> if (ar) "أوفلاين · قاعدة الأدوية جاهزة" else "Offline · Catalog ready"
+                        wontOpen ->
+                            if (ar) "أوفلاين · قاعدة الأدوية موجودة ومش بتفتح" else "Offline · Catalog present, will not open"
+                        else ->
+                            if (ar) "أوفلاين · قاعدة الأدوية لسه ما نزلتش" else "Offline · Catalog not downloaded yet"
                     },
-                    style = ddSt(10f, FontWeight.ExtraBold, if (packLoaded) Color(0xFF6EE7B7) else Color(0xFFFCD34D)),
+                    style = ddSt(
+                        10f,
+                        FontWeight.ExtraBold,
+                        when {
+                            ready -> Color(0xFF6EE7B7)
+                            wontOpen -> Color(0xFFFCA5A5)
+                            else -> Color(0xFFFCD34D)
+                        },
+                    ),
                     maxLines = 1,
                 )
             }
