@@ -1,1 +1,1 @@
-compile check: updates page redesign and the four home fixes from the owner patch
+compile check: updates page + hero fold + talk dock, with the Offset import and the progress fraction fixed
