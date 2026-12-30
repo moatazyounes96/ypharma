@@ -492,3 +492,5 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+# sweep trigger: walk the chip fix, the card company mark and the home search timeout together (30 Dec 2026)
