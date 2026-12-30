@@ -270,11 +270,23 @@ fun HomeScreen(
                         inflightSearch = work
                         withTimeoutOrNull(8_000) { work.await() }
                             ?: run {
-                                // The trace has to say this happened: a search that starts and never
-                                // logs an end is the signature of a query still inside the database,
-                                // and the whole point of this line is that the two cases look different.
-                                com.younes.pharmadex.data.PdTrace.note("ui.search", "timeout at 8s, the query is still inside the pack")
-                                Resource.Error("search is still working", isOffline = true)
+                                // The budget ran out but the query is still inside the pack: keep the
+                                // shimmer and let the late result land. Painting a failure here is
+                                // what put "Database connection failed" on the first search after a
+                                // cold start, while the search itself returned its twenty rows a
+                                // second later (the run's own trace, 30 Dec 2026).
+                                com.younes.pharmadex.data.PdTrace.note("ui.search", "past 8s, the query is still inside the pack; waiting for it")
+                                hits = Resource.Loading
+                                withTimeoutOrNull(22_000) { work.await() } ?: run {
+                                    // Thirty seconds in all, and now the words are the truth: the pack
+                                    // is still opening, not "a database connection failure".
+                                    com.younes.pharmadex.data.PdTrace.note("ui.search", "gave up at 30s, the query never came back")
+                                    Resource.Error(
+                                        if (ar) "قاعدة البيانات ما زالت تُفتح، أعد المحاولة بعد لحظة"
+                                        else "The catalogue is still opening. Try again in a moment.",
+                                        isOffline = true,
+                                    )
+                                }
                             }
                     }
                     Perf.begin("results-to-row")
@@ -575,7 +587,7 @@ fun HomeScreen(
                                     } else {
                                         PdHonestStateCard(
                                             title = if (ar) "تعذر جلب البيانات" else "Unable to load catalog",
-                                            message = dbFailureMessage(ar), arabic = ar,
+                                            message = state.message.takeIf { it.isNotBlank() } ?: dbFailureMessage(ar), arabic = ar,
                                             actionLabel = if (ar) "إعادة المحاولة" else "Retry",
                                             onAction = { refresh++ }, isWarning = true,
                                         )

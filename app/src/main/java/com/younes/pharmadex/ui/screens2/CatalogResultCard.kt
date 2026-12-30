@@ -1396,61 +1396,6 @@ internal fun CatalogResultCard(
                 .background(brush = cardSurface)
                 .border(1.dp, cardPalette.border, cardShape)
                 .clickable(onClick = onClick)
-                .drawWithContent {
-                    val bmp = companyLogo
-                    // Not gated on the price cell any more: a card with no price drew no mark at all,
-                    // because the width it positions against was still zero.
-                    if (bmp != null) {
-                        // The mark is a watermark: drawn behind the content (drawContent comes after),
-                        // so the price, the name and the meta line all sit on top of it. Its size and
-                        // place are his final word of 23 Dec 2026, spelled out below.
-                        val aspect = bmp.width.toFloat() / bmp.height.coerceAtLeast(1).toFloat()
-                        val pad = 10.dp.toPx()
-                        // His word, 23 Dec 2026: the mark sits 12dp further toward the price than the
-                        // 8dp gap it had - left in Arabic, right in English, which is the same
-                        // trailing-edge direction the code already reads from the layout.
-                        val gap = (-4).dp.toPx()
-                        // The band runs from the card's top to the divider over the ingredient row.
-                        val bandBottom = (size.height - footerHeight).coerceAtLeast(0f)
-                        // His final word on the mark, 23 Dec 2026: 80% of the card body's own height
-                        // (the card down to the divider over the ingredient row), never more than a
-                        // third of the card's width - a wider logo is scaled down to fit that third
-                        // with its own proportions, never stretched - and placed just inside the price
-                        // column instead of the middle of the card. Behind the content, same tint,
-                        // same alpha, clipped to the card's rounded bounds.
-                        val (w, h) = watermarkBox(size.width, size.height, footerHeight, aspect)
-                        // The price column sits on the trailing edge in both directions: on the left
-                        // in Arabic, on the right in English. The mark starts just inside it, so the
-                        // price keeps a column of its own and the mark fills the body beside it.
-                        val rtl = layoutDirection == LayoutDirection.Rtl
-                        val x = if (rtl) {
-                            (priceCellWidth + gap).coerceAtMost((size.width - w).coerceAtLeast(0f))
-                        } else {
-                            (size.width - priceCellWidth - gap - w).coerceAtLeast(0f)
-                        }
-                        val y = ((bandBottom - h) / 2f).coerceAtLeast(0f)
-                        clipRect(top = 0f, bottom = bandBottom) {
-                            drawImage(
-                                image = bmp.asImageBitmap(),
-                                dstOffset = IntOffset(x.toInt(), y.toInt()),
-                                dstSize = IntSize(w.toInt(), h.toInt()),
-                                // 5% was invisible on his phone: the mark he approved in the mockup
-                                // could not be seen on a real card, which is why he reported the
-                                // background logo as missing (23 Dec 2026). Still a watermark - the
-                                // name, the meta line and the price stay on top of it - but a mark
-                                // that is actually there.
-                                // 0.13 was measured against the test stand-in, a solid grey disc; a real
-                                // mono logo is thin strokes and vanished at that alpha on the phone
-                                // (23 Dec 2026). 0.22/0.24 made the mark's lettering read through the
-                                // product name and the price (QA round on 1.0.119, 24 Dec 2026), so it
-                                // is a mark behind the content again: still visible, never competing.
-                                alpha = if (tokens.isDark) 0.14f else 0.15f,
-                                colorFilter = ColorFilter.tint(logoInk, BlendMode.SrcIn),
-                            )
-                        }
-                    }
-                    drawContent()
-                }
         ) {
             // Top Row: Frameless 3D Form Artwork + Name/Strength/Meta + Frameless Symmetrical Price
             Row(
@@ -1576,12 +1521,32 @@ internal fun CatalogResultCard(
                     }
                     if (metaLine.isNotBlank()) {
                         Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = resultMetaLineStyled(form, route, packLine, companyNotIngredient),
-                            style = ddSt(11.2f, FontWeight.SemiBold, tokens.textSecondary, lh = 15f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        // The company mark is a small logo beside the company name, not a tile behind
+                        // the card: the faded watermark sat on top of the price and the name (sweep
+                        // frames, 30 Dec 2026), and his shape for this app is a mark next to the name,
+                        // the same rule the drug page's company line follows (owner, 30 Dec 2026).
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            companyLogo?.let { bmp ->
+                                Image(
+                                    bitmap = bmp.asImageBitmap(),
+                                    contentDescription = null,
+                                    colorFilter = ColorFilter.tint(logoInk, BlendMode.SrcIn),
+                                    modifier = Modifier
+                                        .height(11.dp)
+                                        .widthIn(max = 44.dp),
+                                )
+                            }
+                            Text(
+                                text = resultMetaLineStyled(form, route, packLine, companyNotIngredient),
+                                style = ddSt(11.2f, FontWeight.SemiBold, tokens.textSecondary, lh = 15f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
+                        }
                     }
                 }
 

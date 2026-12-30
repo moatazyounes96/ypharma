@@ -1,1 +1,1 @@
-compile check: filter chips sized to their labels (dosage form, strength)
+compile check: home shows the real search failure and keeps the shimmer; the result card drops the watermark for a mark beside the company name
