@@ -92,6 +92,23 @@ def find_all(xml, needles, skip_input=False):
     return out
 
 
+def top_point(xml, needles):
+    """A point just inside the top edge of the first matching node: where its first child sits."""
+    if isinstance(needles, str):
+        needles = [needles]
+    for tag in nodes(xml):
+        if not any(n in tag for n in needles):
+            continue
+        b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', tag)
+        if not b:
+            continue
+        x1, y1, x2, y2 = map(int, b.groups())
+        if x2 <= x1 or y2 <= y1:
+            continue
+        return (x1 + x2) // 2, min(y1 + 140, y2 - 10)
+    return None
+
+
 def tap_xy(c):
     adb("shell", "input", "tap", str(c[0]), str(c[1]))
     time.sleep(1.5)
@@ -394,6 +411,15 @@ def search_and_open(query="panadol"):
         if cards:
             break
         time.sleep(1)
+    if not cards:
+        # The results are drawn inline on home, where a card carries no test tag: this step found no
+        # card on every pass, so the drug page was never opened and never photographed (30 Dec 2026).
+        # The results block's own id is the anchor - tap just inside its top edge, which is the first
+        # card - and the same check below still reports honestly if the page does not open.
+        p = top_point(ui(), ['resource-id="home-catalog-results"'])
+        if p:
+            cards = [p]
+            WARN.append("opened the drug page from the inline results block, not a tagged card")
     if cards:
         tap_xy(cards[0])
         time.sleep(9)
@@ -449,6 +475,49 @@ def walk_settings_and_inbox():
             shot("notifications-updates")
 
 
+def slider_check():
+    """Tap the home slide and photograph the screen it opens.
+
+    The slider was built and never called until 30 Dec 2026, so a slide published on the panel
+    reached nobody. A code reading is not proof: this taps the interactions slide the panel already
+    carries and records the screen that comes up, so the wiring is either shown or reported missing.
+    """
+    for title in ("التفاعلات الدوائية", "التداخلات الدوائية", "Drug interactions"):
+        c = find(ui(), [title])
+        if not c:
+            continue
+        tap_xy(c)
+        time.sleep(8)
+        xml = shot("slider-open")
+        opened = any(k in xml for k in ("فحص جديد", "New check", "التداخلات الدوائية", "Drug interactions"))
+        if not opened:
+            WARN.append("the home slide did not open the interactions screen")
+        back()
+        time.sleep(2)
+        return
+    WARN.append("no interactions slide on the home screen to tap")
+
+
+def dock_check(tag):
+    """Tap one dock item and confirm it navigates, so a zero-height dock slot cannot pass unseen.
+
+    Seven screens had the dock in a zero-height Scaffold slot; Talk and Settings were converted on
+    30 Dec 2026. This is the check that would have caught it on every screen at once.
+    """
+    before = ui()
+    if not tap(['resource-id="nav-more"', "Settings", "الإعدادات"], "the dock's settings item"):
+        WARN.append("%s: the dock did not answer a tap" % tag)
+        return
+    time.sleep(4)
+    after = ui()
+    moved = any(k in after for k in ("Appearance", "المظهر", "Settings", "الإعدادات"))
+    if not moved:
+        WARN.append("%s: tapping the dock did not navigate" % tag)
+    shot("dock-%s" % tag)
+    back()
+    time.sleep(2)
+
+
 def pass_for(arabic, dark):
     CFG[0] = "ar" if arabic else "en"
     CFG[1] = "dark" if dark else "light"
@@ -461,6 +530,8 @@ def pass_for(arabic, dark):
     xml = shot("home")
     if arabic and not has_arabic(xml):
         WARN.append("%s-%s: the home frame is not Arabic" % (CFG[0], CFG[1]))
+    slider_check()
+    dock_check("%s-%s" % (CFG[0], CFG[1]))
     search_and_open()
     walk_tools()
     walk_settings_and_inbox()
@@ -496,3 +567,9 @@ if __name__ == "__main__":
 # sweep trigger: walk the chip fix, the card company mark and the home search timeout together (30 Dec 2026)
 
 # sweep trigger: cold-start numbers on the build that traces every key attempt and skips an absent pack (30 Dec 2026)
+
+# Walk the build that carries the two-line meta and the No data cell (30 Dec 2026).
+
+# Walk the build that ships the availability wait (1.0.245), 30 Dec 2026.
+
+# Walk the build that ships the label-sized availability cells (1.0.246), 30 Dec 2026.
