@@ -287,9 +287,19 @@ open_updates_page() {
   tap_re 'nav-notifications|Notifications|التنبيهات|Alerts' >/dev/null 2>&1 || true
   sleep 8
   shot "$1-notifications"
-  if tap_re 'تحديث بيانات جديد|New data update'; then
-    sleep 8
-  else
+  # The row is written by the quiet check, which starts six seconds after launch and then has to ask
+  # three version files; the list can be open before the row exists. Waited for, not sampled once
+  # (run 30 Dec, 17:22 missed it and every later step fell over).
+  i=0
+  while [ "$i" -lt 12 ]; do
+    if tap_re 'تحديث بيانات جديد|New data update'; then
+      sleep 8
+      break
+    fi
+    sleep 4
+    i=$((i + 1))
+  done
+  if [ "$i" -ge 12 ]; then
     echo "SETUP MISS: no data update row in the notifications list" >> "$OUT/misses.txt"
     cp /tmp/ui.xml "$OUT/$1-notifications-dump.xml" 2>/dev/null || true
     return 1
