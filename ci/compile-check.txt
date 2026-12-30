@@ -1,1 +1,1 @@
-compile check: home shows the real search failure and keeps the shimmer; the result card drops the watermark for a mark beside the company name
+compile check: trace every key attempt and its time on the pack open

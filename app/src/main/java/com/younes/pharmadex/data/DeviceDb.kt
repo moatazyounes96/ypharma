@@ -2072,7 +2072,13 @@ object DeviceDb {
                     // before today. Each candidate is tried once, in order, and a miss is silent
                     // because the next one is the answer.
                     var handle: DbHandle? = null
+                    // Which key, how long, and what failed. The trace used to record only the success,
+                    // so a 7,640ms open that reported ok=false could not be told apart from a key
+                    // miss (the run's trace, 30 Dec 2026).
+                    PdTrace.note("db.open", "${part.key} try ${candidates.size} keys sealed=${!isPlainSqliteHeader(f)}")
                     for ((index, candidate) in candidates.withIndex()) {
+                        val tKey = System.currentTimeMillis()
+                        var why: Throwable? = null
                         handle = try {
                             DbHandle.wrap(
                                 net.zetetic.database.sqlcipher.SQLiteDatabase.openDatabase(
@@ -2083,13 +2089,20 @@ object DeviceDb {
                                     null,
                                 )
                             )
-                        } catch (_: Throwable) {
+                        } catch (t: Throwable) {
+                            why = t
                             null
                         }
                         if (handle != null) {
-                            PdTrace.note("db.open", "${part.key} opened with key ${index + 1} of ${candidates.size}")
+                            PdTrace.note("db.open", "${part.key} opened with key ${index + 1} of ${candidates.size} in ${System.currentTimeMillis() - tKey}ms")
                             break
                         }
+                        PdTrace.note(
+                            "db.open",
+                            "${part.key} key ${index + 1} of ${candidates.size} missed in " +
+                                "${System.currentTimeMillis() - tKey}ms: " +
+                                (why?.let { it::class.java.simpleName + ": " + it.message } ?: "no handle"),
+                        )
                     }
                     handle
                 } else {
