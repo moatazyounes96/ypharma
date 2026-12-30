@@ -980,10 +980,12 @@ object DeviceDb {
         // missing index or a short read leaves the cache as it was and changes nothing about this
         // install. Without this a phone would keep taking the whole file forever, because a first
         // block-only download costs more than the pack it replaces (measured, 26 Dec 2026).
-        if (chunksAllowed) {
-            val seeded = ChunkedFetch.seed(ctx, part, meta, plain)
-            if (seeded > 0) PdTrace.note("db.verify", "${part.key} seeded $seeded blocks from the whole file")
-        }
+        // The cache is filled on every whole-file install, the retry included: chunksAllowed says
+        // which ROUTE may be used, not whether the cache may be filled. A retry that leaves the
+        // cache empty makes the next update another whole file (30 Dec 2026 - his phone went
+        // 2026123001 -> 2026123002 as a whole file for exactly this reason). seed() writes its own
+        // trace line, with the reason when it stops early.
+        ChunkedFetch.seed(ctx, part, meta, plain)
         // Encrypt at rest with SQLCipher (device-unique Keystore-wrapped key) on Android devices.
         // The export is a storage-format change, not part of the download: a phone that cannot make
         // the encrypted copy keeps the plain database and still gets the new version. Failing the

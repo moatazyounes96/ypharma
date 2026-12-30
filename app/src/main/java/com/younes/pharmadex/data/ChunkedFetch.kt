@@ -332,8 +332,13 @@ internal object ChunkedFetch {
     /**
      * Fill the block cache from a database that arrived whole, so the next update can use blocks.
      *
-     * Called after a successful whole-file install. Silent and best-effort: a missing index, a short
-     * read or a failed hash just leaves the cache as it was, and the next update downloads the file.
+     * Called after a successful whole-file install, the retry included. The blocks are cut here by
+     * ChunkCdc, not read from the index: the boundaries are the same bytes the build cut, so this
+     * works with any index version and with no network at all. The index, when it loads, is used
+     * only to prune what this version does not name.
+     *
+     * Every way out writes its reason to the trace, because a silent zero here is invisible on the
+     * phone and shows up three weeks later as "it downloads the whole pack every time".
      */
     fun seed(
         ctx: Context,
@@ -342,35 +347,36 @@ internal object ChunkedFetch {
         plain: File,
         baseUrl: String = DeviceDb.WORKER_BASE,
     ): Int {
-        if (!plain.isFile || meta.dbBytes <= 0L || plain.length() != meta.dbBytes) return 0
-        val index = loadIndex(baseUrl, part, meta, DeviceDb.pinnedManifestKeys()) ?: return 0
+        if (!plain.isFile) {
+            PdTrace.note("db.verify", "${part.key} seed skipped: no plain file")
+            return 0
+        }
+        if (meta.dbBytes <= 0L || plain.length() != meta.dbBytes) {
+            PdTrace.note(
+                "db.verify",
+                "${part.key} seed skipped: ${plain.length()} bytes on disk, the version file says ${meta.dbBytes}",
+            )
+            return 0
+        }
         val cache = cacheDir(ctx, part)
         var written = 0
-        runCatching {
+        try {
             plain.inputStream().use { input ->
-                for ((i, hash) in index.chunks.withIndex()) {
-                    // The block's own plain length when the index states it (v3), because the blocks
-                    // are cut by content and no single size describes them. A cache cut at fixed
-                    // offsets holds bytes that hash to something else, and a block whose file exists
-                    // but does not hash is a block the next update downloads again - which is how a
-                    // phone ends up pulling the whole pack every time.
-                    val want = index.plainSizes?.getOrNull(i)
-                        ?: minOf(index.chunkSize.toLong(), index.dbBytes - i.toLong() * index.chunkSize)
-                    if (want <= 0L) break
-                    val bytes = ByteArray(want.toInt())
-                    var read = 0
-                    while (read < bytes.size) {
-                        val n = input.read(bytes, read, bytes.size - read)
-                        if (n < 0) return@use
-                        read += n
-                    }
-                    if (sha256(bytes) != hash) return@use
-                    File(cache, hash).writeBytes(bytes)
+                ChunkCdc.blocks(input) { block ->
+                    File(cache, sha256(block)).writeBytes(block)
                     written++
                 }
             }
+        } catch (e: Exception) {
+            PdTrace.note(
+                "db.verify",
+                "${part.key} seed stopped after $written blocks: ${e.javaClass.simpleName}: ${e.message}",
+            )
         }
-        prune(cache, index)
+        val index = loadIndex(baseUrl, part, meta, DeviceDb.pinnedManifestKeys())
+        if (index != null) prune(cache, index)
+        else PdTrace.note("db.verify", "${part.key} seed kept its own blocks: no usable index for ${meta.version}")
+        PdTrace.note("db.verify", "${part.key} seeded $written blocks from the whole file")
         return written
     }
 
