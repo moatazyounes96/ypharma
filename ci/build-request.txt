@@ -3,4 +3,4 @@ version_name=1.0.239
 commit=HEAD
 publish=true
 abis=arm
-# leaflet accordions + strip-company folded in (30 Dec)
+# hero round + leaflet accordions + strip-company + home fold state (30 Dec)
