@@ -1,1 +1,1 @@
-self-heal proof: run 2, with markers
+self-heal proof: run 3
