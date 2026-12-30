@@ -310,10 +310,18 @@ fun HomeScreen(
                     onToggleAvailability = { filter = filter.toggleAvailability(AVAIL_AVAILABLE) },
                 )
                 // The search field sits under the card and 16dp further in than the card's own 18dp.
+                // Once something is typed it rises 10dp over 220ms, so the results move up under it
+                // instead of the field jumping when the panel opens.
+                val searchRise by androidx.compose.animation.core.animateDpAsState(
+                    targetValue = if (panelOpen) (-10).dp else 0.dp,
+                    animationSpec = androidx.compose.animation.core.tween(durationMillis = 220),
+                    label = "search-rise",
+                )
                 Box(
                     Modifier
                         .fillMaxWidth()
-                        .padding(start = 34.dp, end = 34.dp, top = 6.dp),
+                        .padding(start = 34.dp, end = 34.dp, top = 6.dp)
+                        .offset(y = searchRise),
                 ) {
                     HomeSearchField(
                         tokens = tokens,
@@ -335,13 +343,6 @@ fun HomeScreen(
                     )
                 }
                 // Department chips, directly under the search as the mock sets them.
-                Spacer(Modifier.height(12.dp))
-                PdDepartmentRail(
-                    tokens = tokens,
-                    ar = ar,
-                    selected = category,
-                    onSelect = { selectCategory(it) },
-                )
                 Spacer(Modifier.height(4.dp))
 
                 // No gap of our own under the band. Moa (12 Dec 2026): the header ends on the last
@@ -714,6 +715,7 @@ fun HomeScreen(
                                 ar = ar,
                             )
 
+
                             Spacer(Modifier.height(20.dp))
                             HomeTherapeuticSection(
                                 arabic = ar,
@@ -778,7 +780,21 @@ fun HomeScreen(
                             val priceUpdates = remember(dbCtx, staticGeneration) {
                                 com.younes.pharmadex.data.OfflineBundle.recentPriceUpdates(dbCtx)
                             }
-                            if (!priceUpdates.isNullOrEmpty()) {
+                            // Market pulse, from the panel's public document. The pack's own dated
+                            // prices stay as the fallback for a phone that cannot reach it, and
+                            // nothing is drawn when neither has a row.
+                            var pulse by remember { mutableStateOf<List<PulseItem>?>(null) }
+                            LaunchedEffect(Unit) { pulse = fetchPulseItems() }
+                            val pulseRows = pulse
+                            if (!pulseRows.isNullOrEmpty()) {
+                                Spacer(Modifier.height(20.dp))
+                                FusionPulseSection(
+                                    items = pulseRows,
+                                    ar = ar,
+                                    tokens = tokens,
+                                    onOpen = { row -> row.productId?.let { onOpenDetail(it, 0L, row.nameEn, row.nameAr) } },
+                                )
+                            } else if (!priceUpdates.isNullOrEmpty()) {
                                 Spacer(Modifier.height(20.dp))
                                 com.younes.pharmadex.ui.components.FusionMarketPulseCard(
                                     updates = priceUpdates,
@@ -1074,10 +1090,18 @@ private fun HomeSlideCard(
     val imageOverride = HomeSlideImageOverride
     val onImage = imageOverride != null || (imageUrl != null && painter.state is AsyncImagePainter.State.Success)
 
+    // His rule (1.0.228): the card takes the image's own aspect ratio, fills its width and crops
+    // inside that box - no fixed height, no letterbox, no stretch. The size comes from the w/h the
+    // upload route writes into the URL; the four older slides carry none, so the decoded bitmap
+    // answers instead, and 3:2 is the last resort.
+    val bitmapAspect = imageOverride?.let { bmp ->
+        if (bmp.height > 0) bmp.width.toFloat() / bmp.height.toFloat() else null
+    }
+    val aspect = slideAspect(imageUrl) ?: bitmapAspect ?: (3f / 2f)
     Box(
         Modifier
             .width(width)
-            .height(160.dp)
+            .aspectRatio(aspect)
             .clip(shape)
             .background(if (onImage) PdColor.SurfaceSubtle else PdColor.Surface)
             .then(
@@ -1141,4 +1165,17 @@ private fun HomeSlideCard(
             }
         }
     }
+}
+
+/**
+ * The pixel size the upload route writes into a slide's URL (?w=1200&h=800). A missing or absurd
+ * value is treated as absent, so the card falls back to the bitmap and then to 3:2.
+ */
+internal fun slideAspect(url: String?): Float? {
+    if (url.isNullOrBlank()) return null
+    val w = Regex("[?&]w=(\\d+)").find(url)?.groupValues?.get(1)?.toIntOrNull()
+    val h = Regex("[?&]h=(\\d+)").find(url)?.groupValues?.get(1)?.toIntOrNull()
+    if (w == null || h == null) return null
+    if (w <= 0 || h <= 0 || w > 20000 || h > 20000) return null
+    return w.toFloat() / h.toFloat()
 }
