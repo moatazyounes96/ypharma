@@ -29,6 +29,20 @@ sleep 3
 adb install -r app/build/outputs/apk/debug/app-debug.apk > "$OUT/install.txt" 2>&1
 grep -q Success "$OUT/install.txt" || { echo "install failed"; cat "$OUT/install.txt"; exit 1; }
 
+# The pack is seeded, not downloaded. Run 52640388697 had an empty files/: with nothing seeded the app
+# had to fetch the pack itself, and when the emulator's network did not answer in time it never did, so
+# nothing installed, nothing filled the cache, and the second run had nothing to remove. The workflow
+# builds medicines.v1.db from the published sealed pack before this runs; writing it into the app's own
+# files takes the network out of the experiment and makes both runs start from a known pack.
+if [ -f medicines.v1.db ] && [ -f medicines.v1.version ]; then
+  adb shell run-as $PKG mkdir -p files >/dev/null 2>&1 || true
+  adb shell "run-as $PKG sh -c 'cat > files/medicines.v1.db'" < medicines.v1.db || echo "SEED MISS: medicines db" >> "$OUT/misses.txt"
+  adb shell "run-as $PKG sh -c 'cat > files/medicines.v1.version'" < medicines.v1.version || echo "SEED MISS: medicines version" >> "$OUT/misses.txt"
+else
+  echo "SEED MISS: no medicines.v1.db in the working directory" >> "$OUT/misses.txt"
+fi
+adb shell run-as $PKG ls -l files > "$OUT/seeded.txt" 2>&1 || true
+
 # uiautomator writes the view tree; one node per line so shell can read it. It refuses to dump while
 # the screen is animating, so it is retried.
 dump() {
