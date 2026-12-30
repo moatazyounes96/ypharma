@@ -470,11 +470,17 @@ private fun SettingsProfileAndQuotaCard(
     val limit = UserTierManager.currentTier.dailyLimit
     val curTier = UserTierManager.currentTier
     val blocked = UserTierManager.isQuotaBlocked
+    // His rules, 31 Dec 2026: the allowance renews every 12 hours and the reset is a clock time, not
+    // a countdown. "Unlimited" is the plan's name; its ceiling is a real 100, so no branch here says
+    // "unlimited" any more.
+    val resetAt = UserTierManager.quotaResetsAtClock(arabic)
     val quotaStatus = when {
-        limit == -1 -> if (arabic) "غير محدود" else "Unlimited"
-        blocked -> if (arabic) "وصلت إلى الحد ($used/$limit)" else "Limit reached ($used/$limit)"
-        used <= 0 -> if (arabic) "باقتك المجانية: $limit بحثًا يوميًا" else "Free plan: $limit searches a day"
-        else -> if (arabic) "متبقي $remaining بحثًا اليوم" else "$remaining searches left today"
+        blocked -> if (arabic) "وصلت إلى الحد ($used/$limit) · يتجدد $resetAt"
+                  else "Limit reached ($used/$limit) · renews $resetAt"
+        used <= 0 -> if (arabic) "$limit بحثًا كل ١٢ ساعة · يتجدد $resetAt"
+                     else "$limit searches every 12 hours · renews $resetAt"
+        else -> if (arabic) "متبقي $remaining من $limit · يتجدد $resetAt"
+                else "$remaining of $limit left · renews $resetAt"
     }
     val pct = if (limit > 0) ((remaining.toFloat() / limit) * 100f).toInt().coerceIn(0, 100) else 100
     var inviteOpen by rememberSaveable { mutableStateOf(false) }

@@ -17,11 +17,15 @@ enum class UserTier(
     val id: String,
     private val defNameEn: String,
     private val defNameAr: String,
-    private val defLimit: Int // -1 means unlimited
+    private val defLimit: Int // the real ceiling of the plan's 12-hour window
 ) {
+    // His rules, 31 Dec 2026: the window renews every 12 hours, and "Unlimited" is a plan name with a
+    // real ceiling of 100 - it was never an infinite value. There is no -1 any more: a plan with no
+    // number would have to be enforced somewhere else, and that is what made every account read
+    // "ما لا نهاية" on the panel.
     FREE("free", "Free", "مجاني", 20),
-    PRO("pro", "Pro (Pharmacist)", "احترافي (صيدلي)", 150),
-    UNLIMITED("unlimited", "Unlimited (Pharmacy)", "غير محدود (صيدلية)", -1);
+    PRO("pro", "Pro (Pharmacist)", "احترافي (صيدلي)", 50),
+    UNLIMITED("unlimited", "Unlimited (Pharmacy)", "غير محدود (صيدلية)", 100);
 
     /** Name / limit come from the admin dashboard (tiers-api.php) when available, else the defaults above. */
     val nameEn: String get() = TierRemote.nameEn(id) ?: defNameEn
@@ -86,6 +90,7 @@ object UserTierManager {
     private const val PREFS_NAME = "pd_user_tier_prefs"
     private const val KEY_TIER = "user_tier"
     private const val KEY_SEARCH_DATE = "last_search_date"
+    private const val KEY_WINDOW_START = "quota_window_start"
     private const val KEY_SEARCH_COUNT = "daily_search_count"
 
     private lateinit var prefs: SharedPreferences
@@ -115,14 +120,25 @@ object UserTierManager {
     private val todayString: String
         get() = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
 
+    /** The window the owner set on 31 Dec 2026: the allowance renews every 12 hours. */
+    private val windowMs: Long = 12L * 60L * 60L * 1000L
+
+    /**
+     * Rolls the counting window when its 12 hours are up, and reads the count when they are not.
+     *
+     * A calendar-day reset was the old rule; it gave a person a fresh allowance at midnight whatever
+     * they had used, and nothing told them when the next one came. The window now starts at the first
+     * search after a reset, and [quotaResetsAtMillis] is the exact moment it comes back.
+     */
     private fun checkAndResetDailyCount() {
         if (!::prefs.isInitialized) return
-        val lastDate = prefs.getString(KEY_SEARCH_DATE, "")
-        val today = todayString
-        if (lastDate != today) {
+        val start = prefs.getLong(KEY_WINDOW_START, 0L)
+        val now = System.currentTimeMillis()
+        if (start <= 0L || now >= start + windowMs) {
             searchesUsedToday = 0
             prefs.edit()
-                .putString(KEY_SEARCH_DATE, today)
+                .putLong(KEY_WINDOW_START, now)
+                .putString(KEY_SEARCH_DATE, todayString)
                 .putInt(KEY_SEARCH_COUNT, 0)
                 .apply()
         } else {
@@ -130,17 +146,29 @@ object UserTierManager {
         }
     }
 
+    /** When the current allowance comes back, as an instant. */
+    val quotaResetsAtMillis: Long
+        get() {
+            if (!::prefs.isInitialized) return System.currentTimeMillis() + windowMs
+            val start = prefs.getLong(KEY_WINDOW_START, 0L)
+            return if (start <= 0L) System.currentTimeMillis() + windowMs else start + windowMs
+        }
+
+    /** The same moment as a clock time, "2:03" - the owner asked for the hour and the minute. */
+    fun quotaResetsAtClock(arabic: Boolean): String {
+        val f = SimpleDateFormat("h:mm a", if (arabic) Locale("ar") else Locale.US)
+        return f.format(Date(quotaResetsAtMillis))
+    }
+
     val remainingSearchesToday: Int
         get() {
             checkAndResetDailyCount()
-            if (currentTier.dailyLimit == -1) return -1 // Unlimited
             val remaining = currentTier.dailyLimit - searchesUsedToday
             return if (remaining < 0) 0 else remaining
         }
 
     val hasSearchesRemaining: Boolean
         get() {
-            if (currentTier.dailyLimit == -1) return true
             return remainingSearchesToday > 0
         }
 
@@ -168,12 +196,12 @@ object UserTierManager {
     val isQuotaBlocked: Boolean
         get() {
             checkAndResetDailyCount()
-            return isEnforcementActive && currentTier.dailyLimit != -1 && searchesUsedToday >= currentTier.dailyLimit
+            return isEnforcementActive && searchesUsedToday >= currentTier.dailyLimit
         }
 
     fun consumeSearch(): Boolean {
         checkAndResetDailyCount()
-        if (isEnforcementActive && currentTier.dailyLimit != -1 && searchesUsedToday >= currentTier.dailyLimit) {
+        if (isEnforcementActive && searchesUsedToday >= currentTier.dailyLimit) {
             return false
         }
         searchesUsedToday++
