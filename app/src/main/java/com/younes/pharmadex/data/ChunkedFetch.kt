@@ -196,7 +196,22 @@ internal object ChunkedFetch {
         return v1
     }
 
-    private fun cacheDir(ctx: Context): File = File(ctx.filesDir, "chunks").apply { mkdirs() }
+    /**
+     * One block cache per part, under files/chunks/<part.key>.
+     *
+     * It used to be one flat files/chunks shared by every part, pruned against whichever part had
+     * just installed - so installing the photo pack deleted the search index's blocks, and the next
+     * search install had nothing to assemble from and paid for the whole 31,646,404-byte file even
+     * though every block had been on the phone minutes earlier (proof run 52683133751, 30 Dec 2026:
+     * cache 58 files before the second run, 24 after, "seeded 24 blocks from the whole file").
+     */
+    private fun cacheDir(ctx: Context, part: DeviceDb.Part): File {
+        val root = File(ctx.filesDir, "chunks")
+        // Loose files directly under chunks/ are the old flat layout: they can never hash to a block
+        // this index names, so they are dead weight from the moment this build first runs.
+        root.listFiles()?.forEach { if (it.isFile) it.delete() }
+        return File(root, part.key).apply { mkdirs() }
+    }
 
     /**
      * The bytes this part will actually download if it is installed now, for the card to quote.
@@ -208,7 +223,7 @@ internal object ChunkedFetch {
         if (meta.dbBytes <= 0L) return null
         val index = loadIndex(DeviceDb.WORKER_BASE, part, meta, DeviceDb.pinnedManifestKeys()) ?: return null
         val sizes = index.sizes ?: return null
-        val cache = cacheDir(ctx)
+        val cache = cacheDir(ctx, part)
         val missing = index.chunks.indices.filter { !File(cache, index.chunks[it]).isFile }
         if (missing.size * 2 > index.chunkCount) return null
         val total = missing.sumOf { sizes[it] }
@@ -238,7 +253,7 @@ internal object ChunkedFetch {
         val index = loadIndex(baseUrl, part, meta, DeviceDb.pinnedManifestKeys()) ?: return false
         if (index.dbBytes <= 0L) return false
 
-        val cache = cacheDir(ctx)
+        val cache = cacheDir(ctx, part)
         val cached = index.chunks.count { File(cache, it).isFile }
         // A phone that holds little or nothing of this pack downloads the whole file: a first
         // block-only download is about 1.4x the pack, and the card quotes the pack. seed() fills the
@@ -329,7 +344,7 @@ internal object ChunkedFetch {
     ): Int {
         if (!plain.isFile || meta.dbBytes <= 0L || plain.length() != meta.dbBytes) return 0
         val index = loadIndex(baseUrl, part, meta, DeviceDb.pinnedManifestKeys()) ?: return 0
-        val cache = cacheDir(ctx)
+        val cache = cacheDir(ctx, part)
         var written = 0
         runCatching {
             plain.inputStream().use { input ->
