@@ -68,36 +68,36 @@ class SearchFoldProofTest {
     private fun heroPresent(): Boolean =
         rule.onAllNodesWithTag("home-hero", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
 
-    private fun heroHeightDp(): Float =
+    private fun heroHeightPx(): Float =
         if (!heroPresent()) 0f
-        else rule.onNodeWithTag("home-hero", useUnmergedTree = true).getUnmergedBoundsInRoot().height.value
+        else rule.onNodeWithTag("home-hero", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.height
 
-    private fun barTopDp(): Float =
-        rule.onNodeWithTag("home-search-field", useUnmergedTree = true).getUnmergedBoundsInRoot().top.value
+    private fun barTopPx(): Float =
+        rule.onNodeWithTag("home-search-field", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.top
 
     @Test
     fun tappingTheSearchFieldFoldsTheHeroAndTheBarIsMeasured() {
         home(ar = true)
 
-        val heroBefore = heroHeightDp()
-        val barBefore = barTopDp()
+        val heroBefore = heroHeightPx()
+        val barBefore = barTopPx()
         rule.onRoot().captureRoboImage("vr-fold-1-at-rest.png")
-        println("FOLD at-rest    heroHeight=${heroBefore}dp barTop=${barBefore}dp heroPresent=${heroPresent()}")
+        println("FOLD at-rest    heroHeightPx=${heroBefore} barTopPx=${barBefore} heroPresent=${heroPresent()}")
 
         rule.onNodeWithTag("home-search-query", useUnmergedTree = true).performClick()
         rule.settleForShot()
 
-        val heroAfter = heroHeightDp()
-        val barAfter = barTopDp()
+        val heroAfter = heroHeightPx()
+        val barAfter = barTopPx()
         rule.onRoot().captureRoboImage("vr-fold-2-after-tap.png")
-        println("FOLD after-tap  heroHeight=${heroAfter}dp barTop=${barAfter}dp heroPresent=${heroPresent()}")
-        println("FOLD delta      hero=${heroAfter - heroBefore}dp bar=${barAfter - barBefore}dp")
+        println("FOLD after-tap  heroHeightPx=${heroAfter} barTopPx=${barAfter} heroPresent=${heroPresent()}")
+        println("FOLD delta      hero=${heroAfter - heroBefore}px bar=${barAfter - barBefore}px")
 
         assertTrue(
-            "the hero must fold when the field is entered: was ${heroBefore}dp, now ${heroAfter}dp",
+            "the hero must fold when the field is entered: was ${heroBefore}px, now ${heroAfter}px",
             heroAfter < heroBefore,
         )
-        assertTrue("the bar must stay on the page, not above it: ${barAfter}dp", barAfter >= 0f)
+        assertTrue("the bar must stay on the page, not above it: ${barAfter}px", barAfter >= 0f)
     }
 
     @Test
