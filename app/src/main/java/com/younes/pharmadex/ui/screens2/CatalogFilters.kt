@@ -312,6 +312,9 @@ internal fun applyCatalogFilters(
             compareBy<SearchIdxRow> { numericPriceOf(it) == null }
                 .thenByDescending { numericPriceOf(it) ?: Double.MIN_VALUE }
         )
+        // His mock's fourth order: the products by name. It sorts on the trade name the row carries,
+        // which is the name the card prints.
+        CatalogSortMode.ALPHA -> kept.sortedBy { it.tradeNameEn.lowercase() }
     }
 }
 
@@ -814,7 +817,7 @@ private fun PriceRangeRow(
 
 /** A two-handle range bar, drawn and dragged here so no slider API can move under the build. */
 @Composable
-private fun PriceRangeSlider(
+internal fun PriceRangeSlider(
     tokens: DdTokens,
     minValue: Float,
     maxValue: Float,

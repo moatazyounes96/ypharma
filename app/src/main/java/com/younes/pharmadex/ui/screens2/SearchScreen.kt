@@ -217,6 +217,8 @@ fun SearchScreen(
                     focusMgr.clearFocus()
                     doSearch()
                 },
+                onOpenFilters = { filterSheet = true },
+                activeFilters = filter.activeCount,
                 onSelectCategory = { next ->
                     focusMgr.clearFocus()
                     selectedCategory = next
@@ -374,27 +376,9 @@ fun SearchScreen(
                             }
 
                             Column(Modifier.fillMaxSize()) {
-                            if (facets.total > 0) {
-                                // One row for every control: the forms, the strengths, the availability
-                                // buckets, then the sort and the Filters button pinned at the trailing
-                                // edge with the count (owner's design, approved through main 24 Dec 2026).
-                                SearchFilterStrip(
-                                    tokens = tokens,
-                                    arabic = ar,
-                                    selectedDosageForm = selectedFilter,
-                                    onSelectDosageForm = { selectedFilter = it },
-                                    sortMode = filter.sort,
-                                    onCycleSort = { filter = filter.copy(sort = filter.sort.next()) },
-                                    formFilters = dosageFiltersFor(selectedCategory),
-                                    facets = facets,
-                                    filterState = filter,
-                                    resultCount = drawnCount,
-                                    onToggleStrength = { filter = filter.toggleStrength(it) },
-                                    onToggleAvailability = { filter = filter.toggleAvailability(it) },
-                                    onOpenSheet = { filterSheet = true },
-                                    horizontalPadding = 0.dp,
-                                )
-                            }
+                            // The filter row is gone from this page too: the filters have their own
+                            // screen, opened from the field's glyph, so both search surfaces behave
+                            // the same way (his approved mock, 30 Dec 2026).
 
                             if (filtered.isEmpty()) {
                                 SearchEmptyAndRecents(
@@ -436,16 +420,23 @@ fun SearchScreen(
                             }
 
                             if (filterSheet) {
-                                CatalogFilterSheet(
-                                    tokens = tokens,
-                                    arabic = ar,
-                                    facets = facets,
-                                    state = filter,
-                                    resultCount = drawnCount,
-                                    onDismiss = { filterSheet = false },
-                                    onChange = { filter = it },
-                                    hiddenMakeup = hiddenMakeup,
-                                )
+                                androidx.compose.ui.window.Dialog(
+                                    onDismissRequest = { filterSheet = false },
+                                    properties = androidx.compose.ui.window.DialogProperties(
+                                        usePlatformDefaultWidth = false,
+                                        decorFitsSystemWindows = false,
+                                    ),
+                                ) {
+                                    DdFilterScreen(
+                                        arabic = ar,
+                                        query = text,
+                                        rows = familyRows,
+                                        facets = facets,
+                                        state = filter,
+                                        onDismiss = { filterSheet = false },
+                                        onApply = { chosen -> filter = chosen; filterSheet = false },
+                                    )
+                                }
                             }
                             }
                         }
@@ -480,6 +471,9 @@ private fun SearchHeader(
     onBack: () -> Unit,
     onToggleLanguage: () -> Unit,
     onOpenUpdates: () -> Unit,
+    /** The filters control: the strip that used to open them is gone, so the pill carries it. */
+    onOpenFilters: (() -> Unit)? = null,
+    activeFilters: Int = 0,
 ) {
     val dbCtx = LocalContext.current
     var searchFocused by remember { mutableStateOf(false) }
@@ -590,6 +584,39 @@ private fun SearchHeader(
                             contentDescription = if (arabic) "مسح" else "Clear",
                             tint = tokens.textSecondary,
                             size = 11.dp,
+                        )
+                    }
+                }
+            }
+            if (onOpenFilters != null) {
+                Box(
+                    Modifier
+                        .padding(horizontal = 8.dp)
+                        .width(1.dp)
+                        .height(22.dp)
+                        .background(tokens.cardBorder),
+                )
+                Row(
+                    Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(if (activeFilters > 0) tokens.brand.copy(alpha = 0.10f) else Color.Transparent)
+                        .clickable(onClick = onOpenFilters)
+                        .padding(horizontal = 8.dp, vertical = 6.dp)
+                        .testTag("search-filter-btn"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    PdIcon(
+                        PdIcons.Tune,
+                        contentDescription = if (arabic) "الفلاتر" else "Filters",
+                        tint = if (activeFilters > 0) tokens.brand else tokens.textPrimary,
+                        size = 19.dp,
+                    )
+                    if (activeFilters > 0) {
+                        Text(
+                            isolateNumbers(activeFilters.toString()),
+                            style = ddSt(10.5f, FontWeight.Black, tokens.brand),
+                            maxLines = 1,
                         )
                     }
                 }

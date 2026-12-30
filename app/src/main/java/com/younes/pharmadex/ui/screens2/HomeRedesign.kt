@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.younes.pharmadex.CategoryLabels
+import com.younes.pharmadex.isolateNumbers
 import com.younes.pharmadex.ui.components.NotifBadge
 import com.younes.pharmadex.ui.components.PdIcon
 import com.younes.pharmadex.ui.components.PdIcons
@@ -268,10 +269,41 @@ internal fun HomeSearchField(
                 }
             }
         }
-        // The mock's round refine control: 40dp of obsidian at the end of the white field.
+        // His approved mock, 30 Dec 2026: the end of the field is a hairline and the sliders glyph on
+        // the page's own white, no dark circle. When filters are on, the glyph and a small count take
+        // the brand so the field says so before anyone opens the screen.
         if (onFilter != null) {
-            Spacer(Modifier.width(8.dp))
-            HomeFilterCircle(activeCount = activeFilters, onClick = onFilter)
+            Box(
+                Modifier
+                    .padding(horizontal = 10.dp)
+                    .width(1.dp)
+                    .height(22.dp)
+                    .background(tokens.cardBorder),
+            )
+            Row(
+                Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(if (activeFilters > 0) tokens.brand.copy(alpha = 0.10f) else Color.Transparent)
+                    .clickable(onClick = onFilter)
+                    .padding(horizontal = 8.dp, vertical = 6.dp)
+                    .testTag("home-search-filter"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                PdIcon(
+                    PdIcons.Tune,
+                    if (ar) "الفلاتر" else "Filters",
+                    if (activeFilters > 0) tokens.brand else tokens.textPrimary,
+                    size = 19.dp,
+                )
+                if (activeFilters > 0) {
+                    Text(
+                        isolateNumbers(activeFilters.toString()),
+                        style = ddSt(10.5f, FontWeight.Black, tokens.brand),
+                        maxLines = 1,
+                    )
+                }
+            }
         }
     }
 }

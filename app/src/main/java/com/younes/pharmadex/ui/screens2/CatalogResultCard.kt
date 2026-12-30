@@ -214,13 +214,14 @@ internal fun openCatalogResult(
  * highest recorded availability first, then the lowest price, and a product with no availability
  * row last. Relevance is still there, as a choice in the sort list, not as the default.
  */
-internal enum class CatalogSortMode { AVAILABILITY, MATCH, PRICE_ASC, PRICE_DESC }
+internal enum class CatalogSortMode { AVAILABILITY, MATCH, PRICE_ASC, PRICE_DESC, ALPHA }
 
 internal fun CatalogSortMode.next(): CatalogSortMode = when (this) {
     CatalogSortMode.AVAILABILITY -> CatalogSortMode.MATCH
     CatalogSortMode.MATCH -> CatalogSortMode.PRICE_ASC
     CatalogSortMode.PRICE_ASC -> CatalogSortMode.PRICE_DESC
-    CatalogSortMode.PRICE_DESC -> CatalogSortMode.AVAILABILITY
+    CatalogSortMode.PRICE_DESC -> CatalogSortMode.ALPHA
+    CatalogSortMode.ALPHA -> CatalogSortMode.AVAILABILITY
 }
 
 internal fun CatalogSortMode.label(arabic: Boolean): String = when (this) {
@@ -228,6 +229,7 @@ internal fun CatalogSortMode.label(arabic: Boolean): String = when (this) {
     CatalogSortMode.MATCH -> if (arabic) "المطابقة" else "Best match"
     CatalogSortMode.PRICE_ASC -> if (arabic) "الأقل سعرًا" else "Lowest price"
     CatalogSortMode.PRICE_DESC -> if (arabic) "الأعلى سعرًا" else "Highest price"
+    CatalogSortMode.ALPHA -> if (arabic) "أبجديًا" else "A–Z"
 }
 
 /** The one line under a sort option that says what it does, in the person's own terms. */
@@ -241,6 +243,8 @@ internal fun CatalogSortMode.hint(arabic: Boolean): String = when (this) {
         if (arabic) "الأقل سعرًا الأول، واللي بدون سعر في الآخر" else "Cheapest first, no price last"
     CatalogSortMode.PRICE_DESC ->
         if (arabic) "الأعلى سعرًا الأول، واللي بدون سعر في الآخر" else "Highest price first, no price last"
+    CatalogSortMode.ALPHA ->
+        if (arabic) "أبجديًا حسب اسم المنتج" else "Alphabetical by product name"
 }
 
 internal data class CatalogDosageFilter(
@@ -365,6 +369,7 @@ internal fun applyDosageAndSort(
             compareBy<SearchIdxRow> { numericPriceOf(it) == null }
                 .thenByDescending { numericPriceOf(it) ?: Double.MIN_VALUE }
         )
+        CatalogSortMode.ALPHA -> filtered.sortedBy { it.tradeNameEn.lowercase() }
     }
 }
 
@@ -753,23 +758,36 @@ internal fun NameSectionHeader(
     tokens: DdTokens,
     arabic: Boolean,
     modifier: Modifier = Modifier,
+    /** The only form under this name, drawn in brackets on the same line (his mock, 30 Dec 2026). */
+    formLabel: String? = null,
 ) {
     Row(
         modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 10.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        // The mock's line: the name in ink, the one form it holds in brackets beside it, and the
+        // count on the opposite side. The form rides here only when there is exactly one; a name
+        // with two forms keeps its own line per form, so nothing is merged that differs.
         Text(
-            text = label,
+            text = buildAnnotatedString {
+                withStyle(SpanStyle(fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)) { append(label) }
+                if (formLabel != null) {
+                    withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, fontSize = 11.5.sp, color = tokens.textSecondary)) {
+                        append(" ("); append(formLabel); append(")")
+                    }
+                }
+            },
             style = ddSt(15f, FontWeight.ExtraBold, tokens.textPrimary),
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
         )
         Text(
             text = if (arabic) "$count منتج" else "$count products",
             style = ddSt(10.5f, FontWeight.Medium, tokens.textSecondary),
             maxLines = 1,
         )
-        Spacer(Modifier.weight(1f))
     }
     Box(Modifier.fillMaxWidth().height(1.dp).background(tokens.divider.copy(alpha = 0.55f)))
 }
@@ -927,24 +945,28 @@ internal fun CatalogResultsList(
                 }
                 var drawn = 0
                 groupedExact.forEach { section ->
+                    val onlyForm = section.forms.singleOrNull()
                     item(key = "fam-${section.familyLabel}") {
                         NameSectionHeader(
                             label = section.familyLabel,
                             count = section.productCount,
                             tokens = tokens,
                             arabic = arabic,
+                            formLabel = onlyForm?.formLabel,
                         )
                     }
                     section.forms.forEach { form ->
                         // Every form carries its header, a single-product form included. Without it the
                         // one card sat under the family heading with no form of its own, so a tablet
                         // read as part of the oral suspension above it (his report, 29 Dec 2026).
-                        item(key = "form-${section.familyLabel}-${form.formLabel}") {
-                            FormSectionHeader(
-                                label = form.formLabel,
-                                count = form.rows.size,
-                                tokens = tokens,
-                            )
+                        if (onlyForm == null) {
+                            item(key = "form-${section.familyLabel}-${form.formLabel}") {
+                                FormSectionHeader(
+                                    label = form.formLabel,
+                                    count = form.rows.size,
+                                    tokens = tokens,
+                                )
+                            }
                         }
                         itemsIndexed(
                             form.rows,
@@ -1077,18 +1099,24 @@ private fun androidx.compose.foundation.lazy.LazyListScope.drawGroupedRows(
     drawnSoFar: IntArray,
 ) {
     sections.forEachIndexed { si, section ->
+        val onlyForm = section.forms.singleOrNull()
         item(key = "$keyPrefix-fam-$si") {
             NameSectionHeader(
                 label = section.familyLabel,
                 count = section.productCount,
                 tokens = tokens,
                 arabic = arabic,
+                formLabel = onlyForm?.formLabel,
             )
         }
         section.forms.forEachIndexed { fi, form ->
-            // The header is drawn for every form, however many products it holds (29 Dec 2026).
-            item(key = "$keyPrefix-form-$si-$fi") {
-                FormSectionHeader(label = form.formLabel, count = form.rows.size, tokens = tokens)
+            // The header is drawn for every form, however many products it holds (29 Dec 2026) - and
+            // left out when the name holds just the one form, because that form is already named on
+            // the name's own line (his mock, 30 Dec 2026).
+            if (onlyForm == null) {
+                item(key = "$keyPrefix-form-$si-$fi") {
+                    FormSectionHeader(label = form.formLabel, count = form.rows.size, tokens = tokens)
+                }
             }
             itemsIndexed(
                 form.rows,
