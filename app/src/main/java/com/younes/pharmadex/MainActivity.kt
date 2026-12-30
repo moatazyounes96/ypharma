@@ -784,10 +784,14 @@ private fun AppNavHost(
                         onSelectTab = { id ->
                             val r = when (id) {
                                 "interact" -> "interactions"
+                            // Home restores no saved state: with saveState on the pop, home's saved
+                            // stack could carry the tab the person had opened on top of it, which is
+                            // how tapping الأدوية came back on the tools page (owner, 30 Dec 2026).
+                            // The other four tabs keep restoring, exactly as before.
                                 "search" -> "home"
                                 else -> id
                             }
-                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = r != "home" }
                         },
                         onCycleLanguage = {
                             AppSettings.updateLanguage(
@@ -834,7 +838,7 @@ private fun AppNavHost(
                                 "search" -> "home"
                                 else -> id
                             }
-                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = r != "home" }
                         }
                     )
                 }
@@ -862,7 +866,7 @@ private fun AppNavHost(
                                 "search" -> "home"
                                 else -> id
                             }
-                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = r != "home" }
                         }
                     )
                 }
@@ -881,7 +885,7 @@ private fun AppNavHost(
                                 "search" -> "home"
                                 else -> id
                             }
-                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = r != "home" }
                         }
                     )
                 }
@@ -900,7 +904,7 @@ private fun AppNavHost(
                                 "search" -> "home"
                                 else -> id
                             }
-                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = r != "home" }
                         }
                     )
                 }
@@ -984,7 +988,7 @@ private fun AppNavHost(
                                 "search" -> "home"
                                 else -> id
                             }
-                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = r != "home" }
                         }
                     )
                 }
@@ -1009,7 +1013,7 @@ private fun AppNavHost(
                                 "search" -> "home"
                                 else -> id
                             }
-                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = r != "home" }
                         }
                     )
                 }
@@ -1071,7 +1075,7 @@ private fun AppNavHost(
                                 "search" -> "home"
                                 else -> id
                             }
-                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = r != "home" }
                         },
                         onOpen = { dest -> nav.navigate(dest) { launchSingleTop = true } }
                     )
@@ -1087,7 +1091,7 @@ private fun AppNavHost(
                                 "search" -> "home"
                                 else -> id
                             }
-                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = r != "home" }
                         },
                         onOpenTarget = { kind, target ->
                             // Moa: a notification opens the post or screen it belongs to.
@@ -1120,7 +1124,7 @@ private fun AppNavHost(
                                 "search" -> "home"
                                 else -> id
                             }
-                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = r != "home" }
                         },
                         focusPost = entry.arguments?.getString("postId")
                     )
@@ -1196,7 +1200,7 @@ private fun AppNavHost(
                                 "search" -> "home"
                                 else -> id
                             }
-                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = r != "home" }
                         }
                     )
                 }
@@ -1231,7 +1235,7 @@ private fun AppNavHost(
                                 "search" -> "home"
                                 else -> id
                             }
-                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = r != "home" }
                         }
                     )
                 }
@@ -1260,7 +1264,7 @@ private fun AppNavHost(
                                 "search" -> "home"
                                 else -> id
                             }
-                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = r != "home" }
                         }
                     )
                 }
@@ -1276,7 +1280,7 @@ private fun AppNavHost(
                                 "search" -> "home"
                                 else -> id
                             }
-                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = r != "home" }
                         },
                     )
                 }
@@ -1287,7 +1291,7 @@ private fun AppNavHost(
                         onBack = { nav.popBackStack() },
                         onSelectTab = { id ->
                             val r = when (id) { "interact" -> "interactions"; "search" -> "home"; else -> id }
-                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = r != "home" }
                         }
                     )
                 }
@@ -1298,7 +1302,7 @@ private fun AppNavHost(
                         onBack = { nav.popBackStack() },
                         onSelectTab = { id ->
                             val r = when (id) { "interact" -> "interactions"; "search" -> "home"; else -> id }
-                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = r != "home" }
                         }
                     )
                 }
@@ -1332,7 +1336,7 @@ private fun AppNavHost(
                                 "search" -> "home"
                                 else -> id
                             }
-                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = r != "home" }
                         }
                     )
                 }
@@ -1365,7 +1369,7 @@ private fun AppNavHost(
                                 "search" -> "home"
                                 else -> id
                             }
-                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = r != "home" }
                         },
                     )
                 }
@@ -1380,7 +1384,7 @@ private fun AppNavHost(
                         },
                         onSelectTab = { id ->
                             val r = when (id) { "interact" -> "interactions"; "search" -> "home"; else -> id }
-                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = r != "home" }
                         },
                     )
                 }
@@ -1395,7 +1399,7 @@ private fun AppNavHost(
                         },
                         onSelectTab = { id ->
                             val r = when (id) { "interact" -> "interactions"; "search" -> "home"; else -> id }
-                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = r != "home" }
                         },
                     )
                 }
@@ -1424,7 +1428,7 @@ private fun AppNavHost(
                         },
                         onSelectTab = { id ->
                             val r = when (id) { "interact" -> "interactions"; "search" -> "home"; else -> id }
-                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = r != "home" }
                         },
                         kind = com.younes.pharmadex.ui.screens2.GroupKind.FORM,
                     )
@@ -1440,7 +1444,7 @@ private fun AppNavHost(
                         onOpenHit = { hit -> nav.navigate(detailRoute(hit)) },
                         onSelectTab = { id ->
                             val r = when (id) { "interact" -> "interactions"; "search" -> "home"; else -> id }
-                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = r != "home" }
                         },
                     )
                 }
@@ -1452,7 +1456,7 @@ private fun AppNavHost(
                         onBack = { if (!nav.popBackStack()) nav.navigate("home") { launchSingleTop = true } },
                         onSelectTab = { id ->
                             val r = when (id) { "interact" -> "interactions"; "search" -> "home"; else -> id }
-                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = r != "home" }
                         },
                     )
                 }
@@ -1465,7 +1469,7 @@ private fun AppNavHost(
                         onOpenUpdates = { nav.navigate("updates?setup=true") { launchSingleTop = true } },
                         onSelectTab = { id ->
                             val r = when (id) { "interact" -> "interactions"; "search" -> "home"; else -> id }
-                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = r != "home" }
                         },
                     )
                 }
@@ -1480,7 +1484,7 @@ private fun AppNavHost(
                         },
                         onSelectTab = { id ->
                             val r = when (id) { "interact" -> "interactions"; "search" -> "home"; else -> id }
-                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = r != "home" }
                         },
                     )
                 }
@@ -1514,7 +1518,7 @@ private fun AppNavHost(
                                 "search" -> "home"
                                 else -> id
                             }
-                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = r != "home" }
                         },
                         kind = com.younes.pharmadex.ui.screens2.GroupKind.COMPANY,
                         logoName = entry.arguments?.getString("logo"),
@@ -1555,7 +1559,7 @@ private fun AppNavHost(
                                         "search" -> "home"
                                         else -> id
                                     }
-                                    nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+                                    nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = r != "home" }
                                 },
                             )
                         },
