@@ -670,8 +670,16 @@ jobs:
         run: |
           set -euo pipefail
           EP="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          # The version comes from the request file, not from an env context: on the 1.0.248 run this
+          # step produced nothing at all, and an empty VC is the one way it could fail without the
+          # manifest moving. Reading the file the build itself was driven by removes that variable.
+          VC=$(sed -n 's/^version_code=//p' ci/build-request.txt | head -1 | tr -d '[:space:]')
+          VN=$(sed -n 's/^version_name=//p' ci/build-request.txt | head -1 | tr -d '[:space:]')
+          export VC VN
+          echo "manifest write for $VN ($VC) into s3://${R2_BUCKET}/versions.json at $EP"
           aws s3 cp "s3://${R2_BUCKET}/versions.json" /tmp/versions.json \
-            --endpoint-url "$EP" --only-show-errors 2>/dev/null || echo '[]' > /tmp/versions.json
+            --endpoint-url "$EP" || { echo "could not read versions.json"; echo '[]' > /tmp/versions.json; }
+          echo "read $(wc -c < /tmp/versions.json) bytes of the current manifest"
           NOTES_EN=$(sed -n 's/^notes_en=//p' ci/build-request.txt 2>/dev/null | head -1)
           NOTES_AR=$(sed -n 's/^notes_ar=//p' ci/build-request.txt 2>/dev/null | head -1)
           export NOTES_EN NOTES_AR
@@ -705,9 +713,11 @@ jobs:
           json.dump(out, open('/tmp/versions.new.json', 'w'), ensure_ascii=False)
           print('manifest entry', vc, vn, size, entry['sha256'][:16], 'rows', len(out))
           PYMANIFEST
+          echo "writing $(wc -c < /tmp/versions.new.json) bytes back"
           aws s3 cp /tmp/versions.new.json "s3://${R2_BUCKET}/versions.json" \
             --endpoint-url "$EP" --content-type 'application/json; charset=utf-8' \
-            --cache-control 'public, max-age=60' --only-show-errors
+            --cache-control 'public, max-age=60'
+          echo "manifest written; head is $VN ($VC)"
 
       # The upload above puts the APK on the CDN; it does not write the app_versions row, and a run
       # that ends there is a release nobody receives: the phone reads versions.json, finds the old
