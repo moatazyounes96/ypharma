@@ -9,16 +9,18 @@ nchs segment 2026-12-26T18:30:19Z
 setup scroll revert 2026-12-26T19:03:01Z
 estimate flag 2026-12-26T20:42:38Z
 freq and renal line 2026-12-26T22:08:42Z
-commit: ce6f560
+
+compile check 2026-12-30T10:16:51Z
+commit: 12caffe
 gradle exit: 1
 ---- errors ----
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/DoseSimpleScreen.kt:1322:64 Unresolved reference 'كل'.
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/DoseSimpleScreen.kt:1322:64 Unsupported [literal prefixes and suffixes].
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/HomeFusion.kt:205:25 No parameter with name 'label' found.
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/HomeScreen.kt:733:40 Unresolved reference 'not' for operator '!'.
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/HomeScreen.kt:733:41 Unresolved reference 'priceUpdates'.
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/HomeScreen.kt:736:47 Unresolved reference 'priceUpdates'.
 > Task :app:compileDebugKotlin FAILED
-BUILD FAILED in 1m 31s
+BUILD FAILED in 1m 32s
 ---- tail ----
-> Task :app:createDebugCompatibleScreenManifests
-> Task :app:extractDeepLinksDebug
 > Task :app:parseDebugLocalResources
 > Task :app:processDebugMainManifest
 > Task :app:processDebugManifest
@@ -26,11 +28,13 @@ BUILD FAILED in 1m 31s
 > Task :app:processDebugResources
 > Task :app:kspDebugKotlin
 > Task :app:compileDebugKotlin
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/DoseSimpleScreen.kt:1322:64 Unresolved reference 'كل'.
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/DoseSimpleScreen.kt:1322:64 Unsupported [literal prefixes and suffixes].
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/HomeFusion.kt:205:25 No parameter with name 'label' found.
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/HomeScreen.kt:733:40 Unresolved reference 'not' for operator '!'.
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/HomeScreen.kt:733:41 Unresolved reference 'priceUpdates'.
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/HomeScreen.kt:736:47 Unresolved reference 'priceUpdates'.
 
 > Task :app:compileDebugKotlin FAILED
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798322962912.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798625839354.json
 
 FAILURE: Build failed with an exception.
 
@@ -45,5 +49,5 @@ Execution failed for task ':app:compileDebugKotlin'.
 > Run with --scan to get full insights.
 > Get more help at https://help.gradle.org.
 
-BUILD FAILED in 1m 31s
+BUILD FAILED in 1m 32s
 17 actionable tasks: 17 executed
