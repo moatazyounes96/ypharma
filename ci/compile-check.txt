@@ -1,1 +1,1 @@
-compile check: the five owner patches on build/release, plus the manifest write in publish
+compile check: slider shorter + dots + 7s, hero band fade, calc banner removed, interactions tile surface
