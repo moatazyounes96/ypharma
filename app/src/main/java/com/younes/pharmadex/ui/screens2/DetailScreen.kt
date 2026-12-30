@@ -1282,7 +1282,11 @@ fun DetailScreen(
                         leaflet = sections.filter { it.key != "dosage" && it.key != "atc" }.mapNotNull { sec ->
                             val body = (if (ar) sec.contentAr else sec.contentEn)?.takeIf { it.isNotBlank() }
                                 ?: return@mapNotNull null
-                            (if (ar) sec.labelAr else sec.labelEn) to body
+                            DdLeafletSection(
+                                key = sec.key,
+                                heading = if (ar) sec.labelAr else sec.labelEn,
+                                body = body,
+                            )
                         },
                         modifier = Modifier.padding(start = PdSpace.ScreenPadding, end = PdSpace.ScreenPadding, top = 14.dp),
                     )

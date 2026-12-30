@@ -1,6 +1,7 @@
 package com.younes.pharmadex.ui.screens2
 
 import android.content.Context
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -32,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -479,6 +481,33 @@ internal fun DdDrugPriceCompareBlock(
 // 5) The leaflet as one card: three tabs, the A+ / A- controls, the ATC line and the paragraphs.
 // -------------------------------------------------------------------------------------------------
 
+/** One leaflet section: its own key (which picks its icon), its heading and its text. */
+internal data class DdLeafletSection(val key: String, val heading: String, val body: String)
+
+/**
+ * The icon each leaflet section carries in its header. One per section, chosen from the app's own
+ * icon set - no new artwork - and a key the set does not name still gets a header, with Info.
+ */
+private fun ddLeafletIcon(key: String): ImageVector = when (key) {
+    "indications" -> PdIcons.HeartPulse
+    "dosage" -> PdIcons.DoseClock
+    "contraindications" -> PdIcons.Ban
+    "warnings" -> PdIcons.WarningTriangle
+    "adverse_effects" -> PdIcons.TriangleAlert
+    "interactions" -> PdIcons.ShieldAlert
+    "pregnancy_lactation" -> PdIcons.Baby
+    "overdose" -> PdIcons.Siren
+    "storage" -> PdIcons.ThermometerSnowflake
+    "driving" -> PdIcons.Car
+    "pharmacology" -> PdIcons.FlaskConical
+    "composition", "active_ingredients" -> PdIcons.Molecule
+    "route" -> PdIcons.Route
+    "std_form", "form_mfg" -> PdIcons.Package
+    "packs_price" -> PdIcons.PriceTag
+    "atc" -> PdIcons.Layers
+    else -> PdIcons.Info
+}
+
 private const val DD_NOTES_PREFS = "pd_drug_notes"
 
 /**
@@ -495,7 +524,7 @@ internal fun DdDrugLeafletCard(
     productKey: String,
     atcLine: String?,
     doseBody: String?,
-    leaflet: List<Pair<String, String>>,
+    leaflet: List<DdLeafletSection>,
     modifier: Modifier = Modifier,
 ) {
     if (doseBody.isNullOrBlank() && leaflet.isEmpty()) return
@@ -503,6 +532,9 @@ internal fun DdDrugLeafletCard(
     var tab by remember(productKey) { mutableStateOf(2) }
     var scale by remember(productKey) { mutableStateOf(1f) }
     var note by remember(productKey) { mutableStateOf("") }
+    // Sections are closed until tapped, as they were before the block rewrite (his word, 30 Dec
+    // 2026: "open and close like they were before"), and each one opens on its own.
+    var openKeys by remember(productKey) { mutableStateOf<Set<String>>(emptySet()) }
     LaunchedEffect(productKey) {
         note = withContext(Dispatchers.IO) {
             context.getSharedPreferences(DD_NOTES_PREFS, Context.MODE_PRIVATE)
@@ -633,20 +665,50 @@ internal fun DdDrugLeafletCard(
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                leaflet.forEach { (heading, body) ->
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(
-                            heading,
-                            style = ddSt(12.5f, FontWeight.ExtraBold, BlockInk),
-                            textAlign = if (ar) TextAlign.End else TextAlign.Start,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Text(
-                            body,
-                            style = ddSt(13f * scale, FontWeight.Normal, BlockInk, lh = 22f * scale),
-                            textAlign = if (ar) TextAlign.End else TextAlign.Start,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
+                leaflet.forEach { section ->
+                    val open = openKeys.contains(section.key)
+                    Column(Modifier.fillMaxWidth()) {
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (open) Color(0xFFF1F5F9) else Color(0xFFF8FAFC))
+                                .clickable {
+                                    openKeys = if (open) openKeys - section.key else openKeys + section.key
+                                }
+                                .padding(horizontal = 10.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            // The section's own mark, in its own small round tile.
+                            Box(
+                                Modifier
+                                    .size(26.dp)
+                                    .clip(CircleShape)
+                                    .background(BlockBrand.copy(alpha = 0.10f)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                PdIcon(ddLeafletIcon(section.key), null, BlockBrand, size = 15.dp)
+                            }
+                            Spacer(Modifier.width(9.dp))
+                            Text(
+                                section.heading,
+                                style = ddSt(12.5f, FontWeight.ExtraBold, BlockInk),
+                                textAlign = TextAlign.Start,
+                                modifier = Modifier.weight(1f),
+                            )
+                            PdIcon(
+                                PdIcons.ChevronDown, null, BlockMuted, size = 16.dp,
+                                modifier = Modifier.rotate(if (open) 180f else 0f),
+                            )
+                        }
+                        AnimatedVisibility(visible = open) {
+                            Text(
+                                section.body,
+                                style = ddSt(13f * scale, FontWeight.Normal, BlockInk, lh = 22f * scale),
+                                textAlign = if (ar) TextAlign.End else TextAlign.Start,
+                                modifier = Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 4.dp),
+                            )
+                        }
                     }
                 }
             }
