@@ -336,8 +336,8 @@ private fun HomeDeptChip(
         Modifier
             .height(36.dp)
             .clip(shape)
-            .then(if (selected) Modifier.background(tokens.brand) else Modifier.background(tokens.card))
-            .border(1.dp, if (selected) tokens.brand else tokens.cardBorder, shape)
+            .then(if (selected) Modifier.background(Color(0xFF111318)) else Modifier.background(tokens.card))
+            .border(1.dp, if (selected) Color(0xFF111318) else tokens.cardBorder, shape)
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp)
             .testTag(testTag),
@@ -474,6 +474,18 @@ internal fun homeQuickTools(
         artRes = com.younes.pharmadex.R.drawable.ic_lasa_3d,
         onClick = { onTool("lasa") },
         tag = "pd-tool-lasa",
+        minHeight = 86.dp,
+    ),
+    // His mock's second big card: the prescription calculator. It had no entry in this list, which
+    // is why the bento filled that slot with البدائل.
+    DdTool(
+        title = if (ar) "حساب روشتة" else "Prescription",
+        sub = if (ar) "احسب الإجمالي والتحليل للأومر" else "Total and the cheaper match",
+        accent = tokens.accentAvailability,
+        icon = PdIcons.Calculator,
+        artRes = com.younes.pharmadex.R.drawable.ic_tool_rx_calc,
+        onClick = { onTool("rx") },
+        tag = "pd-tool-rx",
         minHeight = 86.dp,
     ),
     DdTool(
