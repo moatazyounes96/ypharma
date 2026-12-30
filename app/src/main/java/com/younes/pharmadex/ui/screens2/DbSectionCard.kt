@@ -308,8 +308,7 @@ internal fun DbSectionCard(
 
     DdCard(
         tokens = tokens,
-        radius = 24.dp,
-        watermark = { DdWatermark(PdIcons.Clipboard, tokens.brand.copy(alpha = 0.10f)) },
+        radius = 22.dp,
     ) {
         // Card Header
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -788,7 +787,7 @@ private fun DbPartTile(
     val tileNameLines = if (tileTight) 2 else 1
     val tileMetaLines = if (tileTight) 2 else 1
 
-    val tileShape = RoundedCornerShape(16.dp)
+    val tileShape = RoundedCornerShape(18.dp)
     val tileBorder = when {
         active -> tokens.brand.copy(alpha = 0.40f)
         failed -> tokens.brand.copy(alpha = 0.35f)
@@ -1283,8 +1282,8 @@ private fun DbActionPill(
     Row(
         Modifier
             .clip(shape)
-            .background(tokens.brand.copy(alpha = if (tokens.isDark) 0.20f else 0.12f))
-            .border(1.dp, tokens.brand.copy(alpha = 0.28f), shape)
+            .background(Color(0xFF0EA5E9).copy(alpha = if (tokens.isDark) 0.20f else 0.12f))
+            .border(1.dp, Color(0xFF0EA5E9).copy(alpha = 0.28f), shape)
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,

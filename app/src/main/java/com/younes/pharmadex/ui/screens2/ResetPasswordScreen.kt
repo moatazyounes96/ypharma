@@ -87,7 +87,7 @@ fun ResetPasswordScreen(
             Text(if (show) (if (arabic) "إخفاء" else "Hide") else (if (arabic) "إظهار" else "Show"), color = mint, fontSize = 12.sp, fontFamily = ff)
         }
     }
-    com.younes.pharmadex.ui.theme.HeaderStatusBarColor(navy)
+    com.younes.pharmadex.ui.theme.HeaderStatusBarColor(Color(0xFF0B0D11))
     Box(Modifier.fillMaxSize().background(navy)) {
         PlantPhoto(SplashPlants.all[SplashPlants.current.mod(SplashPlants.all.size)])
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
@@ -99,8 +99,8 @@ fun ResetPasswordScreen(
             PdHeroLogo(onDark = true, arabic = arabic)
             Spacer(Modifier.height(28.dp))
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(com.younes.pharmadex.ui.theme.photoPanelFill())
-                    .border(1.dp, Color(0x40FFFFFF), RoundedCornerShape(24.dp)).padding(22.dp)
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(com.younes.pharmadex.ui.theme.photoPanelFill())
+                    .border(1.dp, Color(0x40FFFFFF), RoundedCornerShape(22.dp)).padding(22.dp)
             ) {
                 Text(
                     if (arabic) "كلمة مرور جديدة" else "Set a new password",
@@ -117,7 +117,7 @@ fun ResetPasswordScreen(
                 Spacer(Modifier.height(6.dp))
                 OutlinedTextField(
                     value = password, onValueChange = { password = it; message = null },
-                    modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = fc, singleLine = true,
+                    modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = fc, singleLine = true,
                     visualTransformation = if (show) VisualTransformation.None else PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     trailingIcon = eye
@@ -127,7 +127,7 @@ fun ResetPasswordScreen(
                 Spacer(Modifier.height(6.dp))
                 OutlinedTextField(
                     value = confirm, onValueChange = { confirm = it; message = null },
-                    modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = fc, singleLine = true,
+                    modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = fc, singleLine = true,
                     visualTransformation = if (show) VisualTransformation.None else PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
                 )
@@ -143,7 +143,7 @@ fun ResetPasswordScreen(
                 Spacer(Modifier.height(18.dp))
                 Button(
                     onClick = { submit() }, enabled = !busy && password.isNotEmpty() && confirm.isNotEmpty(),
-                    modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(999.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = mint, disabledContainerColor = Color(0x334FD39C))
                 ) {
                     Text(

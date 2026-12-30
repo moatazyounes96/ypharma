@@ -171,11 +171,14 @@ fun LasaPageScreen(arabic: Boolean, onBack: () -> Unit, onSelectTab: (String) ->
             DdCurvedHeader(
                 tokens = tokens,
                 ar = arabic,
-                title = if (arabic) "تنبيه التشابه" else "Look-alike names",
+                title = if (arabic) "تنبيه التشابه LASA" else "Look-Alike Alert (LASA)",
                 artRes = com.younes.pharmadex.R.drawable.ic_lasa_3d,
-                subtitle = if (arabic) "فحص تشابه الأسماء لتجنب أخطاء الصرف"
-                else "A name-similarity check against dispensing mistakes",
                 onBack = onBack,
+                topEndAction = {
+                    com.younes.pharmadex.ui.components.FusionTrailingPill(
+                        text = if (arabic) "سلامة الصرف" else "Dispensing Safety",
+                    )
+                },
             )
         },
         bottomBar = { PdBottomNavOverlay(activeId = "tools", arabic = arabic, onSelect = onSelectTab) },
@@ -269,9 +272,52 @@ fun LasaPageScreen(arabic: Boolean, onBack: () -> Unit, onSelectTab: (String) ->
             }
         }
 
-        results.forEach { c ->
+        results.forEachIndexed { idx, c ->
             val cb = baseName(c.name)
-            DdCard(tokens = tokens, radius = 20.dp, padding = 18.dp) {
+            if (idx == 0) {
+                com.younes.pharmadex.ui.components.FusionObsidianCard(radius = 22.dp, padding = 18.dp, glowColor = Color(0xFFDC2626)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        DdLtr {
+                            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = "${base?.name ?: query.trim()}  ↔  ${c.name}",
+                                    style = ddSt(16f, FontWeight.Black, Color.White),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Box(
+                            Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(Color(0xFFDC2626).copy(alpha = 0.25f))
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                        ) {
+                            Text(
+                                text = if (arabic) "خطورة عالية" else "High Risk",
+                                style = ddSt(10.5f, FontWeight.ExtraBold, Color(0xFFFCA5A5)),
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    val mine = base?.ingredient?.takeIf { it.isNotBlank() }
+                    DdLatin(
+                        text = listOfNotNull(mine, c.ingredient?.takeIf { it.isNotBlank() }).joinToString("  vs  "),
+                        tokens = tokens,
+                        size = 12f,
+                        weight = FontWeight.Medium,
+                        color = Color(0xFFCBD5E1),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    com.younes.pharmadex.ui.components.FusionHeroEcgWave(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+                        color = Color(0xFF34D399),
+                    )
+                }
+            } else DdCard(tokens = tokens, radius = 22.dp, padding = 18.dp) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     DdLtr {
                         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
@@ -379,5 +425,10 @@ fun LasaPageScreen(arabic: Boolean, onBack: () -> Unit, onSelectTab: (String) ->
                 Spacer(Modifier.height(8.dp))
             }
         }
+
+        com.younes.pharmadex.ui.components.FusionBrandBanner(
+            text = if (arabic) "تحقق دائماً من المادة الفعالة والتركيز عند تشابه الاسم التجاري قبل تسليم الدواء للمريض."
+            else "Always verify active ingredient and strength when trade names look alike before dispensing.",
+        )
     }
 }

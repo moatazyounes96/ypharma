@@ -131,81 +131,99 @@ internal fun PrescriptionScreen(
     val packCount = Prescription.packs(lines)
     val money = { v: Double -> String.format(Locale.US, "%.2f", v) }
 
-    Box(Modifier.fillMaxSize().background(tokens.canvas)) {
+    val fc = com.younes.pharmadex.ui.theme.fusionColors()
+    val dockInset = com.younes.pharmadex.ui.components.rememberDockInset()
+    Box(Modifier.fillMaxSize().background(fc.canvas)) {
         Column(Modifier.fillMaxSize()) {
-            // ---- header ----
-            Column(
-                Modifier.fillMaxWidth()
-                    .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
-                    .background(Brush.verticalGradient(listOf(Color(0xFF12151D), Color(0xFF111318))))
-                    .statusBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-            ) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    Box(
-                        Modifier.size(38.dp).clip(RoundedCornerShape(13.dp))
-                            .background(Color.White.copy(alpha = 0.08f))
-                            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(13.dp))
-                            .clickable(onClick = onBack),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        PdIcon(if (arabic) PdIcons.ChevronRight else PdIcons.ChevronLeft, null, Color.White, size = 20.dp)
-                    }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        PdWordmark(sizeSp = 22f, onDark = true)
-                        Spacer(Modifier.height(2.dp))
+            // Fusion Flat Top Bar (08_prescription.png)
+            com.younes.pharmadex.ui.components.FusionTopBar(
+                title = if (arabic) "حساب روشتة" else "Prescription",
+                onBack = onBack,
+                trailing = {
+                    if (lines.isNotEmpty()) {
                         Text(
-                            text = if (arabic) "حساب روشتة" else "Prescription",
-                            style = ddSt(13f, FontWeight.ExtraBold, Color.White.copy(alpha = 0.9f)),
+                            text = if (confirmClear) (if (arabic) "تأكيد" else "Confirm") else (if (arabic) "تفريغ" else "Clear"),
+                            style = ddSt(12.5f, FontWeight.ExtraBold, if (confirmClear) fc.rose else fc.sky),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .clickable {
+                                    if (confirmClear) {
+                                        lines = emptyList(); confirmClear = false; saved = false
+                                        scope.launch { withContext(Dispatchers.IO) { Prescription.clear(ctx) } }
+                                    } else confirmClear = true
+                                }
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
                         )
                     }
-                    androidx.compose.foundation.Image(
-                        painter = androidx.compose.ui.res.painterResource(com.younes.pharmadex.R.drawable.ic_rx_3d),
-                        contentDescription = null,
-                        modifier = Modifier.size(38.dp),
-                    )
-                }
-                Spacer(Modifier.height(12.dp))
-                Row(
-                    Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(999.dp))
-                        .background(if (tokens.isDark) Color(0xFF1C202B) else Color.White)
-                        .padding(horizontal = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                },
+            )
+
+            // Stacked Gradient + Obsidian RX TOTAL Hero (08_prescription.png)
+            Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+                com.younes.pharmadex.ui.components.FusionStackedHero(
+                    stripStart = if (arabic) "حساب الروشتة الفوري" else "Instant Prescription Total",
+                    stripEnd = "EGP",
                 ) {
-                    PdIcon(PdIcons.Search, null, Color(0xFF0EA5E9), size = 18.dp)
-                    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                        if (query.isEmpty()) {
+                    Text(
+                        text = "RX TOTAL",
+                        style = ddSt(10.5f, FontWeight.ExtraBold, Color(0xFF94A3B8)),
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.Bottom,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        DdLtr {
                             Text(
-                                text = if (arabic) "ابحث بالاسم أو المادة الفعالة…" else "Search by name or ingredient…",
-                                style = ddSt(12.5f, FontWeight.SemiBold, tokens.textSecondary),
+                                text = money(total),
+                                style = ddSt(34f, FontWeight.Black, Color.White),
                                 maxLines = 1,
                             )
                         }
-                        BasicTextField(
-                            value = query,
-                            onValueChange = { query = it },
-                            singleLine = true,
-                            textStyle = ddSt(13f, FontWeight.Bold, tokens.textPrimary),
-                            cursorBrush = SolidColor(Color(0xFF0EA5E9)),
-                            modifier = Modifier.fillMaxWidth(),
+                        Text(
+                            text = if (arabic) "ج.م" else "EGP",
+                            style = ddSt(14f, FontWeight.Bold, Color(0xFF94A3B8)),
+                            modifier = Modifier.padding(bottom = 6.dp),
                         )
                     }
-                    if (query.isNotEmpty()) {
-                        Box(
-                            Modifier.size(24.dp).clip(CircleShape).background(tokens.recessed)
-                                .clickable { query = "" },
-                            contentAlignment = Alignment.Center,
-                        ) { PdIcon(PdIcons.Close, null, tokens.textSecondary, size = 13.dp) }
-                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = when {
+                            lines.isEmpty() -> if (arabic) "0 صنف مضاف · حساب فوري" else "0 items added · instant total"
+                            else -> if (arabic) {
+                                isolateNumbers("${lines.size} صنف مضاف · $packCount علبة") +
+                                    if (unpriced > 0) isolateNumbers(" · $unpriced بدون سعر") else " · حساب فوري"
+                            } else {
+                                val itemsWord = if (lines.size == 1) "item" else "items"
+                                val packsWord = if (packCount == 1) "pack" else "packs"
+                                "${lines.size} $itemsWord · $packCount $packsWord" +
+                                    if (unpriced > 0) " · $unpriced unpriced" else " · instant total"
+                            }
+                        },
+                        style = ddSt(11.5f, FontWeight.SemiBold, Color(0xFF94A3B8)),
+                        maxLines = 1,
+                    )
                 }
+            }
+
+            // Full-pill sky-bordered search bar
+            Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                DdSearchField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = if (arabic) "ابحث بالاسم أو المادة الفعالة لإضافة صنف…" else "Search by name or ingredient to add…",
+                    tokens = tokens,
+                    accent = fc.sky,
+                    onClear = { query = "" },
+                )
             }
 
             // ---- body ----
             if (query.trim().length >= 2) {
                 if (searching && results.isEmpty()) {
                     Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        Text(if (arabic) "بيدوّر…" else "Searching…", style = ddSt(12.5f, FontWeight.Bold, tokens.textSecondary))
+                        Text(if (arabic) "بيدوّر…" else "Searching…", style = ddSt(12.5f, FontWeight.Bold, fc.ink3))
                     }
                 } else if (results.isEmpty()) {
                     Box(Modifier.weight(1f).fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
@@ -218,37 +236,37 @@ internal fun PrescriptionScreen(
                 } else {
                     LazyColumn(
                         Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp),
-                        contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp),
+                        contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp + dockInset),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         itemsIndexed(results, key = { i, r -> "hit-${r.productId ?: r.rowNo}-$i" }) { _, row ->
                             val name = (if (arabic) row.tradeNameAr ?: row.tradeNameEn else row.tradeNameEn).trim()
                             Row(
-                                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
-                                    .background(tokens.card).border(1.dp, tokens.cardBorder, RoundedCornerShape(14.dp))
+                                Modifier.fillMaxWidth()
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .background(fc.glassSolid)
+                                    .border(1.dp, fc.glassBorder, RoundedCornerShape(18.dp))
                                     .clickable { add(row) }
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Column(Modifier.weight(1f)) {
-                                    Text(name, style = ddSt(12.5f, FontWeight.ExtraBold, tokens.textPrimary), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(name, style = ddSt(13f, FontWeight.ExtraBold, fc.ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text(
                                         listOfNotNull(row.sEn, row.shortFormEn, row.companyEn).joinToString(" · "),
-                                        style = ddSt(10f, FontWeight.SemiBold, tokens.textSecondary),
+                                        style = ddSt(10.5f, FontWeight.SemiBold, fc.ink3),
                                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                                     )
                                 }
-                                Text(
-                                    text = if (arabic) "أضف" else "Add",
-                                    style = ddSt(11.5f, FontWeight.ExtraBold, Color(0xFF0EA5E9)),
-                                    modifier = Modifier.padding(start = 8.dp),
+                                com.younes.pharmadex.ui.components.FusionTrailingPill(
+                                    text = if (arabic) "إضافة" else "Add",
                                 )
                             }
                         }
                     }
                 }
             } else if (lines.isEmpty()) {
-                Box(Modifier.weight(1f).fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.weight(1f).fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = dockInset), contentAlignment = Alignment.Center) {
                     PdHonestStateCard(
                         title = if (arabic) "الروشتة فاضية" else "The prescription is empty",
                         message = if (arabic) "ابحث عن الصنف وضيفه، وهنا هتلاقي العبوة والكمية والإجمالي بسعر الشيت."
@@ -260,219 +278,184 @@ internal fun PrescriptionScreen(
             } else {
                 LazyColumn(
                     Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp),
-                    contentPadding = PaddingValues(top = 12.dp, bottom = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(9.dp),
+                    contentPadding = PaddingValues(top = 4.dp, bottom = 20.dp + dockInset),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    itemsIndexed(lines, key = { i, l -> "line-${l.productId}-$i" }) { i, line ->
-                        val packs = packsByProduct[line.productId].orEmpty()
-                        Column(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                                .background(tokens.card).border(1.dp, tokens.cardBorder, RoundedCornerShape(16.dp))
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                    item(key = "rx-sheet") {
+                        com.younes.pharmadex.ui.components.FusionCard(
+                            colors = fc,
+                            radius = 22.dp,
+                            padding = 0.dp,
                         ) {
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    text = ((if (arabic) line.nameAr ?: line.nameEn else line.nameEn).trim()),
-                                    style = ddSt(12.5f, FontWeight.ExtraBold, tokens.textPrimary),
-                                    maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                Box(
-                                    Modifier.size(22.dp).clip(CircleShape).background(tokens.recessed)
-                                        .clickable { lines = lines.filterIndexed { idx, _ -> idx != i }; saved = false },
-                                    contentAlignment = Alignment.Center,
-                                ) { PdIcon(PdIcons.Close, null, tokens.textSecondary, size = 12.dp) }
-                            }
-                            Spacer(Modifier.height(3.dp))
-                            Text(
-                                listOfNotNull(
-                                    line.strength,
-                                    line.formEn,
-                                    line.companyEn,
-                                ).joinToString(" · "),
-                                style = ddSt(10f, FontWeight.SemiBold, tokens.textSecondary),
-                                maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            )
-                            // pack row: every priced pack of this product, the chosen one filled
-                            if (packs.size > 1) {
-                                Spacer(Modifier.height(8.dp))
-                                Row(
-                                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
+                            lines.forEachIndexed { i, line ->
+                                if (i > 0) com.younes.pharmadex.ui.components.FusionHairline(colors = fc)
+                                val packs = packsByProduct[line.productId].orEmpty()
+                                Column(
+                                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
                                 ) {
-                                    Text(if (arabic) "العبوة" else "Pack", style = ddSt(10f, FontWeight.Bold, tokens.textSecondary))
-                                    packs.forEach { p ->
-                                        val label = ((if (arabic) p.descriptionAr else p.descriptionEn) ?: p.descriptionEn ?: "").trim()
-                                        if (label.isEmpty()) return@forEach
-                                        val on = p.packId == line.packId
-                                        Box(
-                                            Modifier.clip(RoundedCornerShape(9.dp))
-                                                .background(if (on) Color(0xFF111318) else tokens.recessed)
-                                                .clickable {
-                                                    update(i) {
-                                                        it.copy(
-                                                            packId = p.packId,
-                                                            packLabel = label,
-                                                            price = p.priceEgp,
-                                                        )
-                                                    }
-                                                }
-                                                .padding(horizontal = 9.dp, vertical = 5.dp),
-                                        ) {
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f)) {
                                             Text(
-                                                label,
-                                                style = ddSt(10f, FontWeight.ExtraBold, if (on) Color.White else tokens.textPrimary),
-                                                maxLines = 1,
+                                                text = ((if (arabic) line.nameAr ?: line.nameEn else line.nameEn).trim()),
+                                                style = ddSt(14f, FontWeight.Black, fc.ink),
+                                                maxLines = 1, overflow = TextOverflow.Ellipsis,
                                             )
+                                            Spacer(Modifier.height(2.dp))
+                                            Text(
+                                                listOfNotNull(
+                                                    line.companyEn,
+                                                    line.price?.let { money(it) + (if (arabic) " ج.م" else " EGP") }
+                                                        ?: (if (arabic) "بدون سعر" else "No price"),
+                                                ).joinToString(" · "),
+                                                style = ddSt(11f, FontWeight.SemiBold, fc.ink3),
+                                                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                        Spacer(Modifier.width(8.dp))
+                                        // Obsidian circular stepper pill (08_prescription.png)
+                                        Row(
+                                            Modifier
+                                                .clip(RoundedCornerShape(999.dp))
+                                                .background(fc.canvas2)
+                                                .padding(horizontal = 4.dp, vertical = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            Box(
+                                                Modifier
+                                                    .size(28.dp)
+                                                    .clip(CircleShape)
+                                                    .background(if (fc.isDark) fc.sky else fc.midnight)
+                                                    .clickable {
+                                                        if (line.qty <= 1) {
+                                                            lines = lines.filterIndexed { idx, _ -> idx != i }; saved = false
+                                                        } else {
+                                                            update(i) { it.copy(qty = (it.qty - 1).coerceAtLeast(1)) }
+                                                        }
+                                                    },
+                                                contentAlignment = Alignment.Center,
+                                            ) { Text("−", style = ddSt(15f, FontWeight.Black, Color.White)) }
+                                            Text(
+                                                isolateNumbers(line.qty.toString()),
+                                                style = ddSt(13f, FontWeight.Black, fc.ink),
+                                            )
+                                            Box(
+                                                Modifier
+                                                    .size(28.dp)
+                                                    .clip(CircleShape)
+                                                    .background(if (fc.isDark) fc.sky else fc.midnight)
+                                                    .clickable { update(i) { it.copy(qty = (it.qty + 1).coerceAtMost(99)) } },
+                                                contentAlignment = Alignment.Center,
+                                            ) { Text("+", style = ddSt(15f, FontWeight.Black, Color.White)) }
+                                        }
+                                    }
+                                    if (packs.size > 1) {
+                                        Spacer(Modifier.height(8.dp))
+                                        Row(
+                                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Text(if (arabic) "العبوة" else "Pack", style = ddSt(10f, FontWeight.Bold, fc.ink3))
+                                            packs.forEach { p ->
+                                                val label = ((if (arabic) p.descriptionAr else p.descriptionEn) ?: p.descriptionEn ?: "").trim()
+                                                if (label.isEmpty()) return@forEach
+                                                val on = p.packId == line.packId
+                                                Box(
+                                                    Modifier.clip(RoundedCornerShape(999.dp))
+                                                        .background(if (on) (if (fc.isDark) fc.sky else fc.midnight) else fc.canvas2)
+                                                        .clickable {
+                                                            update(i) {
+                                                                it.copy(
+                                                                    packId = p.packId,
+                                                                    packLabel = label,
+                                                                    price = p.priceEgp,
+                                                                )
+                                                            }
+                                                        }
+                                                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                                                ) {
+                                                    Text(
+                                                        label,
+                                                        style = ddSt(10f, FontWeight.ExtraBold, if (on) Color.White else fc.ink2),
+                                                        maxLines = 1,
+                                                    )
+                                                }
+                                            }
                                         }
                                     }
                                 }
                             }
-                            Spacer(Modifier.height(8.dp))
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                // price of the chosen pack
+                        }
+                    }
+
+                    // Dual Full-Pill Action Row (08_prescription.png): Save Draft (Obsidian) + Share (Outlined White)
+                    item(key = "rx-actions") {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Box(
+                                Modifier
+                                    .weight(1f)
+                                    .height(50.dp)
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(if (fc.isDark) fc.sky else fc.midnight)
+                                    .clickable(enabled = lines.isNotEmpty()) {
+                                        scope.launch {
+                                            withContext(Dispatchers.IO) { Prescription.save(ctx, lines) }
+                                            saved = true
+                                        }
+                                    },
+                                contentAlignment = Alignment.Center,
+                            ) {
                                 Text(
-                                    text = line.price?.let { money(it) } ?: (if (arabic) "بدون سعر" else "No price"),
-                                    style = ddSt(14f, FontWeight.ExtraBold, if (line.price == null) tokens.textSecondary else Color(0xFF0E9F66)),
+                                    text = if (saved) (if (arabic) "محفوظة" else "Saved") else (if (arabic) "احفظ كمسودة" else "Save draft"),
+                                    style = ddSt(13f, FontWeight.Black, Color.White),
                                 )
-                                Spacer(Modifier.weight(1f))
-                                Text(if (arabic) "الكمية" else "Qty", style = ddSt(10f, FontWeight.Bold, tokens.textSecondary))
-                                Spacer(Modifier.width(6.dp))
-                                Row(
-                                    Modifier.clip(RoundedCornerShape(10.dp)).border(1.dp, tokens.cardBorder, RoundedCornerShape(10.dp)),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Box(
-                                        Modifier.size(28.dp).clickable { update(i) { it.copy(qty = (it.qty + 1).coerceAtMost(99)) } },
-                                        contentAlignment = Alignment.Center,
-                                    ) { Text("+", style = ddSt(14f, FontWeight.ExtraBold, tokens.textPrimary)) }
-                                    Text(
-                                        isolateNumbers(line.qty.toString()),
-                                        style = ddSt(12f, FontWeight.ExtraBold, tokens.textPrimary),
-                                        modifier = Modifier.padding(horizontal = 8.dp),
-                                    )
-                                    Box(
-                                        Modifier.size(28.dp).clickable { update(i) { it.copy(qty = (it.qty - 1).coerceAtLeast(1)) } },
-                                        contentAlignment = Alignment.Center,
-                                    ) { Text("−", style = ddSt(14f, FontWeight.ExtraBold, tokens.textPrimary)) }
-                                }
                             }
-                            // line money, only when there is a price to multiply
-                            line.price?.let {
-                                Spacer(Modifier.height(4.dp))
-                                Text(
-                                    text = (if (arabic) "المساهمة " else "Line total ") + money(it * line.qty),
-                                    style = ddSt(10.5f, FontWeight.Bold, tokens.textSecondary),
-                                )
+                            Row(
+                                Modifier
+                                    .weight(1f)
+                                    .height(50.dp)
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(fc.glassSolid)
+                                    .border(1.5.dp, if (fc.isDark) fc.glassBorder else fc.midnight, RoundedCornerShape(999.dp))
+                                    .clickable(enabled = lines.isNotEmpty()) {
+                                        val body = buildString {
+                                            appendLine(if (arabic) "روشتة من pharmadex" else "Prescription from pharmadex")
+                                            lines.forEach { l ->
+                                                val nm = (if (arabic) l.nameAr ?: l.nameEn else l.nameEn).trim()
+                                                val pk = l.packLabel?.trim()
+                                                    ?.takeIf { it.isNotEmpty() && !it.lowercase().startsWith(nm.lowercase()) }
+                                                val head = listOfNotNull(
+                                                    nm,
+                                                    l.strength?.trim()?.takeIf { it.isNotEmpty() },
+                                                    l.formEn?.trim()?.takeIf { it.isNotEmpty() },
+                                                    pk,
+                                                ).joinToString(" · ")
+                                                val pr = l.price?.let { " · ${money(it * l.qty)}" } ?: (if (arabic) " · بدون سعر" else " · no price")
+                                                appendLine("• $head × ${l.qty}$pr")
+                                            }
+                                            appendLine((if (arabic) "الإجمالي: " else "Total: ") + money(total) + (if (arabic) " ج.م" else " EGP"))
+                                        }
+                                        val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                            type = "text/plain"
+                                            putExtra(android.content.Intent.EXTRA_TEXT, body)
+                                        }
+                                        ctx.startActivity(android.content.Intent.createChooser(send, if (arabic) "مشاركة الروشتة" else "Share the prescription"))
+                                    },
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center,
+                            ) {
+                                PdIcon(PdIcons.Share, null, fc.ink, size = 16.dp)
+                                Spacer(Modifier.width(6.dp))
+                                Text(if (arabic) "مشاركة" else "Share", style = ddSt(13f, FontWeight.Black, fc.ink))
                             }
                         }
                     }
                 }
             }
-
-            // ---- summary ----
-            Column(
-                Modifier.fillMaxWidth().background(tokens.card)
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-            ) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(if (arabic) "إجمالي الروشتة" else "Prescription total", style = ddSt(11f, FontWeight.ExtraBold, tokens.textSecondary))
-                        Text(
-                            text = when {
-                                lines.isEmpty() -> if (arabic) "٠ صنف" else "0 items"
-                                else -> if (arabic) {
-                                    isolateNumbers("${lines.size} صنف · $packCount علبة") +
-                                        if (unpriced > 0) isolateNumbers(" · $unpriced بدون سعر") else ""
-                                } else {
-                                    // "1 items" read on the device (QA round on 1.0.177, 26 Dec 2026).
-                                    val itemsWord = if (lines.size == 1) "item" else "items"
-                                    val packsWord = if (packCount == 1) "pack" else "packs"
-                                    "${lines.size} $itemsWord · $packCount $packsWord" +
-                                        if (unpriced > 0) " · $unpriced without a price" else ""
-                                }
-                            },
-                            style = ddSt(10f, FontWeight.Bold, tokens.textSecondary),
-                            maxLines = 1,
-                        )
-                    }
-                    Text(
-                        text = money(total) + (if (arabic) " ج.م" else " EGP"),
-                        style = ddSt(19f, FontWeight.ExtraBold, tokens.textPrimary),
-                    )
-                }
-                Spacer(Modifier.height(10.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(
-                        Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(14.dp))
-                            .background(if (lines.isEmpty()) tokens.recessed else Color(0xFF0EA5E9))
-                            .clickable(enabled = lines.isNotEmpty()) {
-                                scope.launch {
-                                    withContext(Dispatchers.IO) { Prescription.save(ctx, lines) }
-                                    saved = true
-                                }
-                            },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = if (saved) (if (arabic) "محفوظة" else "Saved") else (if (arabic) "احفظ كمسودة" else "Save draft"),
-                            style = ddSt(12.5f, FontWeight.ExtraBold, if (lines.isEmpty()) tokens.textSecondary else Color.White),
-                        )
-                    }
-                    Box(
-                        Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(14.dp))
-                            .background(tokens.recessed)
-                            .clickable(enabled = lines.isNotEmpty()) {
-                                val body = buildString {
-                                    appendLine(if (arabic) "روشتة من pharmadex" else "Prescription from pharmadex")
-                                    lines.forEach { l ->
-                                        val nm = (if (arabic) l.nameAr ?: l.nameEn else l.nameEn).trim()
-                                        // The catalogue's pack description for some rows is the trade name
-                                        // again in lower case ("panadol night 20 f.c. tabs"), so the shared
-                                        // text printed the name twice around a raw catalogue string. A label
-                                        // that repeats the name is left out and the line carries the
-                                        // strength and the form instead, both already clean on the card
-                                        // (QA round on 1.0.177, 26 Dec 2026).
-                                        val pk = l.packLabel?.trim()
-                                            ?.takeIf { it.isNotEmpty() && !it.lowercase().startsWith(nm.lowercase()) }
-                                        val head = listOfNotNull(
-                                            nm,
-                                            l.strength?.trim()?.takeIf { it.isNotEmpty() },
-                                            l.formEn?.trim()?.takeIf { it.isNotEmpty() },
-                                            pk,
-                                        ).joinToString(" · ")
-                                        val pr = l.price?.let { " · ${money(it * l.qty)}" } ?: (if (arabic) " · بدون سعر" else " · no price")
-                                        appendLine("• $head × ${l.qty}$pr")
-                                    }
-                                    appendLine((if (arabic) "الإجمالي: " else "Total: ") + money(total) + (if (arabic) " ج.م" else " EGP"))
-                                }
-                                val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                                    type = "text/plain"
-                                    putExtra(android.content.Intent.EXTRA_TEXT, body)
-                                }
-                                ctx.startActivity(android.content.Intent.createChooser(send, if (arabic) "مشاركة الروشتة" else "Share the prescription"))
-                            },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(if (arabic) "شارك" else "Share", style = ddSt(12.5f, FontWeight.ExtraBold, tokens.textPrimary))
-                    }
-                }
-                if (lines.isNotEmpty()) {
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = if (confirmClear) (if (arabic) "اضغط تاني للتأكيد" else "Tap again to confirm")
-                        else (if (arabic) "إلغاء الروشتة كلها" else "Clear the whole prescription"),
-                        style = ddSt(10.5f, FontWeight.Bold, Color(0xFFB91C1C)),
-                        modifier = Modifier.clickable {
-                            if (confirmClear) {
-                                lines = emptyList(); confirmClear = false; saved = false
-                                scope.launch { withContext(Dispatchers.IO) { Prescription.clear(ctx) } }
-                            } else confirmClear = true
-                        }.padding(vertical = 4.dp),
-                    )
-                }
-            }
+        }
+        Box(Modifier.align(Alignment.BottomCenter)) {
+            com.younes.pharmadex.ui.components.PdBottomNavOverlay(activeId = "tools", arabic = arabic, onSelect = onSelectTab)
         }
     }
 }

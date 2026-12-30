@@ -529,7 +529,7 @@ private fun RecentDrugTile(
 }
 
 @Composable
-private fun HomeSectionHeaderRow(
+internal fun HomeSectionHeaderRow(
     title: String,
     actionLabel: String,
     arabic: Boolean,
@@ -541,7 +541,18 @@ private fun HomeSectionHeaderRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text(title, style = ddSt(15f, FontWeight.Black, tokens.textPrimary))
+        // Title, then the mock's 3x14dp teal tick at its end: the same mark on every section head.
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, style = ddSt(15f, FontWeight.Black, tokens.textPrimary))
+            Spacer(Modifier.width(6.dp))
+            Box(
+                Modifier
+                    .width(3.dp)
+                    .height(14.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(Color(0xFF14B8C4))
+            )
+        }
         Row(
             Modifier
                 .clip(RoundedCornerShape(8.dp))

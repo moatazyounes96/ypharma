@@ -504,7 +504,7 @@ private fun PdBottomNavBar(
             Modifier
                 .widthIn(max = 388.dp)
                 .fillMaxWidth()
-                .height(66.dp)
+                .height(68.dp)
                 .shadow(
                     elevation = 18.dp,
                     shape = dockShape,
@@ -531,12 +531,21 @@ private fun PdBottomNavBar(
                         animationSpec = spring(dampingRatio = 0.74f, stiffness = 420f),
                         label = "dock-scale",
                     )
-                    val itemShape = RoundedCornerShape(17.dp)
+                    val itemShape = RoundedCornerShape(16.dp)
+                    val activeTileBrush = Brush.verticalGradient(
+                        listOf(Color(0x3614B8C4), Color(0x140EA5E9))
+                    )
                     Box(
                         Modifier
                             .weight(1f)
-                            .height(54.dp)
+                            .height(56.dp)
                             .clip(itemShape)
+                            .then(
+                                if (active) Modifier
+                                    .background(activeTileBrush)
+                                    .border(1.dp, Color(0x7334D399), itemShape)
+                                else Modifier
+                            )
                             .testTag(tagPrefix + item.id)
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
@@ -545,21 +554,44 @@ private fun PdBottomNavBar(
                             .semantics { contentDescription = label },
                         contentAlignment = Alignment.Center,
                     ) {
-                        // Icons only: no label under an icon in either language, and no frame or pill
-                        // behind the active one (his rule, 25 Dec 2026, restated 30 Dec 2026). The
-                        // unselected icons sit at 10% transparency, the active one at full ink.
-                        Image(
-                            painter = painterResource(dockIcon(item.id, active, true)),
-                            contentDescription = null,
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier
-                                .size(24.dp)
-                                .graphicsLayer {
-                                    scaleX = scale
-                                    scaleY = scale
-                                    alpha = if (active) 1f else 0.90f
-                                },
-                        )
+                        if (active) {
+                            Box(
+                                Modifier
+                                    .align(Alignment.TopCenter)
+                                    .padding(top = 2.dp)
+                                    .width(22.dp)
+                                    .height(2.5.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFF34D399))
+                            )
+                        }
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                            modifier = Modifier.padding(top = 2.dp),
+                        ) {
+                            Image(
+                                painter = painterResource(dockIcon(item.id, active, true)),
+                                contentDescription = null,
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .graphicsLayer {
+                                        scaleX = scale
+                                        scaleY = scale
+                                        alpha = if (active) 1f else 0.78f
+                                    },
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = label,
+                                color = if (active) Color.White else Color(0xFF94A3B8),
+                                fontSize = 9.sp,
+                                fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                         if (item.id == "notifications" && unread > 0) {
                             Box(
                                 Modifier

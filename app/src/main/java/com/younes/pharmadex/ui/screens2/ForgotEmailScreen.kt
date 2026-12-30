@@ -63,7 +63,7 @@ fun ForgotEmailScreen(
         focusedBorderColor = mint, unfocusedBorderColor = Color(0x40FFFFFF),
         focusedTextColor = Color.White, unfocusedTextColor = Color.White
     )
-    com.younes.pharmadex.ui.theme.HeaderStatusBarColor(navy)
+    com.younes.pharmadex.ui.theme.HeaderStatusBarColor(Color(0xFF0B0D11))
     Box(Modifier.fillMaxSize().background(navy)) {
         PlantPhoto(SplashPlants.all[SplashPlants.current.mod(SplashPlants.all.size)])
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
@@ -75,8 +75,8 @@ fun ForgotEmailScreen(
             PdHeroLogo(onDark = true, arabic = arabic)
             Spacer(Modifier.height(28.dp))
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(com.younes.pharmadex.ui.theme.photoPanelFill())
-                    .border(1.dp, Color(0x40FFFFFF), RoundedCornerShape(24.dp)).padding(22.dp)
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(com.younes.pharmadex.ui.theme.photoPanelFill())
+                    .border(1.dp, Color(0x40FFFFFF), RoundedCornerShape(22.dp)).padding(22.dp)
             ) {
                 Text(
                     if (arabic) "نسيت كلمة المرور؟" else "Forgot your password?",
@@ -93,7 +93,7 @@ fun ForgotEmailScreen(
                 Spacer(Modifier.height(6.dp))
                 OutlinedTextField(
                     value = email, onValueChange = { email = it; message = null },
-                    modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = fc, singleLine = true,
+                    modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = fc, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
                 )
                 if (message != null) {
@@ -103,7 +103,7 @@ fun ForgotEmailScreen(
                 Spacer(Modifier.height(18.dp))
                 Button(
                     onClick = { submit() }, enabled = !busy,
-                    modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(999.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = mint, disabledContainerColor = Color(0x334FD39C))
                 ) {
                     Text(

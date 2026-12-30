@@ -62,6 +62,9 @@ import com.younes.pharmadex.data.SelectionLookup
 import com.younes.pharmadex.ui.components.PdBottomNavOverlay
 import com.younes.pharmadex.ui.components.PdIcon
 import com.younes.pharmadex.ui.components.PdIcons
+import com.younes.pharmadex.ui.components.FusionObsidianCard
+import com.younes.pharmadex.ui.components.FusionTopBar
+import com.younes.pharmadex.ui.components.FusionTrailingPill
 import com.younes.pharmadex.ui.theme.HeaderStatusBarColor
 import com.younes.pharmadex.ui.theme.PdFont
 import kotlinx.coroutines.Dispatchers
@@ -290,7 +293,7 @@ fun InteractionsScreen(
                     arabic = arabic,
                     step = if (openPartner != null) 3 else step,
                     chosen = chosen,
-                    onBack = if (step > 1) ({ step = 1 }) else null,
+                    onBack = if (step > 1) ({ step = 1 }) else onBack,
                     onReset = ::reset,
                 )
             },
@@ -426,146 +429,23 @@ private fun InteractionsHeader(
     onBack: (() -> Unit)?,
     onReset: () -> Unit,
 ) {
-    HeaderStatusBarColor(tokens.header, tokens.headerTop)
-    val shape = RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)
-    Box(Modifier.fillMaxWidth().clip(shape).background(tokens.header)) {
-        // The owner's artwork as the header's watermark (his note, 24 Dec 2026): the same shape the
-        // card carries, faint and tilted, instead of the drawn nodes this header used before.
-        androidx.compose.foundation.Image(
-            painter = androidx.compose.ui.res.painterResource(com.younes.pharmadex.R.drawable.ic_inter_3d),
-            contentDescription = null,
-            alpha = 0.16f,
-            modifier = Modifier
-                .size(112.dp)
-                .align(Alignment.TopEnd)
-                .offset(x = (-10).dp, y = 6.dp)
-                .rotate(-12f),
-        )
-        Column(
-            Modifier.padding(
-                start = 16.dp,
-                end = 16.dp,
-                top = 12.dp,
-                // Step 2's summary card is pulled up 28dp over this header on purpose, so the
-                // header keeps that much empty room at its foot: the dashes and the strength line
-                // stay above the card instead of being covered by it.
-                bottom = if (step >= 2) 56.dp else 12.dp,
-            ),
-        ) {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 36.dp),
-            ) {
-                if (onBack != null) {
-                    Box(
-                        Modifier
-                            .align(Alignment.CenterStart)
-                            .size(36.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Color.White.copy(alpha = 0.10f))
-                            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(12.dp))
-                            .clickable(onClick = onBack),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        PdIcon(
-                            if (arabic) PdIcons.ArrowRight else PdIcons.ArrowLeft,
-                            if (arabic) "رجوع" else "Back",
-                            Color.White,
-                            size = 20.dp,
-                        )
-                    }
-                }
-                com.younes.pharmadex.ui.components.PdWordmark(
-                    sizeSp = 24f,
-                    onDark = true,
-                    modifier = Modifier.align(Alignment.Center),
-                )
-                Box(
-                    Modifier
-                        .align(Alignment.CenterEnd)
-                        .size(36.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Color.White.copy(alpha = 0.10f))
-                        .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(12.dp))
-                        .clickable(onClick = onReset),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    PdIcon(PdIcons.Refresh, if (arabic) "فحص جديد" else "New check", Color.White, size = 18.dp)
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-            if (step == 1 || chosen == null) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    androidx.compose.foundation.Image(
-                        painter = androidx.compose.ui.res.painterResource(com.younes.pharmadex.R.drawable.ic_inter_3d),
-                        contentDescription = null,
-                        modifier = Modifier.size(30.dp),
-                    )
-                    Text(
-                        if (arabic) "فاحص التداخلات" else "Drug Interactions",
-                        style = ddSt(16.5f, FontWeight.ExtraBold, Color.White),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    if (arabic) "ابحث بالاسم التجاري أو المادة الفعالة، ثم اقرأ ما يسجّله الملف عن تداخلاته."
-                    else "Search by trade name or active substance, then read what the file records for it.",
-                    style = ddSt(11f, FontWeight.Medium, Color.White.copy(alpha = 0.74f)),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.fillMaxWidth(),
+    FusionTopBar(
+        title = if (arabic) "التداخلات الدوائية" else "Drug Interactions",
+        onBack = onBack,
+        trailing = {
+            if (step >= 2 && chosen != null) {
+                FusionTrailingPill(
+                    text = if (arabic) "تغيير الدواء" else "Change drug",
+                    onClick = { onBack?.invoke() ?: onReset() },
                 )
             } else {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            chosen.name,
-                            style = ddSt(16f, FontWeight.ExtraBold, Color.White),
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        // The strength is worded by the same function the detail page uses, so the
-                        // unit reads «مجم» on the Arabic screen here too (owner, 18 Dec 2026).
-                        val line = listOfNotNull(
-                            chosen.strength?.let { if (arabic) localizeDose(it) else it },
-                            chosen.form,
-                        ).filter { it.isNotBlank() }
-                        if (line.isNotEmpty()) {
-                            Spacer(Modifier.height(2.dp))
-                            DdLtr {
-                                Text(
-                                    line.joinToString(" · "),
-                                    style = ddSt(11f, FontWeight.Medium, Color.White.copy(alpha = 0.72f)),
-                                    maxLines = 1,
-                                )
-                            }
-                        }
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    Box(
-                        Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(Color.White.copy(alpha = 0.12f))
-                            .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(10.dp))
-                            .clickable { onBack?.invoke() }
-                            .padding(horizontal = 10.dp, vertical = 6.dp),
-                    ) {
-                        Text(
-                            if (arabic) "تغيير الدواء" else "Change medicine",
-                            style = ddSt(10.5f, FontWeight.ExtraBold, Color.White),
-                            maxLines = 1,
-                        )
-                    }
-                }
+                FusionTrailingPill(
+                    text = if (arabic) "فحص جديد" else "Reset",
+                    onClick = onReset,
+                )
             }
-
-        }
-    }
+        },
+    )
 }
 
 /** Step 1: one clean search field and one card of rows, each carrying its own real count. */
@@ -1255,14 +1135,10 @@ private fun HeroCard(
         total > 0 -> InteractionLevel.MINOR.tint()
         else -> tokens.emerald
     }
-    DdCard(
-        tokens = tokens,
-        radius = 24.dp,
+    FusionObsidianCard(
+        radius = 22.dp,
         padding = 16.dp,
-        // Tucked under the curved header, never over the step line above it: at -28dp the card
-        // covered "Step 2 of 3 · Interactions" and the label was cut in half (QA round on 1.0.119,
-        // 24 Dec 2026). The step row keeps a 10dp gap, so the card may rise at most that far.
-        modifier = Modifier.offset(y = (-6).dp),
+        glowColor = verdictTint,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             DonutRing(counts = counts, total = total, tokens = tokens, arabic = arabic)
@@ -1287,14 +1163,14 @@ private fun HeroCard(
                 Spacer(Modifier.height(6.dp))
                 Text(
                     if (arabic) "ملخّص التداخلات المسجّلة" else "Recorded interaction summary",
-                    style = ddSt(13f, FontWeight.ExtraBold, tokens.textPrimary),
+                    style = ddSt(14f, FontWeight.Black, Color.White),
                 )
                 if (total > 0) {
                     Spacer(Modifier.height(3.dp))
                     Text(
                         if (arabic) "$criticalCount حرج/عالٍ · $modCount متوسط · $minorPlusUnknown خفيف/غير محدد"
                         else "$criticalCount critical/major · $modCount moderate · $minorPlusUnknown minor/ungraded",
-                        style = ddSt(10.5f, FontWeight.SemiBold, tokens.textSecondary, lh = 15f),
+                        style = ddSt(11f, FontWeight.SemiBold, Color.White.copy(alpha = 0.72f), lh = 16f),
                     )
                 }
             }
@@ -1306,8 +1182,9 @@ private fun HeroCard(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(worstLevel.tint().copy(alpha = 0.10f))
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(worstLevel.tint().copy(alpha = 0.18f))
+                    .border(1.dp, worstLevel.tint().copy(alpha = 0.35f), RoundedCornerShape(14.dp))
                     .clickable { onOpenWorst(worst) }
                     .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1349,7 +1226,7 @@ private fun DonutRing(counts: Map<InteractionLevel, Int>, total: Int, tokens: Dd
 
             // Track (full circle, so the cap type is irrelevant here).
             drawArc(
-                color = tokens.recessed,
+                color = Color.White.copy(alpha = 0.14f),
                 startAngle = 0f, sweepAngle = 360f, useCenter = false,
                 topLeft = topLeft, size = arcSize,
                 style = Stroke(width = stroke),
@@ -1389,7 +1266,7 @@ private fun DonutRing(counts: Map<InteractionLevel, Int>, total: Int, tokens: Dd
             DdLtr {
                 Text(
                     total.toString(),
-                    style = ddSt(20f, FontWeight.ExtraBold, tokens.textPrimary),
+                    style = ddSt(20f, FontWeight.Black, Color.White),
                 )
             }
             Text(
@@ -1397,7 +1274,7 @@ private fun DonutRing(counts: Map<InteractionLevel, Int>, total: Int, tokens: Dd
                 // substance pairs, which is a different measure: each label now names its own
                 // (main, 26 Dec 2026).
                 if (arabic) "مادة" else "substances",
-                style = ddSt(9f, FontWeight.Bold, tokens.textSecondary),
+                style = ddSt(9.5f, FontWeight.Bold, Color.White.copy(alpha = 0.70f)),
             )
         }
     }

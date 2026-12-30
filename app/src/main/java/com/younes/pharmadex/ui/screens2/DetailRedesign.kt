@@ -140,7 +140,7 @@ internal fun DdCanvas(tokens: DdTokens, modifier: Modifier = Modifier, content: 
 internal fun DdCard(
     tokens: DdTokens,
     modifier: Modifier = Modifier,
-    radius: Dp = 16.dp,
+    radius: Dp = 22.dp,
     padding: Dp = 16.dp,
     /**
      * The large, mostly transparent glyph the seven redesigned screens put behind a card's own
@@ -162,7 +162,13 @@ internal fun DdCard(
         modifier
             .fillMaxWidth()
             .then(
-                if (tokens.cardShadow > 0.dp) Modifier.shadow(tokens.cardShadow, shape, clip = false)
+                if (tokens.cardShadow > 0.dp) Modifier.shadow(
+                    elevation = tokens.cardShadow,
+                    shape = shape,
+                    clip = false,
+                    ambientColor = Color(0x16111318),
+                    spotColor = Color(0x14111318),
+                )
                 else Modifier
             )
             .clip(shape)
@@ -197,102 +203,63 @@ internal fun DdTopBar(
     onLanguage: () -> Unit,
     onSaved: () -> Unit,
 ) {
-    Column(
+    val fc = com.younes.pharmadex.ui.theme.fusionColors()
+    com.younes.pharmadex.ui.theme.HeaderStatusBarColor(fc.canvas)
+    Box(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .background(fc.canvas)
+            .padding(horizontal = 16.dp, vertical = 10.dp)
+            .heightIn(min = 42.dp),
     ) {
-        // Row 1: Unified brand row with centred pharmadex PNG wordmark.
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = 36.dp),
+        com.younes.pharmadex.ui.components.FusionBackCircle(
+            onClick = onBack,
+            colors = fc,
+            modifier = Modifier.align(Alignment.CenterStart),
+        )
+        Text(
+            text = if (ar) "تفاصيل الدواء" else "Drug Details",
+            style = ddSt(17f, FontWeight.Black, fc.ink),
+            modifier = Modifier
+                .align(Alignment.Center)
+                .padding(horizontal = 56.dp),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+        )
+        Row(
+            modifier = Modifier.align(Alignment.CenterEnd),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Box(
                 Modifier
-                    .align(Alignment.CenterStart)
-                    .size(36.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color.White.copy(alpha = 0.10f))
-                    .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(12.dp))
-                    .clickable(onClick = onBack),
-                contentAlignment = Alignment.Center,
-            ) {
-                PdIcon(
-                    if (ar) PdIcons.ArrowRight else PdIcons.ArrowLeft,
-                    if (ar) "رجوع" else "Back",
-                    tokens.headerInk,
-                    size = 20.dp,
-                )
-            }
-            com.younes.pharmadex.ui.components.PdWordmark(
-                sizeSp = 24f,
-                onDark = true,
-                modifier = Modifier.align(Alignment.Center),
-            )
-            Box(
-                Modifier
-                    .align(Alignment.CenterEnd)
-                    .size(36.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color.White.copy(alpha = 0.10f))
-                    .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(12.dp))
+                    .size(40.dp)
+                    .then(
+                        if (!fc.isDark) Modifier.shadow(6.dp, CircleShape, clip = false, ambientColor = Color(0x1A111318), spotColor = Color(0x14111318))
+                        else Modifier
+                    )
+                    .clip(CircleShape)
+                    .background(fc.glassSolid)
+                    .border(1.dp, fc.glassBorder, CircleShape)
                     .clickable(onClick = onSaved),
                 contentAlignment = Alignment.Center,
             ) {
                 PdIcon(
                     PdIcons.Bookmark,
                     if (ar) "حفظ المنتج" else "Save product",
-                    if (saved) tokens.brand else tokens.headerInk,
-                    size = 20.dp,
+                    if (saved) Color(0xFFEC4899) else fc.ink2,
+                    size = 19.dp,
                 )
-            }
-        }
-        // Row 2: Page category title + compact language switcher.
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(top = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text(
-                title,
-                style = ddSt(15.5f, FontWeight.ExtraBold, tokens.headerInk),
-                modifier = Modifier.weight(1f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Box(
-                Modifier
-                    .height(30.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Color.White.copy(alpha = 0.10f))
-                    .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(10.dp))
-                    .clickable(onClick = onLanguage)
-                    .padding(horizontal = 10.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(if (ar) "EN" else "ع", style = ddSt(11.5f, FontWeight.Bold, tokens.headerInk))
             }
         }
     }
 }
 
-/** The 56dp arch that continues the header under the hero card, with its 30dp bottom corners. */
+/** Fusion flat canvas spacer (replaces the old dark curved arch behind the hero card). */
 @Composable
 internal fun DdArch(tokens: DdTokens) {
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .height(56.dp)
-            .clip(RoundedCornerShape(bottomStart = 30.dp, bottomEnd = 30.dp))
-            .background(tokens.header)
-    ) {
-        tokens.headerHairline?.let { hair ->
-            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(1.dp).background(hair))
-        }
-    }
+    Spacer(Modifier.fillMaxWidth().height(4.dp))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1921,92 +1888,56 @@ internal fun DdActiveIngredientCard(
     modifier: Modifier = Modifier,
 ) {
     if (ingredients.isEmpty() && unpairedStrength.isNullOrBlank()) return
-    val shape = RoundedCornerShape(20.dp)
-    Box(
+    val fc = com.younes.pharmadex.ui.theme.fusionColors()
+    val shape = RoundedCornerShape(22.dp)
+    Column(
         modifier
             .fillMaxWidth()
-            .then(if (tokens.cardShadow > 0.dp) Modifier.shadow(tokens.cardShadow, shape, clip = false) else Modifier)
+            .then(
+                if (!fc.isDark) Modifier.shadow(10.dp, shape, clip = false, ambientColor = Color(0x16111318), spotColor = Color(0x14111318))
+                else Modifier
+            )
             .clip(shape)
-            .background(tokens.card)
-            .border(1.dp, tokens.emeraldBorder, shape)
-            .clipToBounds(),
+            .background(fc.glassSolid)
+            .border(1.dp, fc.glassBorder, shape)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        // 4dp emerald start-edge accent bar
-        Box(
-            Modifier
-                .align(Alignment.CenterStart)
-                .width(4.dp)
-                .matchParentSize()
-        ) {
-            Box(Modifier.fillMaxHeight().width(4.dp).background(tokens.emerald))
-        }
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(start = 16.dp, end = 14.dp, top = 13.dp, bottom = 13.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
+        Text(
+            text = label,
+            style = ddSt(11.5f, FontWeight.Bold, fc.ink3),
+            maxLines = 1,
+        )
+        ingredients.forEach { (ingName, dose) ->
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
+                Text(
+                    ingName,
+                    style = ddSt(14.5f, FontWeight.Black, fc.ink),
+                    modifier = Modifier.weight(1f),
+                    softWrap = true,
+                )
+                if (!dose.isNullOrBlank()) {
                     Box(
                         Modifier
-                            .size(24.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(tokens.emerald.copy(alpha = 0.12f)),
-                        contentAlignment = Alignment.Center,
+                            .weight(1f, fill = false)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(fc.skySoft)
+                            .padding(horizontal = 11.dp, vertical = 4.dp),
                     ) {
-                        PdIcon(PdIcons.FlaskConical, null, tokens.emerald, size = 14.dp)
-                    }
-                    Text(label, style = ddSt(11.5f, FontWeight.ExtraBold, tokens.emerald))
-                }
-            }
-            // His correction of 22 Dec 2026: each ingredient's strength sits beside that ingredient's
-            // own name on the same line, not above it. A single-ingredient product used to carry its
-            // chip up in the card's header row, which read as a label for the whole card; it now
-            // travels with the name like every other row.
-            ingredients.forEach { (ingName, dose) ->
-                Row(
-                    Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    // The chip used to measure first at its own width and leave the name a sliver:
-                    // «باراسيتامول» then fell one letter per line down the card (his screenshot,
-                    // 25 Dec 2026). Both children are weighted now, so the name always keeps half
-                    // the row and the chip wraps inside its own half instead of squeezing it.
-                    Text(
-                        ingName,
-                        style = ddSt(13.5f, FontWeight.ExtraBold, tokens.textPrimary),
-                        modifier = Modifier.weight(1f),
-                        softWrap = true,
-                    )
-                    if (!dose.isNullOrBlank()) {
-                        Box(
-                            Modifier
-                                .weight(1f, fill = false)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(tokens.emerald.copy(alpha = 0.08f))
-                                .border(1.dp, tokens.emerald.copy(alpha = 0.24f), RoundedCornerShape(10.dp))
-                                .padding(horizontal = 9.dp, vertical = 2.dp),
-                        ) {
-                            val dText: @Composable () -> Unit = {
-                                Text(dose, style = ddSt(10.5f, FontWeight.ExtraBold, tokens.emerald), maxLines = 1)
-                            }
-                            if (com.younes.pharmadex.hasArabicLetters(dose)) dText() else DdLtr { dText() }
+                        val dText: @Composable () -> Unit = {
+                            Text(dose, style = ddSt(11f, FontWeight.ExtraBold, Color(0xFF0284C7)), maxLines = 1)
                         }
+                        if (com.younes.pharmadex.hasArabicLetters(dose)) dText() else DdLtr { dText() }
                     }
                 }
             }
-            unpairedStrength?.takeIf { it.isNotBlank() }?.let {
-                Text(it, style = ddSt(11.5f, FontWeight.Medium, tokens.textSecondary), softWrap = true)
-            }
+        }
+        unpairedStrength?.takeIf { it.isNotBlank() }?.let {
+            Text(it, style = ddSt(11.5f, FontWeight.Medium, fc.ink2), softWrap = true)
         }
     }
 }
@@ -2020,29 +1951,28 @@ internal fun DdDetailTabSwitcher(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // Above 1.3x the two labels cannot share one row: each was clipped at its right edge in the 200%
-    // frame (22 Dec 2026). There they stack, each full width, and neither clips; below 1.3x his row is
-    // untouched.
+    val fc = com.younes.pharmadex.ui.theme.fusionColors()
     val stacked = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f
+    val activeBg = if (fc.isDark) fc.sky else fc.midnight
     val container = modifier
         .fillMaxWidth()
-        .clip(RoundedCornerShape(16.dp))
-        .background(tokens.recessed)
-        .border(1.dp, tokens.recessedBorder, RoundedCornerShape(16.dp))
+        .clip(RoundedCornerShape(999.dp))
+        .background(fc.canvas2)
+        .border(1.dp, fc.glassBorder, RoundedCornerShape(999.dp))
         .padding(4.dp)
     val tab: @Composable (Int, String, Modifier) -> Unit = { idx, label, tabModifier ->
         val active = selectedTab == idx
         Box(
             tabModifier
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(999.dp))
                 .then(
                     if (active) Modifier
-                        .background(tokens.card)
-                        .border(1.dp, tokens.cardBorder, RoundedCornerShape(12.dp))
+                        .then(if (!fc.isDark) Modifier.shadow(4.dp, RoundedCornerShape(999.dp), clip = false) else Modifier)
+                        .background(activeBg)
                     else Modifier
                 )
                 .clickable { onSelect(idx) }
-                .padding(vertical = 10.dp, horizontal = 8.dp),
+                .padding(vertical = 10.dp, horizontal = 10.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(
@@ -2050,7 +1980,7 @@ internal fun DdDetailTabSwitcher(
                 style = ddSt(
                     12f,
                     if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
-                    if (active) tokens.textPrimary else tokens.textSecondary,
+                    if (active) Color.White else fc.ink2,
                 ),
                 maxLines = if (stacked) 2 else 1,
                 overflow = TextOverflow.Ellipsis,

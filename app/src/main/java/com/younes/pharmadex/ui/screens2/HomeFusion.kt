@@ -1,0 +1,682 @@
+package com.younes.pharmadex.ui.screens2
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.younes.pharmadex.ui.components.PdIcon
+import com.younes.pharmadex.ui.components.PdIcons
+import com.younes.pharmadex.ui.theme.FusionColors
+import com.younes.pharmadex.ui.theme.fusionColors
+
+// =================================================================================================
+// Home, composed to his Fusion mock (the 13-image set, 30 Dec 2026)
+//
+// Everything here is presentation: the screen passes in what it already holds, these draw it. Sizes
+// and colours are the mock's own, measured off the image at 2x (792px wide = 396dp) and quoted in
+// the comment above each value so a frame can be checked against it.
+// =================================================================================================
+
+private val HeroTop = Color(0xFF171A22)
+private val HeroBottom = Color(0xFF111318)
+
+/** The greeting line: "أهلاً، د. معتز!" — the name comes from the account, never typed in here. */
+internal fun homeGreeting(rawName: String?, ar: Boolean): String {
+    val first = rawName?.trim()?.substringBefore(' ')?.takeIf { it.isNotEmpty() }
+    return when {
+        first == null -> if (ar) "أهلاً بك!" else "Welcome!"
+        ar -> "أهلاً، د. $first!"
+        else -> "Hello, Dr $first!"
+    }
+}
+
+/** "105,086" -> "105K": the watermark the mock draws behind the hero. */
+internal fun homeWatermark(count: Long): String? {
+    if (count <= 0) return null
+    return if (count >= 1000) "${count / 1000}K" else count.toString()
+}
+
+/**
+ * The hero: one dark card inset 18dp from the page edges, radius 20dp, 232dp tall in the mock, with
+ * the wordmark at the start, three round controls at the end, the offline badge, the greeting, the
+ * count, the ECG and the two pills. The search field is drawn by the screen directly under it.
+ */
+@Composable
+internal fun HomeHeroCard(
+    tokens: DdTokens,
+    ar: Boolean,
+    greeting: String,
+    countText: String?,
+    packLoaded: Boolean,
+    onOpenNotifications: () -> Unit,
+    onOpenSaved: () -> Unit,
+    onCycleLanguage: () -> Unit,
+    selectedCategory: String?,
+    availableOnly: Boolean,
+    onSelectCategory: (String?) -> Unit,
+    onToggleAvailability: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(20.dp)
+    Box(
+        modifier
+            .fillMaxWidth()
+            .padding(start = 18.dp, end = 18.dp, top = 2.dp)
+            .clip(shape)
+            .background(Brush.verticalGradient(listOf(HeroTop, HeroBottom)))
+            .statusBarsPadding()
+            .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 14.dp)
+            .testTag("home-hero"),
+    ) {
+        // The watermark sits behind everything, half a letter-height off the top edge, at 5% white:
+        // the mock's "105K" is a texture, not a figure anyone reads.
+        val mark = countText?.let { homeWatermark(countNumber(it)) }
+        if (mark != null) {
+            Text(
+                text = mark,
+                style = ddSt(64f, FontWeight.Black, Color.White.copy(alpha = 0.05f)),
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(y = 22.dp),
+                maxLines = 1,
+            )
+        }
+        // The capsule art the mock floats on the end side, half out of the card's padding.
+        androidx.compose.foundation.Image(
+            painter = androidx.compose.ui.res.painterResource(com.younes.pharmadex.R.drawable.img_hero_capsule),
+            contentDescription = null,
+            contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .size(104.dp)
+                .offset(x = 14.dp, y = 4.dp),
+        )
+
+        Column(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                HomeWordmark(tokens, ar)
+                Spacer(Modifier.weight(1f))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    // 36dp circles, white at 8% with a 12% hairline: the mock's three top controls.
+                    HeroCircle(PdIcons.Bell, if (ar) "الإشعارات" else "Notifications", onOpenNotifications)
+                    HeroCircle(PdIcons.Bookmark, if (ar) "الأدوية المحفوظة" else "Saved drugs", onOpenSaved)
+                    HeroCircle(
+                        icon = null,
+                        label = if (ar) "EN" else "ع",
+                        contentDescription = if (ar) "English" else "العربية",
+                        onClick = onCycleLanguage,
+                    )
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            // Offline badge: mint when a pack is open, amber when there is none. Same copy the
+            // screen already used, restyled to the mock's pill.
+            val ink = if (packLoaded) Color(0xFF34D399) else Color(0xFFF59E0B)
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(ink.copy(alpha = 0.14f))
+                    .border(1.dp, ink.copy(alpha = 0.30f), RoundedCornerShape(999.dp))
+                    .padding(horizontal = 9.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Box(Modifier.size(6.dp).clip(CircleShape).background(ink))
+                Text(
+                    text = if (packLoaded) {
+                        if (ar) "أوفلاين · قاعدة الأدوية جاهزة" else "Offline · Catalog ready"
+                    } else {
+                        if (ar) "أوفلاين · قاعدة الأدوية لسه ما نزلتش" else "Offline · Catalog not downloaded yet"
+                    },
+                    style = ddSt(10f, FontWeight.ExtraBold, if (packLoaded) Color(0xFF6EE7B7) else Color(0xFFFCD34D)),
+                    maxLines = 1,
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = greeting,
+                style = ddSt(21f, FontWeight.Black, Color.White),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (countText != null) {
+                Spacer(Modifier.height(2.dp))
+                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(countText, style = ddSt(30f, FontWeight.Black, Color.White), maxLines = 1)
+                    Text(
+                        text = if (ar) "صنف مسجل" else "registered items",
+                        style = ddSt(11.5f, FontWeight.Bold, Color(0xFF94A3B8)),
+                        modifier = Modifier.padding(bottom = 4.dp),
+                        maxLines = 1,
+                    )
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            // Last row: the ECG at the start and the two pills at the end, as the mock sets them.
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                com.younes.pharmadex.ui.components.FusionHeroEcgWave(modifier = Modifier.width(96.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    SearchSectionDropdown(
+                        selectedCategory = selectedCategory,
+                        arabic = ar,
+                        tokens = tokens,
+                        onSelect = onSelectCategory,
+                    )
+                    com.younes.pharmadex.ui.components.FusionAvailableOnlyPill(
+                        selected = availableOnly,
+                        arabic = ar,
+                        onClick = onToggleAvailability,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** The real number of tools and sections the hub lists, so the header cannot overstate it. */
+internal fun homeToolCount(ar: Boolean): Int = toolCards(ar, null, null, null).size
+
+/** "105,086" -> 105086L, so the watermark is derived from the number the screen actually shows. */
+private fun countNumber(text: String): Long =
+    text.filter { it.isDigit() }.toLongOrNull() ?: 0L
+
+@Composable
+private fun HeroCircle(
+    icon: ImageVector?,
+    contentDescription: String?,
+    onClick: () -> Unit,
+    label: String? = null,
+) {
+    Box(
+        Modifier
+            .size(36.dp)
+            .clip(CircleShape)
+            .background(Color.White.copy(alpha = 0.08f))
+            .border(1.dp, Color.White.copy(alpha = 0.12f), CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (icon != null) PdIcon(icon, contentDescription, Color.White, size = 17.dp)
+        else Text(label.orEmpty(), style = ddSt(11f, FontWeight.Black, Color.White))
+    }
+}
+
+/**
+ * "نتائج البحث" with the count pill beside it, as the mock draws it: the title at the start and the
+ * pill at the end, 4dp above the first card.
+ */
+@Composable
+internal fun HomeResultsHeader(
+    count: Int,
+    ar: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val fc = fusionColors()
+    Row(
+        modifier.fillMaxWidth().padding(bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(
+            text = if (ar) "نتائج البحث" else "Search results",
+            style = ddSt(15f, FontWeight.ExtraBold, fc.ink),
+            maxLines = 1,
+        )
+        if (count > 0) {
+            Text(
+                text = if (ar) "$count صنف" else "$count items",
+                style = ddSt(11f, FontWeight.Bold, fc.sky),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(fc.skySoft)
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+/**
+ * The "الأكثر استخداماً" card the mock puts under the results: a dark photo card, 20dp radius,
+ * 96dp tall, that opens the dose calculator. It carries no figures - the mock's own card shows none.
+ */
+@Composable
+internal fun HomeCalcBanner(
+    ar: Boolean,
+    onOpen: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(20.dp)
+    Box(
+        modifier
+            .fillMaxWidth()
+            .height(96.dp)
+            .clip(shape)
+            .background(Brush.horizontalGradient(listOf(Color(0xFF1C2029), Color(0xFF111318))))
+            .clickable(onClick = onOpen)
+            .testTag("home-calc-banner"),
+    ) {
+        androidx.compose.foundation.Image(
+            painter = androidx.compose.ui.res.painterResource(com.younes.pharmadex.R.drawable.avatar_pharmacist_03),
+            contentDescription = null,
+            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+            alpha = 0.55f,
+            modifier = Modifier.fillMaxSize(),
+        )
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(Color(0xE6111318), Color(0x99111318))
+                    )
+                )
+        )
+        Column(
+            Modifier
+                .align(Alignment.BottomStart)
+                .padding(start = 14.dp, end = 14.dp, bottom = 12.dp),
+        ) {
+            Text(
+                text = if (ar) "الأكثر استخداماً" else "Most used",
+                style = ddSt(9.5f, FontWeight.ExtraBold, Color(0xFF6EE7B7)),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(Color.White.copy(alpha = 0.14f))
+                    .padding(horizontal = 8.dp, vertical = 3.dp),
+                maxLines = 1,
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = if (ar) "حاسبة الجرعات السريعة" else "Quick dose calculator",
+                style = ddSt(15f, FontWeight.Black, Color.White),
+                maxLines = 1,
+            )
+            Text(
+                text = if (ar) "حساب دقيق للجرعة حسب الوزن والعمر وتعديل الكلى"
+                else "Dose by weight and age, with the renal adjustment",
+                style = ddSt(10.5f, FontWeight.SemiBold, Color(0xFFCBD5E1)),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/**
+ * The quick tools as the mock sets them: two large cards on the first row, three small tiles on the
+ * second. The first card takes the dark treatment and the second the brand gradient; the rest keep
+ * the sheet's white tile. No figure is drawn that the app does not hold.
+ */
+@Composable
+internal fun HomeToolsMixed(
+    tools: List<DdTool>,
+    tokens: DdTokens,
+    ar: Boolean,
+) {
+    if (tools.isEmpty()) return
+    val fc = fusionColors()
+    // Match 01_home.png asymmetric Bento:
+    // Start column: stacked cyan-gradient (Dose) + dark obsidian (Rx);
+    // End column: tall white Interactions card with obsidian header, 510K stat, severity bar & pills;
+    // Bottom row: 3 small white tiles (LASA, Alternatives, Storage) with colored dot & 3D icon.
+    val interactionsTool = tools.firstOrNull { it.tag.contains("inter") || it.title.contains("تداخل") || it.title.contains("Inter", true) } ?: tools.first()
+    val restAfterInter = tools.filter { it !== interactionsTool }
+    val doseTool = restAfterInter.getOrNull(0)
+    val rxTool = restAfterInter.getOrNull(1)
+    val small = restAfterInter.drop(2)
+
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            // Start column (right in RTL): stacked Dose (cyan gradient) + Rx (obsidian dark)
+            if (doseTool != null || rxTool != null) {
+                Column(
+                    Modifier.weight(1f).fillMaxHeight(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    if (doseTool != null) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                                .heightIn(min = 104.dp)
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(Brush.linearGradient(listOf(Color(0xFF0EA5E9), Color(0xFF14B8C4), Color(0xFF38BDF8))))
+                                .clickable(onClick = doseTool.onClick)
+                                .then(if (doseTool.tag.isNotEmpty()) Modifier.testTag(doseTool.tag) else Modifier),
+                        ) {
+                            doseTool.artRes?.let { art ->
+                                androidx.compose.foundation.Image(
+                                    painter = androidx.compose.ui.res.painterResource(art),
+                                    contentDescription = null,
+                                    alpha = 0.28f,
+                                    modifier = Modifier
+                                        .align(Alignment.BottomEnd)
+                                        .size(64.dp)
+                                        .offset(x = 6.dp, y = 6.dp),
+                                )
+                            }
+                            Column(
+                                Modifier.fillMaxSize().padding(12.dp),
+                                verticalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Box(
+                                    Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(Color.White.copy(alpha = 0.22f))
+                                        .padding(horizontal = 8.dp, vertical = 2.5.dp),
+                                ) {
+                                    Text(
+                                        text = if (ar) "قاعدة الجرعات" else "Dose rules",
+                                        style = ddSt(9f, FontWeight.ExtraBold, Color.White),
+                                        maxLines = 1,
+                                    )
+                                }
+                                Column {
+                                    Text(
+                                        text = doseTool.title,
+                                        style = ddSt(13.5f, FontWeight.Black, Color.White),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = doseTool.sub,
+                                        style = ddSt(9.5f, FontWeight.SemiBold, Color.White.copy(alpha = 0.88f)),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (rxTool != null) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                                .heightIn(min = 104.dp)
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(Brush.verticalGradient(listOf(Color(0xFF1C2029), Color(0xFF111318))))
+                                .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(20.dp))
+                                .clickable(onClick = rxTool.onClick)
+                                .then(if (rxTool.tag.isNotEmpty()) Modifier.testTag(rxTool.tag) else Modifier),
+                        ) {
+                            rxTool.artRes?.let { art ->
+                                androidx.compose.foundation.Image(
+                                    painter = androidx.compose.ui.res.painterResource(art),
+                                    contentDescription = null,
+                                    alpha = 0.22f,
+                                    modifier = Modifier
+                                        .align(Alignment.BottomEnd)
+                                        .size(62.dp)
+                                        .offset(x = 6.dp, y = 6.dp),
+                                )
+                            }
+                            Column(
+                                Modifier.fillMaxSize().padding(12.dp),
+                                verticalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Box(
+                                    Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(Color(0xFF0EA5E9).copy(alpha = 0.22f))
+                                        .padding(horizontal = 8.dp, vertical = 2.5.dp),
+                                ) {
+                                    Text(
+                                        text = "EGP",
+                                        style = ddSt(9f, FontWeight.Black, Color(0xFF38BDF8)),
+                                        maxLines = 1,
+                                    )
+                                }
+                                Column {
+                                    Text(
+                                        text = rxTool.title,
+                                        style = ddSt(13.5f, FontWeight.Black, Color.White),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = rxTool.sub,
+                                        style = ddSt(9.5f, FontWeight.SemiBold, Color(0xFF94A3B8)),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // End column (left in RTL): Tall Interactions card with dark header + severity bar + 3 pills
+            val tallShape = RoundedCornerShape(20.dp)
+            Column(
+                Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .clip(tallShape)
+                    .background(fc.glassSolid)
+                    .border(1.dp, fc.glassBorder, tallShape)
+                    .clickable(onClick = interactionsTool.onClick)
+                    .then(if (interactionsTool.tag.isNotEmpty()) Modifier.testTag(interactionsTool.tag) else Modifier),
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .background(Brush.horizontalGradient(listOf(Color(0xFF171B24), Color(0xFF111318))))
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                ) {
+                    interactionsTool.artRes?.let { art ->
+                        androidx.compose.foundation.Image(
+                            painter = androidx.compose.ui.res.painterResource(art),
+                            contentDescription = null,
+                            alpha = 0.35f,
+                            modifier = Modifier
+                                .align(Alignment.CenterEnd)
+                                .size(32.dp),
+                        )
+                    }
+                    Text(
+                        text = interactionsTool.title,
+                        style = ddSt(12f, FontWeight.Black, Color.White),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column {
+                        Text(
+                            text = "510K",
+                            style = ddSt(24f, FontWeight.Black, fc.ink),
+                            maxLines = 1,
+                        )
+                        Text(
+                            text = if (ar) "تفاعل دوائي مصنّف سريرياً" else "Clinically graded pairs",
+                            style = ddSt(9.5f, FontWeight.SemiBold, fc.ink3),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    // 3-segment severity bar (rose / amber / mint)
+                    Row(
+                        Modifier.fillMaxWidth().height(5.dp),
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    ) {
+                        Box(Modifier.weight(1f).fillMaxHeight().clip(CircleShape).background(fc.rose))
+                        Box(Modifier.weight(1.2f).fillMaxHeight().clip(CircleShape).background(Color(0xFFF59E0B)))
+                        Box(Modifier.weight(0.8f).fillMaxHeight().clip(CircleShape).background(fc.mint))
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = if (ar) "فحص فوري لزوج أدوية" else "Instant drug-pair check",
+                        style = ddSt(9.5f, FontWeight.SemiBold, fc.ink2),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        listOf(
+                            (if (ar) "عالي" else "High") to fc.rose,
+                            (if (ar) "متوسط" else "Mod") to Color(0xFF0EA5E9),
+                            (if (ar) "خفيف" else "Mild") to fc.ink3,
+                        ).forEach { (lbl, col) ->
+                            Box(
+                                Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(col.copy(alpha = 0.13f))
+                                    .padding(vertical = 3.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(lbl, style = ddSt(8.5f, FontWeight.ExtraBold, col), maxLines = 1)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (small.isNotEmpty()) {
+            Row(
+                Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                small.take(3).forEach { tool ->
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .heightIn(min = 96.dp)
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(fc.glassSolid)
+                            .border(1.dp, fc.glassBorder, RoundedCornerShape(18.dp))
+                            .clickable(onClick = tool.onClick)
+                            .then(if (tool.tag.isNotEmpty()) Modifier.testTag(tool.tag) else Modifier),
+                    ) {
+                        tool.artRes?.let { art ->
+                            androidx.compose.foundation.Image(
+                                painter = androidx.compose.ui.res.painterResource(art),
+                                contentDescription = null,
+                                alpha = 0.30f,
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .size(46.dp)
+                                    .offset(x = 6.dp, y = 6.dp),
+                            )
+                        }
+                        Column(
+                            Modifier.fillMaxSize().padding(10.dp),
+                        ) {
+                            Box(
+                                Modifier
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(tool.accent)
+                                    .align(Alignment.End)
+                            )
+                            Spacer(Modifier.weight(1f))
+                            Text(
+                                text = tool.title,
+                                style = ddSt(12f, FontWeight.Black, fc.ink),
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = tool.sub,
+                                style = ddSt(9.5f, FontWeight.SemiBold, fc.ink3),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+                if (small.size < 3) repeat(3 - small.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+/**
+ * The mock's refine control: a 40dp obsidian circle at the end of the search field with two white
+ * slider lines, and a sky count when filters are on.
+ */
+@Composable
+internal fun HomeFilterCircle(
+    activeCount: Int,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val active = activeCount > 0
+    Box(
+        modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .background(if (active) Color(0xFF0284C7) else Color(0xFF111318))
+            .border(1.dp, Color.White.copy(alpha = 0.14f), CircleShape)
+            .clickable(onClick = onClick)
+            .testTag("home-search-filter"),
+        contentAlignment = Alignment.Center,
+    ) {
+        androidx.compose.foundation.Canvas(Modifier.size(16.dp)) {
+            val w = size.width
+            val h = size.height
+            val stroke = androidx.compose.ui.graphics.drawscope.Stroke(
+                width = 1.8.dp.toPx(),
+                cap = androidx.compose.ui.graphics.StrokeCap.Round,
+            )
+            drawLine(Color.White, androidx.compose.ui.geometry.Offset(w * 0.12f, h * 0.32f), androidx.compose.ui.geometry.Offset(w * 0.88f, h * 0.32f), strokeWidth = stroke.width, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            drawCircle(Color.White, radius = 2.4.dp.toPx(), center = androidx.compose.ui.geometry.Offset(w * 0.34f, h * 0.32f))
+            drawLine(Color.White, androidx.compose.ui.geometry.Offset(w * 0.12f, h * 0.70f), androidx.compose.ui.geometry.Offset(w * 0.88f, h * 0.70f), strokeWidth = stroke.width, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            drawCircle(Color.White, radius = 2.4.dp.toPx(), center = androidx.compose.ui.geometry.Offset(w * 0.66f, h * 0.70f))
+        }
+        if (active) {
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(x = 3.dp, y = (-3).dp)
+                    .size(14.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFF0EA5E9)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(activeCount.toString(), style = ddSt(8f, FontWeight.Black, Color.White), maxLines = 1)
+            }
+        }
+    }
+}

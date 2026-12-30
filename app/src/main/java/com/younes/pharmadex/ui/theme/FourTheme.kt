@@ -19,6 +19,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -265,7 +266,7 @@ fun FourHeader(
 fun SurfaceGlass(
     tokens: FourTokens,
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(24.dp),
+    shape: Shape = RoundedCornerShape(22.dp),
     /** Overridden by a card that carries a state colour, such as a rejected or a verified request. */
     borderColor: Color = tokens.cardBorder,
     content: @Composable ColumnScope.() -> Unit,
@@ -273,6 +274,15 @@ fun SurfaceGlass(
     Column(
         modifier
             .fillMaxWidth()
+            .then(
+                if (!tokens.isDark) Modifier.shadow(
+                    elevation = 10.dp,
+                    shape = shape,
+                    clip = false,
+                    ambientColor = Color(0x16111318),
+                    spotColor = Color(0x12111318),
+                ) else Modifier
+            )
             .clip(shape)
             .background(tokens.card)
             .border(1.dp, borderColor, shape),

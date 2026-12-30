@@ -34,6 +34,9 @@ import androidx.compose.ui.unit.dp
 import com.younes.pharmadex.ui.components.PdIcon
 import com.younes.pharmadex.ui.components.PdIcons
 import com.younes.pharmadex.ui.components.PdWordmark
+import com.younes.pharmadex.ui.components.FusionTopBar
+import com.younes.pharmadex.ui.components.FusionTrailingPill
+import com.younes.pharmadex.ui.theme.fusionColors
 import com.younes.pharmadex.ui.theme.FourTokens
 import com.younes.pharmadex.ui.theme.HeaderStatusBarColor
 import com.younes.pharmadex.ui.theme.fourStyle
@@ -67,111 +70,71 @@ internal fun DoseHeaderFour(
     /** Retained for source compatibility; handled by in-page [DoseStepper]. */
     onStepClick: ((Int) -> Unit)? = null,
 ) {
-    HeaderStatusBarColor(tokens.header, tokens.headerTop)
-    Box(
+    val fc = fusionColors()
+    Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
-            .background(tokens.header),
+            .background(fc.canvas),
     ) {
-        // The owner's calculator artwork as this header's watermark (his note, 24 Dec 2026): faint
-        // and tilted, the same shape the quick-tools card carries.
-        androidx.compose.foundation.Image(
-            painter = androidx.compose.ui.res.painterResource(com.younes.pharmadex.R.drawable.ic_calc_3d),
-            contentDescription = null,
-            alpha = 0.16f,
-            modifier = Modifier
-                .size(104.dp)
-                .align(Alignment.TopEnd)
-                .offset(x = (-10).dp, y = 6.dp)
-                .rotate(-12f),
+        FusionTopBar(
+            title = title,
+            onBack = onBack,
+            trailing = if (!subtitle.isNullOrBlank() && subtitle.length <= 24) {
+                {
+                    FusionTrailingPill(text = subtitle)
+                }
+            } else null,
         )
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-        ) {
-            // Row 1: Unified brand row with centred pharmadex PNG wordmark.
-            Box(
+        if (!subtitle.isNullOrBlank() && subtitle.length > 24) {
+            Text(
+                subtitle,
+                style = fourStyle(ar, 11.5f, FontWeight.SemiBold, tokens.textSecondary),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 6.dp),
+            )
+        }
+        if (methods.isNotEmpty()) {
+            Row(
                 Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 36.dp),
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 8.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(fc.canvas2)
+                    .border(1.dp, fc.glassBorder, RoundedCornerShape(999.dp))
+                    .padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                if (onBack != null) {
+                methods.forEachIndexed { idx, m ->
+                    val key = methodKeys.getOrNull(idx)
+                    val active = key != null && key == selectedMethodKey
                     Box(
-                        Modifier
-                            .align(Alignment.CenterStart)
-                            .size(36.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Color.White.copy(alpha = 0.10f))
-                            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(12.dp))
-                            .clickable(onClick = onBack),
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(if (active) fc.obsidian else Color.Transparent)
+                            .then(
+                                if (key != null && onMethodClick != null) {
+                                    Modifier.clickable { onMethodClick(key) }
+                                } else Modifier
+                            )
+                            .padding(horizontal = 8.dp, vertical = 7.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        PdIcon(
-                            if (ar) PdIcons.ArrowRight else PdIcons.ArrowLeft,
-                            if (ar) "رجوع" else "Back",
-                            tokens.onHeader,
-                            size = 20.dp,
-                        )
-                    }
-                }
-                PdWordmark(
-                    sizeSp = 24f,
-                    onDark = true,
-                    modifier = Modifier.align(Alignment.Center),
-                )
-            }
-            // Row 2: Page title and subtitle.
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    androidx.compose.foundation.Image(
-                        painter = androidx.compose.ui.res.painterResource(com.younes.pharmadex.R.drawable.ic_calc_3d),
-                        contentDescription = null,
-                        modifier = Modifier.size(30.dp),
-                    )
-                    Text(
-                        title,
-                        style = fourStyle(ar, 16.5f, FontWeight.ExtraBold, Color.White),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                if (!subtitle.isNullOrBlank()) {
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        subtitle,
-                        style = fourStyle(ar, 11f, FontWeight.SemiBold, tokens.onHeaderMuted),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-            if (methods.isNotEmpty()) {
-                Row(
-                    Modifier.fillMaxWidth().padding(top = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    methods.forEachIndexed { idx, m ->
-                        val key = methodKeys.getOrNull(idx)
-                        val active = key != null && key == selectedMethodKey
                         Text(
                             m,
-                            style = fourStyle(ar, 10f, FontWeight.Bold, if (active) Color(0xFF0B1220) else Color.White),
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .background(if (active) Color.White else Color.White.copy(alpha = 0.12f))
-                                .then(
-                                    if (key != null && onMethodClick != null) {
-                                        Modifier.clickable { onMethodClick(key) }
-                                    } else Modifier
-                                )
-                                .padding(horizontal = 9.dp, vertical = 3.dp),
+                            style = fourStyle(
+                                ar,
+                                11f,
+                                if (active) FontWeight.ExtraBold else FontWeight.Bold,
+                                if (active) Color.White else fc.ink2,
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }

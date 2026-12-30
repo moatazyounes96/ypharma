@@ -23,6 +23,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -51,7 +52,7 @@ import com.younes.pharmadex.ui.components.PdBottomNavOverlay
  * Routes are unchanged: every card opens exactly what the old list opened, and the bottom bar keeps
  * its five tabs with Tools active.
  */
-private data class ToolCard(
+internal data class ToolCard(
     val key: String,
     /** The owner's own artwork for this tool (24 Dec 2026), a PNG in drawable-nodpi. */
     val iconRes: Int,
@@ -76,7 +77,7 @@ private data class ToolCard(
     val countDot: Boolean = false,
 )
 
-private fun toolCards(
+internal fun toolCards(
     arabic: Boolean,
     dosesToday: Int?,
     savedCount: Int?,
@@ -263,67 +264,29 @@ fun ToolsHubContent(
                     ToolGrid(group, tokens, arabic, onOpen)
                 }
                 Spacer(Modifier.height(16.dp))
+                com.younes.pharmadex.ui.components.FusionBrandBanner(
+                    text = if (arabic) "جميع الأدوات السريرية تعمل أوفلاين بالكامل باستخدام قاعدة البيانات المحلية."
+                    else "All clinical tools run 100% offline using your local database.",
+                )
+                Spacer(Modifier.height(104.dp))
             }
             FourBottomNav(tokens, arabic, "tools", onSelectTab, newAlerts)
         }
     }
 }
 
-/** The curved header: the page title and its line on one side, the tool count capsule on the other. */
+/** Fusion flat top bar for Tools Hub (04_tools.png). */
 @Composable
 private fun ToolsHeader(tokens: FourTokens, arabic: Boolean, toolCount: Int) {
-    FourHeader(tokens) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .then(PdTestStatusBarInset.current?.let { Modifier.padding(top = it) } ?: Modifier.statusBarsPadding())
-                .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 14.dp),
-        ) {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 36.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                com.younes.pharmadex.ui.components.PdWordmark(
-                    sizeSp = 24f,
-                    onDark = true,
-                )
-            }
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        if (arabic) "أدوات" else "Tools",
-                        style = fourStyle(arabic, 17f, FontWeight.ExtraBold, tokens.onHeader, lineHeight = 22f),
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        if (arabic) "كل الأدوات والأقسام في مكان واحد"
-                        else "Every tool and section in one place",
-                        style = fourStyle(arabic, 11.5f, FontWeight.Medium, tokens.onHeaderMuted, lineHeight = 16f),
-                    )
-                }
-                Spacer(Modifier.width(12.dp))
-                Box(
-                    Modifier
-                        .clip(CircleShape)
-                        .background(Color(0x1AFFFFFF))
-                        .border(1.dp, Color(0x26FFFFFF), CircleShape)
-                        .padding(horizontal = 10.dp, vertical = 5.dp)
-                ) {
-                    Text(
-                        if (arabic) "$toolCount أداة وقسم" else "$toolCount tools & sections",
-                        style = fourStyle(arabic, 11f, FontWeight.ExtraBold, Color.White, lineHeight = 14f),
-                    )
-                }
-            }
-        }
-    }
+    com.younes.pharmadex.ui.components.FusionTopBar(
+        title = if (arabic) "كل الأدوات السريرية" else "All Clinical Tools",
+        onBack = null,
+        trailing = {
+            com.younes.pharmadex.ui.components.FusionTrailingPill(
+                text = if (arabic) "$toolCount أداة" else "$toolCount tools",
+            )
+        },
+    )
 }
 
 /** Two cards per row, 12dp apart, the second grid shorter by 4dp as the spec draws it. */
@@ -359,100 +322,65 @@ private fun ToolTile(
     modifier: Modifier,
     onClick: () -> Unit,
 ) {
+    val fc = com.younes.pharmadex.ui.theme.fusionColors()
     val accent = tokens.accent(card.accent, card.accentDark)
-    SurfaceGlass(
-        tokens,
+    val shape = RoundedCornerShape(22.dp)
+    Box(
         modifier = modifier
-            .clickable(onClick = onClick)
-            // One height for all six: Moa asked for equal cards on 11 Dec 10:13, after the
-            // spec gave the second grid 112dp. The later instruction wins.
-            .heightIn(min = 116.dp),
+            .heightIn(min = 108.dp)
+            .then(
+                if (!fc.isDark) Modifier.shadow(
+                    elevation = 10.dp,
+                    shape = shape,
+                    clip = false,
+                    ambientColor = Color(0x16111318),
+                    spotColor = Color(0x14111318),
+                ) else Modifier
+            )
+            .clip(shape)
+            .background(fc.glassSolid)
+            .border(1.dp, fc.glassBorder, shape)
+            .clickable(onClick = onClick),
     ) {
-        Box(
+        androidx.compose.foundation.Image(
+            painter = androidx.compose.ui.res.painterResource(card.iconRes),
+            contentDescription = null,
+            contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .offset(x = 6.dp, y = 6.dp)
+                .size(56.dp),
+            alpha = if (fc.isDark) 0.72f else 0.85f,
+        )
+        Column(
             Modifier
                 .fillMaxSize()
-                .background(
-                    androidx.compose.ui.graphics.Brush.linearGradient(
-                        listOf(card.accent.copy(alpha = 0.08f), Color.Transparent)
-                    )
-                )
-                .clickable(onClick = onClick)
+                .padding(horizontal = 14.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            // Semantic top-start accent bar matching Fusion Detail action cards
-            Box(
-                Modifier
-                    .align(Alignment.TopStart)
-                    .padding(top = 14.dp)
-                    .width(3.5.dp)
-                    .height(20.dp)
-                    .clip(RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp))
-                    .background(accent)
-            )
-            androidx.compose.foundation.Image(
-                painter = androidx.compose.ui.res.painterResource(card.iconRes),
-                contentDescription = null,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = 12.dp, end = 12.dp)
-                    .size(38.dp),
-            )
-            Column(
-                Modifier.fillMaxSize().padding(16.dp),
-                verticalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    // One badge per card (his note, 25 Dec 2026): a card that carries a measured
-                    // number shows the number and nothing else, so "9 groups" beside "48 groups"
-                    // can never happen again. The fixed word badge is what a card with nothing to
-                    // count falls back to.
-                    val count = card.count
-                    if (count != null && count > 0) {
-                        CountChip(card, count, accent, tokens, arabic)
-                    } else {
-                        Box(
-                            Modifier
-                                .weight(1f, fill = false)
-                                .clip(CircleShape)
-                                .background(card.accent.copy(alpha = card.badgeAlpha))
-                                .padding(horizontal = 8.dp, vertical = 3.dp)
-                        ) {
-                            Text(
-                                if (arabic) card.badgeAr else card.badgeEn,
-                                style = fourStyle(arabic, 10f, FontWeight.ExtraBold, accent, lineHeight = 13f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                }
-                Column {
-                    Text(
-                        if (arabic) card.titleAr else card.titleEn,
-                        style = fourStyle(arabic, 14f, FontWeight.ExtraBold, tokens.textPrimary, lineHeight = 19f),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        if (arabic) card.subAr else card.subEn,
-                        style = fourStyle(arabic, 11f, FontWeight.Normal, tokens.textSecondary, lineHeight = 15f),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(
+                    text = if (arabic) card.titleAr else card.titleEn,
+                    style = fourStyle(arabic, 14f, FontWeight.Black, fc.ink, lineHeight = 18f),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = if (arabic) card.subAr else card.subEn,
+                    style = fourStyle(arabic, 10.5f, FontWeight.SemiBold, fc.ink3, lineHeight = 14f),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            val count = card.count
+            if (count != null && count > 0) {
+                Spacer(Modifier.height(6.dp))
+                CountChip(card, count, accent, tokens, arabic)
             }
         }
     }
 }
 
-/**
- * The live count beside a badge: the number and its short unit in the card's own accent, at badge
- * size, so it reads as a quantity and never as the badge itself. The notifications count carries the
- * red dot the spec asks for.
- */
 @Composable
 private fun CountChip(card: ToolCard, count: Int, accent: Color, tokens: FourTokens, arabic: Boolean) {
     Row(

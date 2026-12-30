@@ -88,9 +88,9 @@ internal fun PatientSafetyScreen(
                 Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp, vertical = 10.dp)
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(RoundedCornerShape(22.dp))
                     .background(tokens.card)
-                    .border(1.dp, tokens.cardBorder, RoundedCornerShape(14.dp))
+                    .border(1.dp, tokens.cardBorder, RoundedCornerShape(22.dp))
                     .padding(horizontal = 12.dp, vertical = 10.dp),
             ) {
                 if (query.isEmpty()) {
@@ -145,9 +145,9 @@ internal fun PatientSafetyScreen(
                         Row(
                             Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(16.dp))
+                                .clip(RoundedCornerShape(22.dp))
                                 .background(tokens.card)
-                                .border(1.dp, tokens.cardBorder, RoundedCornerShape(16.dp))
+                                .border(1.dp, tokens.cardBorder, RoundedCornerShape(22.dp))
                                 .clickable { picked = hit }
                                 .padding(horizontal = 14.dp, vertical = 12.dp),
                         ) {
@@ -208,9 +208,9 @@ internal fun PatientSafetyScreen(
                             Column(
                                 Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(16.dp))
+                                    .clip(RoundedCornerShape(22.dp))
                                     .background(tokens.card)
-                                    .border(1.dp, tokens.cardBorder, RoundedCornerShape(16.dp))
+                                    .border(1.dp, tokens.cardBorder, RoundedCornerShape(22.dp))
                                     .padding(14.dp),
                             ) {
                                 Text(

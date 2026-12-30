@@ -251,104 +251,26 @@ internal fun TherapeuticDirectoryScreen(
             .background(tokens.canvas)
     ) {
         Column(Modifier.fillMaxSize()) {
-            // Unified Curved Obsidian Header
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(Color(0xFF12151D), Color(0xFF111318))
-                        )
+            // Fusion Flat Top Bar (02_categories)
+            com.younes.pharmadex.ui.components.FusionTopBar(
+                title = if (arabic) "التصنيفات العلاجية" else "Therapeutic Classes",
+                onBack = onBack,
+                trailing = {
+                    com.younes.pharmadex.ui.components.FusionTrailingPill(
+                        text = if (arabic) "$totalCount تصنيف" else "$totalCount classes",
                     )
-                    .statusBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-            ) {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Box(
-                        Modifier
-                            .size(38.dp)
-                            .clip(RoundedCornerShape(13.dp))
-                            .background(Color.White.copy(alpha = 0.08f))
-                            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(13.dp))
-                            .clickable(onClick = onBack),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        PdIcon(
-                            if (arabic) PdIcons.ChevronRight else PdIcons.ChevronLeft,
-                            contentDescription = if (arabic) "رجوع" else "Back",
-                            tint = Color.White,
-                            size = 20.dp,
-                        )
-                    }
-
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        PdWordmark(sizeSp = 22f, onDark = true)
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = if (arabic) "دليل التصنيفات العلاجية" else "Therapeutic Directory",
-                            style = ddSt(13f, FontWeight.ExtraBold, Color.White.copy(alpha = 0.9f)),
-                        )
-                    }
-
-                    Spacer(Modifier.size(38.dp))
-                }
-
-                Spacer(Modifier.height(12.dp))
-
-                // Rounded search input inside Obsidian Header
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(44.dp)
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(if (tokens.isDark) Color(0xFF1C202B) else Color.White)
-                        .border(
-                            1.dp,
-                            if (tokens.isDark) Color.White.copy(alpha = 0.1f) else Color.Transparent,
-                            RoundedCornerShape(999.dp),
-                        )
-                        .padding(horizontal = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    PdIcon(PdIcons.Search, null, Color(0xFF0EA5E9), size = 18.dp)
-                    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                        if (searchText.isEmpty()) {
-                            Text(
-                                text = if (arabic) "ابحث في ${PHARMADEX_CLINICAL_GROUPS.size} مجموعات و$totalCount تصنيفًا..."
-                                else "Search ${PHARMADEX_CLINICAL_GROUPS.size} systems & $totalCount classes...",
-                                style = ddSt(12.5f, FontWeight.SemiBold, tokens.textSecondary),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        BasicTextField(
-                            value = searchText,
-                            onValueChange = { searchText = it },
-                            singleLine = true,
-                            textStyle = ddSt(13f, FontWeight.Bold, tokens.textPrimary),
-                            cursorBrush = SolidColor(Color(0xFF0EA5E9)),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                    if (searchText.isNotEmpty()) {
-                        Box(
-                            Modifier
-                                .size(24.dp)
-                                .clip(CircleShape)
-                                .background(tokens.recessed)
-                                .clickable { searchText = "" },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            PdIcon(PdIcons.Close, null, tokens.textSecondary, size = 13.dp)
-                        }
-                    }
-                }
+                },
+            )
+            // Full-pill sky-bordered search bar
+            Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+                DdSearchField(
+                    value = searchText,
+                    onValueChange = { searchText = it },
+                    placeholder = if (arabic) "ابحث داخل الـ $totalCount تصنيفاً..." else "Search $totalCount classes...",
+                    tokens = tokens,
+                    accent = Color(0xFF0EA5E9),
+                    onClear = { searchText = "" },
+                )
             }
 
             // System Group Filter Chips
