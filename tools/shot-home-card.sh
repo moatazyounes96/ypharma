@@ -127,8 +127,9 @@ if [ -n "$S" ]; then
     echo "LANG MISS: the settings page shows no عربي segment" >> "$OUT/misses.txt"
     dump > "$OUT/settings-no-lang.txt"
   fi
-  H=$(desc_center "Medicines")
-  [ -n "$H" ] && { adb shell input tap $H; sleep 8; }
+  # Back to home by the system back key: the dock's labels are translated, so the English
+  # content-desc "Medicines" is not there once the app is in Arabic (run 52939235253).
+  adb shell input keyevent 4; sleep 8
 else
   echo "LANG MISS: no Settings entry in the bottom bar" >> "$OUT/misses.txt"
 fi
