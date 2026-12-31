@@ -49,30 +49,46 @@ jobs:
           if not token:
               raise SystemExit(0)
 
-          st, body = call("GET", "/rest/v1/talk_posts?select=id,title,body,drug_id,catalog,created_at&order=created_at.desc&limit=60", token=token)
-          print("talk_posts:", st, "bytes", len(body))
-          rows = json.loads(body) if st == 200 else []
-          if st != 200:
-              print(body[:400])
-          print("rows:", len(rows))
-          multi = []
-          for r in rows:
-              b = (r.get("body") or "")
-              tags = [w for w in b.replace("\n", " ").split() if w.startswith("#")]
-              if len(tags) >= 2:
-                  multi.append((r.get("id"), tags, b[:120]))
-          print("posts with 2+ hashtags:", len(multi))
-          for m in multi[:5]:
+          def feed(tag="", cursor="", limit=20):
+              st, body = call("POST", "/rest/v1/rpc/talk_feed",
+                              {"p_scope": "foryou", "p_tag": tag, "p_cursor": cursor, "p_limit": limit, "p_drug": ""},
+                              token=token)
+              if st != 200:
+                  print("feed error", st, body[:200])
+                  return None
+              return json.loads(body)
+
+          items, cursor = [], ""
+          for page in range(10):
+              d = feed(cursor=cursor, limit=20)
+              if not d:
+                  break
+              data = d.get("data", {})
+              batch = data.get("items", [])
+              items.extend(batch)
+              cursor = data.get("next_cursor") or ""
+              if not batch or not cursor:
+                  break
+          print("posts read:", len(items))
+          import collections
+          dist = collections.Counter(len(i.get("tags") or []) for i in items)
+          print("tag-count distribution:", dict(dist))
+          multi_body = []
+          for i in items:
+              body = (i.get("body") or "")
+              hashes = [w for w in body.replace("\n", " ").split() if w.startswith("#")]
+              if len(hashes) >= 2:
+                  multi_body.append((i.get("id"), hashes, i.get("tags"), body[:100]))
+          print("posts whose body carries 2+ hashtags:", len(multi_body))
+          for m in multi_body[:5]:
+              print("  body-tags:", m[1], "returned tags:", m[2], "|", m[3])
+          multi_tags = [(i.get("id"), i.get("tags"), (i.get("body") or "")[:80]) for i in items if len(i.get("tags") or []) >= 2]
+          print("posts returned with 2+ tags:", len(multi_tags))
+          for m in multi_tags[:5]:
               print("  ", m)
-
-          st, body = call("POST", "/rest/v1/rpc/talk_feed", {"p_scope": "foryou", "p_tag": "", "p_cursor": "", "p_limit": 5, "p_drug": ""}, token=token)
-          print("talk_feed (no tag):", st, body[:500])
-          st, body = call("POST", "/rest/v1/rpc/talk_hashtags", {"p_limit": 14}, token=token)
-          print("talk_hashtags:", st, body[:500])
-
-          if multi:
-              pid, tags, _ = multi[0]
-              for tag in tags:
-                  st2, b2 = call("POST", "/rest/v1/rpc/talk_feed", {"p_scope": "foryou", "p_tag": tag.lstrip("#"), "p_cursor": "", "p_limit": 20, "p_drug": ""}, token=token)
-                  print(f"feed tag={tag}: {st2} contains_post={pid in b2 if st2 == 200 else 'n/a'} {b2[:200]}")
-          PY
+          if multi_tags:
+              pid, tags, _ = multi_tags[0]
+              for tag in tags[1:]:
+                  d = feed(tag=tag, limit=20)
+                  found = any(x.get("id") == pid for x in (d or {}).get("data", {}).get("items", []))
+                  print(f"filter by second tag {tag}: post present = {found}")
