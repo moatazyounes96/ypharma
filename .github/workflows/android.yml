@@ -855,9 +855,12 @@ jobs:
         run: |
           set -uo pipefail
           : > /tmp/job.log
+          # Absolute paths where the step writes an absolute path: the manifest step tees to
+          # /tmp/manifest.log, and listing it as a bare name made this report say "not written" for a
+          # step that had plainly run (1.0.250, 31 Dec 2026).
           for f in compile.log real-file-test.log retire-packs-test.log dose-tests.log \
                    strength-test.log updates-rules-test.log pack-migrations-test.log \
-                   manifest.log test-build.log; do
+                   /tmp/manifest.log test-build.log; do
             if [ -f "$f" ]; then
               { echo "===== $f ($(wc -c < "$f") bytes) ====="; tail -n 200 "$f"; echo; } >> /tmp/job.log
             else

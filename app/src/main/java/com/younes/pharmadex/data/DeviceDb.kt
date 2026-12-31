@@ -1631,7 +1631,11 @@ object DeviceDb {
                 recordInstalledSize(ctx, part)
                 continue
             }
-            if (recorded == f.length() && !broken) continue
+            // The search index is probed on every launch, whatever its size says: it is the one pack
+            // whose failure the owner sees as "search is broken", it is opened by the app anyway, and
+            // waiting for a screen to fail first costs him a launch with a search that answers
+            // nothing. Every other part waits for a reason to look (31 Dec 2026).
+            if (recorded == f.length() && !broken && part != Part.Search) continue
             if (probePack(ctx, part)) {
                 File(ctx.filesDir, brokenMarker(part)).delete()
                 recordInstalledSize(ctx, part)

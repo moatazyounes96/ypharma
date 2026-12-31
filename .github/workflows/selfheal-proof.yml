@@ -1,0 +1,152 @@
+name: Self-heal proof
+
+# Proves on an emulator that the app repairs a pack it cannot open, by itself.
+#
+# The owner's phone searches and answers nothing. This run reproduces that state the way it exists on
+# a phone - the pack is present, at its own size, and cannot be opened - and then proves the four steps
+# in order: the app notices, it forgets that part, it downloads it again whole, and a search answers
+# afterwards. Then it launches once more to show the heal does not fire again on a healthy pack.
+#
+# The build under test is the commit that shipped as 1.0.250, built as a debug APK: the released APK is
+# not debuggable, so `run-as` cannot corrupt the pack or read the app's own trace, and a proof that
+# cannot look inside is not a proof (31 Dec 2026).
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/selfheal-proof.yml'
+      - 'tools/prove-selfheal.sh'
+      - 'ci/selfheal-proof.txt'
+
+permissions:
+  contents: write
+
+jobs:
+  capture:
+    name: Prove the self-heal
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Make the Gradle wrapper executable
+        run: chmod +x gradlew
+
+      # The same properties the release build writes: app/build.gradle.kts refuses to configure
+      # without AUTH_URL ("Missing build property 'AUTH_URL'"), so a workflow that skips this cannot
+      # even build the APK it wants to photograph.
+      - name: Write local.properties
+        env:
+          SUPABASE_PRIMARY_URL: ${{ secrets.SUPABASE_PRIMARY_URL }}
+          SUPABASE_PRIMARY_ANON_KEY: ${{ secrets.SUPABASE_PRIMARY_ANON_KEY }}
+          SUPABASE_SECONDARY_URL: ${{ secrets.SUPABASE_SECONDARY_URL }}
+          SUPABASE_SECONDARY_ANON_KEY: ${{ secrets.SUPABASE_SECONDARY_ANON_KEY }}
+          AUTH_URL: ${{ secrets.AUTH_URL }}
+          AUTH_PUBLISHABLE_KEY: ${{ secrets.AUTH_PUBLISHABLE_KEY }}
+          CLINICAL_URL: ${{ vars.CLINICAL_URL }}
+          CLINICAL_ANON_KEY: ${{ secrets.CLINICAL_ANON_KEY }}
+          PD_API_URL: ${{ secrets.YP_API_URL }}
+          PD_API_KEY: ${{ secrets.YP_API_KEY }}
+          PD_LEAFLET_KEY: ${{ secrets.YP_LEAFLET_KEY }}
+        run: |
+          set -euo pipefail
+          {
+            echo "sdk.dir=${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+            echo "SUPABASE_PRIMARY_URL=${SUPABASE_PRIMARY_URL}"
+            echo "SUPABASE_PRIMARY_ANON_KEY=${SUPABASE_PRIMARY_ANON_KEY}"
+            echo "SUPABASE_SECONDARY_URL=${SUPABASE_SECONDARY_URL}"
+            echo "SUPABASE_SECONDARY_ANON_KEY=${SUPABASE_SECONDARY_ANON_KEY}"
+            echo "AUTH_URL=${AUTH_URL}"
+            echo "AUTH_PUBLISHABLE_KEY=${AUTH_PUBLISHABLE_KEY}"
+            echo "CLINICAL_URL=${CLINICAL_URL}"
+            echo "CLINICAL_ANON_KEY=${CLINICAL_ANON_KEY}"
+            echo "PD_API_URL=${PD_API_URL}"
+            echo "PD_API_KEY=${PD_API_KEY}"
+            echo "PD_LEAFLET_KEY=${PD_LEAFLET_KEY}"
+          } > local.properties
+          # The keys themselves are never printed; only which ones are present.
+          cut -d= -f1 local.properties
+
+      - name: Build the debug APK
+        run: |
+          set -o pipefail
+          ./gradlew :app:assembleDebug --stacktrace 2>&1 | tee build.log
+
+      - name: Python cryptography for the sealed pack
+        run: |
+          python3 -m pip install --quiet cryptography \
+            || python3 -m pip install --quiet --user cryptography \
+            || python3 -m pip install --quiet --break-system-packages cryptography
+          python3 -c "import cryptography; print('cryptography', cryptography.__version__)"
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # Marks the two places a run can die before it does anything: the emulator step not starting at
+      # all, and the script inside it never running. Without these, an empty proof branch says only
+      # "nothing happened" (31 Dec 2026).
+      - name: Mark the run
+        run: |
+          mkdir -p proof-out
+          date -u > proof-out/emulator-requested.txt
+          echo "requested" >> proof-out/emulator-requested.txt
+
+      - name: Boot, break the search pack, and watch the app repair it
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          # Every command is traced and the whole run is logged, so a failure names itself in the
+          # artifact instead of leaving only "exit code 1" behind (first run, 29 Dec 2026).
+          script: |
+            mkdir -p proof-out
+            date -u > proof-out/script-started.txt
+            adb version >> proof-out/script-started.txt 2>&1 || true
+            # The search pack is the one his phone cannot read, so it is the part under test.
+            echo "about to run the proof" >> proof-out/script-started.txt
+            # One line on purpose: the backslash continuation in the previous attempt left the command
+            # unexecuted and the step ended four seconds after it started, with nothing but the markers
+            # to show for it (run 2, 31 Dec 2026).
+            PART=search APK=app/build/outputs/apk/debug/app-debug.apk sh tools/prove-selfheal.sh > proof-out/run.log 2>&1 || echo "proof command exited $?" >> proof-out/script-started.txt
+            echo "proof command finished" >> proof-out/script-started.txt
+            ls -l proof-out >> proof-out/run.log 2>&1 || true
+
+      - name: Upload the proof
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: selfheal-proof
+          path: |
+            proof-out/
+            proof-out/run.log
+          if-no-files-found: warn
+
+      # The artifact needs a token to download; a branch does not. Everything the run produced -
+      # frames, the trace log, the seeded-file listing - goes to ci/runtime-screens so it can be read
+      # from anywhere with the repository key, the same way the rendered frames are read.
+      - name: Publish the proof to ci/selfheal-proof
+        if: always()
+        run: |
+          set -euo pipefail
+          mkdir -p proof
+          cp -r proof-out/. proof/ 2>/dev/null || echo "no proof-out to publish" > proof/none.txt
+          cp build.log proof/build.log 2>/dev/null || true
+          ls -l proof >> proof/none.txt 2>/dev/null || true
+          git config user.name "pharmadex-ci"
+          git config user.email "ci@pharmadex.local"
+          git checkout -B ci/selfheal-proof
+          git add -f proof
+          git commit -m "pack proof: $(date -u +%Y-%m-%dT%H:%M:%SZ)" || echo "nothing new to commit"
+          git push -f origin ci/selfheal-proof
