@@ -170,6 +170,22 @@ open_notifications() {
   return 0
 }
 
+
+# The app is only on home once the first-run flow has finished. The trace says a part is installed
+# before the screen has moved on, and a run that starts the next half on the setup page proves
+# nothing: the row cannot exist before the catalogue is ready (run 52933036518, 31 Dec 2026).
+wait_home() {  # $1 seconds
+  i=0
+  while [ "$i" -lt "$1" ]; do
+    dump | grep -qE 'text="(Quick tools|All tools|All sections)"' && return 0
+    C=$(dump | grep 'text="' | grep -iE 'text="[^"]{0,40}(start the download|continue)[^"]{0,40}"' | bounds_to_center | head -1)
+    [ -n "$C" ] && { tap $C; sleep 4; }
+    sleep 10
+    i=$((i + 10))
+  done
+  return 1
+}
+
 echo "== first run: sign in, install the core parts, keep the dose rules on"
 adb logcat -c >/dev/null 2>&1 || true
 launch
@@ -184,6 +200,7 @@ start_download setup-started
 shot 04-setup-started
 wait_installed search 900 || echo "PACK MISS: the search index was not installed on the first run" >> "$OUT/misses.txt"
 wait_installed "$PART" 900 || echo "PACK MISS: the $PART pack was not installed on the first run" >> "$OUT/misses.txt"
+wait_home 480 || echo "HOME MISS: the app never left the setup page on the first run" >> "$OUT/misses.txt"
 shot 05-first-run-done
 {
   echo "search $(stored_version search)"
@@ -219,7 +236,7 @@ echo "== relaunch so the start check runs and writes the row"
 adb shell am force-stop $PKG >/dev/null 2>&1 || true; sleep 3
 adb logcat -c >/dev/null 2>&1 || true
 adb shell am start -n "$PKG/com.younes.pharmadex.MainActivity" > "$OUT/relaunch.txt" 2>&1 || true
-sleep 40
+wait_home 300 || echo "HOME MISS: the app never came up after the setback relaunch" >> "$OUT/misses.txt"
 shot 06-home-offer
 inbox > "$OUT/inbox-before.xml" 2>/dev/null || true
 inbox_rows > "$OUT/inbox-before-rows.txt" 2>/dev/null || true
