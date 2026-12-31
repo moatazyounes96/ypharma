@@ -1186,7 +1186,7 @@ internal fun CatalogResultCard(
     // languages. Initials are a name, not a word, so there is nothing to translate and nothing to
     // transliterate - and the Arabic column of the pack carries "جي إس كيه" for some of them, which
     // is why this is decided from the Latin name and not from whichever column the language picked.
-    val companyInitials = item.companyEn?.trim()?.takeIf { looksLikeCompanyInitials(it) }
+    val companyInitials = companyInitialsOf(item.companyEn)
     val company = companyInitials
         ?: (if (isArabicView) item.companyAr?.takeIf { hasArabicLetters(it) } ?: item.companyEn else item.companyEn)
         ?.trim()
@@ -1836,24 +1836,6 @@ internal fun singlePackSize(pack: String?, nameHint: String? = null): String? {
         if (named != null) return named
     }
     return parts.last()
-}
-
-/**
- * True when a company name is initials rather than a word: GSK, MSD, 3M, GSK&Co.
- *
- * The rule is deliberately narrow, because a false positive prints a Latin word on an Arabic card:
- * two to six characters, at least two letters, every letter upper case, and nothing lower case in
- * the string at all. "GSK Egypt" and "EVA Pharma" therefore fail it and keep their translated name,
- * while "GSK" passes and is printed as GSK in both languages (his rule, 31 Dec 2026).
- */
-internal fun looksLikeCompanyInitials(name: String): Boolean {
-    val t = name.trim()
-    if (t.length < 2 || t.length > 6) return false
-    val letters = t.filter { it.isLetter() }
-    if (letters.length < 2) return false
-    if (t.any { it.isLowerCase() }) return false
-    // A Latin-only rule: an Arabic name is never "initials" for this purpose.
-    return letters.all { it in 'A'..'Z' || it in '\u00C0'..'\u024F' }
 }
 
 /**

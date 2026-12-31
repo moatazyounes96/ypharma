@@ -54,8 +54,8 @@ internal fun shownSuggestions(
         fileRow?.formAr ?: ident?.formStdAr ?: row.shortFormAr,
         arabic,
     )
-    val company = (if (arabic) (ident?.companyAr ?: ident?.companyEn) else ident?.companyEn)
-        ?.takeIf { it.isNotBlank() }
+    val company = companyInitialsOf(ident?.companyEn)
+        ?: (if (arabic) (ident?.companyAr ?: ident?.companyEn) else ident?.companyEn)?.takeIf { it.isNotBlank() }
     val pack = (if (arabic) (ident?.packAr ?: ident?.packEn) else ident?.packEn)
         ?.takeIf { it.isNotBlank() }
     ShownSuggestion(row, name, strength, form, company, pack)

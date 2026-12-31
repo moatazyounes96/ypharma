@@ -504,7 +504,8 @@ private fun rowOf(ctx: android.content.Context, row: SearchIdxRow, arabic: Boole
     val pd = row.productId?.takeIf { it.startsWith("PD-") }
     var form = if (arabic) row.shortFormAr ?: row.shortFormEn else row.shortFormEn ?: row.shortFormAr
     var strength = if (arabic) row.sAr ?: row.sEn else row.sEn ?: row.sAr
-    var company = if (arabic) row.companyAr ?: row.companyEn else row.companyEn ?: row.companyAr
+    var company = companyInitialsOf(row.companyEn)
+        ?: (if (arabic) row.companyAr ?: row.companyEn else row.companyEn ?: row.companyAr)
     if (form.isNullOrBlank() || strength.isNullOrBlank() || company.isNullOrBlank()) {
         try {
             DeviceDb.open(ctx, DeviceDb.Part.Medicines)?.rawQuery(

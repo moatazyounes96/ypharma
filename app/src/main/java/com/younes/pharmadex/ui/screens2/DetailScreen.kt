@@ -227,7 +227,8 @@ internal fun extractFacts(p: PackageDetail, ar: Boolean): DrugFacts {
     var manuIsCompany = false
     var manuLogoAllowed = true
     if (manu == null) {
-        val company = (if (ar) p.companyAr else p.companyEn)?.trim()?.takeIf { it.isNotBlank() }
+        val company = companyInitialsOf(p.companyEn)
+            ?: (if (ar) p.companyAr else p.companyEn)?.trim()?.takeIf { it.isNotBlank() }
         if (company != null) { manu = company; manuIsCompany = true; manuLogoAllowed = p.companyLogoOk }
     }
     val origin = p.registrationType?.trim()?.takeIf { it.isNotBlank() } // as the catalog writes it (Moa, msg 49324726)
@@ -1023,6 +1024,9 @@ fun DetailScreen(
                         // the manufacturer the facts block resolved; a product with no company
                         // anywhere leaves the strip empty rather than naming the department.
                         val heroCompany = listOfNotNull(
+                            // Initials read the same in both languages, so they come before the
+                            // language pick: GSK is GSK on an Arabic page too (his rule, 31 Dec 2026).
+                            companyInitialsOf(p.companyEn),
                             if (ar) p.companyAr else p.companyEn,
                             if (ar) p.manufacturerAr else p.manufacturerEn,
                             if (ar) p.companyEn else p.companyAr,
