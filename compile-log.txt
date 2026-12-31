@@ -1,8 +1,8 @@
 request: probe search on every launch
-commit: 7e8f1c2
+commit: 390c83c
 gradle exit: 0
 ---- errors ----
-BUILD SUCCESSFUL in 2m 27s
+BUILD SUCCESSFUL in 1m 55s
 ---- tail ----
 > Task :app:generateDebugBuildConfig
 > Task :app:generateDebugResValues
@@ -11,9 +11,9 @@ BUILD SUCCESSFUL in 2m 27s
 > Task :app:mapDebugSourceSetPaths
 > Task :app:generateDebugResources
 > Task :app:packageDebugResources
+> Task :app:mergeDebugResources
 > Task :app:createDebugCompatibleScreenManifests
 > Task :app:extractDeepLinksDebug
-> Task :app:mergeDebugResources
 > Task :app:parseDebugLocalResources
 > Task :app:processDebugMainManifest
 > Task :app:processDebugManifest
@@ -30,7 +30,7 @@ w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmad
 w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/SettingsScreen.kt:163:55 'val LocalLifecycleOwner: ProvidableCompositionLocal<LifecycleOwner>' is deprecated. Moved to lifecycle-runtime-compose library in androidx.lifecycle.compose package.
 w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/UpdatesScreen.kt:1598:23 Condition is always 'true'.
 w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/pharmadex/ui/screens2/UpdatesScreen.kt:1624:31 Condition is always 'true'.
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798673183752.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798675582960.json
 
-BUILD SUCCESSFUL in 2m 27s
+BUILD SUCCESSFUL in 1m 55s
 17 actionable tasks: 17 executed
