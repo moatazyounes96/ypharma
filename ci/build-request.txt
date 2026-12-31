@@ -1,7 +1,5 @@
 version_code=1574
 version_name=1.0.266
 commit=HEAD
-publish=true
+publish=false
 abis=arm
-notes_en=A company logo that a new data pack replaces now shows the new mark straight away. The picture cache was keyed on the logo's name alone and never cleared, so a replaced logo kept serving the old image, and the check for a newer pack was watching the retired logos pack instead of the medicines pack. Both are fixed.
-notes_ar=لوجو الشركة اللي بيتغيّر في باكدج جديد بقى بيظهر الجديد على طول. الكاش كان متسجل على اسم اللوجو بس ومش بيتفضّى، فلوجو متغيّر كان بيفضل يعرض الصورة القديمة، وفحص الباكدج الجديد كان بيبص على باكدج اللوجوهات القديم بدل باكدج الأدوية. الاتنين اتصلحوا.
