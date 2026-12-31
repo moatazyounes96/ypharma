@@ -143,9 +143,11 @@ internal fun DdDrugClassStrip(
     Column(
         modifier
             .fillMaxWidth()
-            // No rounded edge of its own and no underlap: the band is the card's own head, so its
-            // cyan runs flush to the card's sides and covers the top of the gradient, and the card's
-            // one clip rounds the corners (his note, 31 Dec 2026). Its bottom edge stays straight.
+            // No rounded edge of its own: the band is the card's own head, so its cyan runs flush to
+            // the card's sides and covers the top of the gradient, and the card's one clip rounds the
+            // corners (his note, 31 Dec 2026). Its bottom edge stays straight. The underlap below is
+            // the band running down behind the card's rounded shoulders, so the sky shows there
+            // instead of the page - it is drawn, not leftover.
             .background(Brush.horizontalGradient(listOf(Color(0xFF0DA3E7), Color(0xFF14B8C4))))
             .padding(bottom = underlap),
     ) {

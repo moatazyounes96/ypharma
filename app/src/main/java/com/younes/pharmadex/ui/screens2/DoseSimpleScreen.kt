@@ -312,15 +312,24 @@ private fun SimpleSearch(arabic: Boolean, onPick: (SimplePicked) -> Unit) {
         message != null -> SearchFailCard(arabic) { attempt++ }
         searched && rows.isEmpty() -> EmptySearch(arabic) { query = "" }
         else -> if (rows.isNotEmpty()) {
-            Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Concept.Surface)
-                    .border(1.dp, Concept.Border, RoundedCornerShape(18.dp)),
-            ) {
+            // The rows ARE the app's search result card, the same component the results page draws
+            // (his note, 31 Dec 2026: «خلي النتايج هنا تبقي نفس شكل نتايج السيرش العادى»). The
+            // calculator's own two facts ride the card as its chips - the rule's source and the renal
+            // flag - so there is no second row design here, and nothing is drawn past the card's edge.
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 rows.forEachIndexed { i, r ->
-                    ResultRow(arabic, r) {
+                    CatalogResultCard(
+                        item = r.row,
+                        isArabicView = arabic,
+                        showCategory = false,
+                        first = i == 0,
+                        extraChips = listOfNotNull(
+                            r.source,
+                            if (r.renal) (if (arabic) "تعديل كلوي" else "Renal") else null,
+                        ),
+                    ) {
                         onPick(SimplePicked(r.pdMed, r.row, r.name, r.form, r.strength, r.company))
                     }
-                    if (i < rows.lastIndex) HorizontalDivider(color = Concept.Border, thickness = 1.dp)
                 }
             }
         }
@@ -457,63 +466,6 @@ private fun SearchFailCard(arabic: Boolean, onRetry: () -> Unit) {
                 fontWeight = FontWeight.ExtraBold, color = Concept.AccentText,
             )
         }
-    }
-}
-
-@Composable
-private fun ResultRow(arabic: Boolean, r: SimpleRow, onClick: () -> Unit) {
-    fun t(ar: String, en: String) = if (arabic) ar else en
-    Row(
-        Modifier.fillMaxWidth().clickable { onClick() }.padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        // The sheet's colour bar on the row: blue for solids, teal for liquids, slate for the rest.
-        Box(
-            Modifier.width(4.dp).height(36.dp).clip(RoundedCornerShape(2.dp))
-                .background(if (r.form.contains("محلول") || r.form.contains("شراب")) Concept.Cyan else Concept.Blue),
-        )
-        Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    r.name,
-                    style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.ExtraBold,
-                    color = Concept.TextPrimary, maxLines = 1,
-                )
-                r.source?.let { s ->
-                    Spacer(Modifier.width(6.dp))
-                    Box(
-                        Modifier.clip(RoundedCornerShape(4.dp)).background(Concept.SurfaceAlt)
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
-                    ) {
-                        Text(
-                            s, style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold, color = Concept.TextMuted,
-                        )
-                    }
-                }
-            }
-            Spacer(Modifier.height(2.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    listOf(r.form, r.strength, r.company)
-                        .map { it.replace(Regex("\\s+"), " ").trim() }
-                        .filter { it.isNotBlank() }.joinToString(" • "),
-                    style = MaterialTheme.typography.labelMedium, color = Concept.TextSecondary,
-                    fontWeight = FontWeight.SemiBold, maxLines = 1,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                )
-                if (r.renal) {
-                    Spacer(Modifier.width(6.dp))
-                    TinyChip(
-                        t("تعديل كلوي", "Renal"),
-                        Concept.WarnBg, Concept.WarnBorder, Concept.WarnText,
-                    )
-                }
-            }
-        }
-        Spacer(Modifier.width(6.dp))
-        Text("‹", color = Concept.TextMuted, fontWeight = FontWeight.Bold)
     }
 }
 

@@ -518,7 +518,17 @@ internal fun localizeDose(d: String): String {
     var r = d
     // "per litre" is a unit written as words, not a substance: it becomes «/لتر» (owner, 16 Dec 2026).
     r = Regex("(?i)\\s*per\\s+lit(?:re|er)\\b").replace(r, "/لتر")
+    // The unit spelled out in words is a unit too. A combination strength in the pack often reads
+    // "1100 microgram + 99 mg": the abbreviation was worded for the screen and the spelled-out one
+    // was left in English, so half the badge stayed English on an Arabic card (his note,
+    // 31 Dec 2026: the strength's unit is written wrong). Longest forms first, so "microgram" is
+    // worded before "gram" can look at it - the lookbehind already stops "gram" matching inside it,
+    // but the order keeps that true if the patterns ever change.
     val units = listOf(
+        "international\s+units?" to "وحدة دولية",
+        "micrograms?" to "ميكروجرام", "milligrams?" to "مجم", "millilitres?" to "مل",
+        "milliliters?" to "مل", "kilograms?" to "كجم", "grams?" to "جم",
+        "litres?" to "لتر", "liters?" to "لتر", "units?" to "وحدة دولية",
         "mcg" to "ميكروجرام", "µg" to "ميكروجرام", "mg" to "مجم", "ml" to "مل",
         "kg" to "كجم", "iu" to "وحدة دولية", "g" to "جم", "l" to "لتر"
     )

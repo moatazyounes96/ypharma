@@ -1,5 +1,7 @@
-version_code=1579
-version_name=1.0.271
+version_code=1580
+version_name=1.0.272
 commit=HEAD
-publish=false
+publish=true
 abis=arm
+notes_en=The dose calculator's results are the app's own search result card now, with the rule's source and its kidney flag riding on the card as chips instead of a second row design. A strength spelled out in words in the pack - microgram, milligram, international units - is worded in Arabic on the badge, not only its abbreviation. The search card no longer draws a panel of substances under the name: the green strip carries them, and the badge prints the whole strength once, combinations included.
+notes_ar=نتايج حاسبة الجرعة بقت هي نفس كارت نتايج البحث بتاع التطبيق، ومصدر القاعدة وفلاج الكلى بيظهروا عليه كشرايبس بدل تصميم تاني للصف. والتركيز اللي مكتوب بالكلام في العلبة - ميكروجرام، مجم، وحدة دولية - بقى بيتكتب عربي على البادج، مش الاختصار بس. وكارت البحث بقى مش بيرسم خانة المواد تحت الاسم: الشريط الأخضر هو اللي شايلها، والبادج بيطبع التركيز كامل مرة واحدة، حتى لو مركّب.

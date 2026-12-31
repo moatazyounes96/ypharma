@@ -1156,6 +1156,13 @@ internal fun CatalogResultCard(
     legalClass: String? = null,
     /** The sheet's own classification cell for this row, appended after the class reference. */
     legalRefRow: String? = null,
+    /**
+     * Chips a caller needs on this card that the catalogue row itself does not carry. The dose
+     * calculator puts the rule's source (SmPC, MoH, FDA) and its renal flag here, so they are drawn
+     * in the card's own chip language instead of as a second row design beside it (his note,
+     * 31 Dec 2026: the calculator's results are the search results).
+     */
+    extraChips: List<String> = emptyList(),
     onClick: () -> Unit,
 ) {
     val tokens = ddTokens()
@@ -1179,9 +1186,9 @@ internal fun CatalogResultCard(
     // No strength in the pack means no chip: a card that says "not specified" is noise on every
     // second row, and the absence is already visible (owner, 24 Dec 2026).
     val strength = cardStrength(item, isArabicView)?.takeIf { it.isNotBlank() }
-    // A combination's own list, one entry per substance. Computed here so the badge and the row
-    // below it cannot disagree about whether the card carries a combination.
-    val strengthPairs = cardStrengthPairs(item, isArabicView)
+    // His note, 31 Dec 2026: the substance names belong to the green strip alone, so the card
+    // draws no per-substance panel under the name. A combination's strength is still printed
+    // once, whole, in the badge beside the name: the card must never lose it.
 
     val form = DosageForms.display(item.shortFormEn, item.shortFormAr, isArabicView)
     // His rule, 31 Dec 2026: a company whose name is initials (GSK, MSD, 3M) reads the same in both
@@ -1407,56 +1414,33 @@ internal fun CatalogResultCard(
                 val titleName = displayNameWithoutStrength(displayName)
                 val strengthBadge: @Composable () -> Unit = {
                     val badgeBg = if (tokens.isDark) Color.White.copy(alpha = 0.09f) else Color(0xFF111318).copy(alpha = 0.07f)
-                    // A combination prints one line per ingredient: "name strength". His screenshot,
-                    // 25 Dec 2026, was every concentration welded into one chip.
-                    val pairs = cardStrengthPairs(item, isArabicView)
+                    // The badge is the card's one strength: the name never carries it, and since
+                    // 31 Dec 2026 a combination no longer prints its substances under the name -
+                    // they are the green strip's, so the whole strength is drawn here once.
                     Box(
                         Modifier
                             .clip(RoundedCornerShape(6.dp))
                             .background(badgeBg)
                             .padding(horizontal = 6.dp, vertical = 1.5.dp)
                     ) {
-                        if (pairs != null) {
-                            Column {
-                                pairs.forEach { (name, value) ->
-                                    Text(
-                                        // Name first, then its concentration as one piece: the
-                                        // name and the amount are separate isolates so neither can
-                                        // drift into the other, and the unit is the screen's own
-                                        // (his note, 31 Dec 2026: "45 mg هيستيدين" - the number sat
-                                        // away from its unit and the sentence read backwards).
-                                        text = segment(name) + "\u00A0" +
-                                            if (isArabicView) localizeDose(value) else value,
-                                        style = ddSt(10f, FontWeight.ExtraBold, tokens.textPrimary, lh = 13f),
-                                        // Whole, never cut: at the largest text size the substance
-                                        // and its strength no longer fit one line and the chip used
-                                        // to lose the number ("Hydrochlorothiazide 12.5") - QA
-                                        // round 3 at 200% on 1.0.181, 26 Dec 2026.
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Clip,
-                                    )
-                                }
-                            }
-                        } else {
-                            Text(
-                                // A strength written in the screen's own script is a list of
-                                // segments - "ميكروجرام / 4000 / 100 وحدة دولية" - and one LTR run
-                                // around it hands them back in the wrong order. Each segment is its
-                                // own isolate and the slashes keep the order they were built in.
-                                // A Latin strength stays one left-to-right run, as it was.
-                                text = if (isArabicView && hasArabicLetters(strength.orEmpty())) {
-                                    strength.orEmpty().split("/")
-                                        .map { it.trim() }.filter { it.isNotEmpty() }
-                                        .joinToString(" / ") { segment(it) }
-                                } else {
-                                    ltrRun(strength.orEmpty())
-                                },
-                                style = ddSt(10f, FontWeight.ExtraBold, tokens.textPrimary, lh = 14f),
-                                // Whole, never cut: a strength that needs two lines gets them.
-                                maxLines = 2,
-                                overflow = TextOverflow.Clip,
-                            )
-                        }
+                        Text(
+                            // A strength written in the screen's own script is a list of
+                            // segments - "ميكروجرام / 4000 / 100 وحدة دولية" - and one LTR run
+                            // around it hands them back in the wrong order. Each segment is its
+                            // own isolate and the slashes keep the order they were built in.
+                            // A Latin strength stays one left-to-right run, as it was.
+                            text = if (isArabicView && hasArabicLetters(strength.orEmpty())) {
+                                strength.orEmpty().split("/")
+                                    .map { it.trim() }.filter { it.isNotEmpty() }
+                                    .joinToString(" / ") { segment(it) }
+                            } else {
+                                ltrRun(strength.orEmpty())
+                            },
+                            style = ddSt(10f, FontWeight.ExtraBold, tokens.textPrimary, lh = 14f),
+                            // Whole, never cut: a strength that needs two lines gets them.
+                            maxLines = 2,
+                            overflow = TextOverflow.Clip,
+                        )
                     }
                 }
                 Column(Modifier.weight(1f)) {
@@ -1464,38 +1448,12 @@ internal fun CatalogResultCard(
                     // the drawn dosage form only, exactly as it was before the photos existed.
                     NameAndBadge(
                         name = titleName,
-                        // No strength, no chip: the badge is drawn only when the pack carries one. A
-                        // combination is drawn under the name instead (see below).
-                        badge = if (strength != null && strengthPairs == null) strengthBadge else null,
+                        // No strength, no chip: the badge is drawn only when the pack carries one,
+                        // and a combination's strength comes through it like any other.
+                        badge = if (strength != null) strengthBadge else null,
                         forceOwnLine = bigRow,
                         tokens = tokens,
                     )
-                    // A combination prints one line per substance, on its own line under the name.
-                    // Inside the name's row the badge was measured against the name and dropped, so
-                    // the card lost its strength entirely (QA round 2 on 1.0.178, 26 Dec 2026).
-                    if (strengthPairs != null) {
-                        Spacer(Modifier.height(3.dp))
-                        Column(
-                            Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(
-                                    if (tokens.isDark) Color.White.copy(alpha = 0.09f)
-                                    else Color(0xFF111318).copy(alpha = 0.07f)
-                                )
-                                .padding(horizontal = 6.dp, vertical = 1.5.dp),
-                        ) {
-                            strengthPairs.forEach { (substance, value) ->
-                                Text(
-                                    text = segment(substance) + "\u00A0" +
-                                        if (isArabicView) localizeDose(value) else value,
-                                    style = ddSt(10f, FontWeight.ExtraBold, tokens.textPrimary, lh = 13f),
-                                    // Same rule as the badge above: two lines before a cut.
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Clip,
-                                )
-                            }
-                        }
-                    }
                     // The class strip sits on its own full-width line between the name and the meta
                     // line, so it never squeezes the name and never truncates the manufacturer. A
                     // product the sheet does not classify draws nothing here at all.
@@ -1524,6 +1482,29 @@ internal fun CatalogResultCard(
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
+                    }
+                    if (extraChips.isNotEmpty()) {
+                        Spacer(Modifier.height(4.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            extraChips.forEach { chip ->
+                                Box(
+                                    Modifier
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(
+                                            if (tokens.isDark) Color.White.copy(alpha = 0.09f)
+                                            else Color(0xFF111318).copy(alpha = 0.07f)
+                                        )
+                                        .padding(horizontal = 6.dp, vertical = 1.5.dp),
+                                ) {
+                                    Text(
+                                        chip,
+                                        style = ddSt(10f, FontWeight.ExtraBold, tokens.textSecondary),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
 
