@@ -1,1 +1,1 @@
-self-heal proof: run 5, search from home
+guards: run 6
