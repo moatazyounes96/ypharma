@@ -1,1 +1,1 @@
-self-heal proof: run 3
+self-heal proof: run 4, search typed
