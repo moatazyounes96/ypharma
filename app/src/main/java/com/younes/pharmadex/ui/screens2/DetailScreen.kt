@@ -1001,8 +1001,6 @@ fun DetailScreen(
                             ?.takeIf { it.isNotBlank() }
                             ?.let { availabilityLabel(it, ar) }
                             ?.takeIf { it.isNotBlank() }
-                        val heroAvailPositive = availabilityStatus?.lowercase()?.contains("avail") == true &&
-                            availabilityStatus?.lowercase()?.contains("unavail") != true
 
                         // His white chrome: the top bar, then the class strip on the hero's shoulders. The hero
                         // gives up its own back row and status-bar padding to them.
@@ -1042,7 +1040,24 @@ fun DetailScreen(
                         // shadow, and the strip's bottom edge meeting the body instead of a seam
                         // (his defect, 30 Dec 2026: the top card read as cut off).
                         val heroCardShape = RoundedCornerShape(24.dp)
-                        val heroHasStrip = !heroCompany.isNullOrBlank()
+                        // The ATC line the pack carries: the code and its group joined by LocalDetail.
+                        // It is split here because the band draws them as two cells of one row, and
+                        // the band is what replaced the company name at the top (his note, 31 Dec
+                        // 2026). A product with no ATC line keeps the band off entirely.
+                        val heroAtc = (if (ar) p.atcAr else p.atcEn)?.trim()?.takeIf { it.isNotBlank() }
+                            ?: (if (ar) p.atcEn else p.atcAr)?.trim()?.takeIf { it.isNotBlank() }
+                        // Only the group goes in the band now: he took the ATC code out of that row
+                        // on 31 Dec 2026 and left the description, which is what let the description
+                        // step back up to 11sp. The code still appears further down the page, in the
+                        // ATC line of the sections block, and that is deliberately untouched.
+                        val heroAtcGroup = heroAtc?.substringAfter(" - ", "")?.trim()?.takeIf { it.isNotBlank() }
+                        val heroHasStrip = heroAtcGroup != null
+                        // The band and the dark card are one card: one clip, one shadow, and the
+                        // band's cyan covers the card's own top instead of sitting behind rounded
+                        // corners as a second shape (his correction, 31 Dec 2026: the band keeps no
+                        // rounded edge of its own and covers the coloured card's background). The
+                        // card's one clip is what rounds the top, and the row inside the band is
+                        // measured for exactly this width - see the note in DdDrugClassStrip.
                         Box(
                             Modifier
                                 .padding(horizontal = 18.dp)
@@ -1050,33 +1065,30 @@ fun DetailScreen(
                                 .ddCardShadow(heroCardShape)
                                 .clip(heroCardShape),
                         ) {
-                            // The strip is the class only: the concentration moved under the trade
-                            // name in the hero (his correction, 30 Dec 2026).
-                            // Drawn only when there is a company to name: a bare gradient band says
-                            // nothing and reads as a defect. With no strip the card's own top is
-                            // rounded by the wrapper above, so the card is still a whole card.
-                            heroCompany?.takeIf { it.isNotBlank() }?.let { company ->
+                            if (heroAtcGroup != null) {
                                 DdDrugClassStrip(
-                                    classLine = company,
-                                    strength = null,
-                                    // The band runs 24dp behind the card's rounded top corners.
+                                    atcDescription = heroAtcGroup,
+                                    // Only a recorded status: "لا توجد بيانات" in the band would be
+                                    // a panel whose whole content is the absence of data, which he
+                                    // does not want drawn.
+                                    availabilityText = if (availabilityKnown(availabilityStatus)) heroAvail else null,
+                                    availabilityStatus = availabilityStatus,
+                                    // The band runs 24dp down behind the card's rounded shoulders, so
+                                    // the sky shows there instead of the page.
                                     underlap = 24.dp,
                                 )
                             }
-                            // Pushed down by the strip's own 34dp so the band shows behind the
-                            // card's rounded top corners instead of the page.
+                            // Pushed down by the band's own 34dp, which is the band's whole height:
+                            // the card's body starts where the band's straight bottom edge ends.
                             Column(Modifier.padding(top = if (heroHasStrip) 34.dp else 0.dp)) {
                             DdDrugHeroBlock(
                                 ar = ar,
                                 name = ddName,
-                                atc = (if (ar) p.atcAr else p.atcEn)?.trim()?.takeIf { it.isNotBlank() }
-                                    ?: (if (ar) p.atcEn else p.atcAr)?.trim()?.takeIf { it.isNotBlank() },
+                                companyLine = heroCompany,
                                 strengthLine = ddConc.firstOrNull(),
                                 formLine = heroFormLine,
                                 priceNumber = heroPrice,
                                 priceCurrency = if (ar) "ج.م" else "EGP",
-                                availabilityText = heroAvail,
-                                availabilityPositive = heroAvailPositive,
                                 packDrawable = com.younes.pharmadex.ui.components.DosageForm3dIcons.drawableFor(
                                     null,
                                     p.dosageFormShortEn,

@@ -837,11 +837,11 @@ internal fun DdMakerCard(
     DdCard(tokens, padding = 0.dp) {
         // Keep text and the real watermark in separate lanes in both layout directions.
         Row(
-            Modifier.fillMaxWidth().clipToBounds().padding(horizontal = 16.dp, vertical = 14.dp),
+            Modifier.fillMaxWidth().clipToBounds().padding(DdCardInset),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(DdCardGap),
         ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(DdCardGap)) {
                 Text(makerLabel, style = ddSt(11f, FontWeight.SemiBold, tokens.textSecondary))
                 if (makerName != null) {
                     Text(
@@ -898,11 +898,11 @@ internal fun DdMakerCard(
         if (registrationNumber != null) {
             Box(Modifier.fillMaxWidth().height(1.dp).background(tokens.divider))
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                Modifier.fillMaxWidth().padding(DdCardInset),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(DdCardGap),
             ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(DdCardGap)) {
                     Text(registrationLabel, style = ddSt(11f, FontWeight.SemiBold, tokens.textSecondary))
                     Row(
                         Modifier.clickable {

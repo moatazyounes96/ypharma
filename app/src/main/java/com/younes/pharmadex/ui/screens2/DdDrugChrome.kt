@@ -5,7 +5,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -102,52 +101,106 @@ private fun CircleControl(
 }
 
 /**
- * The class strip: 34dp, the top corners rounded 20dp so it reads as the head of the hero card under
- * it, the gradient #0DA3E7 to #14B8C4, the class at the start and the strength at the end.
+ * The class strip: the sky head of the hero card, running edge to edge inside the card's own clip.
+ *
+ * His decision of 31 Dec 2026: one forced line carrying the ATC group and the availability status,
+ * and the ATC code gone from it (his later note the same day: drop the code and keep the
+ * description) - which is what let the description go back up to the top of the ladder. The status
+ * is fixed and never shrinks or clips; the group takes the room that is left and steps down the
+ * ladder measured below. The band carries no rounded edge of its own: it covers the coloured card's
+ * top, and the card's one clip is what rounds it.
  */
 @Composable
 internal fun DdDrugClassStrip(
-    classLine: String,
-    strength: String?,
     modifier: Modifier = Modifier,
-    /**
-     * Extra gradient below the 34dp row. The dark card is drawn over this band, so the card's rounded
-     * top corners show sky behind them instead of the page (his correction, 30 Dec 2026: "the sky
-     * card goes under it and covers the corner radius"). Zero keeps the old 34dp bar.
-     */
+    /** The ATC group: the band's only text, now that the code has left the row. */
+    atcDescription: String? = null,
+    availabilityText: String? = null,
+    /** The pack's own status key, so the word and the dot both take the colour of the state. */
+    availabilityStatus: String? = null,
+    /** Extra gradient below the 34dp row, so the card's rounded shoulders show sky behind them. */
     underlap: Dp = 0.dp,
 ) {
+    val group = atcDescription?.trim()?.takeIf { it.isNotEmpty() }
+    // The ladder, recomputed for a row that no longer carries the code. The band is the card's own
+    // width (354dp) less its 14dp padding, less the status (a 6dp dot, a 5dp gap and the word at
+    // 10.5sp Black = 40.2dp with no frame) and the one 7dp gap left: 278.8dp for the group. On the
+    // app's own Cairo face the 52-character group a live product carries measures 264.5dp at 11sp,
+    // so it sits at 11sp now, the top of the ladder, with about 14dp to spare. It only sat at 9
+    // while the ATC code was taking 51.1dp of the same row (his note, 31 Dec 2026: drop the code
+    // from the band and keep the description). By the same measurement the row holds 54 characters
+    // at 11sp, 57 at 10.5, 60 at 10, 63 at 9.5, 67 at 9 and 70 at 8.5, which is the floor - the size
+    // the app already puts on a tag pill.
+    val groupSize = when {
+        group == null -> 11f
+        group.length <= 54 -> 11f
+        group.length <= 57 -> 10.5f
+        group.length <= 60 -> 10f
+        group.length <= 63 -> 9.5f
+        group.length <= 67 -> 9f
+        else -> 8.5f
+    }
     Column(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+            // No rounded edge of its own and no underlap: the band is the card's own head, so its
+            // cyan runs flush to the card's sides and covers the top of the gradient, and the card's
+            // one clip rounds the corners (his note, 31 Dec 2026). Its bottom edge stays straight.
             .background(Brush.horizontalGradient(listOf(Color(0xFF0DA3E7), Color(0xFF14B8C4))))
             .padding(bottom = underlap),
     ) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .height(34.dp)
-            .padding(horizontal = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Text(
-            text = classLine,
-            style = ddSt(11f, FontWeight.ExtraBold, Color.White),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false),
-        )
-        if (!strength.isNullOrBlank()) {
-            Text(
-                text = strength,
-                style = ddSt(11f, FontWeight.ExtraBold, Color.White),
-                maxLines = 1,
-                modifier = Modifier.padding(start = 10.dp),
-            )
+        Row(
+            Modifier
+                .fillMaxWidth()
+                // The row is the band's whole height and its content is centred in it: the line sits
+                // dead centre rather than riding high (his note, 31 Dec 2026: "exactly in the
+                // middle"). The 4dp top padding is the optical half of that - the Arabic ink sits
+                // about 2dp above the middle of its own line box, so the content is pushed 2dp down
+                // and the cyan then reads equal above and below: 10.0dp above the ink, 9.7dp below.
+                .height(34.dp)
+                .padding(horizontal = 14.dp)
+                .padding(top = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+        ) {
+            if (group != null) {
+                Text(
+                    text = group,
+                    style = ddSt(groupSize, FontWeight.Bold, Color.White.copy(alpha = 0.95f)),
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+            } else {
+                Spacer(Modifier.weight(1f))
+            }
+            // His correction, 31 Dec 2026: the status carries no frame - no border, no fill, no chip
+            // box. The word and its dot are drawn straight on the band, and both take the colour of
+            // the state itself (his later note the same day): green for متوفر, amber for شحيح, red
+            // for غير موجود. Those inks are the app's own status hues taken to the depth they need
+            // on this cyan - see availabilityBandInk, which carries the measured ratios.
+            availabilityText?.takeIf { it.isNotBlank() }?.let { label ->
+                val ink = availabilityBandInk(availabilityStatus)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Box(
+                        Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(ink)
+                    )
+                    Text(
+                        text = label,
+                        style = ddSt(10.5f, FontWeight.Black, ink),
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+            }
         }
-    }
     }
 }
 

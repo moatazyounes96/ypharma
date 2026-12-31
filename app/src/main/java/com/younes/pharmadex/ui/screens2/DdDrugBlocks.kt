@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -99,6 +100,16 @@ private fun ddMoney(v: Double): String =
 // -------------------------------------------------------------------------------------------------
 
 /**
+ * The drug page's one card rhythm, named so the next card is built to it instead of guessed: every
+ * card insets its content 16dp on all four sides, and every pair of blocks inside a card sits 8dp
+ * apart. The single exception is a title and its own subtitle - the trade name and the concentration
+ * under it - which pair at 2dp by his own correction of 30 Dec 2026, because they read as one unit
+ * rather than as two blocks.
+ */
+internal val DdCardInset = 16.dp
+internal val DdCardGap = 8.dp
+
+/**
  * The dark hero under the class strip: 202dp tall, 20dp corners, #111F29 into #101A20, the pack art
  * 80x135dp at 37dp from the card's start, and the facts column at 23dp from its end - the ATC pill,
  * the trade name, the form and pack line, the price, and the availability pill.
@@ -114,7 +125,11 @@ private fun ddMoney(v: Double): String =
 internal fun DdDrugHeroBlock(
     ar: Boolean,
     name: String,
-    atc: String?,
+    /**
+     * The company, drawn at the top of the card directly under the band (his note, 31 Dec 2026: the
+     * ATC line takes the band, so the maker sits under it). Null draws nothing.
+     */
+    companyLine: String? = null,
     /**
      * The concentration, on its own line directly under the trade name (his correction, 30 Dec 2026:
      * "put the concentration under the drug name"). It used to ride the class strip and the
@@ -124,20 +139,16 @@ internal fun DdDrugHeroBlock(
     formLine: String?,
     priceNumber: String?,
     priceCurrency: String,
-    availabilityText: String?,
-    availabilityPositive: Boolean,
     packDrawable: Int?,
     photo: android.graphics.Bitmap?,
     formIcon: ImageVector,
     onOpenPhoto: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // Square where the class strip sits on top of it, round at the bottom: the strip and this body
-    // are one card, and the card's own shadow and its rounded top come from the caller that wraps
-    // both. The radius is 24dp so the card reads as round rather than merely softened (his word,
-    // 30 Dec 2026: "make the dark card's corners round").
-    // All four corners, now that the sky band runs behind the card's top: the rounded top reads
-    // against the band instead of against the page (his correction, 30 Dec 2026).
+    // All four corners: the card's own rounded shoulders are back (his note, 31 Dec 2026: bring the
+    // drug card's rounded edge back), and the band's fill runs 24dp down behind them so the sky shows
+    // there instead of the page. The band itself still carries no rounded edge of its own; the
+    // caller's one clip is what rounds the top. The 24dp is the radius he asked for on 30 Dec 2026.
     val shape = RoundedCornerShape(24.dp)
     Box(
         modifier
@@ -157,59 +168,25 @@ internal fun DdDrugHeroBlock(
     ) {
         // One inset for every element in the card, so the ATC line, the name, the concentration, the
         // form line and the price all start on the same edge (his word, 30 Dec 2026: "symmetric").
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)) {
-            // The ATC code and the availability status share one line across the whole card, so the
-            // status sits at the card's far edge and not at the edge of the text column (his
-            // correction, 30 Dec 2026).
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                    atc?.takeIf { it.isNotBlank() }?.let { code ->
-                        Box(
-                            Modifier
-                                .heightIn(min = 22.dp)
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(Color.White.copy(alpha = 0.08f))
-                                .padding(horizontal = 10.dp, vertical = 4.dp),
-                        ) {
-                            val atcText: @Composable () -> Unit = {
-                                Text(
-                                    code,
-                                    // Two lines, never a word cut in half: a long ATC group name
-                                    // ("Low-ceiling diuretics and …") was truncated mid-word.
-                                    style = ddSt(
-                                        9f,
-                                        FontWeight.ExtraBold,
-                                        Color.White.copy(alpha = 0.92f),
-                                    ).copy(letterSpacing = 0.9.sp),
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                            if (com.younes.pharmadex.hasArabicLetters(code)) atcText() else DdLtr { atcText() }
-                        }
-                    }
-                    availabilityText?.takeIf { it.isNotBlank() }?.let { label ->
-                        Spacer(Modifier.weight(1f))
-                        Row(
-                            Modifier
-                                .heightIn(min = 24.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(MintText.copy(alpha = 0.12f))
-                                .padding(horizontal = 10.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Box(Modifier.size(6.dp).clip(CircleShape).background(MintText))
-                            Text(
-                                label,
-                                style = ddSt(10.5f, FontWeight.ExtraBold, MintText),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                }
-
-            Spacer(Modifier.height(10.dp))
+        Column(Modifier.fillMaxWidth().padding(DdCardInset)) {
+            // The company, under the band. The ATC line and the availability status moved up into
+            // the band itself (his note, 31 Dec 2026), so this card opens with the maker's name and
+            // the trade name follows it.
+            companyLine?.takeIf { it.isNotBlank() }?.let { company ->
+                Text(
+                    company,
+                    style = ddSt(11f, FontWeight.ExtraBold, Color.White.copy(alpha = 0.66f)),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Start,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                // 12dp, not the card's 8dp: the trade name's own line box carries the hamza above
+                // its cap and spills a few dp upward, so an 8dp spacer measured about 4dp tighter on
+                // the frame than the gaps below it. 12dp puts every gap in the block at the same
+                // optical 11.3dp (his note, 31 Dec 2026: the spaces between the lines are equal).
+                Spacer(Modifier.height(12.dp))
+            }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(
@@ -220,10 +197,11 @@ internal fun DdDrugHeroBlock(
                     textAlign = TextAlign.Start,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                // The concentration sits exactly under the name, 2dp from it, and the form line takes
-                // the wider 6dp below (his correction, 30 Dec 2026).
+                // The concentration sat 2dp under the name (his correction, 30 Dec 2026) until he
+                // called the block's gaps uneven (31 Dec 2026). It now takes the card's own 8dp, so
+                // every pair of lines in the block is spaced the same.
                 strengthLine?.takeIf { it.isNotBlank() }?.let { line ->
-                    Spacer(Modifier.height(2.dp))
+                    Spacer(Modifier.height(DdCardGap))
                     Text(
                         line,
                         style = ddSt(12.5f, FontWeight.Bold, Color.White.copy(alpha = 0.86f)),
@@ -234,7 +212,7 @@ internal fun DdDrugHeroBlock(
                     )
                 }
                 formLine?.takeIf { it.isNotBlank() }?.let { line ->
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(DdCardGap))
                     Text(
                         line,
                         style = ddSt(12f, FontWeight.Medium, Color.White.copy(alpha = 0.70f)),
@@ -245,7 +223,7 @@ internal fun DdDrugHeroBlock(
                     )
                 }
                 if (!priceNumber.isNullOrBlank()) {
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(DdCardGap))
                     DdPriceLockup(
                         number = priceNumber,
                         currency = priceCurrency,
@@ -258,7 +236,7 @@ internal fun DdDrugHeroBlock(
                 }
             }
 
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(DdCardGap))
 
             // The pack art, a little larger and straight on the gradient: the white chip and its
             // frame are gone (his correction, 30 Dec 2026). His own pack shot when the images pack
@@ -266,7 +244,10 @@ internal fun DdDrugHeroBlock(
             // not, the line-art glyph last.
             Box(
                 Modifier
-                    .size(width = 92.dp, height = 150.dp)
+                    // His note, 31 Dec 2026: the pack is the thing a pharmacist recognises at a
+                    // glance, so it is a real object on the card now - 116dp wide against the 92 it
+                    // was. The card grows to hold it; nothing on the text column is squeezed.
+                    .size(width = 116.dp, height = 170.dp)
                     .then(if (photo != null) Modifier.clickable(onClick = onOpenPhoto) else Modifier),
                 contentAlignment = Alignment.Center,
             ) {
@@ -317,15 +298,15 @@ internal fun DdDrugIngredientBlock(
             .clip(shape)
             .background(Color.White)
             .border(1.dp, BlockHairline, shape)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+            .padding(DdCardInset),
+        verticalArrangement = Arrangement.spacedBy(DdCardGap),
     ) {
         Text(
             label,
             style = ddSt(12f, FontWeight.SemiBold, BlockMuted),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            textAlign = if (ar) TextAlign.End else TextAlign.Start,
+            textAlign = TextAlign.Start,
             modifier = Modifier.fillMaxWidth(),
         )
         // One ingredient means the concentration line under the trade name already says the strength,
@@ -362,7 +343,9 @@ internal fun DdDrugIngredientBlock(
                     Text(
                         ingName,
                         style = ddSt(14f, FontWeight.SemiBold, BlockInk),
-                        textAlign = if (ar) TextAlign.End else TextAlign.Start,
+                        // Kept as End: this row is forced to LTR so the dose chip holds its side,
+                        // and inside an LTR row End is the right.
+                        textAlign = TextAlign.End,
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -372,7 +355,7 @@ internal fun DdDrugIngredientBlock(
             Text(
                 line,
                 style = ddSt(11.5f, FontWeight.Medium, BlockMuted),
-                textAlign = if (ar) TextAlign.End else TextAlign.Start,
+                textAlign = TextAlign.Start,
                 modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -427,8 +410,8 @@ internal fun DdDrugPriceCompareBlock(
             // still read as data marks on gold rather than as decoration.
             .background(Brush.linearGradient(listOf(PriceGoldTop, PriceGoldBottom)))
             .border(1.dp, PriceGoldEdge, shape)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(DdCardInset),
+        verticalArrangement = Arrangement.spacedBy(DdCardGap),
     ) {
         Text(
             if (ar) "مقارنة السعر مع المثائل" else "Price against its similars",
@@ -450,10 +433,12 @@ internal fun DdDrugPriceCompareBlock(
                 modifier = Modifier.padding(bottom = 3.dp),
             )
         }
-        // The bars: one per price on the mock's 20.5dp pitch, all standing on one baseline, cheapest
-        // first in the screen's direction so they line up with the labels below.
+        // The bars: one per price, all standing on one baseline, cheapest first in the screen's
+        // direction so they line up with the labels below, and each carrying its own price above it
+        // (his correction, 31 Dec 2026). The figure is that row's own price formatted exactly as the
+        // card formats money everywhere else - never computed, averaged or rounded.
         Row(
-            Modifier.fillMaxWidth().height(42.5.dp),
+            Modifier.fillMaxWidth().height(58.dp),
             verticalAlignment = Alignment.Bottom,
         ) {
             // His correction, 30 Dec 2026: the bars span the whole card. Each price takes an equal
@@ -462,10 +447,18 @@ internal fun DdDrugPriceCompareBlock(
             drawn.forEach { (_, price) ->
                 val fraction = ((price - lowest) / (dearest - lowest)).toFloat()
                 val h = (barFloor + barSpan * fraction).dp
-                Box(
-                    Modifier.weight(1f).fillMaxWidth(),
-                    contentAlignment = Alignment.BottomCenter,
+                Column(
+                    Modifier.weight(1f).fillMaxHeight(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Bottom,
                 ) {
+                    Text(
+                        ddMoney(price),
+                        style = ddSt(8f, FontWeight.ExtraBold, PriceGoldMuted),
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                    Spacer(Modifier.height(2.dp))
                     Box(
                         Modifier
                             .width(6.dp)
@@ -476,6 +469,8 @@ internal fun DdDrugPriceCompareBlock(
                 }
             }
         }
+        // The baseline the bars stand on: what makes the marks a chart rather than a row of dots.
+        Box(Modifier.fillMaxWidth().height(1.5.dp).background(PriceGoldBar.copy(alpha = 0.35f)))
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -633,7 +628,7 @@ internal fun DdDrugLeafletCard(
                         Text(
                             if (ar) "اكتب ملاحظتك عن الدواء هنا" else "Write your note about this drug here",
                             style = ddSt(12.5f, FontWeight.Medium, BlockMuted),
-                            textAlign = if (ar) TextAlign.End else TextAlign.Start,
+                            textAlign = TextAlign.Start,
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
@@ -656,14 +651,14 @@ internal fun DdDrugLeafletCard(
                     Text(
                         if (ar) "لا توجد جرعة منشورة لهذا المنتج في النشرة." else "The leaflet records no dose for this product.",
                         style = ddSt(12.5f, FontWeight.Medium, BlockMuted),
-                        textAlign = if (ar) TextAlign.End else TextAlign.Start,
+                        textAlign = TextAlign.Start,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 } else {
                     Text(
                         body,
                         style = ddSt(13f * scale, FontWeight.Normal, BlockInk, lh = 22f * scale),
-                        textAlign = if (ar) TextAlign.End else TextAlign.Start,
+                        textAlign = TextAlign.Start,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -673,7 +668,7 @@ internal fun DdDrugLeafletCard(
                     Text(
                         line,
                         style = ddSt(10.5f, FontWeight.Bold, BlockMuted),
-                        textAlign = if (ar) TextAlign.End else TextAlign.Start,
+                        textAlign = TextAlign.Start,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -681,7 +676,7 @@ internal fun DdDrugLeafletCard(
                     Text(
                         if (ar) "لا توجد نشرة منشورة لهذا المنتج." else "No leaflet is published for this product.",
                         style = ddSt(12.5f, FontWeight.Medium, BlockMuted),
-                        textAlign = if (ar) TextAlign.End else TextAlign.Start,
+                        textAlign = TextAlign.Start,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -725,7 +720,7 @@ internal fun DdDrugLeafletCard(
                             Text(
                                 section.body,
                                 style = ddSt(13f * scale, FontWeight.Normal, BlockInk, lh = 22f * scale),
-                                textAlign = if (ar) TextAlign.End else TextAlign.Start,
+                                textAlign = TextAlign.Start,
                                 modifier = Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 4.dp),
                             )
                         }
@@ -794,7 +789,7 @@ internal fun DdDrugSavingsBanner(
                 style = ddSt(12f, FontWeight.ExtraBold, Color.White),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                textAlign = if (ar) TextAlign.End else TextAlign.Start,
+                textAlign = TextAlign.Start,
                 modifier = Modifier.fillMaxWidth(),
             )
             Text(
@@ -803,7 +798,7 @@ internal fun DdDrugSavingsBanner(
                 style = ddSt(11f, FontWeight.Medium, Color.White.copy(alpha = 0.92f)),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                textAlign = if (ar) TextAlign.End else TextAlign.Start,
+                textAlign = TextAlign.Start,
                 modifier = Modifier.fillMaxWidth(),
             )
         }
