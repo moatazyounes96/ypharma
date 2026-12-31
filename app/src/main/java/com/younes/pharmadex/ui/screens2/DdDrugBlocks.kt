@@ -139,6 +139,16 @@ internal fun DdDrugHeroBlock(
     formLine: String?,
     priceNumber: String?,
     priceCurrency: String,
+    /**
+     * What the price did since the previous pack version, worded for the screen («ارتفع ٥ ج.م» /
+     * «نزل ٣ ج.م»), read from the price history this phone keeps (his note, 31 Dec 2026: the app
+     * could not say ارتفع because it never kept the old price). Null draws nothing at all - on the
+     * first release after this one no product has a recorded move yet, and a badge on every card
+     * would say nothing.
+     */
+    priceMoveText: String? = null,
+    /** True when the move is a rise, so the pill reads warm; a drop reads green. */
+    priceMoveUp: Boolean = false,
     packDrawable: Int?,
     photo: android.graphics.Bitmap?,
     formIcon: ImageVector,
@@ -233,6 +243,25 @@ internal fun DdDrugHeroBlock(
                         currencyColor = HeroPriceGold.copy(alpha = 0.75f),
                         intSize = 36f,
                     )
+                }
+                if (!priceMoveText.isNullOrBlank()) {
+                    Spacer(Modifier.height(4.dp))
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(if (priceMoveUp) Color(0x33FF6B6B) else Color(0x336EE7B7))
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                    ) {
+                        Text(
+                            priceMoveText,
+                            style = ddSt(
+                                10.5f,
+                                FontWeight.ExtraBold,
+                                if (priceMoveUp) Color(0xFFFFB4B4) else Color(0xFF6EE7B7),
+                            ),
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
 

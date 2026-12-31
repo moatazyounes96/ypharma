@@ -906,6 +906,29 @@ fun DetailScreen(
                     // on it made two different products share one slot (one medicine's prices under
                     // another) while firing the legacy RPCs with rowNo 0.
                     val stateKey: Any = productId ?: "$category:$rowNo"
+                    // What this product's price did since the previous pack version, from the history
+                    // the phone keeps (his note, 31 Dec 2026). The id is the pack's own pd_med, which
+                    // is what localId holds; a product with no recorded move draws nothing, so the
+                    // first release after this one stays quiet instead of badging every card.
+                    var priceMove by remember(stateKey) {
+                        mutableStateOf<com.younes.pharmadex.data.PriceHistory.Change?>(null)
+                    }
+                    LaunchedEffect(stateKey, localId) {
+                        val id = localId?.toLongOrNull()
+                        priceMove = if (id == null) null else
+                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                runCatching { com.younes.pharmadex.data.PriceHistory.lastChange(localCtx, id) }
+                                    .getOrNull()
+                            }
+                    }
+                    val priceMoveText = priceMove?.let { c ->
+                        val amount = egp(kotlin.math.abs(c.deltaEgp), ar)
+                        when {
+                            c.direction > 0 -> (if (ar) "ارتفع " else "up ") + amount
+                            c.direction < 0 -> (if (ar) "نزل " else "down ") + amount
+                            else -> null
+                        }
+                    }
                     // Both departments use the same hero, with different facts.
                     var ddConcSel by remember(stateKey) { mutableStateOf(0) }
                     var pharm by remember(stateKey) { mutableStateOf<List<CloudCatalogRepository.PharmacyPrice>?>(null) }
@@ -1093,6 +1116,8 @@ fun DetailScreen(
                                 formLine = heroFormLine,
                                 priceNumber = heroPrice,
                                 priceCurrency = if (ar) "ج.م" else "EGP",
+                                priceMoveText = priceMoveText,
+                                priceMoveUp = (priceMove?.direction ?: 0) > 0,
                                 packDrawable = com.younes.pharmadex.ui.components.DosageForm3dIcons.drawableFor(
                                     null,
                                     p.dosageFormShortEn,
