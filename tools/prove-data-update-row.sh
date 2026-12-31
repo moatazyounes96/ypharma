@@ -67,7 +67,26 @@ launch() {
 trace() { adb logcat -d -s PdTrace -t 8000 2>/dev/null; }
 
 # What the phone holds for one part: the version file first, exactly as DeviceDb.storedVersion reads it.
-stored_version() { adb shell run-as $PKG cat "files/$1.version.txt" 2>/dev/null | tr -d '\r\n'; }
+# The file the app keeps a pack's version in is not "<part>.version.txt" for every part: DeviceDb
+# names it per pack, and the doses pack's is "doses.v1.version". The first version of this walk wrote
+# "doses.version.txt", a file the app never reads, so the setback never happened, the app never
+# offered an update and the row could not exist - five runs were spent on that (31 Dec 2026). The
+# app's own selfcheck in trace-after-update.txt is what settled it: doses v2026122724 installed=true.
+version_file() {  # $1 part key -> the name of the version file on the phone
+  case "$1" in
+    search) echo "search.version.txt" ;;
+    images) echo "images.version.txt" ;;
+    doses) echo "doses.v1.version" ;;
+    prices) echo "prices.v1.version" ;;
+    leaflets) echo "leaflets.v1.version" ;;
+    leaflet) echo "leaflet.v1.version" ;;
+    interactions) echo "interactions.v1.version" ;;
+    classification) echo "classification.v1.version" ;;
+    medicines) echo "medicines.version.txt" ;;
+    *) echo "$1.version.txt" ;;
+  esac
+}
+stored_version() { adb shell run-as $PKG cat "files/$(version_file "$1")" 2>/dev/null | tr -d '\r\n'; }
 
 # The app's own inbox, verbatim, and the data-update ids in it.
 inbox() { adb shell run-as $PKG cat shared_prefs/pd_local_push_inbox.xml 2>/dev/null; }
@@ -213,7 +232,7 @@ LIVE=$(curl -s -A pd-proof "https://cdn.pharmadex.workers.dev/$PART.version.txt"
 echo "live $PART version: $LIVE" | tee "$OUT/live-version.txt"
 
 echo "== put the phone one version behind, so the app offers the update"
-adb shell "run-as $PKG sh -c 'echo 2026122001 > files/$PART.version.txt'" >> "$OUT/setback.txt" 2>&1 || true
+adb shell "run-as $PKG sh -c 'echo 2026122001 > files/$(version_file "$PART")'" >> "$OUT/setback.txt" 2>&1 || true
 adb shell run-as $PKG rm -f shared_prefs/catalogue_auto_update.xml >> "$OUT/setback.txt" 2>&1 || true
 echo "after setback: $(stored_version $PART)" >> "$OUT/setback.txt"
 cat "$OUT/setback.txt"
@@ -238,6 +257,8 @@ adb logcat -c >/dev/null 2>&1 || true
 adb shell am start -n "$PKG/com.younes.pharmadex.MainActivity" > "$OUT/relaunch.txt" 2>&1 || true
 wait_home 300 || echo "HOME MISS: the app never came up after the setback relaunch" >> "$OUT/misses.txt"
 shot 06-home-offer
+trace | grep -E "selfcheck.pack $PART v[0-9]+ installed=" | tail -2 > "$OUT/selfcheck-before.txt" 2>/dev/null || true
+cat "$OUT/selfcheck-before.txt" >> "$OUT/steps.txt" 2>/dev/null || true
 inbox > "$OUT/inbox-before.xml" 2>/dev/null || true
 inbox_rows > "$OUT/inbox-before-rows.txt" 2>/dev/null || true
 echo "rows in the app inbox after the setback: $(tr '\n' ' ' < "$OUT/inbox-before-rows.txt" 2>/dev/null)" | tee -a "$OUT/steps.txt"
