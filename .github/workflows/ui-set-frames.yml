@@ -1,0 +1,63 @@
+name: UI set frames
+
+# The drug page and the dose results, English and Arabic, from the published APK named in
+# ci/proof-apk.txt (empty = the manifest head). Nothing here builds a release and nothing publishes:
+# it installs the APK the phone gets and films the two surfaces the owner judged.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/ui-set-frames.yml'
+      - 'tools/shot-ui-set.sh'
+      - 'ci/proof-apk.txt'
+
+permissions:
+  contents: write
+
+jobs:
+  frames:
+    name: Drug page and dose results, both languages
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Install the published APK and shoot the two surfaces
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: |
+            sh tools/shot-ui-set.sh 2>&1 | tee /tmp/ui-run.log || true
+            cp /tmp/ui-run.log proof-out-ui/run.log 2>/dev/null || true
+            ls -l proof-out-ui 2>/dev/null || true
+
+      - name: Upload the frames
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-set-frames
+          path: proof-out-ui/
+          if-no-files-found: warn
+
+      - name: Commit the frames to ci/ui-frames
+        if: always()
+        run: |
+          set -uo pipefail
+          git config user.name "proof"
+          git config user.email "proof@pharmadex"
+          rm -rf proof-ui && mkdir -p proof-ui
+          cp -a proof-out-ui/. proof-ui/ 2>/dev/null || true
+          git add -A proof-ui
+          git -c commit.gpgsign=false commit -m "proof: drug page and dose results, both languages (run ${{ github.run_id }})" || echo "nothing to commit"
+          git push -f origin HEAD:ci/ui-frames || echo "::warning::the proof branch push failed"

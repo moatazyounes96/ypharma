@@ -1,0 +1,229 @@
+#!/usr/bin/env bash
+# The UI set photographed on a phone running the published APK: the drug page and the dose results,
+# English and Arabic. Nothing is built here and nothing is published.
+#
+# The version it films comes from ci/proof-apk.txt so a run can be pinned to the release being
+# checked instead of whatever the manifest head happens to be; an empty file means the head.
+set -uo pipefail
+PKG="${PKG:-com.pharmadex.app}"
+OUT="${OUT:-proof-out-ui}"
+VER_FILE="${VER_FILE:-ci/proof-apk.txt}"
+PIN=$(head -1 "$VER_FILE" 2>/dev/null | tr -d '[:space:]')
+HEAD_VER=$(curl -s https://cdn.pharmadex.workers.dev/versions.json | python3 -c "import json,sys; d=json.load(sys.stdin); d=d[0] if isinstance(d,list) else d; print(d['version_name'])" 2>/dev/null)
+VER="${PIN:-$HEAD_VER}"
+APK_URL="${APK_URL:-https://cdn.pharmadex.workers.dev/releases/pharmadex-${VER}.apk}"
+mkdir -p "$OUT"
+echo "pinned='$PIN' head='$HEAD_VER' filming='$VER' url='$APK_URL'" | tee "$OUT/versions.txt"
+
+dump() {
+  n=0
+  while [ "$n" -lt 4 ]; do
+    if adb shell uiautomator dump /sdcard/ui.xml 2>&1 | grep -q "dumped to"; then
+      adb shell cat /sdcard/ui.xml 2>/dev/null | tr '>' '\n'
+      return 0
+    fi
+    sleep 2; n=$((n + 1))
+  done
+  return 1
+}
+centers() { sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' | awk '{print int(($1+$3)/2) " " int(($2+$4)/2)}'; }
+by_text() { dump | grep -F "text=\"$1\"" | centers | head -1; }
+by_desc() { dump | grep -F "content-desc=\"$1\"" | centers | head -1; }
+fields() { dump | grep -F 'class="android.widget.EditText"' | centers; }
+tap() { adb shell input tap "$1" "$2"; sleep 1; }
+shot() { adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null || true; echo "shot $1"; }
+miss() { echo "$1" >> "$OUT/misses.txt"; }
+
+field_near() {  # $1 label text -> centre of the EditText on that label's row
+  LY=$(dump | grep -F "text=\"$1\"" | centers | head -1 | awk '{print $2}')
+  [ -z "$LY" ] && return 1
+  dump | grep -F 'class="android.widget.EditText"' | centers | awk -v ly="$LY" '{d=$2-ly; if(d<0)d=-d; if(best==""||d<best){best=d; line=$0}} END{print line}'
+}
+
+clear_field() {  # $1 centre
+  tap $1; sleep 1
+  adb shell input keyevent 123 >/dev/null 2>&1 || true
+  i=0; while [ $i -lt 14 ]; do adb shell input keyevent 67; i=$((i+1)); done
+  sleep 1
+}
+
+go_home() {
+  adb shell am force-stop $PKG >/dev/null 2>&1 || true; sleep 3
+  adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+  sleep 12
+}
+
+open_route() {  # $1 route, $2 shot name
+  adb shell am force-stop $PKG >/dev/null 2>&1 || true; sleep 3
+  adb shell am start -n "$PKG/com.younes.pharmadex.MainActivity" --es route "$1" > "$OUT/route-$1.txt" 2>&1 || true
+  sleep 14
+  shot "$2"
+  dump > "$OUT/$2.xml" 2>/dev/null || true
+}
+
+adb wait-for-device
+adb shell wm size 1080x1920 > "$OUT/display.txt" 2>&1 || true
+adb shell wm density 440 >> "$OUT/display.txt" 2>&1 || true
+sleep 3
+
+adb uninstall "$PKG" >/dev/null 2>&1 || true
+curl -sSL -o /tmp/pharmadex.apk "$APK_URL"
+{
+  echo "--- the APK this phone installed, against the manifest head"
+  curl -s https://cdn.pharmadex.workers.dev/versions.json | python3 -c "
+import json,sys
+d=json.load(sys.stdin); d=d[0] if isinstance(d,list) else d
+print('manifest head', d.get('version_name'), d.get('version_code'), d.get('sha256'), d.get('size_bytes'))" | tee "$OUT/manifest.txt"
+  echo "downloaded $(sha256sum /tmp/pharmadex.apk | cut -d' ' -f1) $(stat -c%s /tmp/pharmadex.apk) bytes" | tee -a "$OUT/manifest.txt"
+} 2>&1
+adb install -r /tmp/pharmadex.apk > "$OUT/install.txt" 2>&1
+grep -q Success "$OUT/install.txt" || { echo "INSTALL FAILED"; cat "$OUT/install.txt"; exit 1; }
+adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
+
+adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+sleep 20
+shot 01-first-screen
+
+# Sign in: the button is the last "Sign In" on the screen, not the tab at the top.
+E=$(fields | sed -n 1p)
+if [ -n "$E" ]; then
+  tap $E; sleep 3
+  adb shell input text "test@pharmadex.app"; sleep 2
+  dump | grep -qF 'text="test@pharmadex.app"' || { tap $E; sleep 2; adb shell input text "test@pharmadex.app"; sleep 2; }
+  P=$(fields | sed -n 2p)
+  [ -n "$P" ] && { tap $P; sleep 2; adb shell input text "123456"; sleep 2; }
+  adb shell input keyevent 4; sleep 2
+  B=$(dump | grep -F 'text="Sign In"' | centers | tail -1)
+  [ -n "$B" ] && { tap $B; sleep 15; } || miss "SIGN-IN MISS: no Sign In button"
+else
+  miss "SIGN-IN MISS: no email field on the first screen"
+fi
+shot 02-after-signin
+
+# The first-run setup owns the first download; its button sits below the fold.
+i=0
+while [ "$i" -lt 10 ]; do
+  D=$(dump | grep 'text="' | grep -iE 'text="[^"]{0,40}(start the download|download)[^"]{0,40}"' | centers | head -1)
+  [ -n "$D" ] && break
+  adb shell input swipe 540 1700 540 800 250; sleep 2
+  i=$((i + 1))
+done
+[ -n "${D:-}" ] && { tap $D; sleep 8; } || miss "SETUP MISS: no download button on the setup page"
+# The pack must be complete before a search returns rows; home coming up is the sign it is.
+i=0
+while [ "$i" -lt 24 ]; do
+  dump | grep -qE 'text="(Quick tools|All tools|All sections|الأدوات السريعة)"' && { echo "home after $((i*15))s" >> "$OUT/steps.txt"; break; }
+  sleep 15; i=$((i + 1))
+done
+[ "$i" -ge 24 ] && miss "HOME MISS: home never came up after the setup"
+sleep 8
+shot 03-home-en
+dump > "$OUT/03-home-en.xml"
+
+# The drug page, reached the way a person reaches it: type in the home search field, tap the row.
+drug_page() {  # $1 tag, $2 query
+  tag="$1"; q="$2"
+  go_home
+  F=$(fields | sed -n 1p)
+  [ -z "$F" ] && F=$(by_text "Search")
+  [ -z "$F" ] && F=$(by_desc "Search")
+  [ -z "$F" ] && F=$(by_text "ابحث")
+  if [ -z "$F" ]; then miss "DRUG MISS: no search field on home ($tag)"; return 1; fi
+  tap $F; sleep 3
+  adb shell input text "$q"; sleep 3
+  adb shell input keyevent 4; sleep 3
+  i=0; R=""
+  while [ "$i" -lt 12 ]; do
+    R=$(dump | grep 'text="' | grep -iF "$q" | grep -v 'text="'"$q"'"' | centers | head -1)
+    [ -n "$R" ] && break
+    sleep 3; i=$((i+1))
+  done
+  shot "$tag-01-search"
+  dump > "$OUT/$tag-01-search.xml"
+  if [ -z "$R" ]; then miss "DRUG MISS: no result row for $q ($tag)"; return 1; fi
+  tap $R; sleep 14
+  shot "$tag-02-page"
+  dump > "$OUT/$tag-02-page.xml"
+  adb shell input swipe 540 1500 540 700 300; sleep 4
+  shot "$tag-03-page-scrolled"
+  dump > "$OUT/$tag-03-page-scrolled.xml"
+}
+
+dose_results() {  # $1 tag, $2 query, $3 age, $4 weight, $5 creatinine, $6 sex label
+  tag="$1"; q="$2"; age="$3"; wt="$4"; cr="$5"; sex="$6"
+  open_route dose_calc "$tag-00-open"
+  F=$(fields | sed -n 1p)
+  if [ -z "$F" ]; then miss "DOSE MISS: no search field on the dose screen ($tag)"; return 1; fi
+  tap $F; sleep 2
+  adb shell input text "$q"; sleep 2
+  adb shell input keyevent 4; sleep 2
+  i=0
+  while [ "$i" -lt 20 ]; do
+    if dump | grep -q 'text="' && dump | grep -qE 'text="(نتائج البحث|Search results)"' && ! dump | grep -qE 'text="(لا توجد نتائج|No results)"'; then
+      N=$(dump | grep -c 'class="android.view.View"' || true)
+      [ "${N:-0}" -gt 0 ] && break
+    fi
+    sleep 3; i=$((i+1))
+  done
+  shot "$tag-01-search"
+  dump > "$OUT/$tag-01-search.xml"
+  R=$(dump | grep 'text="' | grep -iF "$q" | grep -v 'text="'"$q"'"' | centers | head -1)
+  [ -z "$R" ] && R=$(dump | grep 'text="' | grep -iF "$q" | centers | tail -1)
+  if [ -z "$R" ]; then miss "DOSE MISS: no result row for $q ($tag)"; return 1; fi
+  tap $R; sleep 8
+  shot "$tag-02-picked"
+  dump > "$OUT/$tag-02-picked.xml"
+
+  A=$(field_near "السن"); [ -z "$A" ] && A=$(field_near "Age")
+  W=$(field_near "الوزن"); [ -z "$W" ] && W=$(field_near "Weight")
+  if [ -n "$A" ]; then clear_field "$A"; adb shell input text "$age"; sleep 1; fi
+  if [ -n "$W" ]; then clear_field "$W"; adb shell input text "$wt"; sleep 1; fi
+  adb shell input keyevent 4; sleep 2
+  if [ -n "$cr" ]; then
+    C=$(field_near "الكرياتينين"); [ -z "$C" ] && C=$(field_near "Creatinine")
+    if [ -n "$C" ]; then clear_field "$C"; adb shell input text "$cr"; sleep 1; adb shell input keyevent 4; sleep 2; fi
+    if [ -n "$sex" ]; then X=$(by_text "$sex"); [ -n "$X" ] && { tap $X; sleep 2; } || miss "DOSE MISS: no sex segment '$sex' ($tag)"; fi
+  fi
+  shot "$tag-03-inputs"
+  dump > "$OUT/$tag-03-inputs.xml"
+
+  G=$(by_text "اعرض الجرعات"); [ -n "$G" ] || G=$(by_text "Show doses")
+  i=0
+  while [ -z "$G" ] && [ "$i" -lt 5 ]; do
+    adb shell input swipe 540 1300 540 700 250; sleep 2
+    G=$(by_text "اعرض الجرعات"); [ -n "$G" ] || G=$(by_text "Show doses")
+    i=$((i+1))
+  done
+  if [ -n "$G" ]; then tap $G; sleep 12; else miss "DOSE MISS: no Show doses button ($tag)"; fi
+  shot "$tag-04-result"
+  dump > "$OUT/$tag-04-result.xml"
+  tr '>' '\n' < "$OUT/$tag-04-result.xml" | sed -n 's/.*text="\([^"]*\)".*/\1/p' | grep -v '^$' > "$OUT/$tag-04-result-texts.txt" 2>/dev/null || true
+  adb shell input swipe 540 1400 540 800 300; sleep 3
+  shot "$tag-05-result-scrolled"
+  dump > "$OUT/$tag-05-result-scrolled.xml"
+}
+
+set_lang_ar() {
+  S=$(by_desc "Settings")
+  [ -z "$S" ] && S=$(by_desc "الإعدادات")
+  if [ -z "$S" ]; then miss "LANG MISS: no Settings entry in the bottom bar"; return 1; fi
+  tap $S; sleep 8
+  dump > "$OUT/lang-settings.xml"
+  A=$(by_text "عربي")
+  if [ -n "$A" ]; then tap $A; sleep 10; echo "switched to Arabic" >> "$OUT/steps.txt"; else miss "LANG MISS: the settings page shows no عربي segment"; return 1; fi
+  adb shell input keyevent 4; sleep 8
+}
+
+# --- English: the drug page, then the dose results
+drug_page en-drug-augmentin "Augmentin"
+drug_page en-drug-panadol "Panadol"
+dose_results en-dose "Primperan" 60 80 "2.5" "Male"
+shot 04-en-done
+
+# --- Arabic: the same two surfaces, in the language he reads them in
+set_lang_ar
+drug_page ar-drug-augmentin "Augmentin"
+drug_page ar-drug-panadol "Panadol"
+dose_results ar-dose "Primperan" 60 80 "2.5" "أنثى"
+
+ls -l "$OUT"
