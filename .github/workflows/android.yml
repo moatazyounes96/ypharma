@@ -664,6 +664,11 @@ jobs:
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          # R2 refuses the runner's default region (us-west-2): "InvalidRegionName ... Must be one of:
+          # wnam, enam, weur, eeur, apac, oc, auto". The APK upload step already sets this; without it
+          # here the manifest read and write both fail and a released APK is one nobody is offered
+          # (1.0.255, 31 Dec 2026: the APK went up, versions.json stayed on 1.0.254).
+          AWS_DEFAULT_REGION: auto
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
           R2_BUCKET: ${{ secrets.R2_BUCKET }}
           VC: ${{ env.VC }}
