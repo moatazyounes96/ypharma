@@ -79,8 +79,10 @@ jobs:
             adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
             sh tools/seed-medicines-pack.sh 2>&1 | tee /tmp/seed.log || true
             adb logcat -c || true
-            adb shell am instrument -w -e class com.younes.pharmadex.AtcCoverageDeviceTest \
-              com.pharmadex.app.test/androidx.test.runner.AndroidJUnitRunner 2>&1 | tee /tmp/instrument.log || true
+            # One line, no continuation: the backslash form was passed to sh literally and the shell
+            # read the runner component as a command of its own ("not found"), so the run produced no
+            # output at all (run 53017678736).
+            adb shell am instrument -w -e class com.younes.pharmadex.AtcCoverageDeviceTest com.pharmadex.app.test/androidx.test.runner.AndroidJUnitRunner 2>&1 | tee /tmp/instrument.log || true
             adb logcat -d -s AtcReport:I > /tmp/atc.log || true
             cat /tmp/atc.log
 
