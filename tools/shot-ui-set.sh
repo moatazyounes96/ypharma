@@ -39,7 +39,22 @@ card() {
     | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' \
     | awk '{w=$3-$1; if (w>=800 && $2>=400 && $4<=1700) {print int(($1+$3)/2) " " int(($2+$4)/2); exit}}'
 }
-tap() { adb shell input tap "$1" "$2"; sleep 1; }
+front() { adb shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus' | head -1; }
+# Never tap blind: if the app is not the focused window the tap lands in whatever is (Chrome's
+# welcome screen took two runs' worth of frames that way), so put the app back in front first and
+# write down what had focus whenever a tap hands the screen to something else.
+ensure_app() {
+  app_foreground && return 0
+  adb shell input keyevent 4 >/dev/null 2>&1; sleep 2
+  app_foreground && return 0
+  adb shell am start -n "$PKG/com.younes.pharmadex.MainActivity" >/dev/null 2>&1 || true; sleep 8
+  app_foreground
+}
+tap() {
+  ensure_app
+  adb shell input tap "$1" "$2"; sleep 1
+  if ! app_foreground; then echo "after tap $1,$2: $(front)" >> "$OUT/focus.txt"; fi
+}
 shot() { adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null || true; echo "shot $1"; }
 miss() { echo "$1" >> "$OUT/misses.txt"; }
 
@@ -84,9 +99,12 @@ open_dose() {  # $1 shot name
   go_home
   T=$(by_text "Dose calculator"); [ -z "$T" ] && T=$(by_text "حساب الجرعة")
   if [ -z "$T" ]; then miss "DOSE MISS: no Dose calculator tile on home"; return 1; fi
+  adb logcat -c >/dev/null 2>&1 || true
   tap $T; sleep 14
   shot "$1"
   dump > "$OUT/$1.xml"
+  adb logcat -d -t 400 > "$OUT/$1-logcat.txt" 2>/dev/null || true
+  echo "focus on the calculator step: $(front)" >> "$OUT/focus.txt"
   dump | grep -qE 'text="(Search results|نتائج البحث)"' && miss "DOSE MISS: the tile opened a search page, not the calculator ($1)"
 }
 
