@@ -970,6 +970,7 @@ private fun UpdatesCockpitHeader(
                 PdWordmark(
                     sizeSp = 24f,
                     onDark = true,
+                    arabic = arabic,
                     modifier = Modifier.align(Alignment.Center),
                 )
                 Box(
