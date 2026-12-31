@@ -1,0 +1,3 @@
+DRUG MISS: no search field on home (en-drug-augmentin)
+DOSE MISS: no search field on the dose screen (en-dose)
+DOSE MISS: no search field on the dose screen (ar-dose)

@@ -1,0 +1,63 @@
+pinned='1.0.273' head='1.0.273' filming='1.0.273' url='https://cdn.pharmadex.workers.dev/releases/pharmadex-1.0.273.apk'
+--- the APK this phone installed, against the manifest head
+manifest head 1.0.273 1581 4c90e519dd00c2cbfd6c79dba6f779a214847c51f5c200fbea6ed2192b8ee1be 29826121
+downloaded 4c90e519dd00c2cbfd6c79dba6f779a214847c51f5c200fbea6ed2192b8ee1be 29826121 bytes
+shot 01-first-screen
+shot 02-after-signin
+shot 03-home-en
+shot en-drug-panadol-01-search
+shot en-drug-panadol-02-page
+shot en-drug-panadol-03-page-scrolled
+shot en-dose-00-open
+shot en-dose-00b-chooser
+shot 04-en-done
+shot ar-drug-augmentin-01-search
+shot ar-drug-augmentin-02-page
+shot ar-drug-augmentin-03-page-scrolled
+shot ar-drug-panadol-01-search
+shot ar-drug-panadol-02-page
+shot ar-drug-panadol-03-page-scrolled
+shot ar-dose-00-open
+shot ar-dose-00b-chooser
+total 7072
+-rw-r--r-- 1 runner runner  601348 Dec 31 16:53 01-first-screen.png
+-rw-r--r-- 1 runner runner  152252 Dec 31 16:54 02-after-signin.png
+-rw-r--r-- 1 runner runner 1359125 Dec 31 16:58 03-home-en.png
+-rw-r--r-- 1 runner runner   17922 Dec 31 16:58 03-home-en.xml
+-rw-r--r-- 1 runner runner  119415 Dec 31 17:01 04-en-done.png
+-rw-r--r-- 1 runner runner   52279 Dec 31 17:04 ar-dose-00-open-logcat.txt
+-rw-r--r-- 1 runner runner  109455 Dec 31 17:04 ar-dose-00-open.png
+-rw-r--r-- 1 runner runner    6792 Dec 31 17:04 ar-dose-00-open.xml
+-rw-r--r-- 1 runner runner  109455 Dec 31 17:04 ar-dose-00b-chooser.png
+-rw-r--r-- 1 runner runner    6792 Dec 31 17:04 ar-dose-00b-chooser.xml
+-rw-r--r-- 1 runner runner  367447 Dec 31 17:02 ar-drug-augmentin-01-search.png
+-rw-r--r-- 1 runner runner   21725 Dec 31 17:02 ar-drug-augmentin-01-search.xml
+-rw-r--r-- 1 runner runner  541967 Dec 31 17:02 ar-drug-augmentin-02-page.png
+-rw-r--r-- 1 runner runner   12172 Dec 31 17:02 ar-drug-augmentin-02-page.xml
+-rw-r--r-- 1 runner runner  488743 Dec 31 17:02 ar-drug-augmentin-03-page-scrolled.png
+-rw-r--r-- 1 runner runner   17102 Dec 31 17:02 ar-drug-augmentin-03-page-scrolled.xml
+-rw-r--r-- 1 runner runner  349516 Dec 31 17:03 ar-drug-panadol-01-search.png
+-rw-r--r-- 1 runner runner   21293 Dec 31 17:03 ar-drug-panadol-01-search.xml
+-rw-r--r-- 1 runner runner  526582 Dec 31 17:03 ar-drug-panadol-02-page.png
+-rw-r--r-- 1 runner runner   12058 Dec 31 17:03 ar-drug-panadol-02-page.xml
+-rw-r--r-- 1 runner runner  465600 Dec 31 17:03 ar-drug-panadol-03-page-scrolled.png
+-rw-r--r-- 1 runner runner   18348 Dec 31 17:03 ar-drug-panadol-03-page-scrolled.xml
+-rw-r--r-- 1 runner runner       0 Dec 31 16:53 display.txt
+-rw-r--r-- 1 runner runner   47761 Dec 31 17:00 en-dose-00-open-logcat.txt
+-rw-r--r-- 1 runner runner  119319 Dec 31 17:00 en-dose-00-open.png
+-rw-r--r-- 1 runner runner    6672 Dec 31 17:00 en-dose-00-open.xml
+-rw-r--r-- 1 runner runner  119319 Dec 31 17:00 en-dose-00b-chooser.png
+-rw-r--r-- 1 runner runner    6672 Dec 31 17:00 en-dose-00b-chooser.xml
+-rw-r--r-- 1 runner runner  364494 Dec 31 16:59 en-drug-panadol-01-search.png
+-rw-r--r-- 1 runner runner   21029 Dec 31 16:59 en-drug-panadol-01-search.xml
+-rw-r--r-- 1 runner runner  535141 Dec 31 16:59 en-drug-panadol-02-page.png
+-rw-r--r-- 1 runner runner   11902 Dec 31 16:59 en-drug-panadol-02-page.xml
+-rw-r--r-- 1 runner runner  501936 Dec 31 16:59 en-drug-panadol-03-page-scrolled.png
+-rw-r--r-- 1 runner runner   16874 Dec 31 16:59 en-drug-panadol-03-page-scrolled.xml
+-rw-r--r-- 1 runner runner     233 Dec 31 17:04 focus.txt
+-rw-r--r-- 1 runner runner      36 Dec 31 16:53 install.txt
+-rw-r--r-- 1 runner runner   20881 Dec 31 17:01 lang-settings.xml
+-rw-r--r-- 1 runner runner     192 Dec 31 16:53 manifest.txt
+-rw-r--r-- 1 runner runner     167 Dec 31 17:04 misses.txt
+-rw-r--r-- 1 runner runner      35 Dec 31 17:01 steps.txt
+-rw-r--r-- 1 runner runner     121 Dec 31 16:53 versions.txt
