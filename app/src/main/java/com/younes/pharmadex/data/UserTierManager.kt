@@ -17,11 +17,16 @@ enum class UserTier(
     val id: String,
     private val defNameEn: String,
     private val defNameAr: String,
-    private val defLimit: Int // -1 means unlimited
+    private val defLimit: Int // searches in one 12-hour window; there is no unlimited tier any more
 ) {
+    // His ladder, four levels (owner through main, 31 Dec 2026): 20 / 50 / 100 / 200. FREE stays at
+    // 20, PRO moves from 150 to 100, the new `plus` id takes 50, and the old `unlimited` id keeps its
+    // name on the wire but is a finite 200 - nothing in the app is unlimited now, so the -1 arms
+    // below can no longer be reached.
     FREE("free", "Free", "مجاني", 20),
-    PRO("pro", "Pro (Pharmacist)", "احترافي (صيدلي)", 150),
-    UNLIMITED("unlimited", "Unlimited (Pharmacy)", "غير محدود (صيدلية)", -1);
+    PLUS("plus", "Plus", "بلس", 50),
+    PRO("pro", "Pro (Pharmacist)", "احترافي (صيدلي)", 100),
+    UNLIMITED("unlimited", "Pharmacy (200)", "صيدلية (٢٠٠)", 200);
 
     /** Name / limit come from the admin dashboard (tiers-api.php) when available, else the defaults above. */
     val nameEn: String get() = TierRemote.nameEn(id) ?: defNameEn
@@ -112,17 +117,50 @@ object UserTierManager {
         checkAndResetDailyCount()
     }
 
-    private val todayString: String
-        get() = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+    // ------------------------------------------------------------ the 12-hour window
+    // His rule (31 Dec 2026): the allowance comes back in full every 12 hours, nothing carries over,
+    // and the 12 hours are counted from the account's own creation time rather than from midnight.
+    // The app keeps no account creation time today, and tiers-api.php does not send one, so the anchor
+    // is the moment this phone first saw the signed-in account; setAccountCreatedAt() hands the anchor
+    // to the server's own field the day that field exists. A window is 12 hours wide, index 0 at the
+    // anchor, and the counter belongs to the window index - a new index is a full allowance again.
+    private const val KEY_ANCHOR = "account_seen_at"
+    private const val KEY_WINDOW = "quota_window_index"
+    private const val WINDOW_MS = 12L * 60L * 60L * 1000L
+
+    private fun anchorMs(): Long {
+        val saved = prefs.getLong(KEY_ANCHOR, 0L)
+        if (saved > 0L) return saved
+        val now = System.currentTimeMillis()
+        prefs.edit().putLong(KEY_ANCHOR, now).apply()
+        return now
+    }
+
+    /** The account's real creation time, when the server starts sending one. */
+    fun setAccountCreatedAt(epochMs: Long?) {
+        if (!::prefs.isInitialized || epochMs == null || epochMs <= 0L) return
+        prefs.edit().putLong(KEY_ANCHOR, epochMs).apply()
+        checkAndResetDailyCount()
+    }
+
+    private fun windowIndex(): Long {
+        val anchor = anchorMs()
+        val now = System.currentTimeMillis()
+        return if (now <= anchor) 0L else (now - anchor) / WINDOW_MS
+    }
+
+    /** When the current window ends and the whole allowance comes back. */
+    val nextRenewalAt: Long
+        get() = if (!::prefs.isInitialized) 0L else anchorMs() + (windowIndex() + 1) * WINDOW_MS
 
     private fun checkAndResetDailyCount() {
         if (!::prefs.isInitialized) return
-        val lastDate = prefs.getString(KEY_SEARCH_DATE, "")
-        val today = todayString
-        if (lastDate != today) {
+        val idx = windowIndex()
+        val last = prefs.getLong(KEY_WINDOW, -1L)
+        if (last != idx) {
             searchesUsedToday = 0
             prefs.edit()
-                .putString(KEY_SEARCH_DATE, today)
+                .putLong(KEY_WINDOW, idx)
                 .putInt(KEY_SEARCH_COUNT, 0)
                 .apply()
         } else {
@@ -178,7 +216,7 @@ object UserTierManager {
         }
         searchesUsedToday++
         if (::prefs.isInitialized) prefs.edit()
-            .putString(KEY_SEARCH_DATE, todayString)
+            .putLong(KEY_WINDOW, windowIndex())
             .putInt(KEY_SEARCH_COUNT, searchesUsedToday)
             .apply()
         return true
@@ -205,7 +243,36 @@ class RedeemResult(val ok: Boolean, val tier: UserTier?, val expiresAtIso: Strin
  * locally held plan, so nothing here changes any existing local tier behavior.
  */
 object TierServer {
-    private fun rank(t: UserTier): Int = when (t) { UserTier.UNLIMITED -> 2; UserTier.PRO -> 1; UserTier.FREE -> 0 }
+    private fun rank(t: UserTier): Int = when (t) {
+        UserTier.UNLIMITED -> 3
+        UserTier.PRO -> 2
+        UserTier.PLUS -> 1
+        UserTier.FREE -> 0
+    }
+
+    /**
+     * The account's own creation time, when the API sends it (owner through main, 31 Dec 2026): the
+     * 12-hour quota window is anchored on it. Several shapes are accepted because the field is new;
+     * anything unparseable is null and the app keeps its own first-seen anchor rather than guessing.
+     */
+    private fun epochOf(iso: String?): Long? {
+        val t = iso?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val patterns = listOf(
+            "yyyy-MM-dd'T'HH:mm:ss.SSSXXX",
+            "yyyy-MM-dd'T'HH:mm:ssXXX",
+            "yyyy-MM-dd'T'HH:mm:ss",
+            "yyyy-MM-dd HH:mm:ss",
+        )
+        for (pat in patterns) {
+            try {
+                val f = SimpleDateFormat(pat, Locale.US)
+                if (!pat.contains("XXX")) f.timeZone = java.util.TimeZone.getTimeZone("UTC")
+                f.parse(t)?.let { return it.time }
+            } catch (_: Exception) {
+            }
+        }
+        return null
+    }
 
     private fun post(name: String, body: org.json.JSONObject): Pair<Int, org.json.JSONObject?> {
         val token = AuthStore.accessToken?.takeIf { it.isNotBlank() } ?: return 401 to null
@@ -231,9 +298,14 @@ object TierServer {
                 if (code in 200..299 && j != null) {
                     val server = UserTier.fromId(j.optString("tier", "free"))
                     val exp = if (j.isNull("expires_at")) null else j.optString("expires_at")
+                    val created = if (j.isNull("created_at")) null else j.optString("created_at")
+                    val createdMs = epochOf(created)
                     android.os.Handler(android.os.Looper.getMainLooper()).post {
                         if (rank(server) > rank(UserTierManager.currentTier)) UserTierManager.setTier(server)
                         UserTierManager.updatePlanExpiry(exp)
+                        // The real account creation time, so the 12-hour window counts from the day
+                        // the account was made and not the day this phone signed in.
+                        UserTierManager.setAccountCreatedAt(createdMs)
                     }
                 }
             } catch (_: Exception) { /* offline or signed out: keep local tier */ }

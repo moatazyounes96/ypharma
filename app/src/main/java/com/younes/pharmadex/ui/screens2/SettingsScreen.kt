@@ -608,6 +608,17 @@ private fun SettingsProfileAndQuotaCard(
                             .border(1.dp, if (blocked) tokens.brand.copy(alpha = 0.35f) else tokens.emeraldBorder, CircleShape)
                             .padding(horizontal = 7.dp, vertical = 2.dp),
                     )
+                    // When the allowance comes back, to the hour and minute (his note, 31 Dec 2026):
+                    // the window is 12 hours counted from the account's own start, so the moment it
+                    // reopens is something a pharmacist can plan around instead of "later today".
+                    Text(
+                        text = (if (arabic) "يتجدد " else "renews ") + java.text.SimpleDateFormat(
+                            "HH:mm",
+                            java.util.Locale.US,
+                        ).format(java.util.Date(com.younes.pharmadex.data.UserTierManager.nextRenewalAt)),
+                        style = ddSt(9.5f, FontWeight.SemiBold, tokens.textSecondary),
+                        maxLines = 1,
+                    )
                 }
                 Spacer(Modifier.width(6.dp))
                 DdLtr { Text("$pct%", style = ddSt(11f, FontWeight.ExtraBold, Color(0xFF38BDF8))) }
@@ -710,6 +721,11 @@ private fun SettingsProfileAndQuotaCard(
                                         } else {
                                             redeemOk = false
                                             redeemMsg = when (res.error) {
+                                                // His note, 31 Dec 2026: a signed-out redeem used to fall
+                                                // through to "wrong code" and tell the user their code was
+                                                // bad when the real fault was that nobody was signed in.
+                                                "AUTH" -> if (arabic) "سجّل الدخول الأول، وبعدها فعّل الكود."
+                                                    else "Sign in first, then activate the code."
                                                 "EXPIRED" -> if (arabic) "الكود منتهي أو وصل لآخر عدد استخدامات." else "This code expired or reached its use limit."
                                                 "LOWER_PLAN" -> if (arabic) "باقتك الحالية أعلى من باقة هذا الكود." else "Your current plan is higher than this code's plan."
                                                 "RATE_LIMIT" -> if (arabic) "محاولات كثيرة. حاول مرة أخرى بعد قليل." else "Too many attempts. Try again later."
