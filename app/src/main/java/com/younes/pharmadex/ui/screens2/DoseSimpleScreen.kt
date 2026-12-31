@@ -56,6 +56,8 @@ private class SimpleDraft(
 /** One search result as the concept's list draws it. */
 private class SimpleRow(
     val pdMed: String?,
+    /** The catalogue row itself, so the card is handed the object the results page draws, not a copy. */
+    val idx: SearchIdxRow,
     val row: Long,
     val name: String,
     val form: String,
@@ -319,7 +321,7 @@ private fun SimpleSearch(arabic: Boolean, onPick: (SimplePicked) -> Unit) {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 rows.forEachIndexed { i, r ->
                     CatalogResultCard(
-                        item = r.row,
+                        item = r.idx,
                         isArabicView = arabic,
                         showCategory = false,
                         first = i == 0,
@@ -496,6 +498,7 @@ private fun rowOf(ctx: android.content.Context, row: SearchIdxRow, arabic: Boole
     val name = (if (arabic) row.tradeNameAr ?: row.tradeNameEn else row.tradeNameEn).orEmpty()
     return SimpleRow(
         pdMed = pd,
+        idx = row,
         row = row.rowNo,
         name = name,
         form = form.orEmpty(),

@@ -525,7 +525,7 @@ internal fun localizeDose(d: String): String {
     // worded before "gram" can look at it - the lookbehind already stops "gram" matching inside it,
     // but the order keeps that true if the patterns ever change.
     val units = listOf(
-        "international\s+units?" to "وحدة دولية",
+        "international\\s+units?" to "وحدة دولية",
         "micrograms?" to "ميكروجرام", "milligrams?" to "مجم", "millilitres?" to "مل",
         "milliliters?" to "مل", "kilograms?" to "كجم", "grams?" to "جم",
         "litres?" to "لتر", "liters?" to "لتر", "units?" to "وحدة دولية",
