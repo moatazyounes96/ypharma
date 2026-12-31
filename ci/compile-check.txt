@@ -1,1 +1,1 @@
-probe search on every launch
+guards: securing, freshness, two refusals
