@@ -1,1 +1,1 @@
-pack growth audit: run 10 - roll back hot journals at launch before readiness
+pack growth audit: run 11 - manifest dataSync type for the worker
