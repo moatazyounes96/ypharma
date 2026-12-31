@@ -659,6 +659,7 @@ jobs:
       # phone still saw 1.0.243 as the newest build (30 Dec 2026). This writes the entry here, in the
       # publish itself, so the manifest cannot fall behind the release again.
       - name: Write the release manifest (versions.json)
+        id: manifest_write
         if: steps.request.outputs.publish == 'true'
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
@@ -746,6 +747,7 @@ jobs:
       # 29 Dec 2026 (1.0.219) - both times the run was green and the update was invisible. This reads
       # back through the same endpoints the app uses and fails the run instead of going quiet.
       - name: Publish check - the manifest and the APK must name the version just uploaded
+        id: publish_check
         if: steps.request.outputs.publish == 'true'
         run: |
           set -euo pipefail
@@ -867,6 +869,12 @@ jobs:
               echo "===== $f: not written =====" >> /tmp/job.log
             fi
           done
+          {
+            echo "===== step outcomes ====="
+            echo "manifest_write: ${{ steps.manifest_write.outcome }}"
+            echo "publish_check: ${{ steps.publish_check.outcome }}"
+            echo "sign: ${{ steps.sign.outcome }}"
+          } >> /tmp/job.log
           { echo "===== request file ====="; cat ci/build-request.txt; } >> /tmp/job.log
           aws s3 cp /tmp/job.log \
             "s3://${{ secrets.R2_BUCKET }}/releases/diag/job-${GITHUB_SHA::8}.log" \
