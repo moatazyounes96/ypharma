@@ -62,6 +62,18 @@ go_home() {
   sleep 12
 }
 
+# The launch route is not honoured in this build (the same finding as the update-row proof: the app
+# opens on home whatever --es route says), so the calculator is opened the way a person opens it, from
+# its tile on the home screen.
+open_dose() {  # $1 shot name
+  go_home
+  T=$(by_text "Dose calculator"); [ -z "$T" ] && T=$(by_text "حساب الجرعة")
+  if [ -z "$T" ]; then miss "DOSE MISS: no Dose calculator tile on home"; return 1; fi
+  tap $T; sleep 12
+  shot "$1"
+  dump > "$OUT/$1.xml"
+}
+
 open_route() {  # $1 route, $2 shot name
   adb shell am force-stop $PKG >/dev/null 2>&1 || true; sleep 3
   adb shell am start -n "$PKG/com.younes.pharmadex.MainActivity" --es route "$1" > "$OUT/route-$1.txt" 2>&1 || true
@@ -161,7 +173,7 @@ drug_page() {  # $1 tag, $2 query
 
 dose_results() {  # $1 tag, $2 query, $3 age, $4 weight, $5 creatinine, $6 sex label
   tag="$1"; q="$2"; age="$3"; wt="$4"; cr="$5"; sex="$6"
-  open_route dose_calc "$tag-00-open"
+  open_dose "$tag-00-open"
   F=$(fields | sed -n 1p)
   if [ -z "$F" ]; then miss "DOSE MISS: no search field on the dose screen ($tag)"; return 1; fi
   tap $F; sleep 2
