@@ -340,7 +340,16 @@ search_works() {  # $1 label; returns 0 when the list drew real medicine rows
   shot "$1-search-typed"
   dump_raw >/dev/null 2>&1 || true
   cp /tmp/ui.xml "$OUT/$1-search.xml" 2>/dev/null || true
-  if grep -q 'home-catalog-results' /tmp/ui.xml && grep -qiE '(بانادول|Panadol)' /tmp/ui.xml; then
+  # A container and a word are not results: run 5 called this a pass while the screen said the
+  # database was not on the phone, because the empty state still carries the list container and a
+  # recent name. A pass needs a price row, and it needs the missing-database sentence to be absent.
+  if grep -qiE 'Missing database|not on the phone yet|ليست على الهاتف' /tmp/ui.xml; then
+    echo "SEARCH MISS: the screen says the database is missing ($1)" >> "$OUT/misses.txt"
+    shot "$1-search-missing-db"
+    return 1
+  fi
+  if grep -q 'home-catalog-results' /tmp/ui.xml && grep -qiE '(بانادول|Panadol)' /tmp/ui.xml \
+     && grep -qE 'EGP' /tmp/ui.xml; then
     shot "$1-search-results"
     return 0
   fi
@@ -433,6 +442,11 @@ else
 fi
 search_works fourth-healthy && echo "search still answers on the launch after the repair" >> "$OUT/steps.txt"
 
+echo "== what the phone still holds at the end"
+trace > "$OUT/trace-5-final-inventory.txt"
+grep -E "selfcheck.pack" "$OUT/trace-5-final-inventory.txt" | tail -6 > "$OUT/final-inventory.txt" 2>/dev/null || echo "none" > "$OUT/final-inventory.txt"
+grep -qE "selfcheck.pack medicines .*installed=true" "$OUT/final-inventory.txt" || echo "INVENTORY MISS: the medicines pack is not on the phone at the end of the run" >> "$OUT/misses.txt"
+
 echo "== verdict"
 {
   echo "--- steps reached"
@@ -445,6 +459,8 @@ echo "== verdict"
   cat "$OUT/step-healed.txt" 2>/dev/null || echo none
   echo "--- step 4: the launch after the repair"
   grep -E "db.heal|db.verify $PART installed" "$OUT/trace-4-second-launch.txt" 2>/dev/null || echo "no heal, no reinstall"
+  echo "--- what the phone still holds"
+  cat "$OUT/final-inventory.txt" 2>/dev/null || echo none
   echo "--- misses"
   cat "$OUT/misses.txt" 2>/dev/null || echo none
 } > "$OUT/verdict.txt" 2>&1
