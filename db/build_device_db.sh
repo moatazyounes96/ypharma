@@ -153,6 +153,12 @@ SUM=$(sqlite3 "$DB" "SELECT product_id || '|' || ifnull(name_key,'') || '|' || i
 sqlite3 "$DB" "UPDATE data_release SET search_checksum='$SUM';"
 sqlite3 "$DB" "INSERT INTO build_info VALUES ('search_checksum', '$SUM');"
 
+# A company whose name is initials reads the same in Arabic as in English - GSK stays GSK, never
+# جي إس كيه - because the card is not the only screen that prints it and a display rule cannot reach
+# the data. The rule lives in ci/company_initials.py, and the build refuses to seal a pack that still
+# carries a spelled-out Arabic name for an initials-only company (main, 31 Dec 2026).
+python3 "$(cd "$(dirname "$0")/.." && pwd)/ci/company_initials.py" "$DB" --fix --assert
+
 gzip -9 -c "$DB" > "$DB.gz"
 SHA=$(sha256sum "$DB.gz" | cut -d' ' -f1)
 BYTES=$(stat -c %s "$DB.gz")
