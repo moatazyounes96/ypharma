@@ -1,7 +1,5 @@
 version_code=1572
 version_name=1.0.264
 commit=HEAD
-publish=true
+publish=false
 abis=arm
-notes_en=The result card's concentration line is now built from pieces: each substance and its amount stands on its own, so the Arabic card reads the name first and the amount after it, the unit stays beside its number, and a list of substances keeps the order it was written in instead of being reshuffled around the comma.
-notes_ar=سطر التركيز في كارت النتيجة اتبني من قطع: كل مادة وكميتها لوحدها، فالكارت العربي بيتقري الاسم الأول وبعده الكمية، والوحدة بتفضل جنب رقمها، وقائمة المواد بتحافظ على ترتيبها بدل ما تتلخبط حوالين الفاصلة.
