@@ -1,0 +1,64 @@
+--- the APK this phone installed, against the manifest head
+manifest head 1.0.270 1578 942c74a115337e9253cc242f85eecf2ce0594ee33249baf0add44b3786444782 29826121
+downloaded 942c74a115337e9253cc242f85eecf2ce0594ee33249baf0add44b3786444782 29826121 bytes
+shot 01-first-screen
+shot 02-after-signin
+shot 03-home
+shot adult-00-open
+shot adult-01-search
+shot adult-02-picked
+shot adult-03-inputs
+shot adult-04-result
+shot augmentin-00-open
+shot augmentin-01-search
+shot augmentin-02-picked
+shot augmentin-03-inputs
+shot augmentin-04-result
+shot metoclopramide-00-open
+shot metoclopramide-01-search
+shot metoclopramide-02-picked
+shot metoclopramide-03-inputs
+shot metoclopramide-04-result
+total 9836
+-rw-r--r-- 1 runner runner  600339 Dec 31 13:15 01-first-screen.png
+-rw-r--r-- 1 runner runner  151943 Dec 31 13:16 02-after-signin.png
+-rw-r--r-- 1 runner runner 1335372 Dec 31 13:21 03-home.png
+-rw-r--r-- 1 runner runner 1340489 Dec 31 13:22 adult-00-open.png
+-rw-r--r-- 1 runner runner   18576 Dec 31 13:22 adult-00-open.xml
+-rw-r--r-- 1 runner runner  311694 Dec 31 13:23 adult-01-search.png
+-rw-r--r-- 1 runner runner   20623 Dec 31 13:23 adult-01-search.xml
+-rw-r--r-- 1 runner runner  183554 Dec 31 13:23 adult-02-picked.png
+-rw-r--r-- 1 runner runner   11397 Dec 31 13:23 adult-02-picked.xml
+-rw-r--r-- 1 runner runner  313490 Dec 31 13:23 adult-03-inputs.png
+-rw-r--r-- 1 runner runner   20623 Dec 31 13:23 adult-03-inputs.xml
+-rw-r--r-- 1 runner runner    1045 Dec 31 13:24 adult-04-result-texts.txt
+-rw-r--r-- 1 runner runner  335916 Dec 31 13:24 adult-04-result.png
+-rw-r--r-- 1 runner runner   20249 Dec 31 13:24 adult-04-result.xml
+-rw-r--r-- 1 runner runner 1341473 Dec 31 13:24 augmentin-00-open.png
+-rw-r--r-- 1 runner runner   18576 Dec 31 13:24 augmentin-00-open.xml
+-rw-r--r-- 1 runner runner  393136 Dec 31 13:25 augmentin-01-search.png
+-rw-r--r-- 1 runner runner   21725 Dec 31 13:25 augmentin-01-search.xml
+-rw-r--r-- 1 runner runner  194058 Dec 31 13:25 augmentin-02-picked.png
+-rw-r--r-- 1 runner runner   11370 Dec 31 13:25 augmentin-02-picked.xml
+-rw-r--r-- 1 runner runner  395054 Dec 31 13:25 augmentin-03-inputs.png
+-rw-r--r-- 1 runner runner   21725 Dec 31 13:25 augmentin-03-inputs.xml
+-rw-r--r-- 1 runner runner    1019 Dec 31 13:26 augmentin-04-result-texts.txt
+-rw-r--r-- 1 runner runner  379377 Dec 31 13:26 augmentin-04-result.png
+-rw-r--r-- 1 runner runner   21257 Dec 31 13:26 augmentin-04-result.xml
+-rw-r--r-- 1 runner runner       0 Dec 31 13:14 display.txt
+-rw-r--r-- 1 runner runner      36 Dec 31 13:15 install.txt
+-rw-r--r-- 1 runner runner     192 Dec 31 13:14 manifest.txt
+-rw-r--r-- 1 runner runner 1341915 Dec 31 13:26 metoclopramide-00-open.png
+-rw-r--r-- 1 runner runner   18576 Dec 31 13:26 metoclopramide-00-open.xml
+-rw-r--r-- 1 runner runner  284510 Dec 31 13:26 metoclopramide-01-search.png
+-rw-r--r-- 1 runner runner   19910 Dec 31 13:26 metoclopramide-01-search.xml
+-rw-r--r-- 1 runner runner  164222 Dec 31 13:27 metoclopramide-02-picked.png
+-rw-r--r-- 1 runner runner   10323 Dec 31 13:27 metoclopramide-02-picked.xml
+-rw-r--r-- 1 runner runner  286065 Dec 31 13:27 metoclopramide-03-inputs.png
+-rw-r--r-- 1 runner runner   19910 Dec 31 13:27 metoclopramide-03-inputs.xml
+-rw-r--r-- 1 runner runner     659 Dec 31 13:28 metoclopramide-04-result-texts.txt
+-rw-r--r-- 1 runner runner  342455 Dec 31 13:28 metoclopramide-04-result.png
+-rw-r--r-- 1 runner runner   19186 Dec 31 13:28 metoclopramide-04-result.xml
+-rw-r--r-- 1 runner runner     133 Dec 31 13:28 misses.txt
+-rw-r--r-- 1 runner runner      90 Dec 31 13:26 route-dose_calc.txt
+-rw-r--r-- 1 runner runner      35 Dec 31 13:22 steps.txt
