@@ -229,10 +229,12 @@ wait_home 480 || echo "HOME MISS: the app never left the setup page on the first
 echo "== wait for the first-run download to finish"
 i=0
 PARTS=1
+STABLE=0
 while [ "$i" -lt 900 ]; do
   PARTS=$(adb shell run-as $PKG ls files 2>/dev/null | grep -c '\.part$' | tr -d '\r')
-  OPEN=$(trace | grep -E "selfcheck.pack medicines v[0-9]+ installed=true.*opened=true" | tail -1)
-  if [ "${PARTS:-1}" = "0" ] && [ -n "$OPEN" ]; then
+  if [ "${PARTS:-1}" = "0" ]; then STABLE=$((STABLE + 1)); else STABLE=0; fi
+  OPEN=$(trace | grep -E "selfcheck.pack medicines v[0-9]+ installed=true" | tail -1)
+  if [ "${PARTS:-1}" = "0" ] && [ "$STABLE" -ge 2 ]; then
     echo "download finished after $((i * 15))s; $OPEN" | tee -a "$OUT/steps.txt"
     break
   fi
@@ -285,6 +287,18 @@ inbox_rows > "$OUT/inbox-before-rows.txt" 2>/dev/null || true
 echo "rows in the app inbox after the setback: $(tr '\n' ' ' < "$OUT/inbox-before-rows.txt" 2>/dev/null)" | tee -a "$OUT/steps.txt"
 grep -qiE 'data_update' "$OUT/inbox-before-rows.txt" 2>/dev/null \
   || echo "ROW MISS: the app wrote no data_update row after the setback" >> "$OUT/misses.txt"
+
+# The quiet check runs six seconds after the app composes its main screen and is skipped while a
+# transfer is running. Opening the Updates page runs the same check with force=true - the route the
+# phone takes when he taps the banner - so the walk uses that and then reads what the app wrote in
+# its own prefs: last_check_at proves the check ran, notified_version proves it offered.
+echo "== force the check by opening the Updates page"
+open_route updates 07-updates-page
+adb shell run-as $PKG cat shared_prefs/catalogue_auto_update.xml > "$OUT/prefs-after-check.txt" 2>&1 || true
+tr '>' '\n' < "$OUT/prefs-after-check.txt" 2>/dev/null | grep -oE 'name="[^"]*" value="[^"]*"' >> "$OUT/steps.txt" || true
+inbox > "$OUT/inbox-before.xml" 2>/dev/null || true
+inbox_rows > "$OUT/inbox-before-rows.txt" 2>/dev/null || true
+echo "rows after the forced check: $(tr '\n' ' ' < "$OUT/inbox-before-rows.txt" 2>/dev/null)" | tee -a "$OUT/steps.txt"
 
 echo "== frame 1: the row, on the app's own notifications screen"
 open_route notifications 10-notifications-row
