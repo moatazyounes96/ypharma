@@ -19,6 +19,21 @@ import org.junit.runner.RunWith
 class AtcCoverageDeviceTest {
     private val tag = "AtcReport"
 
+    /**
+     * The therapeutic directory exactly as the screen draws it: AtcGroups.level2() is the same call
+     * the screen makes, so this row list IS the screen's list. One line per row, pipe-separated, so it
+     * can be parsed straight out of logcat: prefix | name_en | name_ar | products.
+     */
+    @Test
+    fun therapeuticRows() {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        val rows = com.younes.pharmadex.data.AtcGroups.level2(ctx)
+        Log.i(tag, "THER rows=" + rows.size)
+        for (r in rows) {
+            Log.i(tag, "THER " + r.code + "|" + r.nameEn + "|" + r.nameAr + "|" + r.products)
+        }
+    }
+
     @Test
     fun atcCoverage() {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
