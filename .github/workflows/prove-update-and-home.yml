@@ -16,6 +16,7 @@ on:
       - '.github/workflows/prove-update-and-home.yml'
       - 'tools/shot-home-card.sh'
       - 'tools/prove-data-update-row.sh'
+      - 'tools/shot-dose-states.sh'
 
 permissions:
   contents: write
@@ -66,6 +67,52 @@ jobs:
           git add -A proof-home
           git -c commit.gpgsign=false commit -m "proof: shipped home card, 1.0.261 (run ${{ github.run_id }})" || echo "nothing to commit"
           git push -f origin HEAD:ci/home-card || echo "::warning::the proof branch push failed"
+
+  dose-states:
+    name: The dose result page, three states
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Install the published APK and shoot the dose states
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: |
+            sh tools/shot-dose-states.sh 2>&1 | tee /tmp/dose-run.log || true
+            cp /tmp/dose-run.log proof-out-dose/run.log 2>/dev/null || true
+            ls -l proof-out-dose 2>/dev/null || true
+
+      - name: Upload the frames
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dose-states-proof
+          path: proof-out-dose/
+          if-no-files-found: warn
+
+      - name: Commit the frames to ci/dose-states
+        if: always()
+        run: |
+          set -uo pipefail
+          git config user.name "proof"
+          git config user.email "proof@pharmadex"
+          rm -rf proof-dose && mkdir -p proof-dose
+          cp -a proof-out-dose/. proof-dose/ 2>/dev/null || true
+          git add -A proof-dose
+          git -c commit.gpgsign=false commit -m "proof: dose result page, three states (run ${{ github.run_id }})" || echo "nothing to commit"
+          git push -f origin HEAD:ci/dose-states || echo "::warning::the proof branch push failed"
 
   row:
     name: The data update row, present then gone
