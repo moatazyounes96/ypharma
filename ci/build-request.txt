@@ -1,7 +1,5 @@
 version_code=1560
 version_name=1.0.252
 commit=HEAD
-publish=true
+publish=false
 abis=arm
-notes_en=The app no longer treats a pack that is being rewritten as a broken one: it waits, asks again on the next launch, and only re-downloads when the pack still will not open twice in a row. Your own data and photos are never touched.
-notes_ar=التطبيق بقى مابيعتبرش الحزمة اللي بتتكتب دلوقتي إنها تالفة: بيستنى، ويسأل تاني في التشغيل اللي بعده، وبينزّلها تاني بس لو فضلت مش بتفتح مرتين ورا بعض. بياناتك وصورك مش بتتمسّ.
