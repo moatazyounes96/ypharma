@@ -217,23 +217,43 @@ inbox_rows > "$OUT/inbox-before-rows.txt" 2>/dev/null || true
 trace | grep -iE 'data_update|notif|offer' > "$OUT/trace-before.txt" 2>/dev/null || true
 adb shell input keyevent 4; sleep 3
 
-echo "== take the offer: the bar's own button starts the download"
+echo "== take the offer: the row itself is the way in, then whatever download action it puts up"
+ROW=$(dump | grep 'text="' | grep -E 'text="(New data update|تحديث بيانات جديد)"' | bounds_to_center | head -1)
+if [ -z "$ROW" ]; then
+  # The row may be the only line without its own button; take the first "data update" line on screen.
+  ROW=$(dump | grep 'text="' | grep -iE 'data update|تحديث بيانات' | bounds_to_center | head -1)
+fi
+if [ -z "$ROW" ]; then
+  echo "OFFER MISS: no data update row on the notifications screen" >> "$OUT/misses.txt"
+  dump > "$OUT/11-row-missing-dump.txt"
+else
+  echo "tapping the row at $ROW" >> "$OUT/download.txt"
+  tap $ROW; sleep 6
+  shot 11-row-tapped
+  dump > "$OUT/11-row-tapped.xml"
+  # Whatever the row opens, take the first action that starts a transfer.
+  C2=$(dump | grep 'text="' | grep -iE 'text="(تحميل|تنزيل|تحديث|Download|Update|Start)"' | bounds_to_center | tail -1)
+  if [ -n "$C2" ]; then echo "second tap at $C2" >> "$OUT/download.txt"; tap $C2; sleep 4; fi
+  shot 11b-after-row-tap
+  dump > "$OUT/11b-after-row-tap.xml"
+fi
+# Fall back to the home bar, which is where the offer also lives when the row opens the app only.
+adb shell input keyevent 4; sleep 2
+adb shell input keyevent 4; sleep 3
 shot 11-home-bar
 DL=$(dump | grep 'text="' | grep -E 'text="(تنزيل|Download)"' | bounds_to_center | tail -1)
 if [ -z "$DL" ]; then
-  # The bar may sit below the fold on the home screen; scroll once and look again.
   adb shell input swipe 540 1500 540 900 250; sleep 2
   DL=$(dump | grep 'text="' | grep -E 'text="(تنزيل|Download)"' | bounds_to_center | tail -1)
 fi
 if [ -z "$DL" ]; then
-  echo "OFFER MISS: no download button on the bar, so the update was never started" >> "$OUT/misses.txt"
+  echo "OFFER MISS: no download button on the bar either" >> "$OUT/misses.txt"
   dump > "$OUT/11-home-bar-dump.txt"
 else
+  echo "tapping the bar at $DL" >> "$OUT/download.txt"
   tap $DL; sleep 5
-  # The bar can put a confirmation sheet in front of the transfer, so the same word is looked for
-  # once more and taken when it is the action on screen.
-  C2=$(dump | grep 'text="' | grep -E 'text="(تحميل|تنزيل|Download)"' | bounds_to_center | tail -1)
-  if [ -n "$C2" ]; then echo "second tap at $C2" >> "$OUT/download.txt"; tap $C2; sleep 3; fi
+  C3=$(dump | grep 'text="' | grep -iE 'text="(تحميل|تنزيل|Download)"' | bounds_to_center | tail -1)
+  if [ -n "$C3" ]; then echo "bar confirm at $C3" >> "$OUT/download.txt"; tap $C3; sleep 3; fi
 fi
 shot 12-download-started
 if wait_installed "$PART" 900; then
