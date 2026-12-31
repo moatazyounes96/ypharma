@@ -1,0 +1,32 @@
++ stored_version search
++ version_file search
++ + echo search.version.txt
+tr -d \r\n
++ adb shell run-as com.pharmadex.app cat files/search.version.txt
++ echo search 2026122825
+search 2026122825
++ stored_version doses
++ tr -d \r\n
++ version_file doses
++ echo doses.v1.version
++ adb shell run-as com.pharmadex.app cat files/doses.v1.version
++ echo doses 2026122724
+doses 2026122724
++ echo --- the published version file
+--- the published version file
++ curl -s -A pd-proof https://cdn.pharmadex.workers.dev/doses.version.txt
++ head -20
+{
+ "alg": "ES256",
+ "built": "2026-12-27",
+ "bytes": 4215552,
+ "codec": "xz",
+ "db_bytes": 43835392,
+ "db_sha256": "40f3cd43641d02148fce070752ac4555c6d9cc381d59de70a618ec79273e9729",
+ "file": "pd_doses.db.xz.pdenc",
+ "key_id": "pharmadex-db-2026b",
+ "part": "doses",
+ "sha256": "563f2a2ff5cf557816256715f92b4f9e25366f7ac9ed2a78779eb89b03e4bfc3",
+ "sig": "MEUCIQCib17AVTlIb-4zyHyY7S01icZfAcfqDFHkgTB15mPRwgIgCPAAhkBxsPDBgUjc8d6c8ETaw4kkKfBX2Wail11d3cs",
+ "version": 2026122724
+}

@@ -1,0 +1,120 @@
+--------- beginning of main
+12-31 11:42:30.409  3408  6247 I PdTrace : db.secure medicines copy end ok 232505344 bytes
+12-31 11:42:30.424  3408  6247 I PdTrace : db.secure medicines proof ok
+12-31 11:42:30.425  3408  6247 I PdTrace : db.secure medicines handle closed before the swap
+12-31 11:42:30.425  3408  6247 I PdTrace : db.secure medicines plaintext moved aside
+12-31 11:42:30.435  3408  6247 I PdTrace : db.secure medicines swapped in, plaintext deleted
+12-31 11:42:30.507  3408  3589 I PdTrace : db.secure medicines installed encrypted 232505344B
+12-31 11:42:30.508  3408  3589 I PdTrace : db.audit medicines install-done db=232505344 mtime=1798717350388 journal=0,wal=0,shm=0
+12-31 11:42:30.510  3408  3589 I PdTrace : db.verify medicines installed v2026122824 232505344B
+12-31 11:42:34.800  3408  3589 I PdTrace : db.verify search hash ok in 3ms bytes=31646404
+12-31 11:42:34.879  3408  3589 I PdTrace : db.verify search unseal start sealed=true key=true bytes=31646404
+12-31 11:42:34.897  3408  3589 I PdTrace : db.verify search first read n=65536 buf=65536
+12-31 11:42:46.870  3408  3589 I PdTrace : db.verify search unpack done 141737984B in 11991ms
+12-31 11:42:46.878  3408  3589 I PdTrace : db.verify search db sha ok 78b44da95645
+12-31 11:42:46.893  3408  3589 I PdTrace : db.verify search proved, installing
+12-31 11:42:55.405  3408  3589 I PdTrace : db.verify search seeded 24 blocks from the whole file, 0 already there
+12-31 11:42:55.411  3408  3589 I PdTrace : db.secure search install will secure bytes=141737984 free=4518690816 need=150126592
+12-31 11:42:55.412  3408  3589 I PdTrace : db.audit search install-swap-before db=-1 mtime=0 journal=0,wal=0,shm=0
+12-31 11:42:55.413  3408  3589 I PdTrace : db.audit search install-swap-after db=141737984 mtime=1798717366864 journal=0,wal=0,shm=0
+12-31 11:42:55.414  3408  3589 I PdTrace : db.audit search secure-before db=141737984 mtime=1798717366864 journal=0,wal=0,shm=0
+12-31 11:42:55.417  3408  6555 I PdTrace : db.secure search holds the copy lock
+12-31 11:42:55.418  3408  6555 I PdTrace : db.secure search copy start 141737984 bytes
+12-31 11:43:12.260  3408  6555 I PdTrace : db.secure search copy end ok 142655488 bytes
+12-31 11:43:12.268  3408  6555 I PdTrace : db.secure search proof ok
+12-31 11:43:12.269  3408  6555 I PdTrace : db.secure search handle closed before the swap
+12-31 11:43:12.270  3408  6555 I PdTrace : db.secure search plaintext moved aside
+12-31 11:43:12.281  3408  6555 I PdTrace : db.secure search swapped in, plaintext deleted
+12-31 11:43:12.347  3408  3589 I PdTrace : db.secure search installed encrypted 142655488B
+12-31 11:43:12.349  3408  3589 I PdTrace : db.audit search install-done db=142655488 mtime=1798717392252 journal=0,wal=0,shm=0
+12-31 11:43:12.350  3408  3589 I PdTrace : db.verify search installed v2026122825 142655488B
+12-31 11:43:13.931  3408  3589 I PdTrace : db.verify doses hash ok in 3ms bytes=4215552
+12-31 11:43:13.932  3408  3589 I PdTrace : db.verify doses unseal start sealed=true key=true bytes=4215552
+12-31 11:43:13.949  3408  3589 I PdTrace : db.verify doses first read n=65536 buf=65536
+12-31 11:43:15.432  3408  3589 I PdTrace : db.verify doses unpack done 43835392B in 1499ms
+12-31 11:43:15.436  3408  3589 I PdTrace : db.verify doses db sha ok 40f3cd43641d
+12-31 11:43:15.440  3408  3589 I PdTrace : db.verify doses proved, installing
+12-31 11:43:18.681  3408  3589 I PdTrace : db.verify doses seeded 7 blocks from the whole file, 0 already there
+12-31 11:43:18.686  3408  3589 I PdTrace : db.secure doses install will secure bytes=43835392 free=4502740992 need=52224000
+12-31 11:43:18.688  3408  3589 I PdTrace : db.audit doses install-swap-before db=-1 mtime=0 journal=0,wal=0,shm=0
+12-31 11:43:18.689  3408  3589 I PdTrace : db.audit doses install-swap-after db=43835392 mtime=1798717395428 journal=0,wal=0,shm=0
+12-31 11:43:18.691  3408  3589 I PdTrace : db.audit doses secure-before db=43835392 mtime=1798717395428 journal=0,wal=0,shm=0
+12-31 11:43:18.693  3408  6583 I PdTrace : db.secure doses holds the copy lock
+12-31 11:43:18.694  3408  6583 I PdTrace : db.secure doses copy start 43835392 bytes
+12-31 11:43:22.722  3408  6583 I PdTrace : db.secure doses copy end ok 42766336 bytes
+12-31 11:43:22.734  3408  6583 I PdTrace : db.secure doses proof ok
+12-31 11:43:22.735  3408  6583 I PdTrace : db.secure doses handle closed before the swap
+12-31 11:43:22.736  3408  6583 I PdTrace : db.secure doses plaintext moved aside
+12-31 11:43:22.751  3408  6583 I PdTrace : db.secure doses swapped in, plaintext deleted
+12-31 11:43:22.863  3408  3589 I PdTrace : db.secure doses installed encrypted 42766336B
+12-31 11:43:22.866  3408  3589 I PdTrace : db.audit doses install-done db=42766336 mtime=1798717402684 journal=0,wal=0,shm=0
+12-31 11:43:22.867  3408  3589 I PdTrace : db.verify doses installed v2026122724 42766336B
+12-31 11:43:22.887  3408  3408 I PdTrace : db.audit medicines open-before db=232505344 mtime=1798717350388 journal=0,wal=0,shm=0
+12-31 11:43:22.893  3408  3408 I PdTrace : db.open medicines try 3 keys sealed=true
+12-31 11:43:22.900  3408  3408 I PdTrace : db.open medicines opened with key 1 of 3 in 6ms
+12-31 11:43:22.947  3408  3408 I PdTrace : db.audit medicines open-after ok=true db=232505344 mtime=1798717350388 journal=0,wal=0,shm=0
+12-31 11:43:22.948  3408  3408 I PdTrace : db.open done 62ms medicines ok=true
+12-31 11:43:23.367  3408  3408 I PdTrace : db.audit search open-before db=142655488 mtime=1798717392252 journal=0,wal=0,shm=0
+12-31 11:43:23.372  3408  3408 I PdTrace : db.open search try 3 keys sealed=true
+12-31 11:43:23.379  3408  3408 I PdTrace : db.open search opened with key 1 of 3 in 6ms
+12-31 11:43:23.584  3408  3408 I PdTrace : db.audit search open-after ok=true db=142655488 mtime=1798717392252 journal=0,wal=0,shm=0
+12-31 11:43:23.585  3408  3408 I PdTrace : db.open done 219ms search ok=true
+12-31 11:43:23.754  3408  3408 I PdTrace : db.audit doses open-before db=42766336 mtime=1798717402684 journal=0,wal=0,shm=0
+12-31 11:43:23.759  3408  3408 I PdTrace : db.open doses try 3 keys sealed=true
+12-31 11:43:23.765  3408  3408 I PdTrace : db.open doses opened with key 1 of 3 in 4ms
+12-31 11:43:23.798  3408  3408 I PdTrace : db.audit doses open-after ok=true db=42766336 mtime=1798717402684 journal=0,wal=0,shm=0
+12-31 11:43:23.799  3408  3408 I PdTrace : db.open done 46ms doses ok=true
+12-31 11:43:23.838  3408  3589 I PdTrace : db.audit medicines open-before db=232505344 mtime=1798717350388 journal=0,wal=0,shm=0
+12-31 11:43:23.875  3408  3807 I PdTrace : db.audit medicines open-before db=232505344 mtime=1798717350388 journal=0,wal=0,shm=0
+12-31 11:43:23.921  3408  3408 I PdTrace : db.secure queue: nothing to secure
+12-31 11:43:24.189  3408  3408 I PdTrace : db.audit medicines open-before db=232505344 mtime=1798717350388 journal=0,wal=0,shm=0
+12-31 11:43:29.414  3408  3807 I PdTrace : db.audit search open-before db=142655488 mtime=1798717392252 journal=0,wal=0,shm=0
+12-31 11:43:29.682  3408  3597 I PdTrace : db.audit medicines open-before db=232505344 mtime=1798717350388 journal=0,wal=0,shm=0
+12-31 11:43:29.686  3408  3589 I PdTrace : db.audit medicines open-before db=232505344 mtime=1798717350388 journal=0,wal=0,shm=0
+12-31 11:43:29.687  3408  3807 I PdTrace : db.audit doses open-before db=42766336 mtime=1798717402684 journal=0,wal=0,shm=0
+12-31 11:43:29.816  3408  6606 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+12-31 11:43:29.822  3408  6606 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+12-31 11:43:29.826  3408  6606 I PdTrace : db.open done 11ms logos ok=false
+12-31 11:43:29.827  3408  6606 I PdTrace : db.open logos is not on the phone, so nothing was opened
+12-31 11:43:29.839  3408  6603 I PdTrace : db.audit search open-before db=142655488 mtime=1798717392252 journal=0,wal=0,shm=0
+12-31 11:43:29.853  3408  6604 I PdTrace : db.audit search open-before db=142655488 mtime=1798717392252 journal=0,wal=0,shm=0
+12-31 11:43:29.854  3408  6606 I PdTrace : db.audit medicines open-before db=232505344 mtime=1798717350388 journal=0,wal=0,shm=0
+12-31 11:43:31.346  3408  6613 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+12-31 11:43:31.348  3408  6613 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+12-31 11:43:31.349  3408  6613 I PdTrace : db.open done 74ms logos ok=false
+12-31 11:43:31.350  3408  6606 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+12-31 11:43:31.351  3408  6606 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+12-31 11:43:31.351  3408  6606 I PdTrace : db.open done 2ms logos ok=false
+12-31 11:43:31.352  3408  6614 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+12-31 11:43:31.354  3408  6614 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+12-31 11:43:31.354  3408  6614 I PdTrace : db.open done 2ms logos ok=false
+12-31 11:43:31.355  3408  6614 I PdTrace : db.audit medicines open-before db=232505344 mtime=1798717350388 journal=0,wal=0,shm=0
+12-31 11:43:31.357  3408  6606 I PdTrace : db.audit medicines open-before db=232505344 mtime=1798717350388 journal=0,wal=0,shm=0
+12-31 11:43:31.358  3408  6610 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+12-31 11:43:31.359  3408  6610 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+12-31 11:43:31.359  3408  6610 I PdTrace : db.open done 2ms logos ok=false
+12-31 11:43:31.360  3408  6610 I PdTrace : db.audit medicines open-before db=232505344 mtime=1798717350388 journal=0,wal=0,shm=0
+12-31 11:43:31.362  3408  6613 I PdTrace : db.audit medicines open-before db=232505344 mtime=1798717350388 journal=0,wal=0,shm=0
+12-31 11:43:31.402  3408  6612 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+12-31 11:43:31.405  3408  6612 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+12-31 11:43:31.406  3408  6612 I PdTrace : db.open done 5ms logos ok=false
+12-31 11:43:31.409  3408  6612 I PdTrace : db.audit medicines open-before db=232505344 mtime=1798717350388 journal=0,wal=0,shm=0
+12-31 11:43:31.529  3408  6611 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+12-31 11:43:31.531  3408  6611 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+12-31 11:43:31.548  3408  6611 I PdTrace : db.open done 23ms logos ok=false
+12-31 11:43:31.549  3408  6611 I PdTrace : db.audit medicines open-before db=232505344 mtime=1798717350388 journal=0,wal=0,shm=0
+12-31 11:43:31.864  3408  6614 I PdTrace : card.logo key=gsk column=png bytes=13371 decoded=256x144
+12-31 11:43:32.036  3408  6610 I PdTrace : card.logo key=amoun column=png bytes=9400 decoded=220x109
+12-31 11:43:32.066  3408  6606 I PdTrace : card.logo no png row for key=eva pharma in any pack
+12-31 11:43:32.189  3408  6606 I PdTrace : card.logo company=إيفا فارما no key among 674 keys
+12-31 11:43:32.367  3408  6613 I PdTrace : card.logo key=sanofi column=png bytes=22404 decoded=256x202
+12-31 11:43:32.720  3408  6612 I PdTrace : card.logo no png row for key=mup in any pack
+12-31 11:43:32.791  3408  6612 I PdTrace : card.logo company=المهن الطبية no key among 674 keys
+12-31 11:43:32.830  3408  6611 I PdTrace : card.logo key=pharco column=png bytes=16610 decoded=256x80
+12-31 11:43:32.836  3408  3597 I PdTrace : db.audit search open-before db=142655488 mtime=1798717392252 journal=0,wal=0,shm=0
+12-31 11:43:37.171  3408  3597 I PdTrace : db.audit doses open-before db=42766336 mtime=1798717402684 journal=0,wal=0,shm=0
+12-31 11:43:39.439  3408  6603 I PdTrace : db.audit search open-before db=142655488 mtime=1798717392252 journal=0,wal=0,shm=0
+12-31 11:43:40.625  3408  6603 I PdTrace : db.audit search open-before db=142655488 mtime=1798717392252 journal=0,wal=0,shm=0
+12-31 11:43:42.102  3408  6603 I PdTrace : db.audit search open-before db=142655488 mtime=1798717392252 journal=0,wal=0,shm=0
+12-31 11:43:43.345  3408  6603 I PdTrace : db.audit search open-before db=142655488 mtime=1798717392252 journal=0,wal=0,shm=0
+12-31 11:43:44.532  3408  6603 I PdTrace : db.audit search open-before db=142655488 mtime=1798717392252 journal=0,wal=0,shm=0

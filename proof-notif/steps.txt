@@ -1,0 +1,5 @@
+download finished after 225s; 
+12-31 11:43:58.133  6715  6787 I PdTrace : selfcheck.pack doses v2026122001 installed=true bytes=42766336 encrypted=true opened=true rows=dose_rule_engine=40831 tables=7
+rows in the app inbox after the setback: 
+rows after the forced check: 
+rows in the app inbox after the update: 

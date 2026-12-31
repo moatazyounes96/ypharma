@@ -1,0 +1,1495 @@
++ PKG=com.pharmadex.app
++ PART=doses
++ OUT=proof-out-notif
++ mkdir -p proof-out-notif
++ adb wait-for-device
++ adb shell wm size 1080x1920
++ adb shell wm density 440
++ sleep 3
++ adb install -r app/build/outputs/apk/debug/app-debug.apk
++ grep -q Success proof-out-notif/install.txt
++ echo == first run: sign in, install the core parts, keep the dose rules on
+== first run: sign in, install the core parts, keep the dose rules on
++ adb logcat -c
++ launch
++ adb shell am force-stop com.pharmadex.app
++ adb shell monkey -p com.pharmadex.app -c android.intent.category.LAUNCHER 1
++ sleep 8
++ shot 01-first-launch
++ adb exec-out screencap -p
++ signin
++ sed -n 1p
++ class_centers android.widget.EditText
++ bounds_to_center
++ dump
++ n=0
++ [ 0 -lt 4 ]
++ grep -F class="android.widget.EditText"
++ grep -q dumped to
++ sed -n s/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p
++ adb shell uiautomator dump /sdcard/ui.xml
++ awk {print int(($1 + $3) / 2) " " int(($2 + $4) / 2)}
++ adb shell cat /sdcard/ui.xml
++ tr > \n
++ return 0
++ EMAIL=540 1054
++ [ -z 540 1054 ]
++ tap 540 1054
++ adb shell input tap 540 1054
++ sleep 1
++ sleep 3
++ adb shell input text test@pharmadex.app
++ sleep 2
++ + grep -qF text="test@pharmadex.app"
+dump
++ n=0
++ [ 0 -lt 4 ]
++ adb shell uiautomator dump /sdcard/ui.xml
++ grep -q dumped to
++ adb shell cat /sdcard/ui.xml
++ tr > \n
++ return 0
++ class_centers android.widget.EditText
++ dump
++ n=0
++ [ 0 -lt 4 ]
++ sed -n 2p
++ adb shell uiautomator dump /sdcard/ui.xml
++ bounds_to_center
++ sed -n s/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p
++ grep -F class="android.widget.EditText"
++ grep -q dumped to
++ awk {print int(($1 + $3) / 2) " " int(($2 + $4) / 2)}
++ + tr > \n
+adb shell cat /sdcard/ui.xml
++ return 0
++ PASS=483 801
++ [ -z 483 801 ]
++ tap 483 801
++ adb shell input tap 483 801
++ sleep 1
++ sleep 2
++ adb shell input text 123456
++ sleep 2
++ + sed -n 2p
+field_texts
++ dump
++ n=0
++ [ 0 -lt 4 ]
++ + grep -F class="android.widget.EditText"
+adb shell uiautomator dump /sdcard/ui.xml
++ grep -q+  dumped to
+sed -n s/.*text="\([^"]*\)".*/\1/p
++ + adb shell cat /sdcard/ui.xml
+tr > \n
++ return 0
++ HELD=••••••
++ [ 18 -lt 6 ]
++ adb shell input keyevent 4
++ sleep 2
++ + tail -1
+text_centers Sign In
++ dump
++ n=0
++ [ 0 -lt 4 ]
++ bounds_to_center
++ adb shell uiautomator dump /sdcard/ui.xml
++ grep -q dumped to
++ grep -F text="Sign In"
++ sed -n s/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p
++ awk {print int(($1 + $3) / 2) " " int(($2 + $4) / 2)}
++ adb shell cat /sdcard/ui.xml
++ tr > \n
++ return 0
++ BTN=540 1580
++ [ -n 540 1580 ]
++ [ -z 540 1580 ]
++ tap 540 1580
++ adb shell input tap 540 1580
++ sleep 1
++ sleep 10
++ sleep 3
++ shot 02-setup-before
++ adb exec-out screencap -p
++ switch_off_row Product photos
++ + text_centers Product photos
+head -1
++ grep -F text="Product photos"
++ dump
++ n=0
++ [ 0 -lt 4 ]
++ bounds_to_center
++ adb shell uiautomator dump /sdcard/ui.xml
++ grep -q dumped to
++ sed -n s/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p
++ awk {print int(($1 + $3) / 2) " " int(($2 + $4) / 2)}
++ + adb shell cat /sdcard/ui.xml
+tr > \n
++ return 0
++ LBL=327 909
++ [ -n 327 909 ]
++ [ -n 327 909 ]
++ + echo 327 909
+awk {print $2}
++ LY=909
++ + dump
++ n=0
++ [ 0 -lt 4 ]
++ awk -v ly=909 {d = $2 - ly; if (d < 0) d = -d; if (best == "" || d < best) { best = d; line = $0 } } END { print line }
++ grep -F checkable="true"
+bounds_to_center
++ adb shell uiautomator dump /sdcard/ui.xml
++ awk {print int(($1 + $3) / 2) " " int(($2 + $4) / 2)}
++ grep -q dumped to
++ sed -n s/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p
++ + tr > \n
+adb shell cat /sdcard/ui.xml
++ return 0
++ CHOSEN=876 909
++ [ -n 876 909 ]
++ tap 876 909
++ adb shell input tap 876 909
++ sleep 1
++ sleep 1
++ switch_off_row Interactions
++ + text_centers Interactions
+head -1
++ grep -F text="Interactions"
++ dump
++ n=0
++ [ 0 -lt 4 ]
++ adb shell uiautomator dump /sdcard/ui.xml
++ bounds_to_center
++ sed -n s/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p
++ awk {print int(($1 + $3) / 2) " " int(($2 + $4) / 2)}
++ grep -q dumped to
++ + tradb shell cat /sdcard/ui.xml
+ > \n
++ return 0
++ LBL=336 1129
++ [ -n 336 1129 ]
++ [ -n 336 1129 ]
++ echo 336 1129
++ awk {print $2}
++ LY=1129
++ dump
++ n=0
++ [ 0 -lt 4 ]
++ grep -F checkable="true"
++ bounds_to_center
++ adb shell uiautomator dump /sdcard/ui.xml
++ awk -v ly=1129 {d = $2 - ly; if (d < 0) d = -d; if (best == "" || d < best) { best = d; line = $0 } } END { print line }
++ awk {print int(($1 + $3) / 2) " " int(($2 + $4) / 2)}
++ grep -q dumped to
++ sed -n s/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p
++ + tr > \n
+adb shell cat /sdcard/ui.xml
++ return 0
++ CHOSEN=876 1129
++ [ -n 876 1129 ]
++ tap 876 1129
++ adb shell input tap 876 1129
++ sleep 1
++ sleep 1
++ shot 03-setup-optional-off
++ adb exec-out screencap -p
++ start_download setup-started
++ find_start_button
++ i=0
++ [ 0 -lt 8 ]
++ dump
++ n=0
++ [ 0 -lt 4 ]
++ + adb shell uiautomator dump /sdcard/ui.xml
+grep -iF start the download
++ head -1
++ bounds_to_center
++ grep -q dumped to
++ awk {print int(($1 + $3) / 2) " " int(($2 + $4) / 2)}
++ grep text="
++ sed -n s/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p
++ adb shell cat /sdcard/ui.xml+ 
+tr > \n
++ return 0
++ C=540 1841
++ [ -n 540 1841 ]
++ echo 540 1841
++ return 0
++ BTN=540 1841
++ [ -z 540 1841 ]
++ tap 540 1841
++ adb shell input tap 540 1841
++ sleep 1
++ sleep 3
++ shot 04-setup-started
++ adb exec-out screencap -p
++ wait_installed search 900
++ i=0
++ [ 0 -lt 900 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify search installed v|db.secure search installed encrypted|selfcheck.pack search v[0-9]+ installed=true
++ sleep 10
++ i=10
++ [ 10 -lt 900 ]
++ grep -qE db.verify search installed v|db.secure search installed encrypted|selfcheck.pack search v[0-9]+ installed=true
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ sleep 10
++ i=20
++ [ 20 -lt 900 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify search installed v|db.secure search installed encrypted|selfcheck.pack search v[0-9]+ installed=true
++ sleep 10
++ i=30
++ [ 30 -lt 900 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify search installed v|db.secure search installed encrypted|selfcheck.pack search v[0-9]+ installed=true
++ sleep 10
++ i=40
++ [ 40 -lt 900 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify search installed v|db.secure search installed encrypted|selfcheck.pack search v[0-9]+ installed=true
++ sleep 10
++ i=50
++ [ 50 -lt 900 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify search installed v|db.secure search installed encrypted|selfcheck.pack search v[0-9]+ installed=true
++ sleep 10
++ i=60
++ [ 60 -lt 900 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify search installed v|db.secure search installed encrypted|selfcheck.pack search v[0-9]+ installed=true
++ sleep 10
++ i=70
++ [ 70 -lt 900 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify search installed v|db.secure search installed encrypted|selfcheck.pack search v[0-9]+ installed=true
++ sleep 10
++ i=80
++ [ 80 -lt 900 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify search installed v|db.secure search installed encrypted|selfcheck.pack search v[0-9]+ installed=true
++ sleep 10
++ i=90
++ [ 90 -lt 900 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify search installed v|db.secure search installed encrypted|selfcheck.pack search v[0-9]+ installed=true
++ sleep 10
++ i=100
++ [ 100 -lt 900 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify search installed v|db.secure search installed encrypted|selfcheck.pack search v[0-9]+ installed=true
++ sleep 10
++ i=110
++ [ 110 -lt 900 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify search installed v|db.secure search installed encrypted|selfcheck.pack search v[0-9]+ installed=true
++ sleep 10
++ i=120
++ [ 120 -lt 900 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify search installed v|db.secure search installed encrypted|selfcheck.pack search v[0-9]+ installed=true
++ sleep 10
++ i=130
++ [ 130 -lt 900 ]
++ trace
++ adb logcat -d -s PdTrace -t+  8000
+grep -qE db.verify search installed v|db.secure search installed encrypted|selfcheck.pack search v[0-9]+ installed=true
++ sleep 10
++ i=140
++ [ 140 -lt 900 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify search installed v|db.secure search installed encrypted|selfcheck.pack search v[0-9]+ installed=true
++ return 0
++ wait_installed doses 900
++ i=0
++ [ 0 -lt 900 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify doses installed v|db.secure doses installed encrypted|selfcheck.pack doses v[0-9]+ installed=true
++ sleep 10
++ i=10
++ [ 10 -lt 900 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify doses installed v|db.secure doses installed encrypted|selfcheck.pack doses v[0-9]+ installed=true
++ return 0
++ wait_home 480
++ i=0
++ [ 0 -lt 480 ]
++ dump
++ n=0
++ [ 0 -lt 4 ]
++ + grep -qE text="(Quick tools|All tools|All sections)"
+adb shell uiautomator dump /sdcard/ui.xml
++ grep -q dumped to
++ adb shell cat /sdcard/ui.xml
++ tr > \n
++ return 0
++ return 0
++ echo == wait for the first-run download to finish
+== wait for the first-run download to finish
++ i=0
++ PARTS=1
++ STABLE=0
++ [ 0 -lt 900 ]
++ adb shell run-as com.pharmadex.app ls files
++ tr -d \r
++ grep -c \.part$
++ PARTS=0
++ [ 0 = 0 ]
++ STABLE=1
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -E selfcheck.pack medicines v[0-9]+ installed=true
++ tail -1
++ OPEN=
++ [ 0 = 0 ]
++ [ 1 -ge 2 ]
++ sleep 15
++ i=15
++ [ 15 -lt 900 ]
++ adb shell run-as com.pharmadex.app ls files
++ grep -c \.part$
++ tr -d \r
++ PARTS=0
++ [ 0 = 0 ]
++ STABLE=2
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -E selfcheck.pack medicines v[0-9]+ installed=true
++ tail -1
++ OPEN=
++ [ 0 = 0 ]
++ [ 2 -ge 2 ]
++ echo download finished after 225s; 
++ tee -a proof-out-notif/steps.txt
+download finished after 225s; 
++ break
++ [ 15 -ge 900 ]
++ trace
++ shot 05-first-run-done
++ adb exec-out screencap -p
++ curl -s -A pd-proof https://cdn.pharmadex.workers.dev/doses.version.txt
++ tr -d \r
++ sed -n s/.*"version": *\([0-9]*\).*/\1/p
++ head -1
++ LIVE=2026122724
++ echo live doses version: 2026122724
++ tee proof-out-notif/live-version.txt
+live doses version: 2026122724
++ echo == put the phone one version behind, so the app offers the update
+== put the phone one version behind, so the app offers the update
++ version_file doses
++ echo doses.v1.version
++ adb shell run-as com.pharmadex.app sh -c 'echo 2026122001 > files/doses.v1.version'
++ adb shell run-as com.pharmadex.app rm -f shared_prefs/catalogue_auto_update.xml
++ stored_version doses
++ tr -d \r\n
++ version_file doses
++ echo doses.v1.version
++ adb shell run-as com.pharmadex.app cat files/doses.v1.version
++ echo after setback: 2026122001
++ cat proof-out-notif/setback.txt
+after setback: 2026122001
++ echo == relaunch so the start check runs and writes the row
+== relaunch so the start check runs and writes the row
++ adb shell am force-stop com.pharmadex.app
++ sleep 3
++ adb logcat -c
++ adb shell am start -n com.pharmadex.app/com.younes.pharmadex.MainActivity
++ wait_home 300
++ i=0
++ [ 0 -lt 300 ]
++ dump
++ n=0
++ [ 0 -lt 4 ]
++ adb shell uiautomator dump /sdcard/ui.xml
++ grep -q dumped to
++ grep -qE text="(Quick tools|All tools|All sections)"
++ sleep 2
++ n=1
++ [ 1 -lt 4 ]
++ + adb shell uiautomator dump /sdcard/ui.xml
+grep -q dumped to
++ adb shell cat /sdcard/ui.xml
++ tr > \n
++ return 0
++ dump
++ n=0
++ [ 0 -lt 4 ]
++ grep text="
++ bounds_to_center
++ grep -iE text="[^"]{0,40}(start the download|continue)[^"]{0,40}"
++ adb shell uiautomator dump /sdcard/ui.xml
++ head -1
++ sed -n s/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p
++ awk {print int(($1 + $3) / 2) " " int(($2 + $4) / 2)}
++ grep -q dumped to
++ adb shell cat /sdcard/ui.xml
++ tr > \n
++ return 0
++ C=
++ [ -n  ]
++ sleep 10
++ i=10
++ [ 10 -lt 300 ]
++ dump
++ n=0
++ [ 0 -lt 4 ]
++ adb shell uiautomator dump /sdcard/ui.xml
++ grep -qE text="(Quick tools|All tools|All sections)"
++ grep -q dumped to
++ + tr > \n
+adb shell cat /sdcard/ui.xml
++ return 0
++ return 0
++ shot 06-home-offer
++ adb exec-out screencap -p
++ + grep -E selfcheck.pack doses v[0-9]+ installed=
++ tail -2
+trace
++ adb logcat -d -s PdTrace -t 8000
++ cat proof-out-notif/selfcheck-before.txt
++ inbox
++ true
++ inbox_rows
++ + tr \n  
+tee -a proof-out-notif/steps.txt
++ echo rows in the app inbox after the setback: 
+rows in the app inbox after the setback: 
++ grep -qiE data_update proof-out-notif/inbox-before-rows.txt
++ echo ROW MISS: the app wrote no data_update row after the setback
++ echo == force the check by opening the Updates page
+== force the check by opening the Updates page
++ open_route updates 07-updates-page
++ adb shell am force-stop com.pharmadex.app
++ sleep 3
++ adb shell am start -n com.pharmadex.app/com.younes.pharmadex.MainActivity --es route updates
++ sleep 14
++ shot 07-updates-page
++ adb exec-out screencap -p
++ dump
++ grep -o text="[^"]*" proof-out-notif/07-updates-page.xml
++ sed s/text="//;s/"$//
++ grep -v ^$
++ adb shell run-as com.pharmadex.app cat shared_prefs/catalogue_auto_update.xml
++ true
++ tr > \n
++ grep -oE name="[^"]*" value="[^"]*"
++ true
++ inbox
++ true
++ inbox_rows
++ tr \n  
++ tee -a proof-out-notif/steps.txt
++ echo rows after the forced check: 
+rows after the forced check: 
++ echo == frame 1: the row, on the app's own notifications screen
+== frame 1: the row, on the app's own notifications screen
++ open_route notifications 10-notifications-row
++ adb shell am force-stop com.pharmadex.app
++ sleep 3
++ adb shell am start -n com.pharmadex.app/com.younes.pharmadex.MainActivity --es route notifications
++ sleep 14
++ shot 10-notifications-row
++ adb exec-out screencap -p
++ dump
++ grep -o text="[^"]*" proof-out-notif/10-notifications-row.xml
++ grep -v ^$
++ sed s/text="//;s/"$//
++ echo == take the offer
+== take the offer
++ grep text="
++ grep -iE data update|تحديث بيانات
++ dump
++ n=0
++ [ 0 -lt 4 ]
++ head -1
++ bounds_to_center
++ sed -n s/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p
++ awk {print int(($1 + $3) / 2) " " int(($2 + $4) / 2)}
++ adb shell uiautomator dump /sdcard/ui.xml
++ grep -q dumped to
++ + tr > \n
+adb shell cat /sdcard/ui.xml
++ return 0
++ ROW=
++ [ -z  ]
++ echo OFFER MISS: no data update row on the notifications screen
++ shot 12-download-started
++ adb exec-out screencap -p
++ dump
++ n=0
++ [ 0 -lt 4 ]
++ adb shell uiautomator dump /sdcard/ui.xml
++ grep -q dumped to
++ + tr > \n
+adb shell cat /sdcard/ui.xml
++ return 0
++ echo == wait for the update to land
+== wait for the update to land
++ i=0
++ [ 0 -lt 900 ]
++ stored_version doses
++ tr -d \r\n
++ version_file doses
++ echo doses.v1.version
++ adb shell run-as com.pharmadex.app cat files/doses.v1.version
++ V=2026122001
++ [ -n 2026122001 ]
++ [ 2026122001 -ge 2026122724 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify doses installed v|db.secure doses installed encrypted
++ sleep 15
++ i=15
++ [ 15 -lt 900 ]
++ stored_version doses
++ tr -d \r\n
++ version_file doses
++ echo doses.v1.version
++ adb shell run-as com.pharmadex.app cat files/doses.v1.version
++ V=2026122001
++ [ -n 2026122001 ]
++ [ 2026122001 -ge 2026122724 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify doses installed v|db.secure doses installed encrypted
++ sleep 15
++ i=30
++ [ 30 -lt 900 ]
++ stored_version doses
++ tr -d \r\n
++ version_file doses
++ echo doses.v1.version
++ adb shell run-as com.pharmadex.app cat files/doses.v1.version
++ V=2026122001
++ [ -n 2026122001 ]
++ [ 2026122001 -ge 2026122724 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify doses installed v|db.secure doses installed encrypted
++ sleep 15
++ i=45
++ [ 45 -lt 900 ]
++ stored_version doses
++ tr -d \r\n
++ version_file doses
++ echo doses.v1.version
++ adb shell run-as com.pharmadex.app cat files/doses.v1.version
++ V=2026122001
++ [ -n 2026122001 ]
++ [ 2026122001 -ge 2026122724 ]
++ grep -qE db.verify doses installed v|db.secure doses installed encrypted
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ sleep 15
++ i=60
++ [ 60 -lt 900 ]
++ stored_version doses
++ tr -d \r\n
++ version_file doses
++ echo doses.v1.version
++ adb shell run-as com.pharmadex.app cat files/doses.v1.version
++ V=2026122001
++ [ -n 2026122001 ]
++ [ 2026122001 -ge 2026122724 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify doses installed v|db.secure doses installed encrypted
++ sleep 15
++ i=75
++ [ 75 -lt 900 ]
++ stored_version doses
++ tr -d \r\n
++ version_file doses
++ echo doses.v1.version
++ adb shell run-as com.pharmadex.app cat files/doses.v1.version
++ V=2026122001
++ [ -n 2026122001 ]
++ [ 2026122001 -ge 2026122724 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify doses installed v|db.secure doses installed encrypted
++ sleep 15
++ i=90
++ [ 90 -lt 900 ]
++ stored_version doses
++ tr+  -d \r\n
+version_file doses
++ echo doses.v1.version
++ adb shell run-as com.pharmadex.app cat files/doses.v1.version
++ V=2026122001
++ [ -n 2026122001 ]
++ [ 2026122001 -ge 2026122724 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify doses installed v|db.secure doses installed encrypted
++ sleep 15
++ i=105
++ [ 105 -lt 900 ]
++ stored_version doses
++ tr -d \r\n
++ version_file doses
++ echo doses.v1.version
++ adb shell run-as com.pharmadex.app cat files/doses.v1.version
++ V=2026122001
++ [ -n 2026122001 ]
++ [ 2026122001 -ge 2026122724 ]
++ + grep -qE db.verify doses installed v|db.secure doses installed encrypted
+trace
++ adb logcat -d -s PdTrace -t 8000
++ sleep 15
++ i=120
++ [ 120 -lt 900 ]
++ stored_version doses
++ tr -d \r\n
++ version_file doses
++ echo doses.v1.version
++ adb shell run-as com.pharmadex.app cat files/doses.v1.version
++ V=2026122001
++ [ -n 2026122001 ]
++ [ 2026122001 -ge 2026122724 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify doses installed v|db.secure doses installed encrypted
++ sleep 15
++ i=135
++ [ 135 -lt 900 ]
++ stored_version doses
++ tr -d \r\n
++ version_file doses
++ echo doses.v1.version
++ adb shell run-as com.pharmadex.app cat files/doses.v1.version
++ V=2026122001
++ [ -n 2026122001 ]
++ [ 2026122001 -ge 2026122724 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify doses installed v|db.secure doses installed encrypted
++ sleep 15
++ i=150
++ [ 150 -lt 900 ]
++ stored_version doses
++ tr -d \r\n
++ version_file doses
++ echo doses.v1.version
++ adb shell run-as com.pharmadex.app cat files/doses.v1.version
++ V=2026122001
++ [ -n 2026122001 ]
++ [ 2026122001 -ge 2026122724 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify doses installed v|db.secure doses installed encrypted
++ sleep 15
++ i=165
++ [ 165 -lt 900 ]
++ stored_version doses
++ tr -d \r\n
++ version_file doses
++ echo doses.v1.version
++ adb shell run-as com.pharmadex.app cat files/doses.v1.version
++ V=2026122001
++ [ -n 2026122001 ]
++ [ 2026122001 -ge 2026122724 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify doses installed v|db.secure doses installed encrypted
++ sleep 15
++ i=180
++ [ 180 -lt 900 ]
++ stored_version doses
++ tr -d \r\n
++ version_file doses
++ echo doses.v1.version
++ adb shell run-as com.pharmadex.app cat files/doses.v1.version
++ V=2026122001
++ [ -n 2026122001 ]
++ [ 2026122001 -ge 2026122724 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify doses installed v|db.secure doses installed encrypted
++ sleep 15
++ i=195
++ [ 195 -lt 900 ]
++ stored_version doses
++ tr -d \r\n
++ version_file doses
++ echo doses.v1.version
++ adb shell run-as com.pharmadex.app cat files/doses.v1.version
++ V=2026122001
++ [ -n 2026122001 ]
++ [ 2026122001 -ge 2026122724 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify doses installed v|db.secure doses installed encrypted
++ sleep 15
++ i=210
++ [ 210 -lt 900 ]
++ stored_version doses
++ tr -d \r\n
++ version_file doses
++ echo doses.v1.version
++ adb shell run-as com.pharmadex.app cat files/doses.v1.version
++ V=2026122001
++ [ -n 2026122001 ]
++ [ 2026122001 -ge 2026122724 ]
++ + greptrace
+ -qE db.verify doses installed v|db.secure doses installed encrypted
++ adb logcat -d -s PdTrace -t 8000
++ sleep 15
++ i=225
++ [ 225 -lt 900 ]
++ stored_version doses
++ tr -d \r\n
++ version_file doses
++ echo doses.v1.version
++ adb shell run-as com.pharmadex.app cat files/doses.v1.version
++ V=2026122001
++ [ -n 2026122001 ]
++ [ 2026122001 -ge 2026122724 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify doses installed v|db.secure doses installed encrypted
++ sleep 15
++ i=240
++ [ 240 -lt 900 ]
++ stored_version doses
++ tr -d \r\n
++ version_file doses
++ echo doses.v1.version
++ adb shell run-as com.pharmadex.app cat files/doses.v1.version
++ V=2026122001
++ [ -n 2026122001 ]
++ [ 2026122001 -ge 2026122724 ]
++ + grep -qE db.verify doses installed v|db.secure doses installed encrypted
+trace
++ adb logcat -d -s PdTrace -t 8000
++ sleep 15
++ i=255
++ [ 255 -lt 900 ]
++ stored_version doses
++ tr -d \r\n
++ version_file doses
++ echo doses.v1.version
++ adb shell run-as com.pharmadex.app cat files/doses.v1.version
++ V=2026122001
++ [ -n 2026122001 ]
++ [ 2026122001 -ge 2026122724 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify doses installed v|db.secure doses installed encrypted
++ sleep 15
++ i=270
++ [ 270 -lt 900 ]
++ stored_version doses
++ tr -d \r\n
++ version_file doses
++ echo doses.v1.version
++ adb shell run-as com.pharmadex.app cat files/doses.v1.version
++ V=2026122001
++ [ -n 2026122001 ]
++ [ 2026122001 -ge 2026122724 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify doses installed v|db.secure doses installed encrypted
++ sleep 15
++ i=285
++ [ 285 -lt 900 ]
++ stored_version doses
++ tr -d \r\n
++ version_file doses
++ echo doses.v1.version
++ adb shell run-as com.pharmadex.app cat files/doses.v1.version
++ V=2026122001
++ [ -n 2026122001 ]
++ [ 2026122001 -ge 2026122724 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify doses installed v|db.secure doses installed encrypted
++ sleep 15
++ i=300
++ [ 300 -lt 900 ]
++ stored_version doses
++ tr -d \r\n
++ version_file doses
++ echo doses.v1.version
++ adb shell run-as com.pharmadex.app cat files/doses.v1.version
++ V=2026122001
++ [ -n 2026122001 ]
++ [ 2026122001 -ge 2026122724 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify doses installed v|db.secure doses installed encrypted
++ sleep 15
++ i=315
++ [ 315 -lt 900 ]
++ stored_version doses
++ tr -d \r\n
++ version_file doses
++ echo doses.v1.version
++ adb shell run-as com.pharmadex.app cat files/doses.v1.version
++ V=2026122001
++ [ -n 2026122001 ]
++ [ 2026122001 -ge 2026122724 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify doses installed v|db.secure doses installed encrypted
++ sleep 15
++ i=330
++ [ 330 -lt 900 ]
++ stored_version doses
++ tr -d \r\n
++ version_file doses
++ echo doses.v1.version
++ adb shell run-as com.pharmadex.app cat files/doses.v1.version
++ V=2026122001
++ [ -n 2026122001 ]
++ [ 2026122001 -ge 2026122724 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify doses installed v|db.secure doses installed encrypted
++ sleep 15
++ i=345
++ [ 345 -lt 900 ]
++ stored_version doses
++ tr -d \r\n
++ version_file doses
++ echo doses.v1.version
++ adb shell run-as com.pharmadex.app cat files/doses.v1.version
++ V=2026122001
++ [ -n 2026122001 ]
++ [ 2026122001 -ge 2026122724 ]
++ + trace
+grep -qE db.verify doses installed v|db.secure doses installed encrypted
++ adb logcat -d -s PdTrace -t 8000
++ sleep 15
++ i=360
++ [ 360 -lt 900 ]
++ stored_version doses
++ tr -d \r\n
++ version_file doses
++ echo doses.v1.version
++ adb shell run-as com.pharmadex.app cat files/doses.v1.version
++ V=2026122001
++ [ -n 2026122001 ]
++ [ 2026122001 -ge 2026122724 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify doses installed v|db.secure doses installed encrypted
++ sleep 15
++ i=375
++ [ 375 -lt 900 ]
++ stored_version doses
++ + tr -d \r\n
+version_file doses
++ echo doses.v1.version
++ adb shell run-as com.pharmadex.app cat files/doses.v1.version
++ V=2026122001
++ [ -n 2026122001 ]
++ [ 2026122001 -ge 2026122724 ]
++ trace
++ adb logcat+  -d -s PdTrace -t 8000
+grep -qE db.verify doses installed v|db.secure doses installed encrypted
++ sleep 15
++ i=390
++ [ 390 -lt 900 ]
++ stored_version doses
++ tr -d \r\n
++ version_file doses
++ echo doses.v1.version
++ adb shell run-as com.pharmadex.app cat files/doses.v1.version
++ V=2026122001
++ [ -n 2026122001 ]
++ [ 2026122001 -ge 2026122724 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify doses installed v|db.secure doses installed encrypted
++ sleep 15
++ i=405
++ [ 405 -lt 900 ]
++ stored_version doses
++ tr -d \r\n
++ version_file doses
++ echo doses.v1.version
++ adb shell run-as com.pharmadex.app cat files/doses.v1.version
++ V=2026122001
++ [ -n 2026122001 ]
++ [ 2026122001 -ge 2026122724 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify doses installed v|db.secure doses installed encrypted
++ sleep 15
++ i=420
++ [ 420 -lt 900 ]
++ stored_version doses
++ tr -d \r\n
++ version_file doses
++ echo doses.v1.version
++ adb shell run-as com.pharmadex.app cat files/doses.v1.version
++ V=2026122001
++ [ -n 2026122001 ]
++ [ 2026122001 -ge 2026122724 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify doses installed v|db.secure doses installed encrypted
++ sleep 15
++ i=435
++ [ 435 -lt 900 ]
++ stored_version doses
++ tr -d \r\n
++ version_file doses
++ echo doses.v1.version
++ adb shell run-as com.pharmadex.app cat files/doses.v1.version
++ V=2026122001
++ [ -n 2026122001 ]
++ [ 2026122001 -ge 2026122724 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify doses installed v|db.secure doses installed encrypted
++ sleep 15
++ i=450
++ [ 450 -lt 900 ]
++ stored_version doses
++ tr -d \r\n
++ version_file doses
++ echo doses.v1.version
++ adb shell run-as com.pharmadex.app cat files/doses.v1.version
++ V=2026122001
++ [ -n 2026122001 ]
++ [ 2026122001 -ge 2026122724 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify doses installed v|db.secure doses installed encrypted
++ sleep 15
++ i=465
++ [ 465 -lt 900 ]
++ stored_version doses
++ tr -d \r\n
++ version_file doses
++ echo doses.v1.version
++ adb shell run-as com.pharmadex.app cat files/doses.v1.version
++ V=2026122001
++ [ -n 2026122001 ]
++ [ 2026122001 -ge 2026122724 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify doses installed v|db.secure doses installed encrypted
++ sleep 15
++ i=480
++ [ 480 -lt 900 ]
++ stored_version doses
++ tr -d \r\n
++ version_file doses
++ echo doses.v1.version
++ adb shell run-as com.pharmadex.app cat files/doses.v1.version
++ V=2026122001
++ [ -n 2026122001 ]
++ [ 2026122001 -ge 2026122724 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify doses installed v|db.secure doses installed encrypted
++ sleep 15
++ i=495
++ [ 495 -lt 900 ]
++ stored_version doses
++ tr -d \r\n
++ version_file doses
++ echo doses.v1.version
++ adb shell run-as com.pharmadex.app cat files/doses.v1.version
++ V=2026122001
++ [ -n 2026122001 ]
++ [ 2026122001 -ge 2026122724 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify doses installed v|db.secure doses installed encrypted
++ sleep 15
++ i=510
++ [ 510 -lt 900 ]
++ stored_version doses
++ tr -d \r\n
++ version_file doses
++ echo doses.v1.version
++ adb shell run-as com.pharmadex.app cat files/doses.v1.version
++ V=2026122001
++ [ -n 2026122001 ]
++ [ 2026122001 -ge 2026122724 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify doses installed v|db.secure doses installed encrypted
++ sleep 15
++ i=525
++ [ 525 -lt 900 ]
++ stored_version doses
++ tr -d \r\n
++ version_file doses
++ echo doses.v1.version
++ adb shell run-as com.pharmadex.app cat files/doses.v1.version
++ V=2026122001
++ [ -n 2026122001 ]
++ [ 2026122001 -ge 2026122724 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify doses installed v|db.secure doses installed encrypted
++ sleep 15
++ i=540
++ [ 540 -lt 900 ]
++ stored_version doses
++ tr -d \r\n
++ version_file doses
++ echo doses.v1.version
++ adb shell run-as com.pharmadex.app cat files/doses.v1.version
++ V=2026122001
++ [ -n 2026122001 ]
++ [ 2026122001 -ge 2026122724 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify doses installed v|db.secure doses installed encrypted
++ sleep 15
++ i=555
++ [ 555 -lt 900 ]
++ stored_version doses
++ tr -d \r\n
++ version_file doses
++ echo doses.v1.version
++ adb shell run-as com.pharmadex.app cat files/doses.v1.version
++ V=2026122001
++ [ -n 2026122001 ]
++ [ 2026122001 -ge 2026122724 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify doses installed v|db.secure doses installed encrypted
++ sleep 15
++ i=570
++ [ 570 -lt 900 ]
++ stored_version doses
++ tr -d \r\n
++ version_file doses
++ echo doses.v1.version
++ adb shell run-as com.pharmadex.app cat files/doses.v1.version
++ V=2026122001
++ [ -n 2026122001 ]
++ [ 2026122001 -ge 2026122724 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify doses installed v|db.secure doses installed encrypted
++ sleep 15
++ i=585
++ [ 585 -lt 900 ]
++ stored_version doses
++ tr -d \r\n
++ version_file doses
++ echo doses.v1.version
++ adb shell run-as com.pharmadex.app cat files/doses.v1.version
++ V=2026122001
++ [ -n 2026122001 ]
++ [ 2026122001 -ge 2026122724 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify doses installed v|db.secure doses installed encrypted
++ sleep 15
++ i=600
++ [ 600 -lt 900 ]
++ stored_version doses
++ tr -d \r\n
++ version_file doses
++ echo doses.v1.version
++ adb shell run-as com.pharmadex.app cat files/doses.v1.version
++ V=2026122001
++ [ -n 2026122001 ]
++ [ 2026122001 -ge 2026122724 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify doses installed v|db.secure doses installed encrypted
++ sleep 15
++ i=615
++ [ 615 -lt 900 ]
++ stored_version doses
++ tr -d \r\n
++ version_file doses
++ echo doses.v1.version
++ adb shell run-as com.pharmadex.app cat files/doses.v1.version
++ V=2026122001
++ [ -n 2026122001 ]
++ [ 2026122001 -ge 2026122724 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify doses installed v|db.secure doses installed encrypted
++ sleep 15
++ i=630
++ [ 630 -lt 900 ]
++ stored_version doses
++ + version_file doses
++ echo doses.v1.version
+tr -d \r\n
++ adb shell run-as com.pharmadex.app cat files/doses.v1.version
++ V=2026122001
++ [ -n 2026122001 ]
++ [ 2026122001 -ge 2026122724 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify doses installed v|db.secure doses installed encrypted
++ sleep 15
++ i=645
++ [ 645 -lt 900 ]
++ stored_version doses
++ tr+  -d \r\n
+version_file doses
++ echo doses.v1.version
++ adb shell run-as com.pharmadex.app cat files/doses.v1.version
++ V=2026122001
++ [ -n 2026122001 ]
++ [ 2026122001 -ge 2026122724 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify doses installed v|db.secure doses installed encrypted
++ sleep 15
++ i=660
++ [ 660 -lt 900 ]
++ stored_version doses
++ tr -d \r\n
++ version_file doses
++ echo doses.v1.version
++ adb shell run-as com.pharmadex.app cat files/doses.v1.version
++ V=2026122001
++ [ -n 2026122001 ]
++ [ 2026122001 -ge 2026122724 ]
++ grep -qE db.verify doses installed v|db.secure doses installed encrypted
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ sleep 15
++ i=675
++ [ 675 -lt 900 ]
++ stored_version doses
++ tr -d \r\n
++ version_file doses
++ echo doses.v1.version
++ adb shell run-as com.pharmadex.app cat files/doses.v1.version
++ V=2026122001
++ [ -n 2026122001 ]
++ [ 2026122001 -ge 2026122724 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify doses installed v|db.secure doses installed encrypted
++ sleep 15
++ i=690
++ [ 690 -lt 900 ]
++ stored_version doses
++ tr -d \r\n
++ version_file doses
++ echo doses.v1.version
++ adb shell run-as com.pharmadex.app cat files/doses.v1.version
++ V=2026122001
++ [ -n 2026122001 ]
++ [ 2026122001 -ge 2026122724 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify doses installed v|db.secure doses installed encrypted
++ sleep 15
++ i=705
++ [ 705 -lt 900 ]
++ stored_version doses
++ tr -d \r\n
++ version_file doses
++ echo doses.v1.version
++ adb shell run-as com.pharmadex.app cat files/doses.v1.version
++ V=2026122001
++ [ -n 2026122001 ]
++ [ 2026122001 -ge 2026122724 ]
++ grep -qE db.verify doses installed v|db.secure doses installed encrypted
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ sleep 15
++ i=720
++ [ 720 -lt 900 ]
++ stored_version doses
++ tr -d \r\n
++ version_file doses
++ echo doses.v1.version
++ adb shell run-as com.pharmadex.app cat files/doses.v1.version
++ V=2026122001
++ [ -n 2026122001 ]
++ [ 2026122001 -ge 2026122724 ]
++ trace
++ + adb logcat -d -s PdTrace -t 8000
+grep -qE db.verify doses installed v|db.secure doses installed encrypted
++ sleep 15
++ i=735
++ [ 735 -lt 900 ]
++ stored_version doses
++ tr -d \r\n
++ version_file doses
++ echo doses.v1.version
++ adb shell run-as com.pharmadex.app cat files/doses.v1.version
++ V=2026122001
++ [ -n 2026122001 ]
++ [ 2026122001 -ge 2026122724 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify doses installed v|db.secure doses installed encrypted
++ sleep 15
++ i=750
++ [ 750 -lt 900 ]
++ stored_version doses
++ tr -d \r\n
++ version_file doses
++ echo doses.v1.version
++ adb shell run-as com.pharmadex.app cat files/doses.v1.version
++ V=2026122001
++ [ -n 2026122001 ]
++ [ 2026122001 -ge 2026122724 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify doses installed v|db.secure doses installed encrypted
++ sleep 15
++ i=765
++ [ 765 -lt 900 ]
++ stored_version doses
++ tr -d \r\n
++ version_file doses
++ echo doses.v1.version
++ adb shell run-as com.pharmadex.app cat files/doses.v1.version
++ V=2026122001
++ [ -n 2026122001 ]
++ [ 2026122001 -ge 2026122724 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify doses installed v|db.secure doses installed encrypted
++ sleep 15
++ i=780
++ [ 780 -lt 900 ]
++ stored_version doses
++ tr -d \r\n
++ version_file doses
++ echo doses.v1.version
++ adb shell run-as com.pharmadex.app cat files/doses.v1.version
++ V=2026122001
++ [ -n 2026122001 ]
++ [ 2026122001 -ge 2026122724 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify doses installed v|db.secure doses installed encrypted
++ sleep 15
++ i=795
++ [ 795 -lt 900 ]
++ stored_version doses
++ tr -d \r\n
++ version_file doses
++ echo doses.v1.version
++ adb shell run-as com.pharmadex.app cat files/doses.v1.version
++ V=2026122001
++ [ -n 2026122001 ]
++ [ 2026122001 -ge 2026122724 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify doses installed v|db.secure doses installed encrypted
++ sleep 15
++ i=810
++ [ 810 -lt 900 ]
++ stored_version doses
++ tr -d \r\n
++ version_file doses
++ echo doses.v1.version
++ adb shell run-as com.pharmadex.app cat files/doses.v1.version
++ V=2026122001
++ [ -n 2026122001 ]
++ [ 2026122001 -ge 2026122724 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify doses installed v|db.secure doses installed encrypted
++ sleep 15
++ i=825
++ [ 825 -lt 900 ]
++ stored_version doses
++ tr -d \r\n
++ version_file doses
++ echo doses.v1.version
++ adb shell run-as com.pharmadex.app cat files/doses.v1.version
++ V=2026122001
++ [ -n 2026122001 ]
++ [ 2026122001 -ge 2026122724 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify doses installed v|db.secure doses installed encrypted
++ sleep 15
++ i=840
++ [ 840 -lt 900 ]
++ stored_version doses
++ tr -d \r\n
++ version_file doses
++ echo doses.v1.version
++ adb shell run-as com.pharmadex.app cat files/doses.v1.version
++ V=2026122001
++ [ -n 2026122001 ]
++ [ 2026122001 -ge 2026122724 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify doses installed v|db.secure doses installed encrypted
++ sleep 15
++ i=855
++ [ 855 -lt 900 ]
++ stored_version doses
++ tr -d \r\n
++ version_file doses
++ echo doses.v1.version
++ adb shell run-as com.pharmadex.app cat files/doses.v1.version
++ V=2026122001
++ [ -n 2026122001 ]
++ [ 2026122001 -ge 2026122724 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify doses installed v|db.secure doses installed encrypted
++ sleep 15
++ i=870
++ [ 870 -lt 900 ]
++ stored_version doses
++ tr -d \r\n
++ version_file doses
++ echo doses.v1.version
++ adb shell run-as com.pharmadex.app cat files/doses.v1.version
++ V=2026122001
++ [ -n 2026122001 ]
++ [ 2026122001 -ge 2026122724 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify doses installed v|db.secure doses installed encrypted
++ sleep 15
++ i=885
++ [ 885 -lt 900 ]
++ stored_version doses
++ tr -d \r\n
++ version_file doses
++ echo doses.v1.version
++ adb shell run-as com.pharmadex.app cat files/doses.v1.version
++ V=2026122001
++ [ -n 2026122001 ]
++ [ 2026122001 -ge 2026122724 ]
++ trace
++ adb logcat -d -s PdTrace -t 8000
++ grep -qE db.verify doses installed v|db.secure doses installed encrypted
++ sleep 15
++ i=900
++ [ 900 -lt 900 ]
++ [ 900 -ge 900 ]
++ echo PACK MISS: the doses pack did not land after taking the offer
++ trace
++ echo == frame 2: the row is gone
+== frame 2: the row is gone
++ sleep 5
++ open_route notifications 20-notifications-cleared
++ adb shell am force-stop com.pharmadex.app
++ sleep 3
++ adb shell am start -n com.pharmadex.app/com.younes.pharmadex.MainActivity --es route notifications
++ sleep 14
++ shot 20-notifications-cleared
++ adb exec-out screencap -p
++ dump
++ grep -o text="[^"]*" proof-out-notif/20-notifications-cleared.xml
++ grep+  -vsed ^$
+ s/text="//;s/"$//
++ inbox
++ inbox_rows
++ tee -a proof-out-notif/steps.txt
++ tr \n  
++ echo rows in the app inbox after the update: 
+rows in the app inbox after the update: 
++ grep -qiE data_update proof-out-notif/inbox-after-rows.txt
++ echo == verdict
+== verdict
++ echo --- the versions on the phone
++ tee proof-out-notif/verdict.txt
++ stored_version search
++ + tr -d \r\n
+version_file search
++ echo search.version.txt
++ adb shell run-as com.pharmadex.app cat files/search.version.txt
+--- the versions on the phone
++ echo search 2026122825
+search 2026122825
++ stored_version doses
++ tr -d \r\n
++ version_file doses
++ echo doses.v1.version
++ adb shell run-as com.pharmadex.app cat files/doses.v1.version
++ echo doses 2026122001
++ echo published doses version: 2026122724
++ echo --- the row ids, frame 1
+doses 2026122001
+published doses version: 2026122724
+--- the row ids, frame 1
++ cat proof-out-notif/inbox-before-rows.txt
++ echo --- the row ids, frame 2
++ cat proof-out-notif/inbox-after-rows.txt
+--- the row ids, frame 2
++ echo --- what the notifications screen showed, frame 1
+--- what the notifications screen showed, frame 1
++ head -40 proof-out-notif/10-notifications-row-texts.txt
+ع
+Offline · Catalog ready
+Hello, Dr Test!
+All sections
+Product only
+Dose calculator
+Fast dose calculation by weight and concentration, inside the app.
+Quick tools
+All tools (15)
+Dose rules
+Dose calculator
+Work the dose out precisely
+EGP
+Prescription
+Total and the cheaper match
+Drug interactions
+510K
+Clinically graded pairs
+Instant drug-pair check
+High
+Mod
+Mild
+Trade name, active substance or Arabic name...
++ echo --- what the notifications screen showed, frame 2
+--- what the notifications screen showed, frame 2
++ head -40 proof-out-notif/20-notifications-cleared-texts.txt
+ع
+Offline · Catalog ready
+Hello, Dr Test!
+All sections
+Product only
+Dose calculator
+Fast dose calculation by weight and concentration, inside the app.
+Quick tools
+All tools (15)
+Dose rules
+Dose calculator
+Work the dose out precisely
+EGP
+Prescription
+Total and the cheaper match
+Drug interactions
+510K
+Clinically graded pairs
+Instant drug-pair check
+High
+Mod
+Mild
+Trade name, active substance or Arabic name...
++ echo --- misses
++ cat proof-out-notif/misses.txt
+--- misses
+ROW MISS: the app wrote no data_update row after the setback
+OFFER MISS: no data update row on the notifications screen
+PACK MISS: the doses pack did not land after taking the offer

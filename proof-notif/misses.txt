@@ -1,0 +1,3 @@
+ROW MISS: the app wrote no data_update row after the setback
+OFFER MISS: no data update row on the notifications screen
+PACK MISS: the doses pack did not land after taking the offer

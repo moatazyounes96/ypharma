@@ -1,0 +1,58 @@
+--- the versions on the phone
+search 2026122825
+doses 2026122001
+published doses version: 2026122724
+--- the row ids, frame 1
+--- the row ids, frame 2
+--- what the notifications screen showed, frame 1
+ع
+Offline · Catalog ready
+Hello, Dr Test!
+All sections
+Product only
+Dose calculator
+Fast dose calculation by weight and concentration, inside the app.
+Quick tools
+All tools (15)
+Dose rules
+Dose calculator
+Work the dose out precisely
+EGP
+Prescription
+Total and the cheaper match
+Drug interactions
+510K
+Clinically graded pairs
+Instant drug-pair check
+High
+Mod
+Mild
+Trade name, active substance or Arabic name...
+--- what the notifications screen showed, frame 2
+ع
+Offline · Catalog ready
+Hello, Dr Test!
+All sections
+Product only
+Dose calculator
+Fast dose calculation by weight and concentration, inside the app.
+Quick tools
+All tools (15)
+Dose rules
+Dose calculator
+Work the dose out precisely
+EGP
+Prescription
+Total and the cheaper match
+Drug interactions
+510K
+Clinically graded pairs
+Instant drug-pair check
+High
+Mod
+Mild
+Trade name, active substance or Arabic name...
+--- misses
+ROW MISS: the app wrote no data_update row after the setback
+OFFER MISS: no data update row on the notifications screen
+PACK MISS: the doses pack did not land after taking the offer
