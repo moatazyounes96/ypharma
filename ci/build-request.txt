@@ -1,5 +1,7 @@
-version_code=1572
-version_name=1.0.264
+version_code=1573
+version_name=1.0.265
 commit=HEAD
-publish=false
+publish=true
 abis=arm
+notes_en=The three quick-tool cards now sit on the logo's own gradient, each taking its own slice of it, with one type scale across all three, and the EGP badge is gone from the prescription card.
+notes_ar=الكروت التلاتة بتاعة الأدوات السريعة بقت على تدرج اللوجو نفسه، كل واحد في جزء منه، ومقاس الخط واحد في التلاتة، وشارة EGP اتشالت من كارت الروشتة.

@@ -60,8 +60,8 @@ private val HeroMeshBorder = Color(0x26FFFFFF)    // 1dp, white at 15%
  * the card's width and height, which is what the spec's `75% 75%` means: a circular brush would
  * reach further down a wide card than it does across it and flatten the centre.
  */
-private fun DrawScope.drawHeroMesh(rtl: Boolean) {
-    fun glow(color: Color, x: Float, y: Float, r: Float) {
+private fun DrawScope.meshGlow(color: Color, x: Float, y: Float, r: Float, rtl: Boolean) {
+    run {
         val cx = if (rtl) size.width * (1f - x) else size.width * x
         val cy = size.height * y
         val rx = size.width * r
@@ -82,10 +82,41 @@ private fun DrawScope.drawHeroMesh(rtl: Boolean) {
             )
         }
     }
-    glow(HeroGlowTeal, 0.15f, 0.15f, 0.75f)
-    glow(HeroGlowIndigo, 0.38f, 0.58f, 0.75f)
-    glow(HeroGlowSapphire, 0.62f, 0.45f, 0.68f)
-    glow(HeroGlowCyan, 0.88f, 0.85f, 0.72f)
+}
+
+/** Which slice of the logo's ramp a quick-tool card takes. */
+private enum class ToolMesh { DOSE, INTERACTIONS, RX }
+
+/** The same construction as [drawHeroMesh], over the lighter base and the logo's own glows. */
+private fun DrawScope.drawToolMesh(rtl: Boolean, kind: ToolMesh) {
+    drawRect(ToolMeshBase)
+    when (kind) {
+        ToolMesh.DOSE -> {
+            meshGlow(ToolGlowDose1, 0.12f, 0.18f, 0.70f, rtl)
+            meshGlow(ToolGlowDose2, 0.42f, 0.58f, 0.72f, rtl)
+            meshGlow(ToolGlowDose3, 0.74f, 0.34f, 0.68f, rtl)
+            meshGlow(ToolGlowDose4, 0.90f, 0.86f, 0.80f, rtl)
+        }
+        ToolMesh.INTERACTIONS -> {
+            meshGlow(ToolGlowInter1, 0.14f, 0.16f, 0.72f, rtl)
+            meshGlow(ToolGlowInter2, 0.40f, 0.60f, 0.74f, rtl)
+            meshGlow(ToolGlowInter3, 0.68f, 0.40f, 0.68f, rtl)
+            meshGlow(ToolGlowInter4, 0.90f, 0.84f, 0.80f, rtl)
+        }
+        ToolMesh.RX -> {
+            meshGlow(ToolGlowRx1, 0.12f, 0.18f, 0.70f, rtl)
+            meshGlow(ToolGlowRx2, 0.42f, 0.56f, 0.74f, rtl)
+            meshGlow(ToolGlowRx3, 0.72f, 0.34f, 0.68f, rtl)
+            meshGlow(ToolGlowRx4, 0.90f, 0.86f, 0.80f, rtl)
+        }
+    }
+}
+
+private fun DrawScope.drawHeroMesh(rtl: Boolean) {
+    meshGlow(HeroGlowTeal, 0.15f, 0.15f, 0.75f, rtl)
+    meshGlow(HeroGlowIndigo, 0.38f, 0.58f, 0.75f, rtl)
+    meshGlow(HeroGlowSapphire, 0.62f, 0.45f, 0.68f, rtl)
+    meshGlow(HeroGlowCyan, 0.88f, 0.85f, 0.72f, rtl)
 }
 
 /** The greeting line: "أهلاً، د. معتز!" — the name comes from the account, never typed in here. */
@@ -445,18 +476,56 @@ internal fun HomeCalcBanner(
     }
 }
 
-/** The interactions card's surface: a light wash of its own accent, not white. */
-private val InteractionsSurface = Color(0xFFE4E7FB)
+/**
+ * The three quick-tool cards' colours, taken from the logo itself (his note, 31 Dec 2026): the
+ * wordmark PNGs in the repo carry one ramp - teal, sky, blue, violet, magenta - and each card is a
+ * slice of it, on the hero's own construction: one base, four soft glows, a 1dp white border at 15%.
+ *
+ * The base is lighter than the hero's #0B152A and the glows sit at 72%: that is the level he picked
+ * when he asked for the cards to read lighter («خلي الالوان اخف شويه»). White text measures 15.86:1
+ * on this base and the muted #CBD5E1 measures 10.68:1, so every line on all three cards clears 4.5.
+ */
+private val ToolMeshBase = Color(0xFF16223A)
+private val ToolMeshBorder = Color(0x26FFFFFF)
+
+/** The dose card: the ramp's first leg, teal to sky. */
+private val ToolGlowDose1 = Color(0xB803DAD2)
+private val ToolGlowDose2 = Color(0xB80F93D6)
+private val ToolGlowDose3 = Color(0xB808B8D2)
+private val ToolGlowDose4 = Color(0xB8126E76)
+
+/** The interactions card: the middle leg, blue to violet. */
+private val ToolGlowInter1 = Color(0xB83551E2)
+private val ToolGlowInter2 = Color(0xB88D1BD5)
+private val ToolGlowInter3 = Color(0xB8542ED4)
+private val ToolGlowInter4 = Color(0xB8362482)
+
+/** The prescription card: the last leg, violet to magenta. */
+private val ToolGlowRx1 = Color(0xB88D1BD5)
+private val ToolGlowRx2 = Color(0xB8E2108B)
+private val ToolGlowRx3 = Color(0xB8F70C7E)
+private val ToolGlowRx4 = Color(0xB8C517BD)
+
+/** The ink on the three cards. One ink for one surface, so the set cannot drift apart. */
+private val ToolInk = Color.White
+private val ToolInkSoft = Color(0xFFCBD5E1)
 
 /**
- * The dose card's surface: his brand gradient family, #15A1F8 -> #23B3BE -> #64D262, with his
- * charcoal as the ink on it. Measured against the three stops, charcoal #111318 reads 6.62, 7.31 and
- * 9.68 to 1; white would read 2.81, 2.54 and 1.92 to 1, which is why the ink is charcoal.
+ * One type scale for the three cards (his note, 31 Dec 2026: the set did not share a scale).
+ *
+ * The sizes are the app's own, and where two cards disagreed the one used more wins: the title was
+ * 13.5 on two cards and 12 on the interactions card, so 13.5 is the title. The subtitle was already
+ * 9.5 SemiBold on all three. The figure and the tag keep their own steps, because the other two
+ * cards have no figure and the tags sit inside the interactions card only.
  */
-private val DoseTop = Color(0xFF15A1F8)
-private val DoseMid = Color(0xFF23B3BE)
-private val DoseEnd = Color(0xFF64D262)
-private val DoseInk = Color(0xFF111318)
+private const val ToolTitleSize = 13.5f
+private const val ToolTitleLh = 18f
+private const val ToolSubSize = 9.5f
+private const val ToolSubLh = 13f
+private const val ToolFigureSize = 24f
+private const val ToolFigureLh = 27f
+private const val ToolTagSize = 8.5f
+private const val ToolChipSize = 9f
 
 /**
  * The quick tools as the mock sets them: two large cards on the first row, three small tiles on the
@@ -502,17 +571,11 @@ internal fun HomeToolsMixed(
                                 .weight(1f)
                                 .heightIn(min = 104.dp)
                                 .clip(RoundedCornerShape(20.dp))
-                                // His own gradient family, blue to teal to green, on the diagonal: the flat
-                                // cyan it replaces read cheap (owner, 30 Dec 2026). The ink is his
-                                // charcoal, because white on these stops measures 1.92 to 2.81 to 1
-                                // and charcoal measures 6.62 to 9.68 to 1.
-                                .background(
-                                    Brush.linearGradient(
-                                        colors = listOf(DoseTop, DoseMid, DoseEnd),
-                                        start = Offset(0f, 0f),
-                                        end = Offset.Infinite,
-                                    )
-                                )
+                                // The logo's first leg - teal to sky - on the hero's construction
+                                // (his note, 31 Dec 2026). Dark now, so the ink is white: 15.86:1
+                                // on the base and 10.68:1 for the muted line under it.
+                                .drawBehind { drawToolMesh(ar, ToolMesh.DOSE) }
+                                .border(1.dp, ToolMeshBorder, RoundedCornerShape(20.dp))
                                 .clickable(onClick = doseTool.onClick)
                                 .then(if (doseTool.tag.isNotEmpty()) Modifier.testTag(doseTool.tag) else Modifier),
                         ) {
@@ -534,25 +597,25 @@ internal fun HomeToolsMixed(
                                 Box(
                                     Modifier
                                         .clip(RoundedCornerShape(999.dp))
-                                        .background(DoseInk.copy(alpha = 0.14f))
+                                        .background(ToolInk.copy(alpha = 0.14f))
                                         .padding(horizontal = 8.dp, vertical = 2.5.dp),
                                 ) {
                                     Text(
                                         text = if (ar) "قاعدة الجرعات" else "Dose rules",
-                                        style = ddSt(9f, FontWeight.ExtraBold, DoseInk),
+                                        style = ddSt(ToolChipSize, FontWeight.ExtraBold, ToolInk),
                                         maxLines = 1,
                                     )
                                 }
                                 Column {
                                     Text(
                                         text = doseTool.title,
-                                        style = ddSt(13.5f, FontWeight.Black, DoseInk),
+                                        style = ddSt(ToolTitleSize, FontWeight.Black, ToolInk, lh = ToolTitleLh),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
                                     Text(
                                         text = doseTool.sub,
-                                        style = ddSt(9.5f, FontWeight.SemiBold, DoseInk.copy(alpha = 0.82f)),
+                                        style = ddSt(ToolSubSize, FontWeight.SemiBold, ToolInkSoft, lh = ToolSubLh),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
@@ -567,8 +630,8 @@ internal fun HomeToolsMixed(
                                 .weight(1f)
                                 .heightIn(min = 104.dp)
                                 .clip(RoundedCornerShape(20.dp))
-                                .background(Brush.verticalGradient(listOf(Color(0xFF1C2029), Color(0xFF111318))))
-                                .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(20.dp))
+                                .drawBehind { drawToolMesh(ar, ToolMesh.RX) }
+                                .border(1.dp, ToolMeshBorder, RoundedCornerShape(20.dp))
                                 .clickable(onClick = rxTool.onClick)
                                 .then(if (rxTool.tag.isNotEmpty()) Modifier.testTag(rxTool.tag) else Modifier),
                         ) {
@@ -585,34 +648,24 @@ internal fun HomeToolsMixed(
                             }
                             Column(
                                 Modifier.fillMaxSize().padding(12.dp),
-                                verticalArrangement = Arrangement.SpaceBetween,
+                                // The EGP badge is gone (his note, 31 Dec 2026): the card has one
+                                // line of type at its foot and nothing above it, so the block sits at
+                                // the bottom instead of being pushed to the top by the gap the badge
+                                // used to hold open.
+                                verticalArrangement = Arrangement.Bottom,
                             ) {
-                                Box(
-                                    Modifier
-                                        .clip(RoundedCornerShape(999.dp))
-                                        .background(Color(0xFF0EA5E9).copy(alpha = 0.22f))
-                                        .padding(horizontal = 8.dp, vertical = 2.5.dp),
-                                ) {
-                                    Text(
-                                        text = "EGP",
-                                        style = ddSt(9f, FontWeight.Black, Color(0xFF38BDF8)),
-                                        maxLines = 1,
-                                    )
-                                }
-                                Column {
-                                    Text(
-                                        text = rxTool.title,
-                                        style = ddSt(13.5f, FontWeight.Black, Color.White),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Text(
-                                        text = rxTool.sub,
-                                        style = ddSt(9.5f, FontWeight.SemiBold, Color(0xFF94A3B8)),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
+                                Text(
+                                    text = rxTool.title,
+                                    style = ddSt(ToolTitleSize, FontWeight.Black, ToolInk, lh = ToolTitleLh),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = rxTool.sub,
+                                    style = ddSt(ToolSubSize, FontWeight.SemiBold, ToolInkSoft, lh = ToolSubLh),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
                             }
                         }
                     }
@@ -632,15 +685,16 @@ internal fun HomeToolsMixed(
                     // white at about 9%; ink #111318 measures 15.15 to 1 on it and the secondary grey
                     // #525866 measures 5.81 to 1, both well past 4.5. Against white it is 1.23 to 1,
                     // which is what makes the two tiles read as a pair without matching.
-                    .background(InteractionsSurface)
-                    .border(1.dp, fc.glassBorder, tallShape)
+                    .drawBehind { drawToolMesh(ar, ToolMesh.INTERACTIONS) }
+                    .border(1.dp, ToolMeshBorder, tallShape)
                     .clickable(onClick = interactionsTool.onClick)
                     .then(if (interactionsTool.tag.isNotEmpty()) Modifier.testTag(interactionsTool.tag) else Modifier),
             ) {
                 Box(
                     Modifier
                         .fillMaxWidth()
-                        .background(Brush.horizontalGradient(listOf(Color(0xFF171B24), Color(0xFF111318))))
+                        // No strip of its own any more: the card is one surface, and a darker band
+                        // across the top would cut the mesh in half.
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                 ) {
                     interactionsTool.artRes?.let { art ->
@@ -655,7 +709,7 @@ internal fun HomeToolsMixed(
                     }
                     Text(
                         text = interactionsTool.title,
-                        style = ddSt(12f, FontWeight.Black, Color.White),
+                        style = ddSt(ToolTitleSize, FontWeight.Black, ToolInk, lh = ToolTitleLh),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -670,12 +724,12 @@ internal fun HomeToolsMixed(
                     Column {
                         Text(
                             text = "510K",
-                            style = ddSt(24f, FontWeight.Black, fc.ink),
+                            style = ddSt(ToolFigureSize, FontWeight.Black, ToolInk, lh = ToolFigureLh),
                             maxLines = 1,
                         )
                         Text(
                             text = if (ar) "تفاعل دوائي مصنّف سريرياً" else "Clinically graded pairs",
-                            style = ddSt(9.5f, FontWeight.SemiBold, fc.ink3),
+                            style = ddSt(ToolSubSize, FontWeight.SemiBold, ToolInkSoft, lh = ToolSubLh),
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -693,7 +747,7 @@ internal fun HomeToolsMixed(
                     Spacer(Modifier.height(6.dp))
                     Text(
                         text = if (ar) "فحص فوري لزوج أدوية" else "Instant drug-pair check",
-                        style = ddSt(9.5f, FontWeight.SemiBold, fc.ink2),
+                        style = ddSt(ToolSubSize, FontWeight.SemiBold, ToolInkSoft, lh = ToolSubLh),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -705,17 +759,17 @@ internal fun HomeToolsMixed(
                         listOf(
                             (if (ar) "عالي" else "High") to fc.rose,
                             (if (ar) "متوسط" else "Mod") to Color(0xFF0EA5E9),
-                            (if (ar) "خفيف" else "Mild") to fc.ink3,
+                            (if (ar) "خفيف" else "Mild") to ToolInkSoft,
                         ).forEach { (lbl, col) ->
                             Box(
                                 Modifier
                                     .weight(1f)
                                     .clip(RoundedCornerShape(999.dp))
-                                    .background(col.copy(alpha = 0.13f))
+                                    .background(col.copy(alpha = 0.18f))
                                     .padding(vertical = 3.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Text(lbl, style = ddSt(8.5f, FontWeight.ExtraBold, col), maxLines = 1)
+                                Text(lbl, style = ddSt(ToolTagSize, FontWeight.ExtraBold, col), maxLines = 1)
                             }
                         }
                     }
