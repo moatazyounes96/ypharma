@@ -1432,7 +1432,7 @@ object DeviceDb {
      *
      * Runs off the main thread, closes the open handle first, and returns how many parts it converted.
      */
-    suspend fun retryEncryption(ctx: Context): Int = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+    suspend fun retryEncryption(ctx: Context, ignoreVisibility: Boolean = false): Int = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         // On, and only ever here: this runs off the main thread, only on a launch where the app has
         // been left, and it stops as soon as the app comes back (main, 23 Dec 2026: the pack stays
         // 57 MB on the wire, the phone encrypts it in the background, and nothing on the open or
@@ -1445,7 +1445,7 @@ object DeviceDb {
         // Never while a screen is up, and never before the app has been left once in this process: the
         // copy takes minutes on a large pack, and doing it under the user is what made a search wait 29
         // seconds for a fresh open on a saturated CPU (his trace, 22 Dec 2026).
-        if (AppVisibility.visible || !AppVisibility.leftOnce) {
+        if (AppVisibility.visible || (!ignoreVisibility && !AppVisibility.leftOnce)) {
             PdTrace.note("db.secure", "deferred: the app is in use")
             return@withContext 0
         }
@@ -2232,9 +2232,51 @@ object DeviceDb {
     private fun migratePlaintextLocked(ctx: Context, f: File, part: Part, pass: String): Boolean {
         lastSecureFailure = null
         val migrated = File(ctx.filesDir, part.dbName + ".migrating")
+        val parked = File(ctx.filesDir, part.dbName + ".migrating.parked")
         val backup = File(ctx.filesDir, part.dbName + PLAIN_BACKUP_SUFFIX)
-        migrated.delete()
-        backup.delete()
+        // A copy that finished but was never swapped in IS the encrypted pack: the process can die
+        // between the export and the rename, and this line used to throw that work away and start the
+        // 140 MB copy again from zero on every launch - which is how his search pack stayed plaintext
+        // and his search answered nothing (31 Dec 2026). So an unswapped copy is proved first, and
+        // used if it proves. The stamp says which source it was a copy of, so a copy left over from
+        // an older pack is never swapped in over a newer one.
+        if (migrated.isFile && migrated.length() > 0L && copyBelongsToSource(ctx, part, f)) {
+            val proved = proveCipherIsOurDatabase(migrated, part, pass)
+            PdTrace.note(
+                "db.secure",
+                "${part.key} found an unswapped copy of ${migrated.length()} bytes, proof " + (if (proved) "ok" else "failed"),
+            )
+            if (proved) {
+                synchronized(dbLock) { close(part) }
+                // The plaintext about to be moved aside is the source of the copy that just proved, so
+                // an older file at the backup name has no claim on it.
+                backup.delete()
+                if (f.renameTo(backup)) {
+                    if (migrated.renameTo(f)) {
+                        backup.delete()
+                        parked.delete()
+                        File(ctx.filesDir, copyStampName(part)).delete()
+                        PdTrace.note("db.secure", "${part.key} unswapped copy swapped in, plaintext deleted")
+                        return true
+                    }
+                    backup.renameTo(f)
+                }
+                PdTrace.note("db.secure", "${part.key} unswapped copy proved but the swap failed, kept for the next launch")
+            }
+        }
+        // Nothing this phone wrote is deleted to make room: the copy is moved aside instead, and only a
+        // copy that has proved itself (above) removes it. A partial copy of a source still held in full
+        // is worth nothing, but it is not this code's to destroy (main, 31 Dec 2026).
+        if (migrated.isFile) {
+            parked.delete()
+            if (!migrated.renameTo(parked)) {
+                PdTrace.note("db.secure", "${part.key} could not park the old copy, it is replaced in place")
+                migrated.delete()
+            }
+        }
+        // The plaintext under the backup name is the only copy of his data when the real name holds
+        // nothing; it is dropped only when the file about to be copied is really there.
+        if (f.isFile && f.length() > 0L) backup.delete()
         // Each phase names itself in the trace, because the screen can only say "it is taking a
         // while" and the difference between the copy, the proof and the swap is the whole diagnosis.
         // The file must still be a plaintext SQLite database at the moment the copy starts: a
@@ -2246,13 +2288,17 @@ object DeviceDb {
             return false
         }
         PdTrace.note("db.secure", "${part.key} copy start ${f.length()} bytes")
+        writeCopyStamp(ctx, part, f)
         val failure = encryptPlainSqlite(f, migrated, pass)
         PdTrace.note("db.secure", "${part.key} copy end ${if (failure == null) "ok" else failure} ${migrated.length()} bytes")
         val proved = failure == null && proveCipherIsOurDatabase(migrated, part, pass)
         PdTrace.note("db.secure", "${part.key} proof ${if (proved) "ok" else "failed"}")
         if (!proved) {
             lastSecureFailure = if (failure != null) "copy failed: $failure" else "proof failed: the copy did not open with the key"
-            migrated.delete()
+            if (migrated.isFile) {
+                parked.delete()
+                if (!migrated.renameTo(parked)) migrated.delete()
+            }
             if (failure != null) android.util.Log.w("PdDbCipher", "${part.key}: migrate export failed: $failure")
             return false
         }
@@ -2282,9 +2328,29 @@ object DeviceDb {
             return false
         }
         backup.delete()
+        parked.delete()
+        File(ctx.filesDir, copyStampName(part)).delete()
         PdTrace.note("db.secure", "${part.key} swapped in, plaintext deleted")
         return true
     }
+
+    /**
+     * Which source file the copy beside it was made from.
+     *
+     * Size and modification time are enough: a copy is only ever made from the file that is at the
+     * pack's name at that moment, and a download that replaces the pack changes both. Without this a
+     * copy left over from an older pack could prove itself and be swapped in over a newer one.
+     */
+    private fun copyStampName(part: Part): String = part.dbName + ".migrating.src"
+
+    private fun writeCopyStamp(ctx: Context, part: Part, src: File) {
+        runCatching { File(ctx.filesDir, copyStampName(part)).writeText(src.length().toString() + ":" + src.lastModified()) }
+    }
+
+    private fun copyBelongsToSource(ctx: Context, part: Part, src: File): Boolean = runCatching {
+        val stamp = File(ctx.filesDir, copyStampName(part))
+        stamp.isFile && stamp.readText().trim() == src.length().toString() + ":" + src.lastModified()
+    }.getOrDefault(false)
 
     private val dbLock = Any()
     private val openDbs = java.util.EnumMap<Part, DbHandle>(Part::class.java)

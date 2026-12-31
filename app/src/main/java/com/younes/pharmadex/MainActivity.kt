@@ -642,6 +642,13 @@ private fun AppNavHost(
                 }
             } catch (_: Throwable) { }
 
+            // The same job again, in a worker: a copy the launch could not finish - because the app was
+            // killed or the phone was put down mid-copy - is finished in a process the system keeps
+            // alive, with a notification, instead of dying with the app and starting from zero on the
+            // next launch. That restart is why the search pack on his phone never became encrypted
+            // (31 Dec 2026). It does nothing when there is nothing pending.
+            try { com.younes.pharmadex.data.PackMaintenanceWorker.enqueue(appCtx) } catch (_: Throwable) { }
+
             // Save the current FCM token too; PushService.onNewToken covers rotations.
             //
             // Every way this can fail is reported (main, 19 Dec 2026). The call itself returns an

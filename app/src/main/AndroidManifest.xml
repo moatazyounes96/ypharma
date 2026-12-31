@@ -12,6 +12,11 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <!-- The pack maintenance worker runs the at-rest copy in a process the system keeps, with a
+         notification, instead of letting it die with the app and start again from zero (31 Dec 2026). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     
     <!-- Boot and Time Restoration -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
