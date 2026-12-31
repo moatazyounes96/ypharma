@@ -1,7 +1,7 @@
-version_code=1561
-version_name=1.0.253
+version_code=1562
+version_name=1.0.254
 commit=HEAD
-publish=false
+publish=true
 abis=arm
-notes_en=If a pack is being rewritten when the app starts, the app now leaves it alone instead of mistaking it for a broken one and deleting it. That is all this build does: it does not repair search yet.
-notes_ar=لو حزمة بتتكتب وقت ما التطبيق يفتح، بقى بيسيبها في حالها بدل ما يفتكرها تالفة ويمسحها. ده كل اللي في النسخة دي: لسه مابيصلّحش البحث.
+notes_en=The search index now finishes securing itself instead of starting over every launch: if the phone is put down mid-way, the app carries on where it stopped, and the index ends encrypted - so search answers again. The catalogue fixes that travel with the index are applied once per data version instead of on every launch, so the medicines file stops growing. Your own data and photos are never touched.
+notes_ar=فهرس البحث بقى بيكمّل تأمينه بدل ما يبدأ من الأول مع كل تشغيل: لو سبت الموبايل في النص، التطبيق بيكمّل من اللي وقف عنده، والفهرس بيخلص مشفّر - فالبحث بيرجع يرد. وتعديلات الكتالوج اللي بتيجي مع الفهرس بتتطبّق مرة واحدة لكل إصدار بيانات بدل كل تشغيل، فملف الأدوية بيبطّل يكبر. بياناتك وصورك مش بتتمسّ.
