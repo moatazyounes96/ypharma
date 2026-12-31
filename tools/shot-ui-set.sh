@@ -59,7 +59,11 @@ clear_field() {  # $1 centre
 # Launch the app by its own activity, never with monkey: monkey picks a launcher-category activity at
 # random and twice brought Chrome's welcome screen to the front instead of the app (run 52988424001),
 # which silently turned the Arabic frames English.
-app_foreground() { dump | grep -qE 'text="(All sections|كل الأقسام|Quick tools|الأدوات السريعة)"'; }
+# The app is in front when the window manager says its window is focused. Grepping the screen for a
+# home label was a false negative: on the setup page the app IS in front and no home label exists
+# (run 52992532153, where every step after a slow setup was then skipped as "not in front").
+app_foreground() { adb shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' | grep -q "$PKG"; }
+home_showing() { dump | grep -qE 'text="(All sections|كل الأقسام|Quick tools|All tools|الأدوات السريعة)"'; }
 
 go_home() {
   adb shell am force-stop $PKG >/dev/null 2>&1 || true; sleep 3
@@ -135,20 +139,23 @@ shot 02-after-signin
 
 # The first-run setup owns the first download; its button sits below the fold.
 i=0
-while [ "$i" -lt 10 ]; do
-  D=$(dump | grep 'text="' | grep -iE 'text="[^"]{0,40}(start the download|download)[^"]{0,40}"' | centers | head -1)
+while [ "$i" -lt 14 ]; do
+  D=$(dump | grep 'text="' | grep -iE 'text="[^"]{0,40}(start the download|download|تحميل|تنزيل|نزّل|ابدأ)[^"]{0,40}"' | centers | head -1)
   [ -n "$D" ] && break
   adb shell input swipe 540 1700 540 800 250; sleep 2
   i=$((i + 1))
 done
 [ -n "${D:-}" ] && { tap $D; sleep 8; } || miss "SETUP MISS: no download button on the setup page"
-# The pack must be complete before a search returns rows; home coming up is the sign it is.
+# The pack must be complete before a search returns rows; home coming up is the sign it is. The
+# download can take minutes on a runner, and a slow one is not a failure, so this waits and puts the
+# app back in front twice rather than giving up.
 i=0
-while [ "$i" -lt 24 ]; do
-  dump | grep -qE 'text="(Quick tools|All tools|All sections|الأدوات السريعة)"' && { echo "home after $((i*15))s" >> "$OUT/steps.txt"; break; }
+while [ "$i" -lt 40 ]; do
+  home_showing && { echo "home after $((i*15))s" >> "$OUT/steps.txt"; break; }
+  if [ "$i" = 10 ] || [ "$i" = 25 ]; then go_home; fi
   sleep 15; i=$((i + 1))
 done
-[ "$i" -ge 24 ] && miss "HOME MISS: home never came up after the setup"
+[ "$i" -ge 40 ] && miss "HOME MISS: home never came up after the setup"
 sleep 8
 shot 03-home-en
 dump > "$OUT/03-home-en.xml"
@@ -161,6 +168,10 @@ drug_page() {  # $1 tag, $2 query
   [ -z "$F" ] && F=$(by_text "Search")
   [ -z "$F" ] && F=$(by_desc "Search")
   [ -z "$F" ] && F=$(by_text "ابحث")
+  if [ -z "$F" ]; then
+    adb shell input swipe 540 900 540 1500 250; sleep 2
+    F=$(fields | sed -n 1p)
+  fi
   if [ -z "$F" ]; then miss "DRUG MISS: no search field on home ($tag)"; return 1; fi
   tap $F; sleep 3
   adb shell input text "$q"; sleep 3
