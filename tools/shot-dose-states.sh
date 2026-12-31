@@ -114,6 +114,16 @@ clear_field() {  # $1 centre
   sleep 1
 }
 
+
+# The topmost clickable row under the results heading: the result cards carry the Arabic brand name,
+# not the Latin query, so matching the typed text taps the search box instead (run 52970950227).
+first_card_below_results() {
+  HDR=$(dump | grep -F 'text="نتائج البحث"' | centers | head -1 | awk '{print $2}')
+  [ -z "$HDR" ] && HDR=$(dump | grep -F 'text="Search results"' | centers | head -1 | awk '{print $2}')
+  [ -z "$HDR" ] && return 1
+  dump | grep -F 'clickable="true"' | centers | awk -v hy="$HDR" '$2 > hy + 20 {print}' | sort -k2 -n | head -1
+}
+
 dose_case() {  # $1 tag, $2 drug query, $3 age, $4 weight, $5 creatinine, $6 sex label
   tag="$1"; q="$2"; age="$3"; wt="$4"; cr="$5"; sex="$6"
   open_route dose_calc "$tag-00-open"
@@ -137,8 +147,7 @@ dose_case() {  # $1 tag, $2 drug query, $3 age, $4 weight, $5 creatinine, $6 sex
   shot "$tag-01-search"
   dump > "$OUT/$tag-01-search.xml"
   # The first row under the results heading: the topmost node whose text contains the query.
-  R=$(dump | grep 'text="' | grep -iF "$q" | grep -v 'text="'"$q"'"' | centers | head -1)
-  [ -z "$R" ] && R=$(dump | grep 'text="' | grep -iF "$q" | centers | tail -1)
+  R=$(first_card_below_results)
   if [ -z "$R" ]; then
     echo "DOSE MISS: no result row for $q ($tag)" >> "$OUT/misses.txt"
     return 1
@@ -182,7 +191,7 @@ dose_case() {  # $1 tag, $2 drug query, $3 age, $4 weight, $5 creatinine, $6 sex
 # the proof that the company card is back and sits above the active-ingredient card.
 drug_page() {
   open_route "search/Panadol" drug-00-search
-  R=$(dump | grep 'text="' | grep -iF "Panadol" | centers | tail -1)
+  R=$(first_card_below_results)
   if [ -z "$R" ]; then
     echo "DRUG MISS: no result row for the drug page capture" >> "$OUT/misses.txt"
     return 1
