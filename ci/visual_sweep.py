@@ -1,3 +1,5 @@
+# sweep of 1.0.251: the build that repairs a pack on launch, photographed so the slider rail and
+# the quick tools header are seen on the shipped code rather than assumed (31 Dec 2026).
 #!/usr/bin/env python3
 """Photograph every screen of the app in all four looks, on a running emulator.
 
