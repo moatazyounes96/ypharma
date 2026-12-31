@@ -458,7 +458,7 @@ private fun DirectoryClassCard(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    val organ = com.younes.pharmadex.ui.components.organVisualForKey(
+    val organ = com.younes.pharmadex.ui.components.SectionIcon.forCode(
         key = item.searchQuery,
         labelAr = item.ar,
         labelEn = item.en,

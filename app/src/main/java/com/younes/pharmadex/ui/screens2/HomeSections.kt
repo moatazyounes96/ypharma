@@ -216,7 +216,7 @@ internal fun HomeTherapeuticSection(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     pair.forEach { cat ->
-                        val organ = com.younes.pharmadex.ui.components.organVisualForKey(
+                        val organ = com.younes.pharmadex.ui.components.SectionIcon.forCode(
                             key = cat.groupId,
                             labelAr = cat.ar,
                             labelEn = cat.en,
