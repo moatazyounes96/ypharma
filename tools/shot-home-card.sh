@@ -3,7 +3,8 @@
 # Nothing is built and nothing is published here: it installs the APK the owner already has and films
 # what the card actually looks like in that build.
 set -uo pipefail
-APK_URL="${APK_URL:-https://cdn.pharmadex.workers.dev/releases/pharmadex-1.0.261.apk}"
+HEAD_VER=$(curl -s https://cdn.pharmadex.workers.dev/versions.json | python3 -c "import json,sys; d=json.load(sys.stdin); d=d[0] if isinstance(d,list) else d; print(d['version_name'])" 2>/dev/null)
+APK_URL="${APK_URL:-https://cdn.pharmadex.workers.dev/releases/pharmadex-${HEAD_VER:-1.0.263}.apk}"
 PKG="${PKG:-com.pharmadex.app}"
 OUT="${OUT:-proof-out-home}"
 mkdir -p "$OUT"
@@ -24,6 +25,10 @@ center_of() {  # $1 = exact text
     | awk '{print int(($1 + $3) / 2) " " int(($2 + $4) / 2)}' | head -1
 }
 shot() { adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null || true; echo "shot $1"; }
+desc_center() {  # $1 = content-desc
+  dump | grep -F "content-desc=\"$1\"" | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' \
+    | awk '{print int(($1 + $3) / 2) " " int(($2 + $4) / 2)}' | head -1
+}
 
 adb wait-for-device
 adb shell wm size 1080x1920 > "$OUT/display.txt" 2>&1 || true
@@ -106,13 +111,28 @@ sleep 5
 shot 03-home-en
 dump > "$OUT/03-home-en.xml"
 
-# The language control in the header reads AR; switch and shoot the same card in Arabic.
-L=$(dump | grep -F 'text="AR"' | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' | head -1 | awk '{print int(($1+$3)/2) " " int(($2+$4)/2)}')
-if [ -n "$L" ]; then
-  adb shell input tap $L; sleep 10
+# The language lives on the Settings page, not on the card: the bottom bar's fifth item opens it and
+# its Language tile carries the two segments عربي and EN. The card itself has no language control,
+# which is why the earlier runs could not switch it (31 Dec 2026).
+S=$(desc_center "Settings")
+if [ -n "$S" ]; then
+  adb shell input tap $S; sleep 8
+  shot 05-settings
+  dump > "$OUT/05-settings.xml"
+  if dump | grep -qF 'text="عربي"'; then
+    A=$(dump | grep -F 'text="عربي"' | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' | head -1 | awk '{print int(($1+$3)/2) " " int(($2+$4)/2)}')
+    adb shell input tap $A; sleep 10
+    echo "tapped عربي at $A" >> "$OUT/steps.txt"
+  else
+    echo "LANG MISS: the settings page shows no عربي segment" >> "$OUT/misses.txt"
+    dump > "$OUT/settings-no-lang.txt"
+  fi
+  H=$(desc_center "Medicines")
+  [ -n "$H" ] && { adb shell input tap $H; sleep 8; }
 else
-  echo "LANG MISS: no AR control on the screen" >> "$OUT/misses.txt"
+  echo "LANG MISS: no Settings entry in the bottom bar" >> "$OUT/misses.txt"
 fi
+sleep 5
 shot 04-home-ar
 dump > "$OUT/04-home-ar.xml"
 ls -l "$OUT"
