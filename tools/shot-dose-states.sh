@@ -101,6 +101,19 @@ else
   echo "LANG MISS: no Settings entry" >> "$OUT/misses.txt"
 fi
 
+field_near() {  # $1 label text -> centre of the EditText on that label's row
+  LY=$(dump | grep -F "text=\"$1\"" | centers | head -1 | awk '{print $2}')
+  [ -z "$LY" ] && return 1
+  dump | grep -F 'class="android.widget.EditText"' | centers | awk -v ly="$LY" '{d=$2-ly; if(d<0)d=-d; if(best==""||d<best){best=d; line=$0}} END{print line}'
+}
+
+clear_field() {  # $1 centre
+  tap $1; sleep 1
+  adb shell input keyevent 123 >/dev/null 2>&1 || true
+  i=0; while [ $i -lt 12 ]; do adb shell input keyevent 67; i=$((i+1)); done
+  sleep 1
+}
+
 dose_case() {  # $1 tag, $2 drug query, $3 age, $4 weight, $5 creatinine, $6 sex label
   tag="$1"; q="$2"; age="$3"; wt="$4"; cr="$5"; sex="$6"
   open_route dose_calc "$tag-00-open"
@@ -110,36 +123,53 @@ dose_case() {  # $1 tag, $2 drug query, $3 age, $4 weight, $5 creatinine, $6 sex
     return 1
   fi
   tap $F; sleep 2
-  adb shell input text "$q"; sleep 5
+  adb shell input text "$q"; sleep 2
+  adb shell input keyevent 4; sleep 2          # the keyboard covers the list
+  # Wait for real rows, not the loading skeleton: the skeleton draws while the query runs.
+  i=0
+  while [ "$i" -lt 20 ]; do
+    if dump | grep -q 'text="' && dump | grep -qF "text=\"نتائج البحث\"" && ! dump | grep -q 'text="لا توجد نتائج"'; then
+      N=$(dump | grep -c 'class="android.view.View"' || true)
+      [ "${N:-0}" -gt 0 ] && break
+    fi
+    sleep 3; i=$((i+1))
+  done
   shot "$tag-01-search"
-  R=$(dump | grep 'text="' | grep -iv 'اعرض\|السن\|الوزن\|ابحث' | grep -iF "$q" | centers | tail -1)
-  [ -n "$R" ] || R=$(dump | grep 'text="' | grep -iE 'text="[^"]{3,40}"' | centers | sed -n 4p)
+  dump > "$OUT/$tag-01-search.xml"
+  # The first row under the results heading: the topmost node whose text contains the query.
+  R=$(dump | grep 'text="' | grep -iF "$q" | grep -v 'text="'"$q"'"' | centers | head -1)
+  [ -z "$R" ] && R=$(dump | grep 'text="' | grep -iF "$q" | centers | tail -1)
   if [ -z "$R" ]; then
-    echo "DOSE MISS: no result row to tap for $q ($tag)" >> "$OUT/misses.txt"
-    dump > "$OUT/$tag-no-result.txt"
+    echo "DOSE MISS: no result row for $q ($tag)" >> "$OUT/misses.txt"
     return 1
   fi
-  tap $R; sleep 6
+  tap $R; sleep 8
   shot "$tag-02-picked"
   dump > "$OUT/$tag-02-picked.xml"
 
-  # The inputs are the EditTexts in document order: age, weight, height, creatinine.
-  A=$(fields | sed -n 1p); W=$(fields | sed -n 2p)
-  [ -n "$A" ] && { tap $A; sleep 1; adb shell input text "$age"; sleep 1; adb shell input keyevent 4; sleep 1; }
-  [ -n "$W" ] && { tap $W; sleep 1; adb shell input text "$wt"; sleep 1; adb shell input keyevent 4; sleep 1; }
+  A=$(field_near "السن"); [ -z "$A" ] && A=$(field_near "Age")
+  W=$(field_near "الوزن"); [ -z "$W" ] && W=$(field_near "Weight")
+  if [ -n "$A" ]; then clear_field "$A"; adb shell input text "$age"; sleep 1; fi
+  if [ -n "$W" ]; then clear_field "$W"; adb shell input text "$wt"; sleep 1; fi
+  adb shell input keyevent 4; sleep 2
   if [ -n "$cr" ]; then
-    C=$(fields | sed -n 4p)
-    [ -n "$C" ] && { tap $C; sleep 1; adb shell input text "$cr"; sleep 1; adb shell input keyevent 4; sleep 1; }
-    if [ -n "$sex" ]; then
-      X=$(by_text "$sex"); [ -n "$X" ] && { tap $X; sleep 2; }
-    fi
+    C=$(field_near "الكرياتينين"); [ -z "$C" ] && C=$(field_near "Creatinine")
+    if [ -n "$C" ]; then clear_field "$C"; adb shell input text "$cr"; sleep 1; adb shell input keyevent 4; sleep 2; fi
+    if [ -n "$sex" ]; then X=$(by_text "$sex"); [ -n "$X" ] && { tap $X; sleep 2; } fi
   fi
   shot "$tag-03-inputs"
   dump > "$OUT/$tag-03-inputs.xml"
 
+  # The button can sit below the fold.
   G=$(by_text "اعرض الجرعات"); [ -n "$G" ] || G=$(by_text "Show doses")
+  i=0
+  while [ -z "$G" ] && [ "$i" -lt 5 ]; do
+    adb shell input swipe 540 1300 540 700 250; sleep 2
+    G=$(by_text "اعرض الجرعات"); [ -n "$G" ] || G=$(by_text "Show doses")
+    i=$((i+1))
+  done
   if [ -n "$G" ]; then
-    tap $G; sleep 8
+    tap $G; sleep 10
   else
     echo "DOSE MISS: no Show doses button ($tag)" >> "$OUT/misses.txt"
   fi
