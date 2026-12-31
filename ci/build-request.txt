@@ -1,7 +1,7 @@
-version_code=1558
-version_name=1.0.250
+version_code=1559
+version_name=1.0.251
 commit=HEAD
 publish=true
 abis=arm
-notes_en=Search now says when the index on the phone cannot be read, and repairs it: the file is downloaded again whole, from the Updates page or from the search screen, without touching your data or your photos. The app also checks every pack when it opens and downloads again any pack that will not open, once per version.
-notes_ar=البحث بقى يقول لو فهرس البحث اللي على الجهاز مش مقروء، ويصلحه: الملف بيتنزّل تاني كامل، من صفحة التحديثات أو من شاشة البحث، من غير ما يمسّ بياناتك ولا صورك. والتطبيق كمان بيفحص كل حزمة عند التشغيل وبيعيد تنزيل أي حزمة مش بتفتح، مرة واحدة لكل إصدار.
+notes_en=On launch the app now checks the search index itself, by opening it, and if it cannot be read it is downloaded again whole before you search - so a broken copy repairs itself instead of answering nothing. Your own data and photos are never touched.
+notes_ar=عند التشغيل التطبيق بقى بيفحص فهرس البحث نفسه، بإنه يفتحه، ولو مش مقروء بيتنزّل تاني كامل قبل ما تبحث - يعني النسخة التالفة بتصلح نفسها بدل ما ترد فاضي. بياناتك وصورك مش بتتمسّ.
