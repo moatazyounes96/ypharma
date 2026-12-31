@@ -1103,8 +1103,53 @@ fun DetailScreen(
                         )
                     }
 
-                    // The sheet's own legal classification, in his own card, directly under the hero
-                    // card and above the four quick tools. Nothing is drawn when the pack is absent or
+                    // The company card, directly under the active-substance card (his note, 31 Dec
+                    // 2026: the product's maker belongs with what the product is, not under the
+                    // leaflet). It used to be drawn far down the page with the claims.
+                    val visibleMaker = f.manufacturer?.takeIf { !ar || it.any { c -> c in '\u0600'..'\u06FF' && c.isLetter() } }
+                    val originLabel = f.origin?.takeIf { it.isNotBlank() }
+                        ?.let { com.younes.pharmadex.data.CatalogLocalize.registrationType(it, ar) ?: it }
+                    if (visibleMaker != null || !f.regNo.isNullOrBlank() || originLabel != null ||
+                        (ar && !(p.manufacturerEn ?: p.companyEn).isNullOrBlank())) {
+                        val logoCtx = androidx.compose.ui.platform.LocalContext.current
+                        val logoNames = listOfNotNull(f.manufacturer,
+                            if (f.manuIsCompany) p.companyEn else p.manufacturerEn ?: p.companyEn?.takeIf { p.companyLogoOk })
+                            .distinct()
+                        val makerLogo by produceState<android.graphics.Bitmap?>(null, logoNames, f.manuLogoAllowed) {
+                            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                resolveMakerLogo(
+                                    names = logoNames,
+                                    byName = { n -> com.younes.pharmadex.data.CompanyLogoStore.forManufacturer(logoCtx, n) },
+                                )
+                            }
+                        }
+                        Box(Modifier.padding(start = PdSpace.ScreenPadding, end = PdSpace.ScreenPadding, top = 12.dp)) {
+                            DdMakerCard(
+                                makerLabel = when {
+                                    f.manuIsCompany && ar -> "الشركة"
+                                    f.manuIsCompany -> "Company"
+                                    ar -> "المصنع"
+                                    else -> "Manufacturer"
+                                },
+                                makerName = visibleMaker,
+                                originLabel = originLabel,
+                                logo = makerLogo?.asImageBitmap(),
+                                registrationLabel = if (ar) "رقم التسجيل بهيئة الدواء" else "EDA registration no.",
+                                registrationNumber = f.regNo?.takeIf { it.isNotBlank() },
+                                statusLabel = f.license?.takeIf { it.isNotBlank() }
+                                    ?.let { com.younes.pharmadex.data.CatalogLocalize.licenseStatus(it, ar) ?: it },
+                                registrationExtra = listOfNotNull(
+                                    p.marketingType?.takeIf { it.isNotBlank() }?.let { (if (ar) "التسويق: " else "Marketing: ") + it },
+                                    p.pricingStatus?.takeIf { it.isNotBlank() }?.let { (if (ar) "التسعير: " else "Pricing: ") + it },
+                                ).joinToString(" · ").ifBlank { null },
+                                tokens = dd,
+                                onCopyRegistration = {},
+                            )
+                        }
+                    }
+
+                    // The sheet's own legal classification, in his own card, under the company card
+                    // and above the four quick tools. Nothing is drawn when the pack is absent or
                     // the sheet does not classify this product - never a "not classified" line.
                     val legalEntry = remember(localId, p.productId) {
                         com.younes.pharmadex.data.LegalClassStore.of(localCtx, localId ?: p.productId)
@@ -1329,51 +1374,8 @@ fun DetailScreen(
                         dearest = dearestAlt,
                         modifier = Modifier.padding(start = PdSpace.ScreenPadding, end = PdSpace.ScreenPadding, top = 12.dp),
                     )
-                    // The manufacturer card, its registration and the claims: kept as they were, in the
-                    // same order, under the leaflet card.
+                    // The claims: kept as they were, under the leaflet card.
                     run {
-                        val visibleMaker = f.manufacturer?.takeIf { !ar || it.any { c -> c in '\u0600'..'\u06FF' && c.isLetter() } }
-                        val originLabel = f.origin?.takeIf { it.isNotBlank() }
-                            ?.let { com.younes.pharmadex.data.CatalogLocalize.registrationType(it, ar) ?: it }
-                        if (visibleMaker != null || !f.regNo.isNullOrBlank() || originLabel != null ||
-                            (ar && !(p.manufacturerEn ?: p.companyEn).isNullOrBlank())) {
-                            val logoCtx = androidx.compose.ui.platform.LocalContext.current
-                            val logoNames = listOfNotNull(f.manufacturer,
-                                if (f.manuIsCompany) p.companyEn else p.manufacturerEn ?: p.companyEn?.takeIf { p.companyLogoOk })
-                                .distinct()
-                            val makerLogo by produceState<android.graphics.Bitmap?>(null, logoNames, f.manuLogoAllowed) {
-                                value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                    resolveMakerLogo(
-                                        names = logoNames,
-                                        byName = { n -> com.younes.pharmadex.data.CompanyLogoStore.forManufacturer(logoCtx, n) },
-                                    )
-                                }
-                            }
-                            Box(Modifier.padding(horizontal = PdSpace.ScreenPadding, vertical = 12.dp)) {
-                                DdMakerCard(
-                                    makerLabel = when {
-                                        f.manuIsCompany && ar -> "الشركة"
-                                        f.manuIsCompany -> "Company"
-                                        ar -> "المصنع"
-                                        else -> "Manufacturer"
-                                    },
-                                    makerName = visibleMaker,
-                                    originLabel = originLabel,
-                                    logo = makerLogo?.asImageBitmap(),
-                                    registrationLabel = if (ar) "رقم التسجيل بهيئة الدواء" else "EDA registration no.",
-                                    registrationNumber = f.regNo?.takeIf { it.isNotBlank() },
-                                    statusLabel = f.license?.takeIf { it.isNotBlank() }
-                                        ?.let { com.younes.pharmadex.data.CatalogLocalize.licenseStatus(it, ar) ?: it },
-                                    registrationExtra = listOfNotNull(
-                                        p.marketingType?.takeIf { it.isNotBlank() }?.let { (if (ar) "التسويق: " else "Marketing: ") + it },
-                                        p.pricingStatus?.takeIf { it.isNotBlank() }?.let { (if (ar) "التسعير: " else "Pricing: ") + it },
-                                    ).joinToString(" · ").ifBlank { null },
-                                    tokens = dd,
-                                    onCopyRegistration = {},
-                                )
-                            }
-                        }
-
                         val claims = remember(p, ar) { p.claimsList(ar) }
                         if (claims != null && claims.second.isNotEmpty()) {
                             val allClaims = claims.second

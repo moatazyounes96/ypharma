@@ -39,9 +39,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -869,28 +867,27 @@ internal fun DdMakerCard(
             }
             // No fallback graphic when the manufacturer has no logo.
             if (logo != null) {
-                // Size from the mark's own aspect: square marks keep the 96dp box, wide lockups get up
-                // to 132dp of width with proportional height, so a wordmark reads without crowding a
-                // long maker name.
+                // His correction, 31 Dec 2026: the mark is the company's own artwork, so it is drawn
+                // straight and at full opacity - no tilt, no watermark alpha, and no tint in the dark
+                // theme either. A 7% mark turned 12 degrees read as background decoration and drifted
+                // off the card's grid; a real logo is a fact about who made the product.
+                //
+                // Size from the mark's own aspect: square marks take a 72dp box, wide lockups up to
+                // 108dp of width with proportional height, so a wordmark reads beside a 14sp name
+                // without crowding it or making the row taller than the card's own rhythm.
                 val aspect = logo.width.toFloat() / logo.height.coerceAtLeast(1)
                 val wide = aspect > 1.4f
-                val boxW = if (wide) 132.dp else 96.dp
-                val boxH = if (wide) (132f / aspect).dp else 96.dp
+                val boxW = if (wide) 108.dp else 72.dp
+                val boxH = if (wide) (108f / aspect).dp else 72.dp
                 val fitsByWidth = aspect > boxW.value / boxH.value
                 val fitW = if (fitsByWidth) boxW else (boxH.value * aspect).dp
                 val fitH = if (fitsByWidth) (boxW.value / aspect).dp else boxH
-                // Dark theme only: the mark itself is drawn in the theme's light text colour so it
-                // reads on the dark card. No halo and no tile behind it, and the light theme keeps the
-                // shipped 7% watermark unchanged.
-                val markAlpha = if (tokens.isDark) 0.35f else 0.07f
                 Box(Modifier.size(width = boxW, height = boxH).testTag("detail-maker-logo"), contentAlignment = Alignment.Center) {
                     Image(
                         bitmap = logo,
                         contentDescription = null,
                         contentScale = ContentScale.Fit,
-                        colorFilter = if (tokens.isDark) ColorFilter.tint(tokens.textPrimary, BlendMode.SrcIn) else null,
-                        modifier = Modifier.size(width = fitW, height = fitH)
-                            .graphicsLayer { rotationZ = -12f; alpha = markAlpha },
+                        modifier = Modifier.size(width = fitW, height = fitH),
                     )
                 }
             }
