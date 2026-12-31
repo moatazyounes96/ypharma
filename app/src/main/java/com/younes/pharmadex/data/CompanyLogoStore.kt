@@ -21,8 +21,16 @@ object CompanyLogoStore {
         override fun sizeOf(key: String, value: Bitmap): Int = (value.allocationByteCount / 1024).coerceAtLeast(1)
     }
 
-    /** The pack version the cached key set was read from, so a new pack is seen without a restart. */
-    @Volatile private var keysVersion: Long = Long.MIN_VALUE
+    /**
+     * The pack versions the cached key set and the decoded bitmaps were read from, so a new pack is
+     * seen without a restart. Both packs are in the stamp because both can carry the table (the
+     * logos pack is retired and the medicines pack holds it now), and a new medicines pack is how a
+     * company's new artwork arrives. Without the bitmap half of this, a pack that replaces a mark
+     * under the same key kept drawing the old one until the process died (31 Dec 2026: the new GSK
+     * mark is the same key as the old one, so nothing else would have shown it).
+     */
+    @Volatile private var keysVersion: String = ""
+    @Volatile private var bitmapsVersion: String = ""
     @Volatile private var keys: Set<String> = emptySet()
 
     /**
@@ -46,7 +54,12 @@ object CompanyLogoStore {
     @Synchronized
     private fun keys(ctx: Context): Set<String> {
         testPackKeys?.let { return it }
-        val v = DeviceDb.storedVersion(ctx, DeviceDb.Part.Logos)
+        val v = packStamp(ctx)
+        if (v != bitmapsVersion) {
+            // A pack changed: every decoded logo in the cache came from the old one.
+            bitmaps.evictAll()
+            bitmapsVersion = v
+        }
         if (v == keysVersion && keys.isNotEmpty()) return keys
         val fresh = runCatching {
             // Every pack that can carry the table, not just the first one that opens: the logos pack
@@ -75,6 +88,14 @@ object CompanyLogoStore {
         }
         return keys
     }
+
+    /**
+     * The versions of the two packs a logo can come from, as one string. A pack install bumps its
+     * stored version, so this changes exactly when the artwork on the phone changes.
+     */
+    private fun packStamp(ctx: Context): String =
+        DeviceDb.storedVersion(ctx, DeviceDb.Part.Logos).toString() + "/" +
+            DeviceDb.storedVersion(ctx, DeviceDb.Part.Medicines).toString()
 
     /**
      * The lookup key for a catalogue company name: the exact lower-cased key first, then the longest
