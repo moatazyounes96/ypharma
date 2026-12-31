@@ -1,4 +1,8 @@
-name: Talk tags audit
+name: Talk multi-tag test
+
+# One post, one read, one delete, on the owner's word (31 Dec 2026). The QA account publishes a post
+# whose body carries two hashtags, the feed is read back to see what its tags array holds and whether
+# the second tag finds it, then the post is deleted and its absence confirmed.
 
 on:
   workflow_dispatch:
@@ -6,24 +10,23 @@ on:
     branches: [ci/push-audit]
 
 jobs:
-  audit:
+  test:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Read the feed as the QA account, read-only
+      - name: Publish one two-hashtag post, read it, delete it
         env:
           URL: ${{ secrets.AUTH_URL }}
           KEY: ${{ secrets.AUTH_PUBLISHABLE_KEY }}
-          EMAIL: ${{ vars.QA_EMAIL }}
-          PASS: ${{ secrets.QA_PASSWORD }}
         run: |
           python3 - <<'PY'
-          import json, os, urllib.request, urllib.error
+          import json, os, urllib.request, urllib.error, uuid
 
           url = os.environ["URL"].rstrip("/")
           key = os.environ["KEY"]
+          token = None
 
-          def call(method, path, body=None, token=None):
+          def call(method, path, body=None):
               data = json.dumps(body).encode() if body is not None else None
               req = urllib.request.Request(url + path, data=data, method=method)
               req.add_header("apikey", key)
@@ -37,62 +40,56 @@ jobs:
               except Exception as e:
                   return -1, str(e)
 
-          email = os.environ.get("EMAIL") or "test@pharmadex.app"
-          pw = os.environ.get("PASS") or "123456"
-          st, body = call("POST", "/auth/v1/token?grant_type=password", {"email": email, "password": pw})
+          st, body = call("POST", "/auth/v1/token?grant_type=password",
+                          {"email": "test@pharmadex.app", "password": "123456"})
           print("sign-in:", st)
-          token = None
-          if st == 200:
-              token = json.loads(body).get("access_token")
-          else:
-              print(body[:300])
-          if not token:
-              raise SystemExit(0)
+          if st != 200:
+              print(body[:300]); raise SystemExit(1)
+          token = json.loads(body)["access_token"]
 
-          def feed(tag="", cursor="", limit=20):
+          def action(name, payload, k=None):
+              b = {"p_action": name, "p_payload": payload}
+              if k: b["p_key"] = k
+              return call("POST", "/rest/v1/rpc/talk_action", b)
+
+          tag1, tag2 = "الصداع", "السكر"
+          body_text = f"# {tag1} #{tag2} اختبار وسمين، هيتشال حالا"
+          body_text = f"#{tag1} #{tag2} اختبار وسمين، هيتشال حالا"
+          st, resp = action("create", {
+              "catalog": "topic", "drug_id": tag1, "type": "opinion",
+              "title": f"#{tag1}", "body": body_text, "language": "ar"}, str(uuid.uuid4()))
+          print("create:", st, resp[:400])
+          created = json.loads(resp) if st == 200 else {}
+          data = created.get("data", {}) if isinstance(created, dict) else {}
+          pid = data.get("id") or (data.get("post") or {}).get("id")
+          version = data.get("version") or (data.get("post") or {}).get("version")
+          print("created id:", pid, "version:", version)
+
+          try:
               st, body = call("POST", "/rest/v1/rpc/talk_feed",
-                              {"p_scope": "foryou", "p_tag": tag, "p_cursor": cursor, "p_limit": limit, "p_drug": ""},
-                              token=token)
-              if st != 200:
-                  print("feed error", st, body[:200])
-                  return None
-              return json.loads(body)
-
-          first = feed(limit=20)
-          print("data keys:", list((first or {}).get("data", {}).keys()))
-          items, cursor = [], ""
-          for page in range(10):
-              d = feed(cursor=cursor, limit=20)
-              if not d:
-                  break
-              data = d.get("data", {})
-              batch = data.get("items", [])
-              items.extend(batch)
-              cursor = (data.get("next_cursor") or data.get("cursor") or data.get("next") or "")
-              if page == 0:
-                  print("first page cursor ->", repr(cursor))
-              if not batch or not cursor:
-                  break
-          print("posts read:", len(items))
-          import collections
-          dist = collections.Counter(len(i.get("tags") or []) for i in items)
-          print("tag-count distribution:", dict(dist))
-          multi_body = []
-          for i in items:
-              body = (i.get("body") or "")
-              hashes = [w for w in body.replace("\n", " ").split() if w.startswith("#")]
-              if len(hashes) >= 2:
-                  multi_body.append((i.get("id"), hashes, i.get("tags"), body[:100]))
-          print("posts whose body carries 2+ hashtags:", len(multi_body))
-          for m in multi_body[:5]:
-              print("  body-tags:", m[1], "returned tags:", m[2], "|", m[3])
-          multi_tags = [(i.get("id"), i.get("tags"), (i.get("body") or "")[:80]) for i in items if len(i.get("tags") or []) >= 2]
-          print("posts returned with 2+ tags:", len(multi_tags))
-          for m in multi_tags[:5]:
-              print("  ", m)
-          if multi_tags:
-              pid, tags, _ = multi_tags[0]
-              for tag in tags[1:]:
-                  d = feed(tag=tag, limit=20)
-                  found = any(x.get("id") == pid for x in (d or {}).get("data", {}).get("items", []))
-                  print(f"filter by second tag {tag}: post present = {found}")
+                              {"p_scope": "foryou", "p_tag": "", "p_cursor": "", "p_limit": 20, "p_drug": ""})
+              items = json.loads(body).get("data", {}).get("items", []) if st == 200 else []
+              mine = [i for i in items if pid and i.get("id") == pid]
+              print("feed read:", st, "| the new post in the first page:", bool(mine))
+              if mine:
+                  print("tags array returned:", mine[0].get("tags"), "| body:", (mine[0].get("body") or "")[:80])
+              st, body = call("POST", "/rest/v1/rpc/talk_feed",
+                              {"p_scope": "foryou", "p_tag": tag2, "p_cursor": "", "p_limit": 20, "p_drug": ""})
+              found = pid in body if (st == 200 and pid) else False
+              print(f"filter by the SECOND tag ({tag2}):", st, "| post present:", found)
+              st, body = call("POST", "/rest/v1/rpc/talk_feed",
+                              {"p_scope": "foryou", "p_tag": tag1, "p_cursor": "", "p_limit": 20, "p_drug": ""})
+              found1 = pid in body if (st == 200 and pid) else False
+              print(f"filter by the FIRST tag ({tag1}):", st, "| post present:", found1)
+          finally:
+              if pid:
+                  st, resp = action("delete_post", {"id": pid, "expected_version": version})
+                  print("delete:", st, resp[:300])
+                  st, body = call("POST", "/rest/v1/rpc/talk_feed",
+                                  {"p_scope": "foryou", "p_tag": "", "p_cursor": "", "p_limit": 40, "p_drug": ""})
+                  still = pid in body if st == 200 else "unknown"
+                  print("after delete, the post is still in the feed:", still)
+                  st, body = call("POST", "/rest/v1/rpc/talk_feed",
+                                  {"p_scope": "foryou", "p_tag": tag2, "p_cursor": "", "p_limit": 20, "p_drug": ""})
+                  print(f"after delete, filter by {tag2} still shows it:", pid in body if st == 200 else "unknown")
+          PY
