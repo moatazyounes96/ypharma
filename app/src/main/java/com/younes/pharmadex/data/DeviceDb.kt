@@ -1064,6 +1064,11 @@ object DeviceDb {
             return@withContext Download.Failed
         }
         auditPack(ctx, part, "install-swap-before")
+        // What the price column held before this swap, so the price history can say what moved. Read
+        // from the copy still in place; a part that carries no prices gives an empty map and nothing
+        // is recorded (owner's ask, 31 Dec 2026).
+        val pricesBefore = if (part == Part.Medicines) pricesOf(ctx, part) else emptyMap()
+        val versionBefore = if (part == Part.Medicines) storedVersion(ctx, part) else 0L
         if (!staged.renameTo(target)) {
             // Some filesystems refuse to rename over an existing file. Never delete the installed
             // copy to make room for the new one - that was this branch's old shape, and a failed
@@ -1083,6 +1088,16 @@ object DeviceDb {
             backup.delete()
         }
         auditPack(ctx, part, "install-swap-after")
+        if (part == Part.Medicines) {
+            // The new file is in place but the handle still points at the old one: close it and read
+            // the new copy's prices now, while both sides are known, then hand the pair to the
+            // history. A failure here never fails the install.
+            runCatching {
+                close(part)
+                val pricesAfter = pricesOf(ctx, part)
+                PriceHistory.record(ctx, part, versionBefore, meta.version, pricesBefore, pricesAfter)
+            }.onFailure { PdTrace.note("price", "history not recorded: ${it.javaClass.simpleName}") }
+        }
         // The pack has done its job: the copy on the phone is settled, so its bytes go now.
         partFile.delete()
         // Version and meta are written before the copy starts, not after it ends (work order item 7,
@@ -2358,6 +2373,27 @@ object DeviceDb {
     // the logos pack for each card it draws, and a pack nobody installed was answering "failed"
     // fourteen times in one minute of the trace (30 Dec 2026).
     private val missingParts = java.util.concurrent.ConcurrentHashMap.newKeySet<Part>()
+
+    /**
+     * The price column of a pack, for the price history: one entry per product that has a price.
+     * Empty when the pack is absent or cannot be read - the history then records nothing rather
+     * than inventing a move.
+     */
+    private fun pricesOf(ctx: Context, part: Part): Map<Long, Double> = try {
+        val db = open(ctx, part)
+        if (db == null) {
+            emptyMap()
+        } else {
+            val m = HashMap<Long, Double>(140_000)
+            db.rawQuery("SELECT pd_med, price_egp FROM product WHERE price_egp > 0").use { c ->
+                while (c.moveToNext()) m[c.getLong(0)] = c.getDouble(1)
+            }
+            m
+        }
+    } catch (e: Exception) {
+        PdTrace.note("price", "${part.key} prices could not be read: ${e.javaClass.simpleName}")
+        emptyMap()
+    }
 
     /** A read-only handle for one file, or null when there is no usable file. Opens once per part and stays open. */
     fun open(ctx: Context, part: Part): DbHandle? {
