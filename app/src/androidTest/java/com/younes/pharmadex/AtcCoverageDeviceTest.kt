@@ -32,6 +32,31 @@ class AtcCoverageDeviceTest {
         for (r in rows) {
             Log.i(tag, "THER " + r.code + "|" + r.nameEn + "|" + r.nameAr + "|" + r.products)
         }
+        // Why the directory came back empty: level2() swallows any exception and returns an empty
+        // list, so the pack is asked directly here. GROUPS is the same grouping without the JOIN, so
+        // it lists the sections from the product's own group columns even when atc_group_names is
+        // absent - and that absence is exactly what the first line proves.
+        fun q(sql: String): String = try {
+            db.rawQuery(sql).use { c -> if (c.moveToFirst()) (c.getString(0) ?: "null") else "none" }
+        } catch (e: Exception) { "error:" + e.message }
+        Log.i(tag, "THER has_atc_group_names=" + q("SELECT count(*) FROM sqlite_master WHERE type='table' AND name='atc_group_names'"))
+        Log.i(tag, "THER with_atc_code=" + q("SELECT count(*) FROM product WHERE atc_code IS NOT NULL AND atc_code<>''"))
+        try {
+            db.rawQuery(
+                "SELECT substr(atc_code,1,3) AS code, COUNT(*), " +
+                    "COALESCE(MAX(atc_group_en),''), COALESCE(MAX(atc_group_ar),'') " +
+                    "FROM product WHERE atc_code IS NOT NULL AND atc_code<>'' " +
+                    "GROUP BY code ORDER BY COUNT(*) DESC",
+                null,
+            ).use { c ->
+                Log.i(tag, "GROUPS rows=" + c.count)
+                while (c.moveToNext()) {
+                    Log.i(tag, "GROUP " + c.getString(0) + "|" + c.getInt(1) + "|" + c.getString(2) + "|" + c.getString(3))
+                }
+            }
+        } catch (e: Exception) {
+            Log.i(tag, "GROUPS error=" + e.message)
+        }
     }
 
     @Test
