@@ -601,6 +601,17 @@ private fun SettingsProfileAndQuotaCard(
                             .border(1.dp, if (blocked) tokens.brand.copy(alpha = 0.35f) else tokens.emeraldBorder, CircleShape)
                             .padding(horizontal = 7.dp, vertical = 2.dp),
                     )
+                    // When the allowance comes back, to the hour and minute (his note, 31 Dec 2026):
+                    // the window is 12 hours counted from the account's own start, so the moment it
+                    // reopens is something a pharmacist can plan around instead of "later today".
+                    Text(
+                        text = (if (arabic) "يتجدد " else "renews ") + java.text.SimpleDateFormat(
+                            "HH:mm",
+                            java.util.Locale.US,
+                        ).format(java.util.Date(com.younes.pharmadex.data.UserTierManager.nextRenewalAt)),
+                        style = ddSt(9.5f, FontWeight.SemiBold, tokens.textSecondary),
+                        maxLines = 1,
+                    )
                 }
                 Spacer(Modifier.width(6.dp))
                 DdLtr { Text("$pct%", style = ddSt(11f, FontWeight.ExtraBold, Color(0xFF38BDF8))) }
