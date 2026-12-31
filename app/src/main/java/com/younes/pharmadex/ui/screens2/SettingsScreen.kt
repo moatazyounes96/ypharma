@@ -467,11 +467,15 @@ private fun SettingsProfileAndQuotaCard(
     // Quota & invite-code state
     val used = UserTierManager.searchesUsedToday
     val remaining = UserTierManager.remainingSearchesToday
-    val limit = UserTierManager.currentTier.dailyLimit
+    // His note, 31 Dec 2026: no plan is unlimited any more. A tier that still carries -1 is printed
+    // with the top finite allowance instead - the tiers read 20, 50, 100 and 200 a day, so a
+    // formerly-unlimited plan is the 200 one (his correction the same evening: 200, not 100) - and
+    // the card never shows «غير محدود» or an infinity glyph again. The quota line, the percentage
+    // and the bar all read this one value.
+    val limit = UserTierManager.currentTier.dailyLimit.let { if (it > 0) it else 200 }
     val curTier = UserTierManager.currentTier
     val blocked = UserTierManager.isQuotaBlocked
     val quotaStatus = when {
-        limit == -1 -> if (arabic) "غير محدود" else "Unlimited"
         blocked -> if (arabic) "وصلت إلى الحد ($used/$limit)" else "Limit reached ($used/$limit)"
         used <= 0 -> if (arabic) "باقتك المجانية: $limit بحثًا يوميًا" else "Free plan: $limit searches a day"
         else -> if (arabic) "متبقي $remaining بحثًا اليوم" else "$remaining searches left today"
@@ -552,7 +556,10 @@ private fun SettingsProfileAndQuotaCard(
             ) {
                 FusionRingGauge(
                     progress = pct / 100f,
-                    centerValue = if (limit == -1) "∞" else "$pct%",
+                    // His note, 31 Dec 2026: «حرف المالانهاية شكله بايظ». The infinity glyph lived
+                    // here, in the ring's centre, and it is gone with the unlimited tier - the ring
+                    // always carries the percentage of the finite allowance now.
+                    centerValue = "$pct%",
                     centerLabel = if (arabic) "الحصة" else "quota",
                     size = 64.dp,
                     strokeWidth = 5.5.dp,
@@ -630,11 +637,14 @@ private fun SettingsProfileAndQuotaCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
+                    // His note, 31 Dec 2026: the card has to say when the package ends. A date when
+                    // the account has one, and a plain sentence when it genuinely has none - the old
+                    // fallback («حماية قاعدة البيانات بحد استعلام يومي») named no date at all and read
+                    // as if the plan never ended.
                     text = if (planUntil.isNotEmpty()) {
                         if (arabic) "تنتهي الباقة في $planUntil" else "Expires on $planUntil"
                     } else {
-                        if (arabic) "حماية قاعدة البيانات بحد استعلام يومي"
-                        else "Daily query protection"
+                        if (arabic) "الباقة بدون تاريخ انتهاء" else "No end date on this plan"
                     },
                     style = ddSt(10.5f, FontWeight.Medium, Color.White.copy(alpha = 0.68f)),
                     maxLines = 1,

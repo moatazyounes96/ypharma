@@ -1,5 +1,7 @@
-version_code=1580
-version_name=1.0.272
+version_code=1581
+version_name=1.0.273
 commit=HEAD
-publish=false
+publish=true
 abis=arm
+notes_en=A price that moved between two pack updates now says so on the drug page - ارتفع or نزل, with the amount - read from a price history the phone keeps itself, so nothing leaves the device. A product with no recorded move shows no badge at all, which is every product on this first release. The allowance card carries a real number everywhere: the tier that read unlimited is 200 a day, the infinity glyph is gone, and the expiry line prints the real end date or says plainly that there is none. In Talk, the drug picker in the composer is the app's own search card now instead of a system dialog.
+notes_ar=السعر اللي اتغيّر بين تحديثين للباكدج بقى بيقول كده على صفحة الدوا - ارتفع أو نزل، بالفرق - من تاريخ أسعار محفوظ على الموبايل نفسه، ومفيش أي حاجة بتطلع من الجهاز. والصنف اللي مفيش له حركة مسجلة مش بيظهر عليه أي بادج، وده كل الأصناف في النسخة دي. وكارت الباقة بقى فيه رقم حقيقي في كل مكان: الباقة اللي كانت غير محدودة بقت ٢٠٠ في اليوم، وعلامة المالانهاية اتشالت، وسطر الانتهاء بيكتب التاريخ الحقيقي أو بيقول مفيش تاريخ. وفي توك، اختيار الدوا في البوست بقى بكارت البحث بتاع التطبيق بدل نافذة النظام.

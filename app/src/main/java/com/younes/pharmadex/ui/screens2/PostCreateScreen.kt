@@ -583,42 +583,116 @@ private fun DrugPickerDialog(
         }
         busy = false
     }
-    androidx.compose.material3.AlertDialog(
+    // The picker is part of the composer, so it is drawn with the composer's own parts: a Fusion
+    // card, the app's search well and its muted glyph, and rows that carry the name with its
+    // strength beside it and the company under it. It used to be a Material dialog with an
+    // OutlinedTextField and bare text rows, which is the one place in the window that still looked
+    // like another app (his note, 31 Dec 2026: the post window is one design).
+    androidx.compose.ui.window.Dialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (arabic) "اختر دواءً" else "Pick a drug", style = MaterialTheme.typography.titleSmall.copy(fontFamily = cairo, fontWeight = FontWeight.Bold)) },
-        text = {
-            Column(Modifier.fillMaxWidth()) {
-                OutlinedTextField(
-                    value = q,
-                    onValueChange = { q = it.take(40) },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    placeholder = { Text(if (arabic) "ابحث بالاسم" else "Search by name", style = MaterialTheme.typography.bodySmall.copy(fontFamily = cairo)) },
-                    shape = RoundedCornerShape(12.dp)
-                )
-                Spacer(Modifier.height(8.dp))
-                if (busy) Text("…", color = fc.ink3)
-                Column(Modifier.heightIn(max = 260.dp).verticalScroll(rememberScrollState())) {
-                    rows.forEach { row ->
-                        val label = if (arabic) (row.tradeNameAr ?: row.tradeNameEn) else row.tradeNameEn
-                        Text(
-                            label,
-                            style = MaterialTheme.typography.bodyMedium.copy(fontFamily = cairo),
-                            color = fc.ink,
-                            modifier = Modifier.fillMaxWidth().clickable { onPick(row) }.padding(vertical = 10.dp),
-                            maxLines = 1
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+            FusionCard(colors = fc, radius = 22.dp, padding = 14.dp) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        if (arabic) "اختر دواءً" else "Pick a drug",
+                        style = MaterialTheme.typography.titleSmall.copy(fontFamily = cairo, fontWeight = FontWeight.ExtraBold),
+                        color = fc.ink,
+                    )
+                    Box(
+                        Modifier.size(30.dp).clip(CircleShape).background(fc.canvas2).clickable { onDismiss() },
+                        contentAlignment = Alignment.Center,
+                    ) { PdIcon(PdIcons.Close, null, tint = fc.ink3, size = 14.dp) }
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    Modifier.fillMaxWidth().height(44.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(fc.canvas2)
+                        .border(1.dp, fc.glassBorder, RoundedCornerShape(14.dp))
+                        .padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    PdIcon(PdIcons.Search, null, tint = fc.ink3, size = 16.dp)
+                    Spacer(Modifier.width(8.dp))
+                    Box(Modifier.weight(1f)) {
+                        if (q.isEmpty()) Text(
+                            if (arabic) "ابحث بالاسم" else "Search by name",
+                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = cairo),
+                            color = fc.ink3,
+                        )
+                        BasicTextField(
+                            value = q,
+                            onValueChange = { q = it.take(40) },
+                            singleLine = true,
+                            textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = cairo, color = fc.ink),
+                            cursorBrush = SolidColor(fc.sky),
+                            modifier = Modifier.fillMaxWidth(),
                         )
                     }
+                }
+                Spacer(Modifier.height(6.dp))
+                Column(Modifier.heightIn(max = 280.dp).verticalScroll(rememberScrollState())) {
+                    rows.forEach { row ->
+                        val name = if (arabic) (row.tradeNameAr ?: row.tradeNameEn) else row.tradeNameEn
+                        val strength = (if (arabic) row.sAr ?: row.sEn else row.sEn)?.trim()?.takeIf { it.isNotEmpty() }
+                        val company = (if (arabic) row.companyAr ?: row.companyEn else row.companyEn)?.trim()?.takeIf { it.isNotEmpty() }
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable { onPick(row) }
+                                .padding(horizontal = 8.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    name,
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontFamily = cairo, fontWeight = FontWeight.ExtraBold),
+                                    color = fc.ink,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                if (company != null) Text(
+                                    company,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = cairo),
+                                    color = fc.ink3,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            if (strength != null) {
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    strength,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = cairo, fontWeight = FontWeight.ExtraBold),
+                                    color = fc.ink2,
+                                    maxLines = 1,
+                                    modifier = Modifier.clip(RoundedCornerShape(6.dp))
+                                        .background(fc.canvas2)
+                                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                                )
+                            }
+                        }
+                    }
+                    if (busy) Text(
+                        "…",
+                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = cairo),
+                        color = fc.ink3,
+                        modifier = Modifier.padding(8.dp),
+                    )
                     if (!busy && q.trim().length >= 2 && rows.isEmpty()) Text(
                         if (arabic) "لا نتائج" else "No results",
                         style = MaterialTheme.typography.bodySmall.copy(fontFamily = cairo),
-                        color = fc.ink3
+                        color = fc.ink3,
+                        modifier = Modifier.padding(8.dp),
                     )
                 }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text(if (arabic) "إغلاق" else "Close", fontFamily = cairo) }
         }
-    )
+    }
 }
