@@ -52,40 +52,67 @@ shot 01-first-screen
 dump > "$OUT/01-first-screen.xml"
 
 # Sign in with the QA account the other captures use, so the card is the signed-in one.
+# "Sign In" is also the tab at the top of this screen, so the button is the LAST match, not the first.
 E=$(dump | grep -F 'class="android.widget.EditText"' | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' | head -1 | awk '{print int(($1+$3)/2) " " int(($2+$4)/2)}')
 if [ -n "$E" ]; then
-  adb shell input tap $E; sleep 2; adb shell input text "test@pharmadex.app"; sleep 1
+  adb shell input tap $E; sleep 3
+  adb shell input text "test@pharmadex.app"; sleep 2
+  dump | grep -qF 'text="test@pharmadex.app"' || { adb shell input tap $E; sleep 2; adb shell input text "test@pharmadex.app"; sleep 2; }
   P=$(dump | grep -F 'class="android.widget.EditText"' | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' | sed -n 2p | awk '{print int(($1+$3)/2) " " int(($2+$4)/2)}')
-  [ -n "$P" ] && { adb shell input tap $P; sleep 1; adb shell input text "123456"; sleep 1; }
-  adb shell input keyevent 4; sleep 1
-  B=$(center_of "Sign In"); [ -z "$B" ] && B=$(dump | grep -F 'Sign In' | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' | tail -1 | awk '{print int(($1+$3)/2) " " int(($2+$4)/2)}')
-  [ -n "$B" ] && { adb shell input tap $B; sleep 15; }
+  if [ -n "$P" ]; then
+    adb shell input tap $P; sleep 2
+    adb shell input text "123456"; sleep 2
+  fi
+  adb shell input keyevent 4; sleep 2
+  B=$(dump | grep -F 'text="Sign In"' | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' | tail -1 | awk '{print int(($1+$3)/2) " " int(($2+$4)/2)}')
+  if [ -n "$B" ]; then
+    echo "sign-in tap at $B" >> "$OUT/steps.txt"
+    adb shell input tap $B; sleep 15
+  else
+    echo "SIGN-IN MISS: no Sign In button" >> "$OUT/misses.txt"
+  fi
+else
+  echo "SIGN-IN MISS: no email field on the first screen" >> "$OUT/misses.txt"
 fi
 shot 02-after-signin
 dump > "$OUT/02-after-signin.xml"
 
-# Let the first-run download finish if it is offering one: tap whatever starts it, then wait.
-for label in "Start the download" "Download" "تنزيل"; do
-  C=$(center_of "$label")
-  if [ -n "$C" ]; then adb shell input tap $C; echo "tapped $label at $C" >> "$OUT/steps.txt"; sleep 5; fi
-done
-# The first-run flow owns the first download; the card is only the real one once that is done.
+# The first-run setup owns the first download and its button sits below the fold, so scroll for it.
 i=0
-while [ "$i" -lt 20 ]; do
+while [ "$i" -lt 10 ]; do
+  D=$(dump | grep 'text="' | grep -iE 'text="[^"]{0,40}(start the download|download)[^"]{0,40}"' | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' | head -1 | awk '{print int(($1+$3)/2) " " int(($2+$4)/2)}')
+  [ -n "$D" ] && break
+  adb shell input swipe 540 1700 540 800 250; sleep 2
+  i=$((i + 1))
+done
+if [ -n "$D" ]; then
+  echo "download tap at $D" >> "$OUT/steps.txt"
+  adb shell input tap $D; sleep 8
+else
+  echo "SETUP MISS: no download button on the setup page" >> "$OUT/misses.txt"
+fi
+shot 03-setup-started
+
+# The card is only the shipped one once the first-run download is done and home is up.
+i=0
+while [ "$i" -lt 24 ]; do
   if dump | grep -qE 'text="(Quick tools|All tools|All sections)"'; then
     echo "home reached after $((i * 15))s" >> "$OUT/steps.txt"; break
   fi
   sleep 15; i=$((i + 1))
 done
+[ "$i" -ge 24 ] && echo "HOME MISS: home never came up after the setup" >> "$OUT/misses.txt"
 sleep 5
 shot 03-home-en
 dump > "$OUT/03-home-en.xml"
 
-# Switch to Arabic through the language control on the card and shoot it again.
-C=$(dump | grep -F 'text="ع"' | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' | head -1 | awk '{print int(($1+$3)/2) " " int(($2+$4)/2)}')
-if [ -n "$C" ]; then adb shell input tap $C; sleep 6; fi
+# The language control in the header reads AR; switch and shoot the same card in Arabic.
+L=$(dump | grep -F 'text="AR"' | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' | head -1 | awk '{print int(($1+$3)/2) " " int(($2+$4)/2)}')
+if [ -n "$L" ]; then
+  adb shell input tap $L; sleep 10
+else
+  echo "LANG MISS: no AR control on the screen" >> "$OUT/misses.txt"
+fi
 shot 04-home-ar
 dump > "$OUT/04-home-ar.xml"
-if [ -z "$C" ]; then echo "LANG MISS: no Arabic control found on the card" >> "$OUT/misses.txt"; fi
-
 ls -l "$OUT"
