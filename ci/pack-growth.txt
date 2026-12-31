@@ -1,1 +1,1 @@
-pack growth audit: run 9 - kill mid-copy, journal rollback, three launches
+pack growth audit: run 10 - roll back hot journals at launch before readiness

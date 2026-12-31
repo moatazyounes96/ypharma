@@ -202,32 +202,12 @@ internal object PackMigrations {
     }
 
     /**
-     * Finishes a transaction a killed process left behind.
-     *
-     * SQLite rolls a hot journal back on the next write and refuses to on a read-only connection, so a
-     * phone whose process was killed mid-transaction keeps the journal beside the pack until something
-     * writes - and once the migrations are stamped, nothing does. Opening the pack writable and reading
-     * one row is what makes SQLite play the rollback and delete the journal (main, 31 Dec 2026: a
-     * leftover that a green proof ignores is the same false pass that cost us the night).
+     * Finishes a transaction a killed process left behind, through the one implementation in [DeviceDb].
      */
     private fun clearHotJournal(ctx: Context) {
-        val journal = File(ctx.filesDir, DeviceDb.Part.Medicines.dbName + "-journal")
-        if (!journal.isFile) return
-        val before = journal.length()
-        runCatching {
-            val handle = DeviceDb.openWritable(ctx, DeviceDb.Part.Medicines) ?: return
-            try {
-                handle.rawQuery("SELECT count(*) FROM sqlite_master", null).use { it.moveToFirst() }
-            } finally {
-                runCatching { handle.close() }
-            }
-        }.onSuccess {
-            PdTrace.note(
-                "pack.migrate",
-                "rolled back a " + before + " byte journal left by an interrupted write, gone=" + !journal.isFile,
-            )
-        }.onFailure {
-            PdTrace.note("pack.migrate", "could not clear the journal: " + (it.message ?: it.javaClass.simpleName))
+        val cleared = runCatching { DeviceDb.clearHotJournals(ctx) }.getOrDefault(emptyList())
+        if (cleared.isNotEmpty()) {
+            PdTrace.note("pack.migrate", "rolled back a journal left by an interrupted write: " + cleared.joinToString(",") { it.key })
         }
     }
 
