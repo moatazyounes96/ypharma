@@ -79,6 +79,7 @@ internal fun HomeWordmark(tokens: DdTokens, ar: Boolean) {
     com.younes.pharmadex.ui.components.PdWordmark(
         sizeSp = 24f,
         onDark = true,
+        arabic = ar,
         modifier = Modifier.testTag("home-wordmark"),
     )
 }

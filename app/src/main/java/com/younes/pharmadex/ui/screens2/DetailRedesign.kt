@@ -1496,6 +1496,7 @@ internal fun DdObsidianDrugHero(
                 com.younes.pharmadex.ui.components.PdWordmark(
                     sizeSp = 24f,
                     onDark = true,
+                    arabic = ar,
                     modifier = Modifier.align(Alignment.Center),
                 )
 

@@ -90,6 +90,13 @@ enum class PdMonogramTone { Colour, WhiteGradient }
 /** The transparent `pd` mark's own width-to-height ratio, from pd-icon-transparent.png. */
 private const val PdMarkRatio = 750f / 600f
 
+// The wordmark arts' own width-to-height ratios, read off the delivered PNGs' canvases, which is
+// what the Image is fitted to. Two numbers, not four: the light and dark art of one language share
+// one canvas, so the letters cannot jump when the surface changes, and only the language changes
+// the box. A shared number across languages would stretch one of the two scripts.
+private const val WordmarkRatioLatin = 4.7050f    // Latin light and dark share one canvas
+private const val WordmarkRatioArabic = 4.6174f   // Arabic light and dark share one canvas
+
 @Composable
 fun PdMonogramMark(
     size: Dp = 28.dp,
@@ -109,8 +116,9 @@ fun PdMonogramMark(
 }
 
 /**
- * The pharmadex wordmark, drawn from the owner's own art: white on dark surfaces, ink on light ones.
- * [sizeSp] sets its height, so a caller keeps working in the units it always used.
+ * The pharmadex wordmark, drawn from the owner's own art: white on dark surfaces, ink on light ones,
+ * and the Arabic lockup when [arabic] is set. [sizeSp] sets its height, so a caller keeps working in
+ * the units it always used.
  */
 @Composable
 fun PdWordmark(
@@ -127,11 +135,20 @@ fun PdWordmark(
     // The owner's own wordmark files, not a drawn line: the white-on-navy art on dark surfaces and
     // the ink art on light ones (Moa, 20 Dec 2026). Each is a real-alpha PNG at every density, so it
     // stays crisp at any height the screen gives it.
-    val art = if (dark) R.drawable.pharmadex_wordmark_dark else R.drawable.pharmadex_wordmark_light
+    //
+    // Four arts since 31 Dec 2026: the Latin wordmark and the Arabic one (فارماديكس), each on dark
+    // and on light surfaces, chosen by the language the reader is in as well as the surface behind
+    // it. The language is the `arabic` parameter this composable has always taken; nothing here
+    // reads the system locale.
+    val art = when {
+        arabic && dark -> R.drawable.pharmadex_wordmark_ar_dark
+        arabic -> R.drawable.pharmadex_wordmark_ar_light
+        dark -> R.drawable.pharmadex_wordmark_dark
+        else -> R.drawable.pharmadex_wordmark_light
+    }
     // Each art keeps its own width-to-height ratio, so the box the image is drawn in has exactly the
-    // art's shape: the wordmark can never be stretched, at any height a screen asks for.
-    // Both new wordmark files share one art box: 1760x312 after their transparent margins.
-    val artRatio = 4.7050f
+    // art's shape: a mark can never be stretched, at any height a screen asks for.
+    val artRatio = if (arabic) WordmarkRatioArabic else WordmarkRatioLatin
     val artHeight = (sizeSp * 0.94f).dp
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Row(

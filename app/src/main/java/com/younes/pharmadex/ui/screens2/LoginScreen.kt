@@ -563,6 +563,7 @@ fun LoginScreen(
                     com.younes.pharmadex.ui.components.PdWordmark(
                         sizeSp = if (selectedAuthMode == 1) 32f else 36f,
                         onDark = true,
+                        arabic = arabic,
                         modifier = Modifier.align(Alignment.Center),
                     )
                     Box(
