@@ -394,3 +394,5 @@ echo "== verdict"
   cat "$OUT/misses.txt" 2>/dev/null || echo none
 } > "$OUT/verdict.txt" 2>&1
 cat "$OUT/verdict.txt"
+
+# run 2 (31 Dec 2026): the update taking the block route, after the whole-file install.
