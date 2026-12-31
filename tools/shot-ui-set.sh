@@ -56,10 +56,21 @@ clear_field() {  # $1 centre
   sleep 1
 }
 
+# Launch the app by its own activity, never with monkey: monkey picks a launcher-category activity at
+# random and twice brought Chrome's welcome screen to the front instead of the app (run 52988424001),
+# which silently turned the Arabic frames English.
+app_foreground() { dump | grep -qE 'text="(All sections|كل الأقسام|Quick tools|الأدوات السريعة)"'; }
+
 go_home() {
   adb shell am force-stop $PKG >/dev/null 2>&1 || true; sleep 3
-  adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+  adb shell am start -n "$PKG/com.younes.pharmadex.MainActivity" >/dev/null 2>&1 || true
   sleep 12
+  if ! app_foreground; then
+    adb shell input keyevent 3 >/dev/null 2>&1 || true; sleep 3
+    adb shell am start -n "$PKG/com.younes.pharmadex.MainActivity" >/dev/null 2>&1 || true
+    sleep 12
+  fi
+  app_foreground || miss "HOME MISS: the app was not in front after the launch"
 }
 
 # The launch route is not honoured in this build (the same finding as the update-row proof: the app
@@ -69,9 +80,10 @@ open_dose() {  # $1 shot name
   go_home
   T=$(by_text "Dose calculator"); [ -z "$T" ] && T=$(by_text "حساب الجرعة")
   if [ -z "$T" ]; then miss "DOSE MISS: no Dose calculator tile on home"; return 1; fi
-  tap $T; sleep 12
+  tap $T; sleep 14
   shot "$1"
   dump > "$OUT/$1.xml"
+  dump | grep -qE 'text="(Search results|نتائج البحث)"' && miss "DOSE MISS: the tile opened a search page, not the calculator ($1)"
 }
 
 open_route() {  # $1 route, $2 shot name
@@ -175,6 +187,15 @@ dose_results() {  # $1 tag, $2 query, $3 age, $4 weight, $5 creatinine, $6 sex l
   tag="$1"; q="$2"; age="$3"; wt="$4"; cr="$5"; sex="$6"
   open_dose "$tag-00-open"
   F=$(fields | sed -n 1p)
+  if [ -z "$F" ]; then
+    # The calculator may want the drug picked before it shows its form; open its own chooser.
+    C=$(dump | grep 'text="' | grep -iE 'choose|pick|select|اختر' | centers | head -1)
+    if [ -n "$C" ]; then
+      tap $C; sleep 10
+      shot "$tag-00b-chooser"; dump > "$OUT/$tag-00b-chooser.xml"
+      F=$(fields | sed -n 1p)
+    fi
+  fi
   if [ -z "$F" ]; then miss "DOSE MISS: no search field on the dose screen ($tag)"; return 1; fi
   tap $F; sleep 2
   adb shell input text "$q"; sleep 2
@@ -232,8 +253,13 @@ set_lang_ar() {
   tap $S; sleep 8
   dump > "$OUT/lang-settings.xml"
   A=$(by_text "عربي")
-  if [ -n "$A" ]; then tap $A; sleep 10; echo "switched to Arabic" >> "$OUT/steps.txt"; else miss "LANG MISS: the settings page shows no عربي segment"; return 1; fi
+  if [ -n "$A" ]; then tap $A; sleep 10; else miss "LANG MISS: the settings page shows no عربي segment"; return 1; fi
   adb shell input keyevent 4; sleep 8
+  if dump | grep -qE 'text="(All sections|كل الأقسام)"' && ! dump | grep -q 'text="كل الأقسام"'; then
+    miss "LANG MISS: the app is still in English after the Arabic tap"
+  else
+    echo "switched to Arabic" >> "$OUT/steps.txt"
+  fi
 }
 
 # --- English: the drug page, then the dose results
