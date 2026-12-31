@@ -1,7 +1,5 @@
 version_code=1569
 version_name=1.0.261
 commit=HEAD
-publish=true
+publish=false
 abis=arm
-notes_en=The search field now floats: the band of page colour around it is gone, the list starts at the card's edge and runs behind the field so the slider passes under it, and the field keeps its shadow at rest.
-notes_ar=خانة البحث بقت عايمة: الشريط اللي حواليها اتشال، والقايمة بقت تبدأ من حد الكارت وتمر ورا الخانة فالسلايدر يعدي من تحتها، والخانة بقى ليها ظل وهي ثابتة.
