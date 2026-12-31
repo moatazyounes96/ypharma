@@ -181,6 +181,15 @@ object DeviceDb {
      */
     private const val PACK_DB_KEY_HEX = "45dcdb8d65ffedab92cae824a64ddc93fbc297889b31728c1207fafff7e75e4d"
 
+    /**
+     * How recently a pack's file may have changed and still be left alone by the self-heal.
+     *
+     * A file written seconds ago is a file being written, not a broken one: the at-rest copy, a
+     * migration and a download all rewrite it. Ten minutes is longer than any of those take on the
+     * packs this app ships (31 Dec 2026).
+     */
+    private const val FRESH_PACK_MS = 10L * 60L * 1000L
+
     /** Slack above the encrypted copy's own size, for its journal and the filesystem's own blocks. */
     private const val CIPHER_HEADROOM_BYTES = 8L * 1024L * 1024L
 
@@ -1624,6 +1633,20 @@ object DeviceDb {
         for (part in LIVE_PARTS) {
             val f = File(ctx.filesDir, part.dbName)
             if (!f.isFile || f.length() == 0L) continue
+            // A pack that is being rewritten right now cannot be opened, and that is not damage: the
+            // at-rest copy holds the file for a few seconds while it is proved. Forgetting it there
+            // costs a whole download and leaves the phone with no database at all (proof run 5, 31 Dec
+            // 2026 - the medicines pack was forgotten mid-copy and the next screen said "the database
+            // is not on the phone yet").
+            if (securingParts.contains(part)) {
+                PdTrace.note("db.heal", "${part.key} skipped: it is being secured right now")
+                continue
+            }
+            val ageMs = System.currentTimeMillis() - f.lastModified()
+            if (ageMs in 0 until FRESH_PACK_MS) {
+                PdTrace.note("db.heal", "${part.key} skipped: its file changed ${ageMs / 1000}s ago")
+                continue
+            }
             val sizeMarkerFile = File(ctx.filesDir, sizeMarker(part))
             val recorded = sizeMarkerFile.takeIf { it.isFile }?.readText()?.trim()?.toLongOrNull()
             val broken = File(ctx.filesDir, brokenMarker(part)).isFile
@@ -1638,13 +1661,38 @@ object DeviceDb {
             if (recorded == f.length() && !broken && part != Part.Search) continue
             if (probePack(ctx, part)) {
                 File(ctx.filesDir, brokenMarker(part)).delete()
+                writeFailCount(ctx, part, 0)
                 recordInstalledSize(ctx, part)
                 continue
             }
+            // One refusal is not a verdict. A pack that would not open once - a lock, a half-written
+            // page, a key still settling - is asked again on the next launch, and only a second
+            // refusal in a row is allowed to cost him a download (31 Dec 2026).
+            val fails = failCount(ctx, part) + 1
+            writeFailCount(ctx, part, fails)
+            if (fails < 2) {
+                PdTrace.note("db.heal", "${part.key} did not open (failure $fails of 2): asking again next launch")
+                continue
+            }
             val why = if (recorded == f.length()) "will not open" else "${f.length()}B on disk, installed at ${recorded}B, will not open"
-            if (healPack(ctx, part, why)) healed.add(part)
+            if (healPack(ctx, part, why)) {
+                writeFailCount(ctx, part, 0)
+                healed.add(part)
+            }
         }
         return healed
+    }
+
+    /** Consecutive launches on which this pack would not open. Reset the moment it opens. */
+    private fun failCount(ctx: Context, part: Part): Int =
+        runCatching { File(ctx.filesDir, part.dbName + ".fail").takeIf { it.isFile }?.readText()?.trim()?.toInt() }
+            .getOrNull() ?: 0
+
+    private fun writeFailCount(ctx: Context, part: Part, n: Int) {
+        runCatching {
+            val f = File(ctx.filesDir, part.dbName + ".fail")
+            if (n <= 0) f.delete() else f.writeText(n.toString())
+        }
     }
 
     /**
