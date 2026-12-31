@@ -27,6 +27,11 @@ class AtcCoverageDeviceTest {
     @Test
     fun therapeuticRows() {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = DeviceDb.open(ctx, DeviceDb.Part.Medicines)
+        if (db == null) {
+            Log.i(tag, "THER no medicines pack on this phone")
+            return
+        }
         val rows = com.younes.pharmadex.data.AtcGroups.level2(ctx)
         Log.i(tag, "THER rows=" + rows.size)
         for (r in rows) {
