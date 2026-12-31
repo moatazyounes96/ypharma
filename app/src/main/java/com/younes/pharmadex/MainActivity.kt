@@ -620,6 +620,17 @@ private fun AppNavHost(
             // A pack whose file is not the size it was installed at cannot be read, and nothing in the
             // app could repair it. This deletes that part's own files and its block cache and downloads
             // it again whole - no button, no question, and nothing of his own in the path (main, 31 Dec).
+            // A journal a killed process left beside a pack stops that pack opening at all, because
+            // every open here is read-only and SQLite will not roll a hot journal back without a
+            // writable connection. Rolled back first, before anything asks whether a pack is ready
+            // (31 Dec 2026: a 5.2 MB journal beside the medicines pack hid the whole catalogue).
+            try {
+                val rolled = com.younes.pharmadex.data.DeviceDb.clearHotJournals(appCtx)
+                if (rolled.isNotEmpty()) {
+                    android.util.Log.i("PdDbCipher", "rolled back a journal on " + rolled.joinToString(",") { it.key })
+                }
+            } catch (_: Throwable) { }
+
             try {
                 val healed = com.younes.pharmadex.data.DeviceDb.healUnreadablePacks(appCtx)
                 if (healed.isNotEmpty()) {

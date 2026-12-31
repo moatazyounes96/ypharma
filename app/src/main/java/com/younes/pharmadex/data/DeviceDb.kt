@@ -2533,6 +2533,38 @@ object DeviceDb {
         null
     }
 
+    /**
+     * Rolls back a journal a killed process left beside a pack, and says which packs it cleaned.
+     *
+     * SQLite plays a hot journal back on the next connection that may write, and refuses on a
+     * read-only one - so a pack whose write transaction was cut off by the process dying does not open
+     * at all until something opens it read-write. That is not a rare corner: the kill test of 31 Dec
+     * 2026 left a 5.2 MB journal beside the medicines pack, every later open answered ok=false, the
+     * app decided its core pack was not ready, and the search screen had no catalogue to read. Nothing
+     * rolled it back because every open in this app is read-only. So this runs at launch, before
+     * anything asks whether a pack is ready.
+     */
+    fun clearHotJournals(ctx: Context): List<Part> {
+        val cleared = ArrayList<Part>()
+        for (part in LIVE_PARTS) {
+            val journal = File(ctx.filesDir, part.dbName + "-journal")
+            if (!journal.isFile || journal.length() == 0L) continue
+            val before = journal.length()
+            val handle = openWritable(ctx, part) ?: continue
+            try {
+                // The read is what makes SQLite notice the journal and play it back; the close then
+                // removes the file. A pack that still will not open is left exactly as it was.
+                handle.rawQuery("SELECT count(*) FROM sqlite_master", null).use { it.moveToFirst() }
+            } catch (_: Throwable) {
+            } finally {
+                runCatching { handle.close() }
+            }
+            PdTrace.note("db.open", "${part.key} journal " + before + " bytes, gone=" + !journal.isFile + " after the rollback")
+            if (!journal.isFile) cleared.add(part)
+        }
+        return cleared
+    }
+
     /** The static file's handle: what the search screen reads. */
     fun open(ctx: Context): DbHandle? = open(ctx, Part.Medicines)
 
