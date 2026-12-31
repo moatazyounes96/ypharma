@@ -164,7 +164,13 @@ internal object PackMigrations {
         val app = ctx.applicationContext
         val version = runCatching { DeviceDb.storedVersion(app, DeviceDb.Part.Medicines) }.getOrDefault(0L)
         if (version <= 0L) return emptyList()
-        if (stampedVersion(app) == version) return emptyList()
+        if (stampedVersion(app) == version) {
+            // The version is applied, so nothing will write to this pack again - and a journal left by a
+            // process that died inside a write transaction is never rolled back by a read-only open.
+            // Leaving it there is leaving the next writer a half-finished transaction.
+            clearHotJournal(app)
+            return emptyList()
+        }
         val appliedNow = run(app)
         if (allRecorded(app)) {
             runCatching { File(app.filesDir, STAMP).writeText("v" + version) }
@@ -193,6 +199,36 @@ internal object PackMigrations {
         val f = File(ctx.filesDir, STAMP)
         if (!f.isFile) return 0L
         return runCatching { f.readText().trim().removePrefix("v").toLongOrNull() ?: 0L }.getOrDefault(0L)
+    }
+
+    /**
+     * Finishes a transaction a killed process left behind.
+     *
+     * SQLite rolls a hot journal back on the next write and refuses to on a read-only connection, so a
+     * phone whose process was killed mid-transaction keeps the journal beside the pack until something
+     * writes - and once the migrations are stamped, nothing does. Opening the pack writable and reading
+     * one row is what makes SQLite play the rollback and delete the journal (main, 31 Dec 2026: a
+     * leftover that a green proof ignores is the same false pass that cost us the night).
+     */
+    private fun clearHotJournal(ctx: Context) {
+        val journal = File(ctx.filesDir, DeviceDb.Part.Medicines.dbName + "-journal")
+        if (!journal.isFile) return
+        val before = journal.length()
+        runCatching {
+            val handle = DeviceDb.openWritable(ctx, DeviceDb.Part.Medicines) ?: return
+            try {
+                handle.rawQuery("SELECT count(*) FROM sqlite_master", null).use { it.moveToFirst() }
+            } finally {
+                runCatching { handle.close() }
+            }
+        }.onSuccess {
+            PdTrace.note(
+                "pack.migrate",
+                "rolled back a " + before + " byte journal left by an interrupted write, gone=" + !journal.isFile,
+            )
+        }.onFailure {
+            PdTrace.note("pack.migrate", "could not clear the journal: " + (it.message ?: it.javaClass.simpleName))
+        }
     }
 
     /** Every id the search pack carries is in the medicines pack now: the stamp would be true. */
