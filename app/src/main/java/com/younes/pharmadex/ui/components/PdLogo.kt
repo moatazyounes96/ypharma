@@ -131,7 +131,7 @@ fun PdWordmark(
     // Each art keeps its own width-to-height ratio, so the box the image is drawn in has exactly the
     // art's shape: the wordmark can never be stretched, at any height a screen asks for.
     // Both new wordmark files share one art box: 1760x312 after their transparent margins.
-    val artRatio = 1760f / 312f
+    val artRatio = 4.7050f
     val artHeight = (sizeSp * 0.94f).dp
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Row(
