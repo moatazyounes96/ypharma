@@ -869,7 +869,11 @@ fun HomeScreen(
                             // prices stay as the fallback for a phone that cannot reach it, and
                             // nothing is drawn when neither has a row.
                             var pulse by remember { mutableStateOf<List<PulseItem>?>(null) }
-                            LaunchedEffect(Unit) { pulse = fetchPulseItems() }
+                            // «أدوية بس»: the document's rows are cut down to the products this
+                            // phone's own catalogue calls drugs, before anything is drawn.
+                            LaunchedEffect(Unit) {
+                                pulse = fetchPulseItems()?.let { filterPulseToDrugs(dbCtx, it) }
+                            }
                             val pulseRows = pulse
                             if (!pulseRows.isNullOrEmpty()) {
                                 Spacer(Modifier.height(20.dp))

@@ -87,6 +87,35 @@ internal suspend fun fetchPulseItems(): List<PulseItem>? = kotlinx.coroutines.wi
     }.getOrNull()
 }
 
+/**
+ * «أدوية بس» (his note, 31 Dec 2026), decided on the app's own catalogue rather than on a kind field
+ * in the document we cannot verify: a row is kept only when the product it links to is in this
+ * phone's medicines pack AND its department is a drug (the same is_drug flag every drug list in the
+ * app filters on). A row with no product link, or one whose link resolves to nothing here, is left
+ * out instead of guessed at. If real rows later show a case this gets wrong, it is this one predicate
+ * to change.
+ */
+internal suspend fun filterPulseToDrugs(
+    ctx: android.content.Context,
+    items: List<PulseItem>,
+): List<PulseItem> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+    if (items.isEmpty()) return@withContext emptyList()
+    val db = com.younes.pharmadex.data.DeviceDb.open(
+        ctx,
+        com.younes.pharmadex.data.DeviceDb.Part.Medicines,
+    ) ?: return@withContext emptyList()
+    items.filter { item ->
+        val id = item.productId?.trim()?.toLongOrNull() ?: return@filter false
+        runCatching {
+            db.rawQuery(
+                "SELECT 1 FROM product WHERE pd_med = ? AND department_id IN " +
+                    "(SELECT department_id FROM department WHERE is_drug = 1) LIMIT 1",
+                arrayOf(id.toString()),
+            ).use { c -> c.moveToFirst() }
+        }.getOrDefault(false)
+    }
+}
+
 /** "2026-12-28T09:00:00Z" -> "2026-12-28". Anything else is drawn as it came. */
 internal fun pulseDate(raw: String?): String? {
     if (raw.isNullOrBlank()) return null
