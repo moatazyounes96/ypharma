@@ -1,5 +1,7 @@
-version_code=1566
-version_name=1.0.258
+version_code=1567
+version_name=1.0.259
 commit=HEAD
-publish=false
+publish=true
 abis=arm
+notes_en=The Arabic interface now shows the Arabic pharmadex wordmark (فارماديكس) in the same gradient, on light and dark surfaces, and the splash plays the new 107-frame sequence that lands on the new mark.
+notes_ar=الواجهة العربية بقت تعرض شعار فارماديكس بالعربي بنفس التدرج، على الخلفيات الفاتحة والغامقة، والأنترو بيلعب السلسلة الجديدة (107 فريم) اللي بتنتهي على الشعار الجديد.
