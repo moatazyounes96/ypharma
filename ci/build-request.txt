@@ -1,5 +1,7 @@
-version_code=1562
-version_name=1.0.254
+version_code=1563
+version_name=1.0.255
 commit=HEAD
-publish=false
+publish=true
 abis=arm
+notes_en=The search result card is cleaner: the company logo is gone from the card and the meta line reads pack, form, route and company. A company whose name is only initials now reads the same in Arabic as in English, so GSK stays GSK.
+notes_ar=كارت نتيجة البحث بقى أنضف: شعار الشركة اتشال من الكارت وسطر البيانات بقى باكدج، شكل، طريقة، شركة. والشركة اللي اسمها حروف اختصار بقت تظهر زي ما هي في العربي كمان، فـ GSK تفضل GSK.

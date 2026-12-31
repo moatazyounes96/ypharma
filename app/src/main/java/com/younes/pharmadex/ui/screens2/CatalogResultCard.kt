@@ -3,7 +3,6 @@ package com.younes.pharmadex.ui.screens2
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -27,9 +26,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
@@ -49,9 +46,6 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.foundation.text.appendInlineContent
-import androidx.compose.ui.text.PlaceholderVerticalAlign
-import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -71,7 +65,6 @@ import com.younes.pharmadex.EntityType
 import com.younes.pharmadex.Perf
 import com.younes.pharmadex.Recents
 import com.younes.pharmadex.SearchHit
-import com.younes.pharmadex.data.CompanyLogoStore
 import com.younes.pharmadex.data.DeviceDb
 import com.younes.pharmadex.data.LegalClassStore
 import com.younes.pharmadex.data.OfflineBundle
@@ -1189,7 +1182,13 @@ internal fun CatalogResultCard(
     val strengthPairs = cardStrengthPairs(item, isArabicView)
 
     val form = DosageForms.display(item.shortFormEn, item.shortFormAr, isArabicView)
-    val company = (if (isArabicView) item.companyAr?.takeIf { hasArabicLetters(it) } ?: item.companyEn else item.companyEn)
+    // His rule, 31 Dec 2026: a company whose name is initials (GSK, MSD, 3M) reads the same in both
+    // languages. Initials are a name, not a word, so there is nothing to translate and nothing to
+    // transliterate - and the Arabic column of the pack carries "جي إس كيه" for some of them, which
+    // is why this is decided from the Latin name and not from whichever column the language picked.
+    val companyInitials = item.companyEn?.trim()?.takeIf { looksLikeCompanyInitials(it) }
+    val company = companyInitials
+        ?: (if (isArabicView) item.companyAr?.takeIf { hasArabicLetters(it) } ?: item.companyEn else item.companyEn)
         ?.trim()
         ?.takeIf { it.isNotEmpty() }
         ?.let { if (isArabicView && !hasArabicLetters(it)) ltrRun(it) else it }
@@ -1230,32 +1229,6 @@ internal fun CatalogResultCard(
     val legalEntry = remember(item.productId, legalClass, legalRefRow) {
         val fromPack = if (legalClass == null) LegalClassStore.of(ctx.applicationContext, item.productId) else null
         LegalClass.of(legalClass ?: fromPack?.cls)?.let { cls -> cls to (legalRefRow ?: fromPack?.refRow) }
-    }
-    // The search payload does not always carry the company, so a row without one resolves it from the
-    // catalogue on the phone by product id - the same join the detail page reads.
-    val companyNames by produceState<Pair<String?, String?>>(
-        initialValue = item.companyEn to item.companyAr,
-        item.productId, item.companyEn, item.companyAr,
-    ) {
-        // The payload's company column is the ingredient on some rows (his card, 23 Dec 2026: the
-        // logo lookup was handed "Amoxicillin, Clavulanic Acid" for an Augmentin card). When that is
-        // what it says, the pack is asked for the real company rather than trusting the row.
-        val looksLikeIngredient = run {
-            val c = item.companyEn?.trim().orEmpty()
-            val ing = item.ingredientEn?.trim().orEmpty()
-            c.isNotEmpty() && ing.isNotEmpty() && c.equals(ing, ignoreCase = true)
-        }
-        value = if (
-            ((!item.companyEn.isNullOrBlank() || !item.companyAr.isNullOrBlank()) && !looksLikeIngredient) ||
-            item.productId.isNullOrBlank()
-        ) {
-            item.companyEn to item.companyAr
-        } else {
-            withContext(Dispatchers.IO) {
-                runCatching { StaticCatalog.identityFor(ctx.applicationContext, item.productId!!) }.getOrNull()
-                    ?.let { it.companyEn to it.companyAr } ?: (null to null)
-            }
-        }
     }
     // Nothing is advertised today: the pack's column defaults to 0 on every row, so this is false
     // unless a row is set.
@@ -1324,28 +1297,9 @@ internal fun CatalogResultCard(
     // footer prints and only falls back to the payload's column. Handing it the ingredient is how the
     // card drew no mark at all on his phone (23 Dec 2026).
     //
-    // The logo keys in the pack are Latin ("october pharma"), so the lookup asks with the English
-    // company name even on an Arabic card: matching an Arabic display name against those keys found
-    // nothing, and the Arabic cards drew no watermark (his report, 24 Dec 2026).
-    val companyEnClean = item.companyEn?.trim()
-        ?.takeIf { it.isNotEmpty() && !it.equals(item.ingredientEn?.trim(), ignoreCase = true) }
-    val logoName = companyEnClean
-        ?: companyNotIngredient?.takeIf { it.isNotBlank() }
-        ?: companyNames.first?.takeIf { it.isNotBlank() }
-        ?: companyNames.second?.takeIf { it.isNotBlank() }
-    // The monochrome set in both themes, tinted by the theme: dark ink on the light themes, white on
-    // the dark ones. The coloured png set is not used by this card any more (his call, 21 Dec 2026,
-    // superseding the coloured-logo answer of an hour earlier). A company with no png_mono still
-    // draws nothing rather than falling back to the coloured art.
-    val logoInk = if (tokens.isDark) Color.White else Color(0xFF0F172A)
-    val companyLogo by produceState<android.graphics.Bitmap?>(initialValue = null, logoName) {
-        value = if (logoName == null) null else withContext(Dispatchers.IO) {
-            runCatching {
-                CompanyLogoStore.forManufacturer(ctx.applicationContext, logoName, monochrome = true)
-            }.getOrNull()
-        }
-    }
-
+    // The company mark is gone from this card (his word, 31 Dec 2026: شيل لوجو الشركة خالص من كارت
+    // البحث). No watermark, no inline mark, nothing in the meta line: the company is text there and
+    // only text, which also gives the line back the width the mark used to take.
     // Both are pixels read off the layout, and both are used as Floats beside Size and dp: keeping
     // them as Int here is what made watermarkBox(size.width, size.height, footerHeight, aspect) a
     // compile error on 23 Dec 2026 - "actual type is kotlin.Int, but kotlin.Float was expected".
@@ -1525,49 +1479,11 @@ internal fun CatalogResultCard(
                     }
                     if (metaLine.isNotBlank()) {
                         Spacer(Modifier.height(2.dp))
-                        // The company mark is a small logo beside the company name, not a tile behind
-                        // the card: the faded watermark sat on top of the price and the name (sweep
-                        // frames, 30 Dec 2026), and his shape for this app is a mark next to the name,
-                        // the same rule the drug page's company line follows (owner, 30 Dec 2026).
-                        // The mark rides inside the line, directly before the company name: form and
-                        // route first as they were, then the logo, then "Alexandria" (his ask,
-                        // 31 Dec 2026). Inline content keeps the line one paragraph, so it still
-                        // wraps onto its second line instead of pushing the name off the card.
-                        val markHeight = 11.dp
-                        val markBitmap = companyLogo
-                        val markWidth = markBitmap?.let { bmp ->
-                            val aspect = bmp.width.toFloat() / bmp.height.coerceAtLeast(1).toFloat()
-                            (markHeight * aspect).coerceAtMost(44.dp)
-                        }
-                        val inline = if (markBitmap != null && markWidth != null) {
-                            mapOf(
-                                COMPANY_MARK_ID to InlineTextContent(
-                                    Placeholder(
-                                        // An inline placeholder is measured in TextUnit, not Dp.
-                                        // The sizes are the card's own: 11dp tall, 44dp wide at most.
-                                        width = markWidth.value.sp,
-                                        height = markHeight.value.sp,
-                                        placeholderVerticalAlign = PlaceholderVerticalAlign.Center,
-                                    )
-                                ) {
-                                    Image(
-                                        bitmap = markBitmap.asImageBitmap(),
-                                        contentDescription = null,
-                                        colorFilter = ColorFilter.tint(logoInk, BlendMode.SrcIn),
-                                        contentScale = ContentScale.Fit,
-                                        modifier = Modifier.fillMaxSize(),
-                                    )
-                                }
-                            )
-                        } else {
-                            emptyMap()
-                        }
+                        // Plain text, no mark (his word, 31 Dec 2026): the company is named here
+                        // and nowhere else on the card, and the line gets back the width the logo
+                        // used to take.
                         Text(
-                            text = resultMetaLineStyled(
-                                form, route, packLine, companyNotIngredient,
-                                withCompanyMark = inline.isNotEmpty(),
-                            ),
-                            inlineContent = inline,
+                            text = resultMetaLineStyled(form, route, packLine, companyNotIngredient),
                             style = ddSt(11.2f, FontWeight.SemiBold, tokens.textSecondary, lh = 15f),
                             // Two lines give the manufacturer room instead of shortening what
                             // precedes it (owner, 30 Dec 2026).
@@ -1923,22 +1839,29 @@ internal fun singlePackSize(pack: String?, nameHint: String? = null): String? {
 }
 
 /**
+ * True when a company name is initials rather than a word: GSK, MSD, 3M, GSK&Co.
+ *
+ * The rule is deliberately narrow, because a false positive prints a Latin word on an Arabic card:
+ * two to six characters, at least two letters, every letter upper case, and nothing lower case in
+ * the string at all. "GSK Egypt" and "EVA Pharma" therefore fail it and keep their translated name,
+ * while "GSK" passes and is printed as GSK in both languages (his rule, 31 Dec 2026).
+ */
+internal fun looksLikeCompanyInitials(name: String): Boolean {
+    val t = name.trim()
+    if (t.length < 2 || t.length > 6) return false
+    val letters = t.filter { it.isLetter() }
+    if (letters.length < 2) return false
+    if (t.any { it.isLowerCase() }) return false
+    // A Latin-only rule: an Arabic name is never "initials" for this purpose.
+    return letters.all { it in 'A'..'Z' || it in '\u00C0'..'\u024F' }
+}
+
+/**
  * The same line as [resultMetaLine], with the dosage form set in bold: his close-up of the price asks
  * for the form to carry more weight than the pack and the company beside it. The parts and their
  * order are shared with [resultMetaLine], so a missing field still leaves no trace.
  */
-internal fun resultMetaLineStyled(
-    form: String?,
-    route: String?,
-    pack: String?,
-    company: String?,
-    /**
-     * Puts the company mark inside the line, immediately before the company name (his ask, 31 Dec
-     * 2026), instead of at the start of the whole line. Inline content, not a second composable, so
-     * the line still wraps as one paragraph and the form and route stay exactly where they were.
-     */
-    withCompanyMark: Boolean = false,
-): AnnotatedString {
+internal fun resultMetaLineStyled(form: String?, route: String?, pack: String?, company: String?): AnnotatedString {
     fun clean(v: String?): String? = v?.trim()?.takeIf { it.isNotEmpty() && it != "—" && it != "-" && it != "null" }
     val parts = listOfNotNull(
         clean(pack)?.let { it to false },
@@ -1946,16 +1869,9 @@ internal fun resultMetaLineStyled(
         clean(route)?.let { it to false },
         clean(company)?.let { it to false },
     )
-    val companyIndex = parts.lastIndex.takeIf { it >= 0 && clean(company) != null }
     return buildAnnotatedString {
         parts.forEachIndexed { index, (text, bold) ->
             if (index > 0) append(" | ")
-            if (withCompanyMark && index == companyIndex) {
-                // The mark sits on the same baseline as the name it belongs to, with a thin space
-                // between them so the two read as one unit.
-                appendInlineContent(COMPANY_MARK_ID, "\u00A0")
-                append(" ")
-            }
             if (bold) {
                 withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(text) }
             } else {
@@ -1965,5 +1881,3 @@ internal fun resultMetaLineStyled(
     }
 }
 
-/** The id the meta line uses for the company mark it carries inline. */
-internal const val COMPANY_MARK_ID = "company-mark"
