@@ -315,7 +315,11 @@ search_works() {  # $1 label; returns 0 when the list drew real medicine rows
   tap_re 'بحث|Search|nav-search' >/dev/null 2>&1 || true
   sleep 4
   dump_raw >/dev/null 2>&1 || true
-  FIELD=$(dump | grep -F 'class="android.widget.EditText"' | bounds_to_center | head -1)
+  # The search box is a Compose field with its own id, not an EditText: asking for EditText found
+  # nothing while the screen was sitting there with results on it (proof run 3, 31 Dec 2026).
+  FIELD=$(dump | grep -F 'resource-id="home-search-input"' | bounds_to_center | head -1)
+  [ -n "$FIELD" ] || FIELD=$(dump | grep -F 'resource-id="home-search-field"' | bounds_to_center | head -1)
+  [ -n "$FIELD" ] || FIELD=$(dump | grep -F 'class="android.widget.EditText"' | bounds_to_center | head -1)
   if [ -z "$FIELD" ]; then
     echo "SEARCH MISS: no search field on screen ($1)" >> "$OUT/misses.txt"
     shot "$1-no-field"
@@ -326,7 +330,7 @@ search_works() {  # $1 label; returns 0 when the list drew real medicine rows
   shot "$1-search-typed"
   dump_raw >/dev/null 2>&1 || true
   cp /tmp/ui.xml "$OUT/$1-search.xml" 2>/dev/null || true
-  if grep -qiE 'text="[^"]*(بانادول|Panadol)' /tmp/ui.xml; then
+  if grep -q 'home-catalog-results' /tmp/ui.xml && grep -qiE '(بانادول|Panadol)' /tmp/ui.xml; then
     shot "$1-search-results"
     return 0
   fi
