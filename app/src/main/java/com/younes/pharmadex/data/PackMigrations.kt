@@ -1,6 +1,7 @@
 package com.younes.pharmadex.data
 
 import android.content.Context
+import java.io.File
 
 /**
  * The migrations that travel inside the search pack, applied once to the medicines pack.
@@ -25,6 +26,17 @@ internal object PackMigrations {
 
     /** The table the search pack carries. */
     const val SOURCE = "migrations"
+
+    /**
+     * Where the pack version that has already been applied is written, beside the medicines pack.
+     *
+     * The row in [APPLIED] is the record that matters, and it is inside the pack. It did not survive on
+     * his phone: the process ended inside the transaction, the journal stayed hot, the next open rolled
+     * the row back, and the same statements ran again on every launch, growing the pack by 626 KB and
+     * then 360 KB (31 Dec 2026). This file is the second record, so a launch that sees its own version
+     * here never opens the medicines pack for writing at all.
+     */
+    const val STAMP = "medicines.v1.db.migrations"
 
     /** One migration: an id and the statements to run for it, in pack order. */
     data class Plan(val id: String, val statements: List<String>)
@@ -138,6 +150,57 @@ internal object PackMigrations {
         } finally {
             try { writable.close() } catch (_: Throwable) { }
         }
+    }
+
+    /**
+     * [run], once per medicines pack version.
+     *
+     * Called on every launch and on every update check, so it has to answer "nothing to do" from one
+     * small file rather than from the 233 MB pack. The stamp is written only when the pack itself now
+     * holds every id, so a run that failed - or one whose transaction never reached the disk - is
+     * tried again on the next launch instead of being remembered as done.
+     */
+    fun runOnce(ctx: Context): List<String> {
+        val app = ctx.applicationContext
+        val version = runCatching { DeviceDb.storedVersion(app, DeviceDb.Part.Medicines) }.getOrDefault(0L)
+        if (version <= 0L) return emptyList()
+        if (stampedVersion(app) == version) return emptyList()
+        val appliedNow = run(app)
+        if (allRecorded(app)) {
+            runCatching { File(app.filesDir, STAMP).writeText("v" + version) }
+            PdTrace.note("pack.migrate", "v" + version + " recorded as applied")
+        }
+        return appliedNow
+    }
+
+    /** True when this phone still has a migration to apply to the pack it holds. */
+    fun pending(ctx: Context): Boolean {
+        val app = ctx.applicationContext
+        if (!DeviceDb.hasDatabase(app, DeviceDb.Part.Medicines) ||
+            !DeviceDb.hasDatabase(app, DeviceDb.Part.Search)
+        ) {
+            return false
+        }
+        val version = runCatching { DeviceDb.storedVersion(app, DeviceDb.Part.Medicines) }.getOrDefault(0L)
+        if (version <= 0L || stampedVersion(app) == version) return false
+        val plans = plans(DeviceDb.open(app, DeviceDb.Part.Search))
+        if (plans.isEmpty()) return false
+        val done = appliedCached(app)
+        return plans.any { it.id !in done }
+    }
+
+    private fun stampedVersion(ctx: Context): Long {
+        val f = File(ctx.filesDir, STAMP)
+        if (!f.isFile) return 0L
+        return runCatching { f.readText().trim().removePrefix("v").toLongOrNull() ?: 0L }.getOrDefault(0L)
+    }
+
+    /** Every id the search pack carries is in the medicines pack now: the stamp would be true. */
+    private fun allRecorded(ctx: Context): Boolean {
+        val plans = plans(DeviceDb.open(ctx, DeviceDb.Part.Search))
+        if (plans.isEmpty()) return true
+        val done = appliedCached(ctx)
+        return plans.all { it.id in done }
     }
 
     /** Cheap guard so a normal start does not open the medicines pack writable for nothing. */

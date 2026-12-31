@@ -15,7 +15,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - '.github/workflows/selfheal-proof.yml'
+      - '.github/workflows/pack-growth-proof.yml'
       - 'tools/prove-pack-growth.sh'
       - 'ci/pack-growth.txt'
 
@@ -119,8 +119,15 @@ jobs:
             # One line on purpose: the backslash continuation in the previous attempt left the command
             # unexecuted and the step ended four seconds after it started, with nothing but the markers
             # to show for it (run 2, 31 Dec 2026).
-            APK=app/build/outputs/apk/debug/app-debug.apk sh tools/prove-pack-growth.sh > proof-out/run.log 2>&1 || echo "proof command exited $?" >> proof-out/script-started.txt
+            # The run fails when an assertion fails. Until 31 Dec the harness printed its verdict and
+            # the step passed whatever it said, so a red proof and a green one looked the same here.
+            set +e
+            APK=app/build/outputs/apk/debug/app-debug.apk sh tools/prove-pack-growth.sh > proof-out/run.log 2>&1
+            CODE=$?
+            echo "proof command exited $CODE" >> proof-out/script-started.txt
+            echo "$CODE" > proof-out/exit-code.txt
             echo "proof command finished" >> proof-out/script-started.txt
+            exit $CODE
             ls -l proof-out >> proof-out/run.log 2>&1 || true
 
       - name: Upload the proof

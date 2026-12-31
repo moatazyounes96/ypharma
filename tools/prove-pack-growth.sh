@@ -89,6 +89,21 @@ launch() {
 
 trace() { adb logcat -d -s PdTrace -t 6000 2>/dev/null | grep -iE "medicines|search|images"; }
 
+# The size of one file inside the app's own directory, empty when it is not there.
+pack_size() { adb shell run-as $PKG stat -c %s "files/$1" 2>/dev/null | tr -d '\r\n'; }
+# Is the file still a plaintext SQLite database? The first sixteen bytes answer it, and the answer is
+# the whole security question: a plaintext pack is readable by anything that opens it.
+is_plain() {
+  H=$(adb shell "run-as $PKG head -c 15 files/$1" 2>/dev/null | tr -d '\r\n')
+  case "$H" in "SQLite format 3") echo yes ;; *) echo no ;; esac
+}
+# Anything the copy left behind: the in-flight copy, its journal, or the parked copy from a launch
+# that did not finish.
+leftovers() {
+  adb shell run-as $PKG ls files 2>/dev/null | tr -d '\r' \
+    | grep -E "^$1(-journal|-wal|-shm|\.migrating)$" | tr '\n' ' '
+}
+
 # The line that says this part is installed, whichever route it took.
 # Only the line that says the part is INSTALLED counts. "hash ok" and "assembled from blocks" both
 # fire before the unpack and the copy finish, so waiting on them moved the harness on while the
@@ -387,6 +402,67 @@ switch_off_row "Product photos"
 switch_off_row "Interactions"
 switch_off_row "Dose rules"
 start_download launch1-started
+
+# Case 1, part one: kill the app in the middle of the at-rest copy.
+#
+# This is the state his phone lives in. The copy is a ~20 s export of the whole pack into
+# <pack>.migrating, and it only becomes the encrypted pack at the rename at its end; a process killed
+# anywhere before that leaves the plaintext pack in place and a partial copy beside it. The run watches
+# the copy grow and force-stops the app once it is real, then asserts the state it left behind.
+echo "== case 1: kill the app about 10 s into the copy"
+KILLED=no
+i=0
+while [ "$i" -lt 300 ]; do
+  MIG=$(pack_size search.v1.db.migrating)
+  case "$MIG" in ''|*[!0-9]*) MIG=0 ;; esac
+  if [ "$MIG" -gt 20000000 ]; then
+    adb shell am force-stop $PKG >/dev/null 2>&1
+    KILLED=yes
+    echo "force-stop with .migrating at $MIG bytes" >> "$OUT/kill.txt"
+    shot case1-killed
+    break
+  fi
+  sleep 1
+  i=$((i + 1))
+done
+if [ "$KILLED" != "yes" ]; then
+  echo "KILL MISS: the copy was never caught in flight, so the state under test was not reached" >> "$OUT/misses.txt"
+fi
+sleep 2
+SRC_PLAIN=$(is_plain search.v1.db)
+MIG_AFTER=$(pack_size search.v1.db.migrating)
+case "$MIG_AFTER" in ''|*[!0-9]*) MIG_AFTER=0 ;; esac
+{
+  echo "after the kill: search.v1.db plaintext=$SRC_PLAIN size=$(pack_size search.v1.db)"
+  echo "after the kill: search.v1.db.migrating=$MIG_AFTER"
+  adb shell run-as $PKG ls -l files 2>/dev/null | tr -d '\r'
+} >> "$OUT/kill.txt" 2>&1
+[ "$SRC_PLAIN" = "yes" ] || echo "KILL MISS: search.v1.db was not left plaintext, so nothing was interrupted" >> "$OUT/misses.txt"
+[ "$MIG_AFTER" -gt 0 ] || echo "KILL MISS: no partial .migrating was left behind" >> "$OUT/misses.txt"
+
+# Case 1, part two: relaunch. The app must finish the copy by itself and end encrypted.
+echo "== case 1: relaunch, the copy must finish on its own"
+adb logcat -c >/dev/null 2>&1 || true
+launch
+i=0
+while [ "$i" -lt 72 ]; do
+  MIG=$(pack_size search.v1.db.migrating)
+  case "$MIG" in ''|*[!0-9]*) MIG=0 ;; esac
+  if [ "$MIG" -eq 0 ] && [ "$(is_plain search.v1.db)" = "no" ]; then break; fi
+  sleep 5
+  i=$((i + 1))
+done
+ENC_AFTER=$(is_plain search.v1.db)
+LEFT_AFTER=$(leftovers search.v1.db)
+{
+  echo "after the relaunch: search.v1.db plaintext=$ENC_AFTER size=$(pack_size search.v1.db)"
+  echo "after the relaunch: leftovers=[$LEFT_AFTER]"
+} >> "$OUT/kill.txt" 2>&1
+shot case1-relaunched
+[ "$ENC_AFTER" = "no" ] || echo "CASE1 MISS: the pack is still plaintext after the relaunch ($(pack_size search.v1.db) bytes)" >> "$OUT/misses.txt"
+[ -z "$LEFT_AFTER" ] || echo "CASE1 MISS: leftovers after the relaunch: $LEFT_AFTER" >> "$OUT/misses.txt"
+search_works case1 || true
+
 i=0
 while [ "$i" -lt 60 ]; do
   trace | grep -qE "db.verify medicines installed v" && break
@@ -403,6 +479,8 @@ echo "== launch 2: nothing touched in between"
 adb logcat -c >/dev/null 2>&1 || true
 launch
 sleep 30
+MED2=$(pack_size medicines.v1.db); SEARCH2=$(pack_size search.v1.db)
+LEFT2="$(leftovers medicines.v1.db)$(leftovers search.v1.db)"
 adb logcat -d -s PdTrace -t 20000 2>/dev/null | grep "db.audit" > "$OUT/audit-launch2.txt" || true
 trace > "$OUT/trace-launch2.txt"
 adb shell run-as $PKG ls -l files 2>/dev/null | tr -d '\r' > "$OUT/files-launch2.txt" || true
@@ -412,20 +490,41 @@ echo "== launch 3: again, so a one-off is told apart from a pattern"
 adb logcat -c >/dev/null 2>&1 || true
 launch
 sleep 30
+MED3=$(pack_size medicines.v1.db); SEARCH3=$(pack_size search.v1.db)
+LEFT3="$(leftovers medicines.v1.db)$(leftovers search.v1.db)"
 adb logcat -d -s PdTrace -t 20000 2>/dev/null | grep "db.audit" > "$OUT/audit-launch3.txt" || true
 trace > "$OUT/trace-launch3.txt"
 adb shell run-as $PKG ls -l files 2>/dev/null | tr -d '\r' > "$OUT/files-launch3.txt" || true
 shot launch3
 
+# Case 2: three launches with nothing touched, and the number he will look at is that nothing grew.
+# A pack that is rewritten on every launch - by a migration that never commits, or by a copy that
+# starts again from zero - shows up here as a different size, and a pack that is half-encrypted shows
+# up as a leftover file beside it.
+[ "$MED2" = "$MED3" ] || echo "GROWTH: medicines.v1.db $MED2 -> $MED3 across two launches" >> "$OUT/misses.txt"
+[ "$SEARCH2" = "$SEARCH3" ] || echo "GROWTH: search.v1.db $SEARCH2 -> $SEARCH3 across two launches" >> "$OUT/misses.txt"
+[ -z "$LEFT2" ] || echo "CASE2 MISS: leftovers after launch 2: $LEFT2" >> "$OUT/misses.txt"
+[ -z "$LEFT3" ] || echo "CASE2 MISS: leftovers after launch 3: $LEFT3" >> "$OUT/misses.txt"
+
 echo "== verdict"
 {
+  echo "--- sizes, launch by launch"
+  echo "medicines.v1.db: $MED2 -> $MED3   search.v1.db: $SEARCH2 -> $SEARCH3"
+  echo "--- the kill test"
+  cat "$OUT/kill.txt" 2>/dev/null || echo none
   echo "--- pack files after each launch"
   for f in files-launch1.txt files-launch2.txt files-launch3.txt; do echo "[$f]"; grep -E "v1\.db|\.size|\.version|plain-at-rest|migrating|journal|wal|shm" "$OUT/$f" 2>/dev/null || echo "none"; done
   echo "--- audit lines per launch"
   for f in audit-launch1.txt audit-launch2.txt audit-launch3.txt; do echo "[$f]"; cat "$OUT/$f" 2>/dev/null || echo none; done
   echo "--- install and secure lines"
-  grep -hE "install-swap|secure-before|install-done|db.verify .* installed|db.secure .* copy" "$OUT"/trace-launch*.txt 2>/dev/null | head -20 || echo none
+  grep -hE "install-swap|secure-before|install-done|db.verify .* installed|db.secure .* copy|pack.migrate" "$OUT"/trace-launch*.txt 2>/dev/null | head -30 || echo none
   echo "--- misses"
   cat "$OUT/misses.txt" 2>/dev/null || echo none
 } > "$OUT/verdict.txt" 2>&1
 cat "$OUT/verdict.txt"
+
+if [ -s "$OUT/misses.txt" ]; then
+  echo "PROOF FAILED - every line above is an assertion that did not hold"
+  exit 1
+fi
+echo "PROOF PASSED"
