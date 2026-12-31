@@ -1,5 +1,7 @@
-version_code=1567
-version_name=1.0.259
+version_code=1568
+version_name=1.0.260
 commit=HEAD
-publish=false
+publish=true
 abis=arm
+notes_en=The home header card now sits on the mesh gradient he specified: deep navy with four soft glows, a 24dp radius and a hairline glass border, mirrored with the language so the quiet corner stays behind the wordmark in both Arabic and English.
+notes_ar=كارت الهوم بقى على الميش اللي حدده: كحلي غامق بأربع توهجات ناعمة، كورنر 24، وحد زجاجي رفيع، ومعكوس مع اتجاه اللغة فالكورنر الهادي يفضل ورا الشعار في العربي والإنجليزي.
