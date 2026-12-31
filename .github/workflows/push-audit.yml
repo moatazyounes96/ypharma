@@ -58,6 +58,8 @@ jobs:
                   return None
               return json.loads(body)
 
+          first = feed(limit=20)
+          print("data keys:", list((first or {}).get("data", {}).keys()))
           items, cursor = [], ""
           for page in range(10):
               d = feed(cursor=cursor, limit=20)
@@ -66,7 +68,9 @@ jobs:
               data = d.get("data", {})
               batch = data.get("items", [])
               items.extend(batch)
-              cursor = data.get("next_cursor") or ""
+              cursor = (data.get("next_cursor") or data.get("cursor") or data.get("next") or "")
+              if page == 0:
+                  print("first page cursor ->", repr(cursor))
               if not batch or not cursor:
                   break
           print("posts read:", len(items))
