@@ -1,5 +1,7 @@
-version_code=1578
-version_name=1.0.270
+version_code=1579
+version_name=1.0.271
 commit=HEAD
-publish=false
+publish=true
 abis=arm
+notes_en=The drug page's cards are more compact - the action tiles, the company card and the ingredient card each give back some height - and the availability band now always draws: the group and the status together, or the status alone when a product has no group. The company name comes off the hero, so the hero is the drug name, its strength, the pack line and the price.
+notes_ar=كروت صفحة الدواء بقت أصغر شوية: كروت الأكشن وكارت الشركة وكارت المادة الفعالة كل واحد رجّع جزء من طوله، وشريط التوفر بقى بيتعرض دايماً - المجموعة والحالة مع بعض، أو الحالة لوحدها لو المنتج ملوش مجموعة. واسم الشركة اتشال من الهيرو، فبقى اسم الدواء والتركيز وسطر العلبة والسعر.

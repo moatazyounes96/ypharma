@@ -1019,21 +1019,11 @@ fun DetailScreen(
                         // the ingredient card. The strip is the chrome file's; the two blocks below it
                         // are DdDrugBlocks.kt.
                         val heroPrice = ArNum.digitsOrNull((p.priceEgp ?: p.finalPrice)?.let { priceDisplay(it.toString()) ?: it.toString() } ?: f.priceNum?.let { priceDisplay(it) ?: it }, ar)
-                        // The strip carries the product's company, not the department: "Human
-                        // Medicines" told the reader nothing about the box in their hand (his word,
-                        // 30 Dec 2026). Same language first, then the other language's value, then
-                        // the manufacturer the facts block resolved; a product with no company
-                        // anywhere leaves the strip empty rather than naming the department.
-                        val heroCompany = listOfNotNull(
-                            // Initials read the same in both languages, so they come before the
-                            // language pick: GSK is GSK on an Arabic page too (his rule, 31 Dec 2026).
-                            companyInitialsOf(p.companyEn),
-                            if (ar) p.companyAr else p.companyEn,
-                            if (ar) p.manufacturerAr else p.manufacturerEn,
-                            if (ar) p.companyEn else p.companyAr,
-                            if (ar) p.manufacturerEn else p.manufacturerAr,
-                            f.manufacturer,
-                        ).mapNotNull { it?.trim()?.takeIf { v -> v.isNotEmpty() } }.firstOrNull()
+                        // The hero no longer names the company at all (his note, 31 Dec 2026: "take
+                        // the company's name off the card that carries the drug's name"): it sits on
+                        // the line above the trade name and the company card right below the hero
+                        // already says it, so the hero keeps the name, the strength, the pack line
+                        // and the price, and nothing else.
                         val heroFormLine = listOfNotNull(
                             f.form?.takeIf { it.isNotBlank() },
                             heroPack?.takeIf { it.isNotBlank() },
@@ -1054,7 +1044,6 @@ fun DetailScreen(
                         // step back up to 11sp. The code still appears further down the page, in the
                         // ATC line of the sections block, and that is deliberately untouched.
                         val heroAtcGroup = heroAtc?.substringAfter(" - ", "")?.trim()?.takeIf { it.isNotBlank() }
-                        val heroHasStrip = heroAtcGroup != null
                         // The band and the dark card are one card: one clip, one shadow, and the
                         // band's cyan covers the card's own top instead of sitting behind rounded
                         // corners as a second shape (his correction, 31 Dec 2026: the band keeps no
@@ -1068,26 +1057,28 @@ fun DetailScreen(
                                 .ddCardShadow(heroCardShape)
                                 .clip(heroCardShape),
                         ) {
-                            if (heroAtcGroup != null) {
-                                DdDrugClassStrip(
-                                    atcDescription = heroAtcGroup,
-                                    // Only a recorded status: "لا توجد بيانات" in the band would be
-                                    // a panel whose whole content is the absence of data, which he
-                                    // does not want drawn.
-                                    availabilityText = if (availabilityKnown(availabilityStatus)) heroAvail else null,
-                                    availabilityStatus = availabilityStatus,
-                                    // The band runs 24dp down behind the card's rounded shoulders, so
-                                    // the sky shows there instead of the page.
-                                    underlap = 24.dp,
-                                )
-                            }
-                            // Pushed down by the band's own 34dp, which is the band's whole height:
-                            // the card's body starts where the band's straight bottom edge ends.
-                            Column(Modifier.padding(top = if (heroHasStrip) 34.dp else 0.dp)) {
+                            // The band draws on every product, group or no group (his note, 31 Dec
+                            // 2026: «خليه سواء فيه او مفيش»). Without a group the row carries the
+                            // status alone; with neither it is still the card's sky head, which is
+                            // what the page is designed around.
+                            DdDrugClassStrip(
+                                atcDescription = heroAtcGroup,
+                                // Only a recorded status: "لا توجد بيانات" in the band would be a
+                                // panel whose whole content is the absence of data, which he does
+                                // not want drawn.
+                                availabilityText = if (availabilityKnown(availabilityStatus)) heroAvail else null,
+                                availabilityStatus = availabilityStatus,
+                                // The band runs 24dp down behind the card's rounded shoulders, so
+                                // the sky shows there instead of the page.
+                                underlap = 24.dp,
+                            )
+                            // Pushed down by the band's own 34dp, which is the band's whole height
+                            // and is always there now: the card's body starts where the band's
+                            // straight bottom edge ends.
+                            Column(Modifier.padding(top = 34.dp)) {
                             DdDrugHeroBlock(
                                 ar = ar,
                                 name = ddName,
-                                companyLine = heroCompany,
                                 strengthLine = ddConc.firstOrNull(),
                                 formLine = heroFormLine,
                                 priceNumber = heroPrice,

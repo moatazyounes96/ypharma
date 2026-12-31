@@ -293,13 +293,16 @@ internal fun DdDrugIngredientBlock(
     Column(
         modifier
             .fillMaxWidth()
-            .heightIn(min = 62.dp)
+            .heightIn(min = 54.dp)
             .ddCardShadow(shape)
             .clip(shape)
             .background(Color.White)
             .border(1.dp, BlockHairline, shape)
-            .padding(DdCardInset),
-        verticalArrangement = Arrangement.spacedBy(DdCardGap),
+            // Tighter than the card rhythm's 16dp on purpose: he called this card and the company
+            // card out as carrying a lot of empty height for one line each (31 Dec 2026), and asked
+            // for both to be compact. The type is untouched.
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text(
             label,

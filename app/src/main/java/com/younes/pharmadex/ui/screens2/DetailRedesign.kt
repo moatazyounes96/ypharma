@@ -685,7 +685,7 @@ private fun DdToolCard(
         // shadow. The tool's accent stays on its bar and its label, never on the edge.
         Box(
             modifier
-                .heightIn(min = maxOf(tool.minHeight, 102.dp))
+                .heightIn(min = maxOf(tool.minHeight, 78.dp))
                 .ddCardShadow(shape)
                 .clip(shape)
                 .background(tokens.card)
@@ -697,7 +697,7 @@ private fun DdToolCard(
             Box(
                 Modifier
                     .align(Alignment.TopStart)
-                    .padding(top = 13.dp)
+                    .padding(top = 10.dp)
                     .width(3.5.dp)
                     .height(22.dp)
                     .clip(RoundedCornerShape(topEnd = 99.dp, bottomEnd = 99.dp))
@@ -710,7 +710,7 @@ private fun DdToolCard(
                     .graphicsLayer { rotationZ = -10f },
             )
             Column(
-                Modifier.fillMaxSize().padding(start = 15.dp, end = 14.dp, top = 14.dp, bottom = 13.dp),
+                Modifier.fillMaxSize().padding(start = 13.dp, end = 12.dp, top = 10.dp, bottom = 9.dp),
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
@@ -720,7 +720,7 @@ private fun DdToolCard(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(4.dp))
                 Box(
                     Modifier
                         .clip(RoundedCornerShape(999.dp))
@@ -835,11 +835,11 @@ internal fun DdMakerCard(
     DdCard(tokens, padding = 0.dp) {
         // Keep text and the real watermark in separate lanes in both layout directions.
         Row(
-            Modifier.fillMaxWidth().clipToBounds().padding(DdCardInset),
+            Modifier.fillMaxWidth().clipToBounds().padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(DdCardGap),
         ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(DdCardGap)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(makerLabel, style = ddSt(11f, FontWeight.SemiBold, tokens.textSecondary))
                 if (makerName != null) {
                     Text(
@@ -877,8 +877,8 @@ internal fun DdMakerCard(
                 // without crowding it or making the row taller than the card's own rhythm.
                 val aspect = logo.width.toFloat() / logo.height.coerceAtLeast(1)
                 val wide = aspect > 1.4f
-                val boxW = if (wide) 108.dp else 72.dp
-                val boxH = if (wide) (108f / aspect).dp else 72.dp
+                val boxW = if (wide) 92.dp else 60.dp
+                val boxH = if (wide) (92f / aspect).dp else 60.dp
                 val fitsByWidth = aspect > boxW.value / boxH.value
                 val fitW = if (fitsByWidth) boxW else (boxH.value * aspect).dp
                 val fitH = if (fitsByWidth) (boxW.value / aspect).dp else boxH
@@ -895,11 +895,11 @@ internal fun DdMakerCard(
         if (registrationNumber != null) {
             Box(Modifier.fillMaxWidth().height(1.dp).background(tokens.divider))
             Row(
-                Modifier.fillMaxWidth().padding(DdCardInset),
+                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(DdCardGap),
             ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(DdCardGap)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(registrationLabel, style = ddSt(11f, FontWeight.SemiBold, tokens.textSecondary))
                     Row(
                         Modifier.clickable {
