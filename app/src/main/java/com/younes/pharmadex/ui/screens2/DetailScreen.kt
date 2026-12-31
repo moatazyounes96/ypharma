@@ -914,6 +914,10 @@ fun DetailScreen(
                         ?: if (isCos) null else arabicTradeName(p.nameStrengthAr)
                     val nameEn = p.tradeNameEn.trim().takeIf { it.isNotBlank() }
                     val ddName = cleanTradeName((if (ar) nameAr ?: nameEn else nameEn ?: nameAr) ?: "—")
+                    // The product's active substances, read once here: the drug page's ingredient card
+                    // uses them and that card now sits outside the branch below, after the move (his
+                    // note, 31 Dec 2026: the maker card goes above it). One read, not one per branch.
+                    val ddRows = ingredientRows(p, ar)
                     if (isCos) {
                         // One page shape for every department (his ask, 23 Dec 2026). The cosmetic page
                         // opens on the same obsidian hero the human drug page uses - same name and price
@@ -976,7 +980,6 @@ fun DetailScreen(
                             ),
                         )
                     } else {
-                        val ddRows = ingredientRows(p, ar)
                         // The hero badge sits right beside the trade name, so it carries the amount
                         // and unit only: "500 mg" / "500 مجم", never the substance name again.
                         val ddConc = strengthParts(p).map { t ->
@@ -1105,7 +1108,60 @@ fun DetailScreen(
                         if (heroPhotoOpen && ddPhoto != null) {
                             ProductPhotoPreview(ddPhoto!!, ddPhotoId, ar) { heroPhotoOpen = false }
                         }
-                        // Block 2: the active ingredient card.
+                    }
+
+                    // The company card, directly under the hero and above the active-substance card
+                    // (his note, 31 Dec 2026: the maker goes above what the product is made of, not
+                    // under it). It used to be drawn far down the page with the claims.
+                    val visibleMaker = f.manufacturer?.takeIf { !ar || it.any { c -> c in '\u0600'..'\u06FF' && c.isLetter() } }
+                    val originLabel = f.origin?.takeIf { it.isNotBlank() }
+                        ?.let { com.younes.pharmadex.data.CatalogLocalize.registrationType(it, ar) ?: it }
+                    if (visibleMaker != null || !f.regNo.isNullOrBlank() || originLabel != null ||
+                        (ar && !(p.manufacturerEn ?: p.companyEn).isNullOrBlank())) {
+                        val logoCtx = androidx.compose.ui.platform.LocalContext.current
+                        val logoNames = listOfNotNull(f.manufacturer,
+                            if (f.manuIsCompany) p.companyEn else p.manufacturerEn ?: p.companyEn?.takeIf { p.companyLogoOk })
+                            .distinct()
+                        val makerLogo by produceState<android.graphics.Bitmap?>(null, logoNames, f.manuLogoAllowed) {
+                            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                resolveMakerLogo(
+                                    names = logoNames,
+                                    byName = { n -> com.younes.pharmadex.data.CompanyLogoStore.forManufacturer(logoCtx, n) },
+                                )
+                            }
+                        }
+                        // 14dp, the gap the active-substance card took from the hero, so the card
+                        // rhythm under the hero is unchanged by the move.
+                        Box(Modifier.padding(start = PdSpace.ScreenPadding, end = PdSpace.ScreenPadding, top = 14.dp)) {
+                            DdMakerCard(
+                                makerLabel = when {
+                                    f.manuIsCompany && ar -> "الشركة"
+                                    f.manuIsCompany -> "Company"
+                                    ar -> "المصنع"
+                                    else -> "Manufacturer"
+                                },
+                                makerName = visibleMaker,
+                                originLabel = originLabel,
+                                logo = makerLogo?.asImageBitmap(),
+                                registrationLabel = if (ar) "رقم التسجيل بهيئة الدواء" else "EDA registration no.",
+                                registrationNumber = f.regNo?.takeIf { it.isNotBlank() },
+                                statusLabel = f.license?.takeIf { it.isNotBlank() }
+                                    ?.let { com.younes.pharmadex.data.CatalogLocalize.licenseStatus(it, ar) ?: it },
+                                registrationExtra = listOfNotNull(
+                                    p.marketingType?.takeIf { it.isNotBlank() }?.let { (if (ar) "التسويق: " else "Marketing: ") + it },
+                                    p.pricingStatus?.takeIf { it.isNotBlank() }?.let { (if (ar) "التسعير: " else "Pricing: ") + it },
+                                ).joinToString(" · ").ifBlank { null },
+                                tokens = dd,
+                                onCopyRegistration = {},
+                            )
+                        }
+                    }
+
+                    // Block 2: the active ingredient card, now under the company card (his note,
+                    // 31 Dec 2026: the maker sits above what the product is made of). The guard keeps
+                    // it on the drug page only - the cosmetic page draws its own ingredients card in
+                    // its own branch above, and must not get this one as well.
+                    if (!isCos) {
                         DdDrugIngredientBlock(
                             ar = ar,
                             label = if (ddRows.size > 1) (if (ar) "المواد الفعالة" else "Active ingredients") else (if (ar) "المادة الفعالة" else "Active ingredient"),
@@ -1115,8 +1171,8 @@ fun DetailScreen(
                         )
                     }
 
-                    // The sheet's own legal classification, in his own card, directly under the hero
-                    // card and above the four quick tools. Nothing is drawn when the pack is absent or
+                    // The sheet's own legal classification, in his own card, under the company card
+                    // and above the four quick tools. Nothing is drawn when the pack is absent or
                     // the sheet does not classify this product - never a "not classified" line.
                     val legalEntry = remember(localId, p.productId) {
                         com.younes.pharmadex.data.LegalClassStore.of(localCtx, localId ?: p.productId)
@@ -1341,51 +1397,8 @@ fun DetailScreen(
                         dearest = dearestAlt,
                         modifier = Modifier.padding(start = PdSpace.ScreenPadding, end = PdSpace.ScreenPadding, top = 12.dp),
                     )
-                    // The manufacturer card, its registration and the claims: kept as they were, in the
-                    // same order, under the leaflet card.
+                    // The claims: kept as they were, under the leaflet card.
                     run {
-                        val visibleMaker = f.manufacturer?.takeIf { !ar || it.any { c -> c in '\u0600'..'\u06FF' && c.isLetter() } }
-                        val originLabel = f.origin?.takeIf { it.isNotBlank() }
-                            ?.let { com.younes.pharmadex.data.CatalogLocalize.registrationType(it, ar) ?: it }
-                        if (visibleMaker != null || !f.regNo.isNullOrBlank() || originLabel != null ||
-                            (ar && !(p.manufacturerEn ?: p.companyEn).isNullOrBlank())) {
-                            val logoCtx = androidx.compose.ui.platform.LocalContext.current
-                            val logoNames = listOfNotNull(f.manufacturer,
-                                if (f.manuIsCompany) p.companyEn else p.manufacturerEn ?: p.companyEn?.takeIf { p.companyLogoOk })
-                                .distinct()
-                            val makerLogo by produceState<android.graphics.Bitmap?>(null, logoNames, f.manuLogoAllowed) {
-                                value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                    resolveMakerLogo(
-                                        names = logoNames,
-                                        byName = { n -> com.younes.pharmadex.data.CompanyLogoStore.forManufacturer(logoCtx, n) },
-                                    )
-                                }
-                            }
-                            Box(Modifier.padding(horizontal = PdSpace.ScreenPadding, vertical = 12.dp)) {
-                                DdMakerCard(
-                                    makerLabel = when {
-                                        f.manuIsCompany && ar -> "الشركة"
-                                        f.manuIsCompany -> "Company"
-                                        ar -> "المصنع"
-                                        else -> "Manufacturer"
-                                    },
-                                    makerName = visibleMaker,
-                                    originLabel = originLabel,
-                                    logo = makerLogo?.asImageBitmap(),
-                                    registrationLabel = if (ar) "رقم التسجيل بهيئة الدواء" else "EDA registration no.",
-                                    registrationNumber = f.regNo?.takeIf { it.isNotBlank() },
-                                    statusLabel = f.license?.takeIf { it.isNotBlank() }
-                                        ?.let { com.younes.pharmadex.data.CatalogLocalize.licenseStatus(it, ar) ?: it },
-                                    registrationExtra = listOfNotNull(
-                                        p.marketingType?.takeIf { it.isNotBlank() }?.let { (if (ar) "التسويق: " else "Marketing: ") + it },
-                                        p.pricingStatus?.takeIf { it.isNotBlank() }?.let { (if (ar) "التسعير: " else "Pricing: ") + it },
-                                    ).joinToString(" · ").ifBlank { null },
-                                    tokens = dd,
-                                    onCopyRegistration = {},
-                                )
-                            }
-                        }
-
                         val claims = remember(p, ar) { p.claimsList(ar) }
                         if (claims != null && claims.second.isNotEmpty()) {
                             val allClaims = claims.second

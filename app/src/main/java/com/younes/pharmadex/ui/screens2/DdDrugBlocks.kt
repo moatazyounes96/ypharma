@@ -396,7 +396,11 @@ internal fun DdDrugPriceCompareBlock(
     val barSpan = 14f // 28.5dp at the cheapest, 42.5dp at the dearest
     fun label(row: Pair<String?, Double>): String {
         val name = row.first?.trim()?.takeIf { it.isNotEmpty() }
-        return if (name == null) ddMoney(row.second) else "$name ${ddMoney(row.second)}"
+        // The name alone under the bar (his note, 31 Dec 2026: "شيل الرقم من جنب اسم الدوا", and
+        // «في شريط المثائل قصدى» - it is the alternatives chart he means). The figure already stands
+        // above that bar, and repeating it beside the name read as a second, competing number. A row
+        // the pack gives no name for keeps its price, because then the price is all the label has.
+        return name ?: ddMoney(row.second)
     }
     Column(
         modifier

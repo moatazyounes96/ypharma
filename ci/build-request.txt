@@ -1,5 +1,7 @@
-version_code=1577
-version_name=1.0.269
+version_code=1578
+version_name=1.0.270
 commit=HEAD
-publish=false
+publish=true
 abis=arm
+notes_en=The drug page carries the company card again, now directly above the active-ingredient card, with the company's logo drawn whole and upright. The alternatives chart labels show the name only, with the figure kept above each bar.
+notes_ar=صفحة الدواء رجّعت كارت الشركة، ودلوقتي فوق كارت المادة الفعالة، ولوجو الشركة بيتعرض كامل وعدل. وشرايط رسم البدائل بقت بالاسم بس، والرقم فوق كل عمود زي ما هو.
