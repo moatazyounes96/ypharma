@@ -1,5 +1,7 @@
-version_code=1570
-version_name=1.0.262
+version_code=1571
+version_name=1.0.263
 commit=HEAD
-publish=false
+publish=true
 abis=arm
+notes_en=The home slider no longer starts under the search field: its first card now begins below the floating field at rest, so the top of the first card is not hidden behind it.
+notes_ar=سلايدر الهوم مبقاش بيبدأ تحت خانة البحث: أول كارت فيه بيبدأ تحت الخانة العائمة وهي في وضعها، فمش بيتغطى جزء منه.

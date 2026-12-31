@@ -808,8 +808,13 @@ fun HomeScreen(
                             .verticalScroll(homeScroll)
                             .testTag("home-scroll"),
                     ) {
-                        // No gap of our own above the slider: the page's first pixel is the card's
-                        // last one, and the field floats over the two of them.
+                        // The field's row at rest: 6dp under the card's edge plus the field's own
+                        // 48dp. Content therefore begins at the field's bottom edge, and the page
+                        // only passes behind the field once it is actually scrolling. Fixed on
+                        // purpose: barTopPad follows the fold, and a spacer that grew while the page
+                        // moved would push the content down under the finger. His note, 31 Dec 2026:
+                        // the slider's first card was clipped by the floating field at rest.
+                        Spacer(Modifier.height(54.dp))
                         // The admin's slider, at the top of the page and inside the scroll, so it moves
                         // with the content instead of pinning itself under the search. It reads
                         // home_slides on the platform, keeps the last good list, and draws nothing at
