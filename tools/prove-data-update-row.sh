@@ -220,6 +220,27 @@ shot 04-setup-started
 wait_installed search 900 || echo "PACK MISS: the search index was not installed on the first run" >> "$OUT/misses.txt"
 wait_installed "$PART" 900 || echo "PACK MISS: the $PART pack was not installed on the first run" >> "$OUT/misses.txt"
 wait_home 480 || echo "HOME MISS: the app never left the setup page on the first run" >> "$OUT/misses.txt"
+
+# Home comes up while the big pack is still being written: the first run's download was still running
+# when the walk moved on, and the next launch found the medicines file half-written and refused to
+# open it ("will not open with this phone's key"), so the start check never ran and no row could be
+# written (run 52943899025, 31 Dec 2026). The walk waits for the transfer to finish and for the app's
+# own selfcheck to say the catalogue opened, before it touches anything.
+echo "== wait for the first-run download to finish"
+i=0
+PARTS=1
+while [ "$i" -lt 900 ]; do
+  PARTS=$(adb shell run-as $PKG ls files 2>/dev/null | grep -c '\.part$' | tr -d '\r')
+  OPEN=$(trace | grep -E "selfcheck.pack medicines v[0-9]+ installed=true.*opened=true" | tail -1)
+  if [ "${PARTS:-1}" = "0" ] && [ -n "$OPEN" ]; then
+    echo "download finished after $((i * 15))s; $OPEN" | tee -a "$OUT/steps.txt"
+    break
+  fi
+  sleep 15
+  i=$((i + 15))
+done
+[ "$i" -ge 900 ] && echo "DOWNLOAD MISS: the first-run transfer never finished (parts=$PARTS)" >> "$OUT/misses.txt"
+trace > "$OUT/trace-0-first-run.txt" 2>/dev/null || true
 shot 05-first-run-done
 {
   echo "search $(stored_version search)"
