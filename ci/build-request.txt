@@ -1,7 +1,5 @@
 version_code=1577
 version_name=1.0.269
 commit=HEAD
-publish=true
+publish=false
 abis=arm
-notes_en=The drug page is rebuilt as one card: the availability band runs flush inside the card and takes its colour from the state itself, the company card sits under the active substance, the ATC group is shown whole at a size that fits the longest one, and the spacing of the hero block is evened out.
-notes_ar=صفحة الدواء بقت كارت واحد: شريط التوفر جوه الكارت على طول وبلون الحالة نفسها، وكارت الشركة تحت المادة الفعالة، ومجموعة ATC بتتعرض كاملة بمقاس يستوعب أطول واحدة، والمسافات في بلوك العنوان اتظبطت.
