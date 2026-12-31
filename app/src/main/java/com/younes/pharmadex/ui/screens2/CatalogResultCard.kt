@@ -51,6 +51,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
@@ -78,6 +79,7 @@ import com.younes.pharmadex.data.v3.PdCatalog
 import com.younes.pharmadex.hasArabicLetters
 import com.younes.pharmadex.isolateNumbers
 import com.younes.pharmadex.ltrRun
+import com.younes.pharmadex.rtlRun
 import com.younes.pharmadex.ui.components.*
 import com.younes.pharmadex.ui.theme.*
 import kotlin.math.roundToInt
@@ -1204,7 +1206,12 @@ internal fun CatalogResultCard(
         when {
             !isArabicView -> it
             !hasArabicLetters(it) -> ltrRun(it)
-            else -> isolateNumbers(it)
+            // One isolate per ingredient, joined with the Arabic comma: a comma between two mixed
+            // runs is neutral, so the list used to be reordered around it (his note, 31 Dec 2026).
+            else -> it.split(',', '\u060C', ';', '\u061B')
+                .map { part -> part.trim() }
+                .filter { part -> part.isNotEmpty() }
+                .joinToString("\u060C ") { part -> segment(isolateNumbers(part)) }
         }
     }
 
@@ -1413,7 +1420,13 @@ internal fun CatalogResultCard(
                             Column {
                                 pairs.forEach { (name, value) ->
                                     Text(
-                                        text = "\u2066" + name + " " + value + "\u2069",
+                                        // Name first, then its concentration as one piece: the
+                                        // name and the amount are separate isolates so neither can
+                                        // drift into the other, and the unit is the screen's own
+                                        // (his note, 31 Dec 2026: "45 mg هيستيدين" - the number sat
+                                        // away from its unit and the sentence read backwards).
+                                        text = segment(name) + "\u00A0" +
+                                            if (isArabicView) localizeDose(value) else value,
                                         style = ddSt(10f, FontWeight.ExtraBold, tokens.textPrimary, lh = 13f),
                                         // Whole, never cut: at the largest text size the substance
                                         // and its strength no longer fit one line and the chip used
@@ -1426,7 +1439,18 @@ internal fun CatalogResultCard(
                             }
                         } else {
                             Text(
-                                text = "\u2066" + (strength ?: "") + "\u2069",
+                                // A strength written in the screen's own script is a list of
+                                // segments - "ميكروجرام / 4000 / 100 وحدة دولية" - and one LTR run
+                                // around it hands them back in the wrong order. Each segment is its
+                                // own isolate and the slashes keep the order they were built in.
+                                // A Latin strength stays one left-to-right run, as it was.
+                                text = if (isArabicView && hasArabicLetters(strength.orEmpty())) {
+                                    strength.orEmpty().split("/")
+                                        .map { it.trim() }.filter { it.isNotEmpty() }
+                                        .joinToString(" / ") { segment(it) }
+                                } else {
+                                    ltrRun(strength.orEmpty())
+                                },
                                 style = ddSt(10f, FontWeight.ExtraBold, tokens.textPrimary, lh = 14f),
                                 // Whole, never cut: a strength that needs two lines gets them.
                                 maxLines = 2,
@@ -1462,7 +1486,8 @@ internal fun CatalogResultCard(
                         ) {
                             strengthPairs.forEach { (substance, value) ->
                                 Text(
-                                    text = "\u2066" + substance + " " + value + "\u2069",
+                                    text = segment(substance) + "\u00A0" +
+                                        if (isArabicView) localizeDose(value) else value,
                                     style = ddSt(10f, FontWeight.ExtraBold, tokens.textPrimary, lh = 13f),
                                     // Same rule as the badge above: two lines before a cut.
                                     maxLines = 2,
@@ -1484,7 +1509,16 @@ internal fun CatalogResultCard(
                         // used to take.
                         Text(
                             text = resultMetaLineStyled(form, route, packLine, companyNotIngredient),
-                            style = ddSt(11.2f, FontWeight.SemiBold, tokens.textSecondary, lh = 15f),
+                            // The direction is set here rather than inherited: the four slots must
+                            // come out in the order he signed off on 23 Dec - pack, form, route,
+                            // company - whatever direction the paragraph around them resolves to.
+                            // His screenshot on 1.0.261, 31 Dec 2026: the line came out with the
+                            // company first, which is the same four slots read from the wrong end.
+                            style = ddSt(11.2f, FontWeight.SemiBold, tokens.textSecondary, lh = 15f)
+                                .copy(
+                                    textDirection = if (isArabicView) TextDirection.Rtl
+                                    else TextDirection.Ltr
+                                ),
                             // Two lines give the manufacturer room instead of shortening what
                             // precedes it (owner, 30 Dec 2026).
                             maxLines = 2,
@@ -1854,12 +1888,26 @@ internal fun resultMetaLineStyled(form: String?, route: String?, pack: String?, 
     return buildAnnotatedString {
         parts.forEachIndexed { index, (text, bold) ->
             if (index > 0) append(" | ")
+            // Each slot is its own isolate, so the pipe between them cannot let bidi reorder the
+            // line: pack, then form, then route, then company, in both languages (his note,
+            // 31 Dec 2026: the meta line came out as company first on the Arabic screen).
+            val slot = segment(text)
             if (bold) {
-                withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(text) }
+                withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(slot) }
             } else {
-                append(text)
+                append(slot)
             }
         }
     }
 }
 
+/**
+ * One slot of a composed line, wrapped so bidi cannot reorder it against its neighbours.
+ *
+ * The card joins several slots into one string - pack, form, route and company on the meta line, a
+ * substance and its concentration on a combination row, the ingredients on the footer strip. The
+ * separators between them are neutral characters, so in an Arabic paragraph the slots swap places
+ * around them. Each slot leaves here as its own isolate: an Arabic slot as a right-to-left isolate,
+ * a Latin one as a left-to-right isolate. What the card builds is what the reader gets.
+ */
+private fun segment(s: String): String = if (hasArabicLetters(s)) rtlRun(s) else ltrRun(s)
