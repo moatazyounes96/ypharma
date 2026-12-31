@@ -37,7 +37,15 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
-private class SimplePicked(val pdMed: String?, val row: Long, val name: String)
+private class SimplePicked(
+    val pdMed: String?,
+    val row: Long,
+    val name: String,
+    /** The pack's own line for the picked row, when the picker read it: form, strength, company. */
+    val form: String = "",
+    val strength: String = "",
+    val company: String = "",
+)
 
 private class SimpleDraft(
     val name: String, val amount: String, val unit: String, val form: DosageForm, val times: Int,
@@ -97,6 +105,12 @@ private class ConceptPalette {
     val InfoBg: Color get() = t.brand.copy(alpha = 0.08f)
     val InfoBorder: Color get() = t.brand.copy(alpha = 0.22f)
     val InfoText: Color get() = t.brand
+    /**
+     * The note title's ink. #1D4ED8 measures 6.70:1 on white, where the brand's #0284C7 stopped at
+     * 4.10 and left the third row's title short of the body under it (main, 31 Dec 2026). On the dark
+     * cards that same blue cannot be read, so it lifts to the sky the theme already carries.
+     */
+    val InfoStrong: Color get() = if (t.isDark) Color(0xFF93C5FD) else Color(0xFF1D4ED8)
     val SuccessBg: Color get() = t.emerald.copy(alpha = 0.10f)
     val SuccessBorder: Color get() = t.emeraldBorder
     val SuccessText: Color get() = t.emerald
@@ -174,7 +188,9 @@ fun DoseSimpleScreen(
                     )
                 }
                 p == null -> SimpleSearch(arabic) { picked = it }
-                else -> key(p.row, p.pdMed) { SimpleCalculator(arabic, p) { reminder = it } }
+                else -> key(p.row, p.pdMed) {
+                    SimpleCalculator(arabic, p, onChangeDrug = { picked = null }) { reminder = it }
+                }
             }
         }
     }
@@ -301,7 +317,9 @@ private fun SimpleSearch(arabic: Boolean, onPick: (SimplePicked) -> Unit) {
                     .border(1.dp, Concept.Border, RoundedCornerShape(18.dp)),
             ) {
                 rows.forEachIndexed { i, r ->
-                    ResultRow(arabic, r) { onPick(SimplePicked(r.pdMed, r.row, r.name)) }
+                    ResultRow(arabic, r) {
+                        onPick(SimplePicked(r.pdMed, r.row, r.name, r.form, r.strength, r.company))
+                    }
                     if (i < rows.lastIndex) HorizontalDivider(color = Concept.Border, thickness = 1.dp)
                 }
             }
@@ -600,7 +618,12 @@ private fun SearchGlyph(color: Color, size: androidx.compose.ui.unit.Dp = 17.dp)
 // ------------------------------------------------------- states 3 to 6: the calculator itself
 
 @Composable
-private fun SimpleCalculator(arabic: Boolean, picked: SimplePicked, onRemind: (SimpleDraft) -> Unit) {
+private fun SimpleCalculator(
+    arabic: Boolean,
+    picked: SimplePicked,
+    onChangeDrug: () -> Unit,
+    onRemind: (SimpleDraft) -> Unit,
+) {
     val ctx = LocalContext.current
     fun t(ar: String, en: String) = if (arabic) ar else en
     var loading by remember { mutableStateOf(true) }
@@ -678,81 +701,91 @@ private fun SimpleCalculator(arabic: Boolean, picked: SimplePicked, onRemind: (S
     // intrinsic measure under-reports the card (an empty value field measured short and clipped the
     // pill, 26 Dec 2026), so there each card takes its own content height and nothing is cut.
     val bigFont = LocalDensity.current.fontScale > 1.2f
-    Row(
-        Modifier.fillMaxWidth().then(if (bigFont) Modifier else Modifier.height(IntrinsicSize.Max)),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Box(Modifier.weight(1f)) {
-            FieldCard(
-                label = t("السن", "Age"), value = age, tag = "dose-age", warn = odd,
-                stretch = true,
-                onValue = { age = it; edited() },
-                trailing = {
-                    Segmented(
-                        listOf(t("سنين", "Years"), t("شهور", "Months")),
-                        if (inMonths) 1 else 0, "dose-age-unit",
-                    ) { i -> inMonths = i == 1; edited() }
-                },
+    // The page reads in the sheet's four sections, top to bottom: the medicine, the patient, the
+    // warnings, the dose. A label and the block it names are emitted as one child of the frame's
+    // column, so the gap inside a section is this screen's own and not the page's 14dp.
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        SectionLabel(t("الدواء", "THE MEDICINE"))
+        MedicineCard(arabic, picked, onChangeDrug)
+    }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionLabel(t("المريض", "THE PATIENT"))
+        Row(
+            Modifier.fillMaxWidth().then(if (bigFont) Modifier else Modifier.height(IntrinsicSize.Max)),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Box(Modifier.weight(1f)) {
+                FieldCard(
+                    label = t("السن", "Age"), value = age, tag = "dose-age", warn = odd,
+                    stretch = true,
+                    onValue = { age = it; edited() },
+                    trailing = {
+                        Segmented(
+                            listOf(t("سنين", "Years"), t("شهور", "Months")),
+                            if (inMonths) 1 else 0, "dose-age-unit",
+                        ) { i -> inMonths = i == 1; edited() }
+                    },
+                )
+            }
+            Box(Modifier.weight(1f)) {
+                FieldCard(
+                    label = t("الوزن", "Weight"), value = weight, tag = "dose-weight", warn = odd,
+                    suffix = "kg", stretch = true,
+                    onValue = { weight = it; weightEdited = true; estimate = null; edited() },
+                )
+            }
+        }
+        if (weightBad) Text(
+            t("الوزن المقبول لحد 150 كجم.", "Weight must be up to 150 kg."),
+            color = Concept.DangerText, style = MaterialTheme.typography.bodySmall,
+        )
+        // Where the number came from, whenever the app filled it rather than the user.
+        estimate?.let { p ->
+            Text(
+                t(
+                    "وزن تقديري حسب العمر — عدّله لو مختلف",
+                    "Estimated from age — edit it if it differs",
+                ),
+                color = Concept.TextMuted, style = MaterialTheme.typography.bodySmall,
             )
         }
-        Box(Modifier.weight(1f)) {
+
+        // The height box appears only when a per-m² band can actually answer. It used to appear whenever
+        // one was in the running, and then a per-kg sibling took the answer, so a parent typed a height
+        // that changed nothing (owner, 27 Dec 2026). A probe plan at a mid height decides it.
+        val heightMatters = PlanNeed.HEIGHT in needs && ageMonths != null && run {
+            fun at(h: Double) = DosePlanner.plan(data.rules, PlanPatient(ageMonths, kg, heightCm = h), data.product)
+                .groups.values.flatten().map { Triple(it.dose?.low, it.dose?.high, it.dose?.unit) }
+            at(100.0) != at(140.0)
+        }
+        if (heightMatters) {
             FieldCard(
-                label = t("الوزن", "Weight"), value = weight, tag = "dose-weight", warn = odd,
-                suffix = "kg", stretch = true,
-                onValue = { weight = it; weightEdited = true; estimate = null; edited() },
+                label = t("الطول (سم)", "Height (cm)"), value = height, tag = "dose-height",
+                suffix = "cm", onValue = { height = it; edited() },
             )
         }
-    }
-    if (weightBad) Text(
-        t("الوزن المقبول لحد 150 كجم.", "Weight must be up to 150 kg."),
-        color = Concept.DangerText, style = MaterialTheme.typography.bodySmall,
-    )
-    // Where the number came from, whenever the app filled it rather than the user.
-    estimate?.let { p ->
-        Text(
-            t(
-                "وزن تقديري حسب العمر — عدّله لو مختلف",
-                "Estimated from age — edit it if it differs",
-            ),
-            color = Concept.TextMuted, style = MaterialTheme.typography.bodySmall,
-        )
-    }
+        if (PlanNeed.CREATININE in needs) {
+            RenalInputCard(
+                arabic = arabic,
+                creatinine = creatinine,
+                female = female,
+                onCreatinine = { creatinine = it; edited() },
+                onSex = { female = it; edited() },
+            )
+        }
 
-    // The height box appears only when a per-m² band can actually answer. It used to appear whenever
-    // one was in the running, and then a per-kg sibling took the answer, so a parent typed a height
-    // that changed nothing (owner, 27 Dec 2026). A probe plan at a mid height decides it.
-    val heightMatters = PlanNeed.HEIGHT in needs && ageMonths != null && run {
-        fun at(h: Double) = DosePlanner.plan(data.rules, PlanPatient(ageMonths, kg, heightCm = h), data.product)
-            .groups.values.flatten().map { Triple(it.dose?.low, it.dose?.high, it.dose?.unit) }
-        at(100.0) != at(140.0)
-    }
-    if (heightMatters) {
-        FieldCard(
-            label = t("الطول (سم)", "Height (cm)"), value = height, tag = "dose-height",
-            suffix = "cm", onValue = { height = it; edited() },
-        )
-    }
-    if (PlanNeed.CREATININE in needs) {
-        RenalInputCard(
-            arabic = arabic,
-            creatinine = creatinine,
-            female = female,
-            onCreatinine = { creatinine = it; edited() },
-            onSex = { female = it; edited() },
-        )
-    }
-
-    // The sheet's safety gate: the mismatch is drawn where the numbers are, and the result stays shut
-    // until the owner of the phone confirms the weight.
-    if (odd) {
-        GateBlock(
-            arabic = arabic,
-            ageText = t("$age", "$age"),
-            unitText = if (inMonths) t("شهر", "months") else t("سنة", "years"),
-            weightText = "$weight kg",
-            checked = confirmed,
-            onCheck = { confirmed = it },
-        )
+        // The sheet's safety gate: the mismatch is drawn where the numbers are, and the result stays shut
+        // until the owner of the phone confirms the weight.
+        if (odd) {
+            GateBlock(
+                arabic = arabic,
+                ageText = t("$age", "$age"),
+                unitText = if (inMonths) t("شهر", "months") else t("سنة", "years"),
+                weightText = "$weight kg",
+                checked = confirmed,
+                onCheck = { confirmed = it },
+            )
+        }
     }
 
     val ready = ageMonths != null && !weightBad && (!child || kg != null) &&
@@ -1031,6 +1064,17 @@ private fun PillChip(text: String, bg: Color, border: Color, ink: Color) {
 
 // ------------------------------------------------------------- the answer: cards and their lines
 
+/**
+ * The answer, in the sheet's own order: the one warnings card, then a card per indication with its
+ * dose, its grid and the three things that describe the dose rather than warn about it.
+ *
+ * Until 31 Dec 2026 the warnings were five separate panels - one coloured block per renal alert, one
+ * for an unchecked renal rule, one for an estimated weight, one for the weight band, and a pair of
+ * caution chips - so one dose could arrive under five coloured boxes, two of which said almost the
+ * same thing about weight. They are one card now: a header that counts what is inside, then a row per
+ * warning, danger first, then warning, then note. Every sentence in those rows was already on this
+ * screen; nothing here calculates, and no rule moved.
+ */
 @Composable
 private fun SimpleAnswers(
     arabic: Boolean,
@@ -1043,65 +1087,46 @@ private fun SimpleAnswers(
     onRemind: (SimpleDraft) -> Unit,
 ) {
     fun t(ar: String, en: String) = if (arabic) ar else en
-    val error = MaterialTheme.colorScheme.error
 
+    val rows = mutableListOf<WarnRow>()
+
+    // The source's own prohibitions and notes, in the order the planner ranked them.
     plan.alerts.forEach { a ->
-        val ink = when (a.kind) {
-            RenalAlert.CONTRAINDICATED -> Concept.DangerText
-            RenalAlert.NOT_RECOMMENDED -> Concept.WarnText
-            RenalAlert.CHECK_TEXT -> Concept.InfoText
+        val tone = when (a.kind) {
+            RenalAlert.CONTRAINDICATED -> ConceptBlockKind.DANGER
+            RenalAlert.NOT_RECOMMENDED -> ConceptBlockKind.WARN
+            RenalAlert.CHECK_TEXT -> ConceptBlockKind.INFO
         }
-        val bg = when (a.kind) {
-            RenalAlert.CONTRAINDICATED -> Concept.DangerBg
-            RenalAlert.NOT_RECOMMENDED -> Concept.WarnBg
-            RenalAlert.CHECK_TEXT -> Concept.InfoBg
+        val title = when (a.kind) {
+            RenalAlert.CONTRAINDICATED -> t("ممنوع", "Contraindicated")
+            RenalAlert.NOT_RECOMMENDED -> t("غير موصى به", "Not recommended")
+            RenalAlert.CHECK_TEXT -> t("تنبيه كلوي", "Renal note")
         }
-        val bd = when (a.kind) {
-            RenalAlert.CONTRAINDICATED -> Concept.DangerBorder
-            RenalAlert.NOT_RECOMMENDED -> Concept.WarnBorder
-            RenalAlert.CHECK_TEXT -> Concept.InfoBorder
-        }
-        Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(bg)
-                .border(1.dp, bd, RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 10.dp),
-        ) {
-            Text(
-                when (a.kind) {
-                    RenalAlert.CONTRAINDICATED -> t("ممنوع", "Contraindicated")
-                    RenalAlert.NOT_RECOMMENDED -> t("غير موصى به", "Not recommended")
-                    RenalAlert.CHECK_TEXT -> t("تنبيه كلوي", "Renal note")
-                },
-                color = ink, fontWeight = FontWeight.ExtraBold,
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            Text(a.sourceText, style = MaterialTheme.typography.bodySmall, color = Concept.TextSecondary)
-        }
+        rows += WarnRow(tone, title, a.sourceText)
     }
 
-    // A renal rule exists and could not be applied: the sheet's own sentence, in its danger block.
-    if (plan.renalUnchecked) {
-        ConceptBlock(
-            ConceptBlockKind.DANGER,
-            t(
-                "يوجد تعديل كلوي لهذا الدواء ولم يتم تطبيقه",
-                "This medicine has a renal adjustment and it was not applied",
-            ),
-        )
-    }
+    // A renal rule exists and could not be applied.
+    if (plan.renalUnchecked) rows += WarnRow(
+        ConceptBlockKind.DANGER,
+        t("تعديل كلوي", "Renal adjustment"),
+        t(
+            "يوجد تعديل كلوي لهذا الدواء ولم يتم تطبيقه",
+            "This medicine has a renal adjustment and it was not applied",
+        ),
+    )
 
     // A dose computed on a weight the app estimated must not read as if it were measured.
-    if (weightEstimated) {
-        ConceptBlock(
-            ConceptBlockKind.WARN,
-            t(
-                "الجرعة محسوبة على وزن تقديري حسب العمر — اكتب الوزن الفعلي لدقة أعلى",
-                "This dose is based on a weight estimated from age — enter the measured weight for a better figure",
-            ),
-        )
-    }
+    if (weightEstimated) rows += WarnRow(
+        ConceptBlockKind.WARN,
+        t("وزن تقديري", "Estimated weight"),
+        t(
+            "الجرعة محسوبة على وزن تقديري حسب العمر — اكتب الوزن الفعلي لدقة أعلى",
+            "This dose is based on a weight estimated from age — enter the measured weight for a better figure",
+        ),
+    )
 
-    // The label divided by weight, and the age sits outside that band. Name the band that produced
-    // the figure, and keep it factual: it says how the label splits, not anything about the patient.
+    // The label divided by weight and the age sits outside that band. The sentence is the one this
+    // screen already carried, with the band it named; the title only says which kind of note it is.
     if (plan.weightLed) {
         val lo = plan.weightLedMinKg
         val hi = plan.weightLedMaxKg
@@ -1112,8 +1137,9 @@ private fun SimpleAnswers(
             hi >= 299.5 -> t("${fmt(lo)} كجم فأكثر", "${fmt(lo)} kg and over")
             else -> t("${fmt(lo)} إلى ${fmt(hi)} كجم", "${fmt(lo)} to ${fmt(hi)} kg")
         }
-        ConceptBlock(
+        rows += WarnRow(
             ConceptBlockKind.INFO,
+            t("فئة الوزن", "Weight band"),
             if (band.isEmpty()) t(
                 "الجرعة من فئة الوزن: النشرة تقسم هذه الجرعة حسب الوزن، والسن خارج نطاق هذه الفئة.",
                 "This dose is the label's weight band: it divides this dose by weight, and the age is outside that band.",
@@ -1124,49 +1150,54 @@ private fun SimpleAnswers(
         )
     }
 
-    // The CrCl the plan actually used, in the sheet's colour for its band.
-    plan.crcl?.let { CrClBadge(arabic, it) }
+    // The pack states these two as flags and gives no sentence to put under a title, so they stay the
+    // chips they already were, in their own words, at the foot of the same card.
+    val cautions = mutableListOf<Pair<String, ConceptBlockKind>>()
+    if (plan.renalCaution) {
+        cautions += t("تعديل في قصور الكلى", "Renal adjustment") to ConceptBlockKind.DANGER
+    }
+    if (plan.hepaticCaution) {
+        cautions += t("تعديل في قصور الكبد", "Hepatic adjustment") to ConceptBlockKind.WARN
+    }
 
-    // Kidney and liver, as the sheet draws them: two chips, not two paragraphs.
-    if (plan.renalCaution || plan.hepaticCaution) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (plan.renalCaution) Box(Modifier.weight(1f)) {
-                ChipBlock(t("تعديل في قصور الكلى", "Renal adjustment"), Concept.DangerBg, Concept.DangerBorder, Concept.DangerText)
-            }
-            if (plan.hepaticCaution) Box(Modifier.weight(1f)) {
-                ChipBlock(t("تعديل في قصور الكبد", "Hepatic adjustment"), Concept.WarnBg, Concept.WarnBorder, Concept.WarnText)
-            }
+    if (rows.isNotEmpty() || cautions.isNotEmpty()) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            SectionLabel(t("التحذيرات", "WARNINGS"))
+            WarningsCard(arabic, rows.sortedBy { it.tone.ordinal }, cautions)
         }
     }
 
-    val lines = plan.groups.values.sumOf { it.size }
-    val conversion = product.component
-    if (lines > 1) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            PillChip(
-                t("السطور بدائل، لا تُجمع", "The lines are alternatives; do not add them up"),
-                Concept.Surface, Concept.Border, Concept.TextSecondary,
-            )
-        }
-    }
-    // The conversion note is a line, not a bubble: as a chip beside the alternatives chip it broke
-    // "Sulfamethoxazole" across three lines and overlapped the row (owner, 27 Dec 2026).
-    conversion?.let {
-        Spacer(Modifier.height(6.dp))
-        Text(
-            t("التحويل على: $it", "Converted on: $it"),
-            style = MaterialTheme.typography.bodySmall, color = Concept.InfoText,
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
-
-    if (plan.groups.isEmpty() && plan.alerts.isEmpty()) {
+    // Nothing was answered for this patient: the warnings still stand, and this says why no dose
+    // follows them.
+    if (plan.groups.isEmpty()) {
         Text(t("لا توجد قاعدة موثقة لهذا السن والوزن.", "No documented rule for this age and weight."))
         return
     }
 
-    plan.groups.forEach { (indication, groupLines) ->
-        DoseCard(arabic, child, indication, groupLines, product, name, weightEstimated, pdMed, onRemind)
+    // What describes the dose instead of warning about it: the CrCl it was read against, the promise
+    // that the lines are alternatives, and the ingredient a mass was converted onto. They belong to
+    // the dose, so they sit in the first dose card and are not repeated on its siblings.
+    val lines = plan.groups.values.sumOf { it.size }
+    val conversion = product.component
+
+    plan.groups.entries.forEachIndexed { i, (indication, groupLines) ->
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (i == 0) SectionLabel(t("الجرعة", "THE DOSE"))
+            DoseCard(
+                arabic = arabic,
+                child = child,
+                indication = indication,
+                lines = groupLines,
+                product = product,
+                name = name,
+                weightEstimated = weightEstimated,
+                pdMed = pdMed,
+                onRemind = onRemind,
+                crcl = if (i == 0) plan.crcl else null,
+                showAlternatives = i == 0 && lines > 1,
+                conversion = if (i == 0) conversion else null,
+            )
+        }
     }
 }
 
@@ -1233,6 +1264,12 @@ private fun DoseCard(
     weightEstimated: Boolean,
     pdMed: String?,
     onRemind: (SimpleDraft) -> Unit,
+    /** The CrCl the plan was read against, when it had one: it is a property of this dose. */
+    crcl: Double? = null,
+    /** The card holds more than one line, so the alternatives promise is due once, under them. */
+    showAlternatives: Boolean = false,
+    /** The ingredient a mass dose was converted onto, when the product names one. */
+    conversion: String? = null,
 ) {
     fun t(ar: String, en: String) = if (arabic) ar else en
     val first = lines.first()
@@ -1288,6 +1325,29 @@ private fun DoseCard(
                         Spacer(Modifier.height(10.dp))
                     }
                     SimpleLine(arabic, name, l, product, weightEstimated, lines.size > 1, pdMed, onRemind)
+                }
+                if (crcl != null || showAlternatives || conversion != null) {
+                    Spacer(Modifier.height(10.dp))
+                    HorizontalDivider(color = Concept.Border)
+                    Spacer(Modifier.height(10.dp))
+                    crcl?.let {
+                        CrClBadge(arabic, it)
+                        Spacer(Modifier.height(6.dp))
+                    }
+                    if (showAlternatives) Row(Modifier.fillMaxWidth()) {
+                        PillChip(
+                            t("السطور بدائل، لا تُجمع", "The lines are alternatives; do not add them up"),
+                            Concept.Surface, Concept.Border, Concept.TextSecondary,
+                        )
+                    }
+                    conversion?.let {
+                        if (showAlternatives) Spacer(Modifier.height(6.dp))
+                        Text(
+                            t("التحويل على: $it", "Converted on: $it"),
+                            style = MaterialTheme.typography.bodySmall, color = Concept.InfoStrong,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
             }
         }
@@ -1586,21 +1646,218 @@ private fun blockText(b: Block, arabic: Boolean): String {
     }
 }
 
-/** The sheet's tinted message block: danger, warning, information. */
+/**
+ * A warning row's severity. The name is the sheet's three tints, kept from the blocks it replaces so
+ * the card draws the same three inks the screen already used.
+ */
 private enum class ConceptBlockKind { DANGER, WARN, INFO }
 
+/** One row inside the warnings card: its severity, its title, and the sheet's own sentence. */
+private class WarnRow(val tone: ConceptBlockKind, val title: String, val body: String)
+
+/** The section label the sheet puts above each of its four blocks. */
 @Composable
-private fun ConceptBlock(kind: ConceptBlockKind, text: String) {
-    val (bg, border, ink) = when (kind) {
-        ConceptBlockKind.DANGER -> Triple(Concept.DangerBg, Concept.DangerBorder, Concept.DangerText)
-        ConceptBlockKind.WARN -> Triple(Concept.WarnBg, Concept.WarnBorder, Concept.WarnText)
-        ConceptBlockKind.INFO -> Triple(Concept.InfoBg, Concept.InfoBorder, Concept.InfoText)
-    }
-    Box(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(bg)
-            .border(1.dp, border, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 8.dp),
+private fun SectionLabel(text: String) {
+    Text(
+        text,
+        modifier = Modifier.fillMaxWidth().padding(start = 2.dp, end = 2.dp),
+        style = MaterialTheme.typography.labelSmall,
+        color = Concept.TextMuted,
+        fontWeight = FontWeight.ExtraBold,
+    )
+}
+
+/**
+ * The medicine this page is about: its mark, its name, the pack's own line under it, and one way back
+ * to the picker. The mark is the trade name's own first letter, the rule the company rows already
+ * use; a name we do not hold draws no mark rather than a made-up one, and the line under the name
+ * carries only the fields the pack actually returned.
+ */
+@Composable
+private fun MedicineCard(arabic: Boolean, picked: SimplePicked, onChange: () -> Unit) {
+    fun t(ar: String, en: String) = if (arabic) ar else en
+    val name = picked.name.ifBlank { t("دواء محدد", "Selected medicine") }
+    val meta = listOf(picked.form, picked.strength, picked.company)
+        .map { it.replace(Regex("\\s+"), " ").trim() }
+        .filter { it.isNotBlank() }
+        .joinToString(" · ")
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Concept.Surface)
+            .border(1.dp, Concept.Border, RoundedCornerShape(18.dp))
+            .padding(horizontal = 12.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(text, color = ink, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
+        // The mark is the trade name's own first letter. A name we do not hold draws no mark at all
+        // rather than the first letter of a fallback label.
+        val letter = picked.name.trim().take(1)
+        if (letter.isNotEmpty()) {
+            Box(
+                Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(Concept.AccentSoft)
+                    .border(1.dp, Concept.AccentBorder, RoundedCornerShape(14.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    letter,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Concept.AccentText,
+                )
+            }
+            Spacer(Modifier.width(10.dp))
+        }
+        Column(Modifier.weight(1f)) {
+            Text(
+                name,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.ExtraBold,
+                color = Concept.TextPrimary,
+                maxLines = 2,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
+            if (meta.isNotBlank()) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    meta,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Concept.TextSecondary,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
+            }
+        }
+        Spacer(Modifier.width(8.dp))
+        Box(
+            Modifier.clip(RoundedCornerShape(50)).background(Concept.SurfaceAlt)
+                .border(1.dp, Concept.Border, RoundedCornerShape(50))
+                .clickable { onChange() }
+                .padding(horizontal = 11.dp, vertical = 5.dp)
+                .testTag("dose-change-drug"),
+        ) {
+            Text(
+                t("تغيير", "Change"),
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.ExtraBold,
+                color = Concept.AccentText,
+            )
+        }
+    }
+}
+
+/**
+ * The one warnings card. A header names it and counts what is inside; then a row per warning, the
+ * heaviest first, each separated by a hairline. Severity lives in the row - its tile's tint and its
+ * title's ink - so the card reads as one thing that happens to hold three warnings instead of five
+ * coloured boxes stacked on each other.
+ */
+@Composable
+private fun WarningsCard(
+    arabic: Boolean,
+    rows: List<WarnRow>,
+    cautions: List<Pair<String, ConceptBlockKind>>,
+) {
+    fun t(ar: String, en: String) = if (arabic) ar else en
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Concept.Surface)
+            .border(1.dp, Concept.Border, RoundedCornerShape(18.dp))
+            .testTag("dose-warnings"),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().background(Concept.SurfaceAlt)
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            PdIcon(PdIcons.WarningTriangle, null, Concept.WarnText, size = 17.dp)
+            Spacer(Modifier.width(8.dp))
+            Text(
+                t("تنبيهات الجرعة", "Dose warnings"),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.ExtraBold,
+                color = Concept.TextPrimary,
+                modifier = Modifier.weight(1f),
+            )
+            if (rows.isNotEmpty()) Box(
+                Modifier.size(22.dp).clip(RoundedCornerShape(50)).background(Concept.Surface)
+                    .border(1.dp, Concept.Border, RoundedCornerShape(50)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    "${rows.size}",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Concept.TextSecondary,
+                )
+            }
+        }
+        rows.forEachIndexed { i, row ->
+            if (i > 0) HorizontalDivider(color = Concept.Border, thickness = 1.dp)
+            WarnRowView(row)
+        }
+        if (cautions.isNotEmpty()) {
+            HorizontalDivider(color = Concept.Border, thickness = 1.dp)
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                cautions.forEach { (text, tone) ->
+                    val (bg, bd, ink) = when (tone) {
+                        ConceptBlockKind.DANGER ->
+                            Triple(Concept.DangerBg, Concept.DangerBorder, Concept.DangerText)
+                        ConceptBlockKind.WARN ->
+                            Triple(Concept.WarnBg, Concept.WarnBorder, Concept.WarnText)
+                        ConceptBlockKind.INFO ->
+                            Triple(Concept.InfoBg, Concept.InfoBorder, Concept.InfoStrong)
+                    }
+                    Box(Modifier.weight(1f)) { ChipBlock(text, bg, bd, ink) }
+                }
+            }
+        }
+    }
+}
+
+/** One warning: a tinted tile that carries the severity, the title in its ink, the sentence under it. */
+@Composable
+private fun WarnRowView(r: WarnRow) {
+    val bg: Color
+    val bd: Color
+    val ink: Color
+    val icon: androidx.compose.ui.graphics.vector.ImageVector
+    when (r.tone) {
+        ConceptBlockKind.DANGER -> {
+            bg = Concept.DangerBg; bd = Concept.DangerBorder; ink = Concept.DangerText
+            icon = PdIcons.WarningTriangle
+        }
+        ConceptBlockKind.WARN -> {
+            bg = Concept.WarnBg; bd = Concept.WarnBorder; ink = Concept.WarnText
+            icon = PdIcons.AlertCircle
+        }
+        ConceptBlockKind.INFO -> {
+            bg = Concept.InfoBg; bd = Concept.InfoBorder; ink = Concept.InfoStrong
+            icon = PdIcons.Info
+        }
+    }
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Box(
+            Modifier.size(30.dp).clip(RoundedCornerShape(10.dp)).background(bg)
+                .border(1.dp, bd, RoundedCornerShape(10.dp)),
+            contentAlignment = Alignment.Center,
+        ) { PdIcon(icon, null, ink, size = 16.dp) }
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                r.title,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.ExtraBold,
+                color = ink,
+            )
+            if (r.body.isNotBlank()) {
+                Spacer(Modifier.height(2.dp))
+                Text(r.body, style = MaterialTheme.typography.bodySmall, color = Concept.TextSecondary)
+            }
+        }
     }
 }
 

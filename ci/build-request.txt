@@ -1,5 +1,7 @@
-version_code=1569
-version_name=1.0.261
+version_code=1570
+version_name=1.0.262
 commit=HEAD
-publish=false
+publish=true
 abis=arm
+notes_en=The dose result page is rebuilt: the medicine and the patient at the top, then one warnings card that carries every warning as its own row with the severity on the row itself, then the dose cards with the figures. The five separate warning panels and the two caution chips are gone. Every sentence is one that was already on the screen, and every number still comes from the same dose plan as before.
+notes_ar=صفحة نتيجة الجرعة اتبنت من جديد: الدواء والمريض فوق، وبعدهم كارت تحذيرات واحد كل تحذير فيه صف بلونه، وبعده كروت الجرعة بالأرقام. الخمس بانلات والشرايط اتشالوا. كل جملة كانت موجودة على الشاشة قبل كده، وكل رقم لسه جاي من نفس البلان.
