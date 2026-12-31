@@ -1,7 +1,7 @@
-version_code=1564
-version_name=1.0.256
+version_code=1565
+version_name=1.0.257
 commit=HEAD
 publish=true
 abis=arm
-notes_en=The search result card is cleaner: the company logo is gone from the card and the meta line reads pack, form, route and company. A company whose name is only initials now reads the same in Arabic as in English, so GSK stays GSK.
-notes_ar=كارت نتيجة البحث بقى أنضف: شعار الشركة اتشال من الكارت وسطر البيانات بقى باكدج، شكل، طريقة، شركة. والشركة اللي اسمها حروف اختصار بقت تظهر زي ما هي في العربي كمان، فـ GSK تفضل GSK.
+notes_en=New app icon and wordmark from the owner's own artwork: the pd monogram is now a proper adaptive icon (its own gradient and drop shadow, sized inside the safe circle), and the pharmadex wordmark is the new pink-to-purple-to-cyan gradient on both light and dark surfaces.
+notes_ar=أيقونة جديدة وشعار جديد من تصميمه: مونوجرام pd بقى أيقونة أدابتيف صح (بتدرجه وظله، وجوه جوه الدايرة الآمنة)، وشعار pharmadex بقى التدرج الجديد من الوردي للبنفسجي للسماوي على الخلفيات الفاتحة والغامقة.
