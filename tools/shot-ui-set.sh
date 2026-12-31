@@ -55,6 +55,20 @@ tap() {
   adb shell input tap "$1" "$2"; sleep 1
   if ! app_foreground; then echo "after tap $1,$2: $(front)" >> "$OUT/focus.txt"; fi
 }
+# A tile is tapped on its own clickable box, not on the centre of its label: on the home screen a label
+# can sit under the slider, and one such tap opened Chrome's first-run screen instead (run
+# 52998972825, focus.txt). The innermost clickable ancestor is the tile.
+tap_tile() {  # $1 exact label text
+  L=$(dump | grep -F "text=\"$1\"" | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' | head -1)
+  [ -z "$L" ] && return 1
+  X=$(echo "$L" | awk '{print int(($1+$3)/2)}')
+  Y=$(echo "$L" | awk '{print int(($2+$4)/2)}')
+  C=$(dump | grep 'clickable="true"' \
+    | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' \
+    | awk -v x="$X" -v y="$Y" '$1<=x && x<=$3 && $2<=y && y<=$4 {print int(($1+$3)/2) " " int(($2+$4)/2)}' | tail -1)
+  if [ -n "$C" ]; then tap $C; else tap $X $Y; fi
+}
+to_top() { i=0; while [ "$i" -lt 3 ]; do adb shell input swipe 540 700 540 1600 250; sleep 1; i=$((i+1)); done; }
 shot() { adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null || true; echo "shot $1"; }
 miss() { echo "$1" >> "$OUT/misses.txt"; }
 
@@ -97,10 +111,25 @@ go_home() {
 # its tile on the home screen.
 open_dose() {  # $1 shot name
   go_home
+  to_top
   T=$(by_text "Dose calculator"); [ -z "$T" ] && T=$(by_text "حساب الجرعة")
   if [ -z "$T" ]; then miss "DOSE MISS: no Dose calculator tile on home"; return 1; fi
   adb logcat -c >/dev/null 2>&1 || true
-  tap $T; sleep 14
+  tap_tile "Dose calculator" || tap_tile "حساب الجرعة" || tap $T
+  sleep 14
+  # A tap on home can hand the screen to a browser (a slider slide carries a web link). If that
+  # happened, come back and reach the calculator from the Tools tab instead.
+  if ! app_foreground; then
+    adb shell input keyevent 4 >/dev/null 2>&1; sleep 3
+    go_home
+    TB=$(by_desc "Tools"); [ -z "$TB" ] && TB=$(by_desc "أدوات")
+    if [ -n "$TB" ]; then
+      tap $TB; sleep 8
+      shot "$1-tools"; dump > "$OUT/$1-tools.xml"
+      tap_tile "Dose calculator" || tap_tile "حساب الجرعة"
+      sleep 12
+    fi
+  fi
   shot "$1"
   dump > "$OUT/$1.xml"
   adb logcat -d -t 400 > "$OUT/$1-logcat.txt" 2>/dev/null || true
@@ -282,6 +311,15 @@ set_lang_ar() {
   tap $S; sleep 8
   dump > "$OUT/lang-settings.xml"
   A=$(by_text "عربي")
+  if [ -z "$A" ]; then
+    # The language row sits below the fold on some builds; open it, then pick Arabic.
+    R=$(by_text "Language"); [ -z "$R" ] && R=$(by_text "اللغة")
+    if [ -n "$R" ]; then tap $R; sleep 6; dump > "$OUT/lang-row.xml"; A=$(by_text "عربي"); fi
+  fi
+  if [ -z "$A" ]; then
+    adb shell input swipe 540 1500 540 700 250; sleep 2
+    A=$(by_text "عربي")
+  fi
   if [ -n "$A" ]; then tap $A; sleep 10; else miss "LANG MISS: the settings page shows no عربي segment"; return 1; fi
   adb shell input keyevent 4; sleep 8
   if dump | grep -qE 'text="(All sections|كل الأقسام)"' && ! dump | grep -q 'text="كل الأقسام"'; then
