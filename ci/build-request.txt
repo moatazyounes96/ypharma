@@ -1,7 +1,5 @@
 version_code=1565
 version_name=1.0.257
 commit=HEAD
-publish=true
+publish=false
 abis=arm
-notes_en=New app icon and wordmark from the owner's own artwork: the pd monogram is now a proper adaptive icon (its own gradient and drop shadow, sized inside the safe circle), and the pharmadex wordmark is the new pink-to-purple-to-cyan gradient on both light and dark surfaces.
-notes_ar=أيقونة جديدة وشعار جديد من تصميمه: مونوجرام pd بقى أيقونة أدابتيف صح (بتدرجه وظله، وجوه جوه الدايرة الآمنة)، وشعار pharmadex بقى التدرج الجديد من الوردي للبنفسجي للسماوي على الخلفيات الفاتحة والغامقة.
