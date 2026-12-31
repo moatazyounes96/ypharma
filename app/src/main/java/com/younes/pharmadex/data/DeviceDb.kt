@@ -1662,6 +1662,19 @@ object DeviceDb {
             val f = File(ctx.filesDir, part.dbName)
             if (!f.isFile || f.length() == 0L) continue
             auditPack(ctx, part, "heal-check")
+            // A pack with a copy in flight or a hot journal is mid-write, not broken. The at-rest
+            // migration builds <db>.migrating on the way to the encrypted copy, and a rollback journal
+            // beside the database means a write is open right now; forgetting either of those deletes
+            // the pack out from under the job that is writing it (proof run 8, 31 Dec 2026).
+            val migrating = File(ctx.filesDir, part.dbName + ".migrating")
+            val journal = File(ctx.filesDir, part.dbName + "-journal")
+            if ((migrating.isFile && migrating.length() > 0L) || (journal.isFile && journal.length() > 0L)) {
+                PdTrace.note(
+                    "db.heal",
+                    "${part.key} skipped: a copy is in flight (migrating=${migrating.length()}, journal=${journal.length()})",
+                )
+                continue
+            }
             // A pack that is being rewritten right now cannot be opened, and that is not damage: the
             // at-rest copy holds the file for a few seconds while it is proved. Forgetting it there
             // costs a whole download and leaves the phone with no database at all (proof run 5, 31 Dec
