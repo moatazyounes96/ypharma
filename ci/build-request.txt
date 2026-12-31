@@ -1,7 +1,7 @@
 version_code=1561
 version_name=1.0.253
 commit=HEAD
-publish=true
+publish=false
 abis=arm
 notes_en=If a pack is being rewritten when the app starts, the app now leaves it alone instead of mistaking it for a broken one and deleting it. That is all this build does: it does not repair search yet.
 notes_ar=لو حزمة بتتكتب وقت ما التطبيق يفتح، بقى بيسيبها في حالها بدل ما يفتكرها تالفة ويمسحها. ده كل اللي في النسخة دي: لسه مابيصلّحش البحث.
