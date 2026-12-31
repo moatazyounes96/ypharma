@@ -1,0 +1,61 @@
+name: ATC group names
+
+# The owner is drawing an icon per therapeutic section and needs the names now, not the counts.
+# This reads the atc_group_names rows straight out of the catalogue and commits them as a CSV, so the
+# list does not wait on an emulator run. Read-only: it selects, it never writes to the database.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ci/atc-names]
+
+permissions:
+  contents: write
+
+jobs:
+  names:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read atc_group_names from whichever project answers
+        env:
+          P_URL: ${{ secrets.SUPABASE_PRIMARY_URL }}
+          P_KEY: ${{ secrets.SUPABASE_PRIMARY_ANON_KEY }}
+          S_URL: ${{ secrets.SUPABASE_SECONDARY_URL }}
+          S_KEY: ${{ secrets.SUPABASE_SECONDARY_ANON_KEY }}
+        run: |
+          set -uo pipefail
+          try_one() {
+            url="$1"; key="$2"; label="$3"
+            [ -z "$url" ] || [ -z "$key" ] && { echo "$label: no credentials" ; return 1; }
+            code=$(curl -s -o /tmp/out.json -w '%{http_code}' --max-time 40 \
+              "$url/rest/v1/atc_group_names?select=code,name_en,name_ar&order=code.asc&limit=500" \
+              -H "apikey: $key" -H "Authorization: Bearer $key")
+            echo "$label: HTTP $code, $(wc -c < /tmp/out.json) bytes"
+            if [ "$code" = "200" ] && head -c 1 /tmp/out.json | grep -q '\['; then
+              python3 - "$label" <<'PY'
+import json,sys,csv
+rows=json.load(open('/tmp/out.json'))
+with open('ci/atc-names.csv','w',newline='',encoding='utf-8') as f:
+    w=csv.writer(f); w.writerow(['code','name_en','name_ar'])
+    for r in rows:
+        w.writerow([r.get('code',''), r.get('name_en',''), r.get('name_ar','')])
+print(sys.argv[1], 'rows', len(rows))
+PY
+              return 0
+            fi
+            return 1
+          }
+          try_one "$P_URL" "$P_KEY" primary || try_one "$S_URL" "$S_KEY" secondary || echo "BOTH FAILED"
+          head -5 ci/atc-names.csv 2>/dev/null || true
+
+      - name: Commit the list
+        run: |
+          set -uo pipefail
+          git config user.name "read"
+          git config user.email "read@pharmadex"
+          git add -A ci/atc-names.csv
+          git -c commit.gpgsign=false commit -m "read: atc_group_names (${{ github.run_id }})" || echo "nothing to commit"
+          git push -f origin HEAD:ci/atc-names || echo "::warning::push failed"
