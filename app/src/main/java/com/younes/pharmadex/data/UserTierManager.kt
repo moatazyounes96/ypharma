@@ -243,7 +243,36 @@ class RedeemResult(val ok: Boolean, val tier: UserTier?, val expiresAtIso: Strin
  * locally held plan, so nothing here changes any existing local tier behavior.
  */
 object TierServer {
-    private fun rank(t: UserTier): Int = when (t) { UserTier.UNLIMITED -> 2; UserTier.PRO -> 1; UserTier.FREE -> 0 }
+    private fun rank(t: UserTier): Int = when (t) {
+        UserTier.UNLIMITED -> 3
+        UserTier.PRO -> 2
+        UserTier.PLUS -> 1
+        UserTier.FREE -> 0
+    }
+
+    /**
+     * The account's own creation time, when the API sends it (owner through main, 31 Dec 2026): the
+     * 12-hour quota window is anchored on it. Several shapes are accepted because the field is new;
+     * anything unparseable is null and the app keeps its own first-seen anchor rather than guessing.
+     */
+    private fun epochOf(iso: String?): Long? {
+        val t = iso?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val patterns = listOf(
+            "yyyy-MM-dd'T'HH:mm:ss.SSSXXX",
+            "yyyy-MM-dd'T'HH:mm:ssXXX",
+            "yyyy-MM-dd'T'HH:mm:ss",
+            "yyyy-MM-dd HH:mm:ss",
+        )
+        for (pat in patterns) {
+            try {
+                val f = SimpleDateFormat(pat, Locale.US)
+                if (!pat.contains("XXX")) f.timeZone = java.util.TimeZone.getTimeZone("UTC")
+                f.parse(t)?.let { return it.time }
+            } catch (_: Exception) {
+            }
+        }
+        return null
+    }
 
     private fun post(name: String, body: org.json.JSONObject): Pair<Int, org.json.JSONObject?> {
         val token = AuthStore.accessToken?.takeIf { it.isNotBlank() } ?: return 401 to null
@@ -269,9 +298,14 @@ object TierServer {
                 if (code in 200..299 && j != null) {
                     val server = UserTier.fromId(j.optString("tier", "free"))
                     val exp = if (j.isNull("expires_at")) null else j.optString("expires_at")
+                    val created = if (j.isNull("created_at")) null else j.optString("created_at")
+                    val createdMs = epochOf(created)
                     android.os.Handler(android.os.Looper.getMainLooper()).post {
                         if (rank(server) > rank(UserTierManager.currentTier)) UserTierManager.setTier(server)
                         UserTierManager.updatePlanExpiry(exp)
+                        // The real account creation time, so the 12-hour window counts from the day
+                        // the account was made and not the day this phone signed in.
+                        UserTierManager.setAccountCreatedAt(createdMs)
                     }
                 }
             } catch (_: Exception) { /* offline or signed out: keep local tier */ }
