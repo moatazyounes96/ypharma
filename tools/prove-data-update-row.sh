@@ -201,85 +201,82 @@ adb shell run-as $PKG rm -f shared_prefs/catalogue_auto_update.xml >> "$OUT/setb
 echo "after setback: $(stored_version $PART)" >> "$OUT/setback.txt"
 cat "$OUT/setback.txt"
 
-adb logcat -c >/dev/null 2>&1 || true
-launch
-sleep 12
-shot 06-home-offer
+# Opens one of the app's own screens by the route the app reads off the launch intent, so the walk
+# never has to find an icon by name. The app has to start again for the route to be read.
+open_route() {  # $1 route, $2 shot name
+  adb shell am force-stop $PKG >/dev/null 2>&1 || true; sleep 3
+  adb shell am start -n "$PKG/com.younes.pharmadex.MainActivity" --es route "$1" > "$OUT/route-$1.txt" 2>&1 || true
+  sleep 14
+  shot "$2"
+  dump > "$OUT/$2.xml" 2>/dev/null || true
+  grep -o 'text="[^"]*"' "$OUT/$2.xml" 2>/dev/null | sed 's/text="//;s/"$//' | grep -v '^$' > "$OUT/$2-texts.txt" || true
+}
 
-echo "== frame 1: the row is in the list, and it carries the version it names"
-open_notifications row
-sleep 4
-shot 10-notifications-row
-dump > "$OUT/10-notifications-row.xml"
-grep -o 'text="[^"]*"' "$OUT/10-notifications-row.xml" 2>/dev/null | sed 's/text="//;s/"$//' | grep -v '^$' > "$OUT/10-notifications-row-texts.txt" || true
+# The offer row is written by the check that runs once the first screen is up, so the app has to
+# start again with the setback in place. The app's own inbox is the record of the row: it proves the
+# row exists whether or not the screen shows it, and it is the same record the update clears.
+echo "== relaunch so the start check runs and writes the row"
+adb shell am force-stop $PKG >/dev/null 2>&1 || true; sleep 3
+adb logcat -c >/dev/null 2>&1 || true
+adb shell am start -n "$PKG/com.younes.pharmadex.MainActivity" > "$OUT/relaunch.txt" 2>&1 || true
+sleep 40
+shot 06-home-offer
 inbox > "$OUT/inbox-before.xml" 2>/dev/null || true
 inbox_rows > "$OUT/inbox-before-rows.txt" 2>/dev/null || true
-trace | grep -iE 'data_update|notif|offer' > "$OUT/trace-before.txt" 2>/dev/null || true
-adb shell input keyevent 4; sleep 3
+echo "rows in the app inbox after the setback: $(tr '\n' ' ' < "$OUT/inbox-before-rows.txt" 2>/dev/null)" | tee -a "$OUT/steps.txt"
+grep -qiE 'data_update' "$OUT/inbox-before-rows.txt" 2>/dev/null \
+  || echo "ROW MISS: the app wrote no data_update row after the setback" >> "$OUT/misses.txt"
 
-echo "== take the offer: the row itself is the way in, then whatever download action it puts up"
-ROW=$(dump | grep 'text="' | grep -E 'text="(New data update|تحديث بيانات جديد)"' | bounds_to_center | head -1)
-if [ -z "$ROW" ]; then
-  # The row may be the only line without its own button; take the first "data update" line on screen.
-  ROW=$(dump | grep 'text="' | grep -iE 'data update|تحديث بيانات' | bounds_to_center | head -1)
-fi
+echo "== frame 1: the row, on the app's own notifications screen"
+open_route notifications 10-notifications-row
+
+echo "== take the offer"
+ROW=$(dump | grep 'text="' | grep -iE 'data update|تحديث بيانات' | bounds_to_center | head -1)
 if [ -z "$ROW" ]; then
   echo "OFFER MISS: no data update row on the notifications screen" >> "$OUT/misses.txt"
-  dump > "$OUT/11-row-missing-dump.txt"
 else
   echo "tapping the row at $ROW" >> "$OUT/download.txt"
-  tap $ROW; sleep 6
+  tap $ROW; sleep 8
   shot 11-row-tapped
   dump > "$OUT/11-row-tapped.xml"
-  # Whatever the row opens, take the first action that starts a transfer.
-  C2=$(dump | grep 'text="' | grep -iE 'text="(تحميل|تنزيل|تحديث|Download|Update|Start)"' | bounds_to_center | tail -1)
-  if [ -n "$C2" ]; then echo "second tap at $C2" >> "$OUT/download.txt"; tap $C2; sleep 4; fi
-  shot 11b-after-row-tap
-  dump > "$OUT/11b-after-row-tap.xml"
-fi
-# Fall back to the home bar, which is where the offer also lives when the row opens the app only.
-adb shell input keyevent 4; sleep 2
-adb shell input keyevent 4; sleep 3
-shot 11-home-bar
-DL=$(dump | grep 'text="' | grep -E 'text="(تنزيل|Download)"' | bounds_to_center | tail -1)
-if [ -z "$DL" ]; then
-  adb shell input swipe 540 1500 540 900 250; sleep 2
-  DL=$(dump | grep 'text="' | grep -E 'text="(تنزيل|Download)"' | bounds_to_center | tail -1)
-fi
-if [ -z "$DL" ]; then
-  echo "OFFER MISS: no download button on the bar either" >> "$OUT/misses.txt"
-  dump > "$OUT/11-home-bar-dump.txt"
-else
-  echo "tapping the bar at $DL" >> "$OUT/download.txt"
-  tap $DL; sleep 5
-  C3=$(dump | grep 'text="' | grep -iE 'text="(تحميل|تنزيل|Download)"' | bounds_to_center | tail -1)
-  if [ -n "$C3" ]; then echo "bar confirm at $C3" >> "$OUT/download.txt"; tap $C3; sleep 3; fi
+  C=$(dump | grep 'text="' | grep -iE 'text="(تحميل|تنزيل|تحديث|Download|Update)"' | bounds_to_center | tail -1)
+  if [ -n "$C" ]; then echo "download tap at $C" >> "$OUT/download.txt"; tap $C; sleep 5; fi
 fi
 shot 12-download-started
-if wait_installed "$PART" 900; then
-  echo "installed $PART at $(stored_version $PART)"
-else
-  echo "PACK MISS: the $PART pack was not installed after taking the offer" >> "$OUT/misses.txt"
-fi
+dump > "$OUT/12-download-started.xml"
+
+echo "== wait for the update to land"
+i=0
+while [ "$i" -lt 900 ]; do
+  V=$(stored_version "$PART")
+  if [ -n "$V" ] && [ "$V" -ge "$LIVE" ] 2>/dev/null; then
+    echo "the phone now holds $PART $V (published $LIVE)" | tee -a "$OUT/steps.txt"; break
+  fi
+  trace | grep -qE "db.verify $PART installed v|db.secure $PART installed encrypted" && { echo "trace says $PART installed" | tee -a "$OUT/steps.txt"; break; }
+  sleep 15; i=$((i + 15))
+done
+[ "$i" -ge 900 ] && echo "PACK MISS: the $PART pack did not land after taking the offer" >> "$OUT/misses.txt"
 trace > "$OUT/trace-after-update.txt" 2>/dev/null || true
 
 echo "== frame 2: the row is gone"
 sleep 5
-open_notifications cleared
-sleep 4
-shot 20-notifications-cleared
-dump > "$OUT/20-notifications-cleared.xml"
-grep -o 'text="[^"]*"' "$OUT/20-notifications-cleared.xml" 2>/dev/null | sed 's/text="//;s/"$//' | grep -v '^$' > "$OUT/20-notifications-cleared-texts.txt" || true
+open_route notifications 20-notifications-cleared
 inbox > "$OUT/inbox-after.xml" 2>/dev/null || true
 inbox_rows > "$OUT/inbox-after-rows.txt" 2>/dev/null || true
+echo "rows in the app inbox after the update: $(tr '\n' ' ' < "$OUT/inbox-after-rows.txt" 2>/dev/null)" | tee -a "$OUT/steps.txt"
+if grep -qiE 'data_update' "$OUT/inbox-after-rows.txt" 2>/dev/null; then
+  echo "ROW STILL PRESENT: the row is in the inbox after the update" >> "$OUT/misses.txt"
+fi
 
 echo "== verdict"
 {
-  echo "--- versions on the phone after the first run"
-  cat "$OUT/versions-first-run.txt"
-  echo "--- the version the row carried (ids in the app's inbox, frame 1)"
+  echo "--- the versions on the phone"
+  echo "search $(stored_version search)"
+  echo "$PART $(stored_version $PART)"
+  echo "published $PART version: $LIVE"
+  echo "--- the row ids, frame 1"
   cat "$OUT/inbox-before-rows.txt" 2>/dev/null || echo none
-  echo "--- the ids in the app's inbox, frame 2"
+  echo "--- the row ids, frame 2"
   cat "$OUT/inbox-after-rows.txt" 2>/dev/null || echo none
   echo "--- what the notifications screen showed, frame 1"
   head -40 "$OUT/10-notifications-row-texts.txt" 2>/dev/null || echo none
@@ -287,5 +284,4 @@ echo "== verdict"
   head -40 "$OUT/20-notifications-cleared-texts.txt" 2>/dev/null || echo none
   echo "--- misses"
   cat "$OUT/misses.txt" 2>/dev/null || echo none
-} > "$OUT/verdict.txt" 2>&1
-cat "$OUT/verdict.txt"
+} | tee "$OUT/verdict.txt"

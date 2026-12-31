@@ -11,6 +11,11 @@ name: Prove the update row and the shipped home card
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/prove-update-and-home.yml'
+      - 'tools/shot-home-card.sh'
+      - 'tools/prove-data-update-row.sh'
 
 permissions:
   contents: write

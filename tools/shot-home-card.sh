@@ -69,7 +69,15 @@ for label in "Start the download" "Download" "تنزيل"; do
   C=$(center_of "$label")
   if [ -n "$C" ]; then adb shell input tap $C; echo "tapped $label at $C" >> "$OUT/steps.txt"; sleep 5; fi
 done
-sleep 60
+# The first-run flow owns the first download; the card is only the real one once that is done.
+i=0
+while [ "$i" -lt 20 ]; do
+  if dump | grep -qE 'text="(Quick tools|All tools|All sections)"'; then
+    echo "home reached after $((i * 15))s" >> "$OUT/steps.txt"; break
+  fi
+  sleep 15; i=$((i + 1))
+done
+sleep 5
 shot 03-home-en
 dump > "$OUT/03-home-en.xml"
 
