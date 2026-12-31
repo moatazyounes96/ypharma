@@ -1,1 +1,1 @@
-guards: securing, freshness, two refusals
+in-flight guard

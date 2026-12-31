@@ -1063,6 +1063,7 @@ object DeviceDb {
             staged.delete()
             return@withContext Download.Failed
         }
+        auditPack(ctx, part, "install-swap-before")
         if (!staged.renameTo(target)) {
             // Some filesystems refuse to rename over an existing file. Never delete the installed
             // copy to make room for the new one - that was this branch's old shape, and a failed
@@ -1081,6 +1082,7 @@ object DeviceDb {
             }
             backup.delete()
         }
+        auditPack(ctx, part, "install-swap-after")
         // The pack has done its job: the copy on the phone is settled, so its bytes go now.
         partFile.delete()
         // Version and meta are written before the copy starts, not after it ends (work order item 7,
@@ -1095,6 +1097,7 @@ object DeviceDb {
             // A read-only filesDir still leaves a working database; the next check re-offers it.
         }
         if (cipherPass != null && note == null) {
+            auditPack(ctx, part, "secure-before")
             val encBytes = target.length()
             onPhase("secure", 0L, encBytes)
             val reason = encryptInstalledWithProgress(ctx, part, cipherPass, onPhase)
@@ -1112,6 +1115,7 @@ object DeviceDb {
             notePlainAtRest(ctx, part, note)
         }
         close(part)
+        auditPack(ctx, part, "install-done")
         recordInstalledSize(ctx, part)
         PdTrace.note("db.verify", "${part.key} installed v${meta.version} ${target.length()}B")
         // A pack just landed, so the "newer data available" line the open-time check raised has done
@@ -1526,6 +1530,30 @@ object DeviceDb {
      * So the number a later launch compares against is the one this phone measured when the pack was
      * installed, not a number the publisher could know (31 Dec 2026).
      */
+    /**
+     * One line about a pack file's size and its sidecar files, tagged with where it was taken.
+     *
+     * Why it exists (31 Dec 2026): a pack installed and proved in one launch is 1,101,824 bytes larger
+     * and unreadable by the next one, and nothing in the trace said who wrote it. Every point that can
+     * touch a pack file now records the size it saw, so the next run names the writer.
+     */
+    fun auditPack(ctx: Context, part: Part, where: String) {
+        runCatching {
+            val dir = ctx.filesDir
+            val f = File(dir, part.dbName)
+            val side = listOf("-journal", "-wal", "-shm").joinToString(",") { suffix ->
+                val e = File(dir, part.dbName + suffix)
+                suffix.removePrefix("-") + "=" + (if (e.exists()) e.length() else 0L)
+            }
+            PdTrace.note(
+                "db.audit",
+                part.key + " " + where + " db=" + (if (f.exists()) f.length() else -1L) +
+                    " mtime=" + (if (f.exists()) f.lastModified() else 0L) +
+                    " " + side,
+            )
+        }
+    }
+
     private fun sizeMarker(part: Part): String = part.dbName + ".size"
 
     /** Records how large the settled file is, so a later launch can tell a damaged pack from a good one. */
@@ -1633,6 +1661,20 @@ object DeviceDb {
         for (part in LIVE_PARTS) {
             val f = File(ctx.filesDir, part.dbName)
             if (!f.isFile || f.length() == 0L) continue
+            auditPack(ctx, part, "heal-check")
+            // A pack with a copy in flight or a hot journal is mid-write, not broken. The at-rest
+            // migration builds <db>.migrating on the way to the encrypted copy, and a rollback journal
+            // beside the database means a write is open right now; forgetting either of those deletes
+            // the pack out from under the job that is writing it (proof run 8, 31 Dec 2026).
+            val migrating = File(ctx.filesDir, part.dbName + ".migrating")
+            val journal = File(ctx.filesDir, part.dbName + "-journal")
+            if ((migrating.isFile && migrating.length() > 0L) || (journal.isFile && journal.length() > 0L)) {
+                PdTrace.note(
+                    "db.heal",
+                    "${part.key} skipped: a copy is in flight (migrating=${migrating.length()}, journal=${journal.length()})",
+                )
+                continue
+            }
             // A pack that is being rewritten right now cannot be opened, and that is not damage: the
             // at-rest copy holds the file for a few seconds while it is proved. Forgetting it there
             // costs a whole download and leaves the phone with no database at all (proof run 5, 31 Dec
@@ -2276,7 +2318,9 @@ object DeviceDb {
     private fun openLocked(ctx: Context, part: Part): DbHandle? = synchronized(dbLock) {
         val t0 = System.currentTimeMillis()
         val cached = openDbs[part]?.let { it.isOpen }
+        auditPack(ctx, part, "open-before")
         val handle = openInner(ctx, part)
+        if (cached != true) auditPack(ctx, part, "open-after ok=" + (handle != null))
         // The open is the one call every screen waits on, so its cost goes in the trace: a cached
         // handle answers in microseconds, a first open pays the SQLCipher KDF and, on a phone that
         // holds a plaintext copy, possibly a whole migration.
