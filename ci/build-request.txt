@@ -1,5 +1,7 @@
-version_code=1581
-version_name=1.0.273
+version_code=1582
+version_name=1.0.274
 commit=HEAD
-publish=false
+publish=true
 abis=arm
+notes_en=The market pulse now carries human medicines only: a row appears only when the product it links to is a drug in this phone's own catalogue, and a row with no product link, or one that does not resolve, is left out rather than guessed at.
+notes_ar=نبض السوق بقى أدوية بشرية بس: الصف بيظهر فقط لو الصنف اللي بيلينك عليه دوا في كتالوج الموبايل نفسه، والصف اللي مش مربوط بصنف أو رابطه مش بيتحل بيتشال بدل ما نتخمّن.
