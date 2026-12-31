@@ -1,0 +1,70 @@
+name: Talk tags audit
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ci/push-audit]
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Read the feed, read-only
+        env:
+          URL: ${{ secrets.AUTH_URL }}
+          KEY: ${{ secrets.AUTH_PUBLISHABLE_KEY }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request, urllib.error
+
+          url = os.environ["URL"].rstrip("/")
+          key = os.environ["KEY"]
+
+          def call(method, path, body=None):
+              data = json.dumps(body).encode() if body is not None else None
+              req = urllib.request.Request(url + path, data=data, method=method)
+              req.add_header("apikey", key)
+              req.add_header("Authorization", "Bearer " + key)
+              req.add_header("Content-Type", "application/json")
+              try:
+                  with urllib.request.urlopen(req, timeout=40) as r:
+                      return r.status, r.read().decode("utf-8", "replace")
+              except urllib.error.HTTPError as e:
+                  return e.code, e.read().decode("utf-8", "replace")
+              except Exception as e:
+                  return -1, str(e)
+
+          st, body = call("GET", "/rest/v1/talk_posts?select=id,title,body,drug_id,catalog,created_at&order=created_at.desc&limit=40")
+          print("talk_posts:", st)
+          rows = []
+          if st == 200:
+              try:
+                  rows = json.loads(body)
+              except Exception:
+                  print(body[:500])
+          print("rows:", len(rows))
+          multi = []
+          for r in rows:
+              b = (r.get("body") or "")
+              tags = [w for w in b.replace("\n", " ").split() if w.startswith("#")]
+              if len(tags) >= 2:
+                  multi.append((r.get("id"), tags, b[:160]))
+          print("posts with two or more hashtags:", len(multi))
+          for m in multi[:5]:
+              print("  ", m)
+
+          # What the feed RPC does with a tag: ask it for the second tag of the first multi-hashtag post.
+          if multi:
+              pid, tags, _ = multi[0]
+              for tag in tags[1:3]:
+                  st2, b2 = call("POST", "/rest/v1/rpc/talk_feed",
+                                 {"p_scope": "foryou", "p_tag": tag.lstrip("#"), "p_cursor": "", "p_limit": 20, "p_drug": ""})
+                  hit = pid in b2 if st2 == 200 else False
+                  print(f"talk_feed tag={tag} -> {st2} post_present={hit} body={b2[:300]}")
+          else:
+              st2, b2 = call("POST", "/rest/v1/rpc/talk_feed", {"p_scope": "foryou", "p_tag": "", "p_cursor": "", "p_limit": 5, "p_drug": ""})
+              print("talk_feed no tag ->", st2, b2[:600])
+              st3, b3 = call("POST", "/rest/v1/rpc/talk_hashtags", {"p_limit": 14})
+              print("talk_hashtags ->", st3, b3[:600])
+          PY
