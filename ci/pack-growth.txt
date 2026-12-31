@@ -1,1 +1,1 @@
-pack growth audit: run 8
+pack growth audit: run 9 - kill mid-copy, journal rollback, three launches
