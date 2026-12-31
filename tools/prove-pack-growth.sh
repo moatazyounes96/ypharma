@@ -182,16 +182,199 @@ cache_state() {
 
 shot() { adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null || true; }
 
-sizes() {  # $1 label
-  {
-    echo "--- $1"
-    adb shell run-as $PKG ls -l files 2>/dev/null | tr -d '\r' | grep -E "v1\.db|\.size|\.version|plain-at-rest|migrating|journal|wal|shm"
-  } >> "$OUT/sizes.txt" 2>&1 || true
+# The setup page is taller than the screen: its last row sits at y=1908 on a 1920 display and the
+# Start button is below that, so a dump of the visible screen never contains it (proof run 52611280955,
+# 29 Dec 2026 - the dump ended at "Total size" and the run reported no button). The page is scrolled
+# until the button exists in the dump, and only then is it tapped.
+find_start_button() {
+  i=0
+  while [ "$i" -lt 8 ]; do
+    C=$(dump | grep 'text="' | grep -iF "start the download" | bounds_to_center | head -1)
+    [ -n "$C" ] && { echo "$C"; return 0; }
+    # A label that is short and says start or download, in case the wording is not the one I know.
+    C=$(dump | grep 'text="' | grep -iE 'text="[^"]{0,30}(start|download)[^"]{0,30}"' | bounds_to_center | head -1)
+    [ -n "$C" ] && { echo "$C"; return 0; }
+    adb shell input swipe 540 1700 540 800 250; sleep 2
+    i=$((i + 1))
+  done
+  return 1
 }
 
-audit() {  # $1 label: every db.audit line since the last clear
-  adb logcat -d -s PdTrace -t 20000 2>/dev/null | grep "db.audit" > "$OUT/audit-$1.txt" || true
-  echo "audit-$1: $(wc -l < "$OUT/audit-$1.txt") lines" >> "$OUT/steps.txt"
+start_download() {
+  BTN=$(find_start_button)
+  if [ -z "$BTN" ]; then
+    echo "SETUP MISS: no Start the download button on screen, after scrolling" >> "$OUT/misses.txt"
+    dump > "$OUT/$1-dump.txt"
+    return 1
+  fi
+  tap $BTN; sleep 3
+}
+
+# Every entry in this app is drawn as an icon, so a label is a content-desc and never a text node.
+# Matching only text="..." found nothing at all on the first attempt (run 30 Dec, 14:56).
+cat > /tmp/tap_re.py <<'PYTAP'
+import re, sys, subprocess, xml.etree.ElementTree as ET
+pat = re.compile(sys.argv[1], re.I)
+try:
+    tree = ET.parse('/tmp/ui.xml')
+except Exception as e:
+    print('PARSE_FAIL', e); sys.exit(4)
+hits = []
+for n in tree.iter('node'):
+    fields = [n.get('text') or '', n.get('content-desc') or '', n.get('resource-id') or '']
+    if not pat.search(' '.join(fields)):
+        continue
+    m = re.findall(r'-?\d+', n.get('bounds') or '')
+    if len(m) < 4:
+        continue
+    exact = 1 if any(f.strip().lower() == pat.pattern.lower() for f in fields) else 0
+    clickable = 1 if (n.get('clickable') or '').lower() == 'true' else 0
+    hits.append((exact, clickable, int(m[0]), int(m[1]), int(m[2]), int(m[3]), ' '.join(fields).strip()))
+if not hits:
+    print('MISS', pat.pattern); sys.exit(3)
+hits.sort(key=lambda h: (-h[0], -h[1]))
+_, _, x1, y1, x2, y2, label = hits[0]
+x, y = (x1 + x2) // 2, (y1 + y2) // 2
+subprocess.run(['adb', 'shell', 'input', 'tap', str(x), str(y)], check=False)
+print('TAP', pat.pattern, x, y, label[:70])
+PYTAP
+
+# uiautomator's file is one XML document. Splitting it on '>' (which the greps below need) makes it
+# unparseable, and the tap helper was reading that split copy: every tap failed with PARSE_FAIL, and
+# the run reported "no entry on screen" while the entry was there (run 52776382143). So the raw
+# document goes to /tmp/ui.xml for the helper, and the split copy is only ever grepped.
+dump_raw() {
+  n=0
+  while [ "$n" -lt 4 ]; do
+    if adb shell uiautomator dump /sdcard/ui.xml 2>&1 | grep -q "dumped to"; then
+      adb shell cat /sdcard/ui.xml > /tmp/ui.xml 2>/dev/null && return 0
+    fi
+    sleep 2
+    n=$((n + 1))
+  done
+  return 1
+}
+
+tap_re() {  # $1 regex over text, content-desc and resource-id; exact and clickable win
+  dump_raw || return 1
+  python3 /tmp/tap_re.py "$1"
+}
+
+# The offer is not on the home screen: the settings page carries the banner
+# ("Data update available · <size> · <names> · installed: X · available: Y"), and the Updates page
+# behind it carries the per-pack button ("Update"). That is the route the phone takes, and it is the
+# only one: the bar this run looked for first does not exist on home (run 30 Dec, 14:56).
+wait_offer() {  # $1 label for the dump name
+  i=0
+  while [ "$i" -lt 12 ]; do
+    dump_raw >/dev/null 2>&1 || true
+    if grep -qE 'text="[^"]*(تحديث بيانات متاح|Data update available)' /tmp/ui.xml 2>/dev/null; then
+      return 0
+    fi
+    sleep 3
+    i=$((i + 1))
+  done
+  echo "SETUP MISS: no update banner on the settings page, so no offer was built" >> "$OUT/misses.txt"
+  cp /tmp/ui.xml "$OUT/${1:-offer}-no-banner.xml" 2>/dev/null || true
+  return 1
+}
+
+open_updates_page() {
+  # The banner I looked for lives on the Updates screen, not on Settings & Data (that page has
+  # language, theme and the notification switches, no update card at all - run 30 Dec, 15:39). The
+  # route the phone itself takes is the row the app wrote: tap it and it opens the Updates page,
+  # because a data_update row routes to "updates" (MainActivity).
+  tap_re 'nav-notifications|Notifications|التنبيهات|Alerts' >/dev/null 2>&1 || true
+  sleep 8
+  shot "$1-notifications"
+  if tap_re 'تحديث بيانات جديد|New data update'; then
+    sleep 8
+  else
+    echo "SETUP MISS: no data update row in the notifications list" >> "$OUT/misses.txt"
+    cp /tmp/ui.xml "$OUT/$1-notifications-dump.xml" 2>/dev/null || true
+    return 1
+  fi
+  grep -o 'text="[^"]*\(تحديث بيانات جديد\|New data update\)[^"]*"' /tmp/ui.xml | head -3 > "$OUT/$1-row.txt" 2>/dev/null || true
+  shot "$1-updates-page"
+  return 0
+}
+
+# The per-pack button on the Updates page. Only the pack with an update is labelled Update; the
+# others are Current.
+take_update() {  # $1 label for the dump name
+  if ! tap_re 'تحديث|Update'; then
+    echo "SETUP MISS: the Updates page has no Update button" >> "$OUT/misses.txt"
+    dump > "$OUT/$1-updates-dump.xml" 2>/dev/null || true
+    return 1
+  fi
+  sleep 5
+  shot "$1-started"
+  return 0
+}
+
+shot() { adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null || true; }
+
+# The search box, typed into, and what the list answered. The card under test is the one the owner
+# sees: a real query against the installed index, not a probe of the file.
+search_works() {  # $1 label; returns 0 when the list drew real medicine rows
+  # The box lives on the home screen itself (resource-id home-search-input, results under
+  # home-catalog-results), so the run starts from a known screen instead of tapping a dock icon and
+  # hoping: run 4's dump was of the search screen with results on it, and the run still reported "no
+  # search field" because it had navigated somewhere else first (31 Dec 2026).
+  adb shell am force-stop $PKG >/dev/null 2>&1 || true
+  adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+  sleep 7
+  FIELD=""
+  for attempt in 1 2 3; do
+    dump_raw >/dev/null 2>&1 || true
+    cp /tmp/ui.xml "$OUT/$1-home-$attempt.xml" 2>/dev/null || true
+    FIELD=$(dump | grep -F 'resource-id="home-search-input"' | bounds_to_center | head -1)
+    [ -n "$FIELD" ] && break
+    FIELD=$(dump | grep -F 'resource-id="home-search-field"' | bounds_to_center | head -1)
+    [ -n "$FIELD" ] && break
+    adb shell input keyevent 4; sleep 2
+    adb shell input keyevent 4; sleep 2
+  done
+  if [ -z "$FIELD" ]; then
+    echo "SEARCH MISS: no search box on the home screen ($1)" >> "$OUT/misses.txt"
+    shot "$1-no-field"
+    return 1
+  fi
+  tap $FIELD; sleep 3
+  adb shell input text "panadol"; sleep 8
+  shot "$1-search-typed"
+  dump_raw >/dev/null 2>&1 || true
+  cp /tmp/ui.xml "$OUT/$1-search.xml" 2>/dev/null || true
+  # A container and a word are not results: run 5 called this a pass while the screen said the
+  # database was not on the phone, because the empty state still carries the list container and a
+  # recent name. A pass needs a price row, and it needs the missing-database sentence to be absent.
+  if grep -qiE 'Missing database|not on the phone yet|ليست على الهاتف' /tmp/ui.xml; then
+    echo "SEARCH MISS: the screen says the database is missing ($1)" >> "$OUT/misses.txt"
+    shot "$1-search-missing-db"
+    return 1
+  fi
+  if grep -q 'home-catalog-results' /tmp/ui.xml && grep -qiE '(بانادول|Panadol)' /tmp/ui.xml \
+     && grep -qE 'EGP' /tmp/ui.xml; then
+    shot "$1-search-results"
+    return 0
+  fi
+  echo "SEARCH MISS: the list drew no medicine rows for panadol ($1)" >> "$OUT/misses.txt"
+  shot "$1-search-empty"
+  return 1
+}
+
+# A pack that is on the phone, at the size it was installed at, and cannot be opened. The first page
+# is overwritten in place, which is what makes it unreadable: the size does not change, so the size
+# check alone would call this pack healthy, and only the probe can see it (31 Dec 2026).
+break_pack() {
+  SIZE_BEFORE=$(adb shell run-as $PKG stat -c %s "files/$PART.v1.db" 2>/dev/null | tr -d '\r\n')
+  adb shell "run-as $PKG sh -c 'dd if=/dev/urandom of=files/$PART.v1.db bs=4096 count=1 seek=0 conv=notrunc'" >> "$OUT/break.txt" 2>&1 || true
+  SIZE_AFTER=$(adb shell run-as $PKG stat -c %s "files/$PART.v1.db" 2>/dev/null | tr -d '\r\n')
+  echo "pack size before $SIZE_BEFORE, after $SIZE_AFTER (unchanged on purpose)" >> "$OUT/break.txt"
+  # The version marker and the recorded size stay exactly as they were: this is his state, not a
+  # half-installed one.
+  adb shell run-as $PKG ls -l files >> "$OUT/break.txt" 2>&1 || true
+  [ -n "$SIZE_BEFORE" ] && [ "$SIZE_BEFORE" = "$SIZE_AFTER" ] || echo "BREAK MISS: the pack's size changed, so this is not the state under test" >> "$OUT/misses.txt"
 }
 
 echo "== launch 1: install the packs"
@@ -206,45 +389,42 @@ switch_off_row "Dose rules"
 start_download launch1-started
 i=0
 while [ "$i" -lt 60 ]; do
-  trace | grep -qE "db.verify medicines installed v" && trace | grep -qE "db.verify search installed v" && break
+  trace | grep -qE "db.verify medicines installed v" && break
   sleep 10
   i=$((i + 1))
 done
-sleep 15
+sleep 20
 trace > "$OUT/trace-launch1.txt"
-audit launch1
-sizes after-install
+adb logcat -d -s PdTrace -t 20000 2>/dev/null | grep "db.audit" > "$OUT/audit-launch1.txt" || true
+adb shell run-as $PKG ls -l files 2>/dev/null | tr -d '\r' > "$OUT/files-launch1.txt" || true
 shot launch1-installed
 
 echo "== launch 2: nothing touched in between"
 adb logcat -c >/dev/null 2>&1 || true
 launch
 sleep 30
-audit launch2
+adb logcat -d -s PdTrace -t 20000 2>/dev/null | grep "db.audit" > "$OUT/audit-launch2.txt" || true
 trace > "$OUT/trace-launch2.txt"
-sizes after-launch2
-shot launch2
 adb shell run-as $PKG ls -l files 2>/dev/null | tr -d '\r' > "$OUT/files-launch2.txt" || true
+shot launch2
 
-echo "== launch 3: and again, so a one-off is told apart from a pattern"
+echo "== launch 3: again, so a one-off is told apart from a pattern"
 adb logcat -c >/dev/null 2>&1 || true
 launch
 sleep 30
-audit launch3
+adb logcat -d -s PdTrace -t 20000 2>/dev/null | grep "db.audit" > "$OUT/audit-launch3.txt" || true
 trace > "$OUT/trace-launch3.txt"
-sizes after-launch3
+adb shell run-as $PKG ls -l files 2>/dev/null | tr -d '\r' > "$OUT/files-launch3.txt" || true
 shot launch3
 
 echo "== verdict"
 {
-  echo "--- steps"
-  cat "$OUT/steps.txt" 2>/dev/null || echo none
-  echo "--- sizes"
-  cat "$OUT/sizes.txt" 2>/dev/null || echo none
-  echo "--- the audit lines that moved a pack file"
-  grep -hE "install-swap|secure-before|install-done|open-after|heal-check" "$OUT"/audit-*.txt 2>/dev/null | head -40 || echo none
-  echo "--- every audit line, per launch"
-  for f in "$OUT"/audit-*.txt; do echo "[$f]"; cat "$f" 2>/dev/null | head -30; done
+  echo "--- pack files after each launch"
+  for f in files-launch1.txt files-launch2.txt files-launch3.txt; do echo "[$f]"; grep -E "v1\.db|\.size|\.version|plain-at-rest|migrating|journal|wal|shm" "$OUT/$f" 2>/dev/null || echo "none"; done
+  echo "--- audit lines per launch"
+  for f in audit-launch1.txt audit-launch2.txt audit-launch3.txt; do echo "[$f]"; cat "$OUT/$f" 2>/dev/null || echo none; done
+  echo "--- install and secure lines"
+  grep -hE "install-swap|secure-before|install-done|db.verify .* installed|db.secure .* copy" "$OUT"/trace-launch*.txt 2>/dev/null | head -20 || echo none
   echo "--- misses"
   cat "$OUT/misses.txt" 2>/dev/null || echo none
 } > "$OUT/verdict.txt" 2>&1
