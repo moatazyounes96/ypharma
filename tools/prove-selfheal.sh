@@ -312,21 +312,44 @@ shot() { adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null || true; }
 # The search box, typed into, and what the list answered. The card under test is the one the owner
 # sees: a real query against the installed index, not a probe of the file.
 search_works() {  # $1 label; returns 0 when the list drew real medicine rows
-  tap_re 'بحث|Search|nav-search' >/dev/null 2>&1 || true
-  sleep 4
-  dump_raw >/dev/null 2>&1 || true
-  FIELD=$(dump | grep -F 'class="android.widget.EditText"' | bounds_to_center | head -1)
+  # The box lives on the home screen itself (resource-id home-search-input, results under
+  # home-catalog-results), so the run starts from a known screen instead of tapping a dock icon and
+  # hoping: run 4's dump was of the search screen with results on it, and the run still reported "no
+  # search field" because it had navigated somewhere else first (31 Dec 2026).
+  adb shell am force-stop $PKG >/dev/null 2>&1 || true
+  adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+  sleep 7
+  FIELD=""
+  for attempt in 1 2 3; do
+    dump_raw >/dev/null 2>&1 || true
+    cp /tmp/ui.xml "$OUT/$1-home-$attempt.xml" 2>/dev/null || true
+    FIELD=$(dump | grep -F 'resource-id="home-search-input"' | bounds_to_center | head -1)
+    [ -n "$FIELD" ] && break
+    FIELD=$(dump | grep -F 'resource-id="home-search-field"' | bounds_to_center | head -1)
+    [ -n "$FIELD" ] && break
+    adb shell input keyevent 4; sleep 2
+    adb shell input keyevent 4; sleep 2
+  done
   if [ -z "$FIELD" ]; then
-    echo "SEARCH MISS: no search field on screen ($1)" >> "$OUT/misses.txt"
+    echo "SEARCH MISS: no search box on the home screen ($1)" >> "$OUT/misses.txt"
     shot "$1-no-field"
     return 1
   fi
-  tap $FIELD; sleep 2
-  adb shell input text "panadol"; sleep 6
+  tap $FIELD; sleep 3
+  adb shell input text "panadol"; sleep 8
   shot "$1-search-typed"
   dump_raw >/dev/null 2>&1 || true
   cp /tmp/ui.xml "$OUT/$1-search.xml" 2>/dev/null || true
-  if grep -qiE 'text="[^"]*(بانادول|Panadol)' /tmp/ui.xml; then
+  # A container and a word are not results: run 5 called this a pass while the screen said the
+  # database was not on the phone, because the empty state still carries the list container and a
+  # recent name. A pass needs a price row, and it needs the missing-database sentence to be absent.
+  if grep -qiE 'Missing database|not on the phone yet|ليست على الهاتف' /tmp/ui.xml; then
+    echo "SEARCH MISS: the screen says the database is missing ($1)" >> "$OUT/misses.txt"
+    shot "$1-search-missing-db"
+    return 1
+  fi
+  if grep -q 'home-catalog-results' /tmp/ui.xml && grep -qiE '(بانادول|Panadol)' /tmp/ui.xml \
+     && grep -qE 'EGP' /tmp/ui.xml; then
     shot "$1-search-results"
     return 0
   fi
@@ -419,6 +442,11 @@ else
 fi
 search_works fourth-healthy && echo "search still answers on the launch after the repair" >> "$OUT/steps.txt"
 
+echo "== what the phone still holds at the end"
+trace > "$OUT/trace-5-final-inventory.txt"
+grep -E "selfcheck.pack" "$OUT/trace-5-final-inventory.txt" | tail -6 > "$OUT/final-inventory.txt" 2>/dev/null || echo "none" > "$OUT/final-inventory.txt"
+grep -qE "selfcheck.pack medicines .*installed=true" "$OUT/final-inventory.txt" || echo "INVENTORY MISS: the medicines pack is not on the phone at the end of the run" >> "$OUT/misses.txt"
+
 echo "== verdict"
 {
   echo "--- steps reached"
@@ -431,6 +459,8 @@ echo "== verdict"
   cat "$OUT/step-healed.txt" 2>/dev/null || echo none
   echo "--- step 4: the launch after the repair"
   grep -E "db.heal|db.verify $PART installed" "$OUT/trace-4-second-launch.txt" 2>/dev/null || echo "no heal, no reinstall"
+  echo "--- what the phone still holds"
+  cat "$OUT/final-inventory.txt" 2>/dev/null || echo none
   echo "--- misses"
   cat "$OUT/misses.txt" 2>/dev/null || echo none
 } > "$OUT/verdict.txt" 2>&1
