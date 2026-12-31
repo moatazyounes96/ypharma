@@ -13,14 +13,20 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.younes.pharmadex.ui.components.PdIcon
@@ -37,8 +43,50 @@ import androidx.compose.ui.graphics.drawscope.scale
 // the comment above each value so a frame can be checked against it.
 // =================================================================================================
 
-private val HeroTop = Color(0xFF171A22)
-private val HeroBottom = Color(0xFF111318)
+// His mesh (31 Dec 2026), the colours and positions exactly as he gave them: a deep midnight navy
+// with four soft radial glows layered over it, each fading to nothing at 70% of its radius so no
+// edge shows between them. The whole mesh mirrors with the layout direction, so the unlit navy
+// corner sits behind the wordmark in both languages - with the glow fixed at the top-left it lands
+// under the English wordmark and drops its middle letters to 1.6:1.
+private val HeroMeshBase = Color(0xFF0B152A)
+private val HeroGlowTeal = Color(0xFF153D56)      // ~15% 15%
+private val HeroGlowIndigo = Color(0xFF362482)    // ~38% 58%
+private val HeroGlowSapphire = Color(0xFF193A6E)  // ~62% 45%, the bridge
+private val HeroGlowCyan = Color(0xFF126E76)      // ~88% 85%
+private val HeroMeshBorder = Color(0x26FFFFFF)    // 1dp, white at 15%
+
+/**
+ * The hero's mesh over [HeroMeshBase], drawn in his order. Each glow is an ellipse covering 75% of
+ * the card's width and height, which is what the spec's `75% 75%` means: a circular brush would
+ * reach further down a wide card than it does across it and flatten the centre.
+ */
+private fun DrawScope.drawHeroMesh(rtl: Boolean) {
+    fun glow(color: Color, x: Float, y: Float, r: Float) {
+        val cx = if (rtl) size.width * (1f - x) else size.width * x
+        val cy = size.height * y
+        val rx = size.width * r
+        val ry = size.height * r
+        if (rx <= 0f || ry <= 0f) return
+        // One vertical scale turns the circular brush into the ellipse, around the glow's own centre
+        // so the centre stays where the spec puts it.
+        val scaleY = ry / rx
+        withTransform({ scale(1f, scaleY, pivot = Offset(cx, cy)) }) {
+            drawRect(
+                brush = Brush.radialGradient(
+                    colors = listOf(color, Color.Transparent),
+                    center = Offset(cx, cy),
+                    radius = rx,
+                ),
+                topLeft = Offset(0f, cy - cy / scaleY),
+                size = Size(size.width, size.height / scaleY),
+            )
+        }
+    }
+    glow(HeroGlowTeal, 0.15f, 0.15f, 0.75f)
+    glow(HeroGlowIndigo, 0.38f, 0.58f, 0.75f)
+    glow(HeroGlowSapphire, 0.62f, 0.45f, 0.68f)
+    glow(HeroGlowCyan, 0.88f, 0.85f, 0.72f)
+}
 
 /** The greeting line: "أهلاً، د. معتز!" — the name comes from the account, never typed in here. */
 internal fun homeGreeting(rawName: String?, ar: Boolean): String {
@@ -77,13 +125,16 @@ internal fun HomeHeroCard(
     onToggleAvailability: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(24.dp)
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Box(
         modifier
             .fillMaxWidth()
             .padding(start = 18.dp, end = 18.dp, top = 2.dp)
             .clip(shape)
-            .background(Brush.verticalGradient(listOf(HeroTop, HeroBottom)))
+            .background(HeroMeshBase)
+            .drawBehind { drawHeroMesh(rtl) }
+            .border(1.dp, HeroMeshBorder, shape)
             .statusBarsPadding()
             .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 14.dp)
             .testTag("home-hero"),
