@@ -178,6 +178,25 @@ dose_case() {  # $1 tag, $2 drug query, $3 age, $4 weight, $5 creatinine, $6 sex
   tr '>' '\n' < "$OUT/$tag-04-result.xml" | sed -n 's/.*text="\([^"]*\)".*/\1/p' | grep -v '^$' > "$OUT/$tag-04-result-texts.txt" 2>/dev/null || true
 }
 
+# The drug page itself: the hero, the company card and the ingredient card in one frame, which is
+# the proof that the company card is back and sits above the active-ingredient card.
+drug_page() {
+  open_route "search/Panadol" drug-00-search
+  R=$(dump | grep 'text="' | grep -iF "Panadol" | centers | tail -1)
+  if [ -z "$R" ]; then
+    echo "DRUG MISS: no result row for the drug page capture" >> "$OUT/misses.txt"
+    return 1
+  fi
+  tap $R; sleep 10
+  shot drug-01-top
+  dump > "$OUT/drug-01-top.xml"
+  adb shell input swipe 540 1400 540 900 300; sleep 3
+  shot drug-02-company
+  dump > "$OUT/drug-02-company.xml"
+  tr '>' '\n' < "$OUT/drug-02-company.xml" | sed -n 's/.*text="\([^"]*\)".*/\1/p' | grep -v '^$' > "$OUT/drug-02-company-texts.txt" 2>/dev/null || true
+}
+
+drug_page
 dose_case adult "Panadol" 30 70 "" ""
 dose_case augmentin "Augmentin" 4 18 "" ""
 dose_case metoclopramide "Primperan" 60 80 "2.5" "أنثى"
