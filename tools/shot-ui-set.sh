@@ -30,6 +30,15 @@ centers() { sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)
 by_text() { dump | grep -F "text=\"$1\"" | centers | head -1; }
 by_desc() { dump | grep -F "content-desc=\"$1\"" | centers | head -1; }
 fields() { dump | grep -F 'class="android.widget.EditText"' | centers; }
+# The first product card in a results list. The rows carry no text of their own - the name, the
+# strength and the pack line are child nodes - so the tap goes to the card's own box. The drug-name
+# chips at the top are clickable too and only re-filter the list, which is what the first run tapped
+# (52980904857); width and the y floor below the chips keep them out.
+card() {
+  dump | grep 'clickable="true"' | grep -F 'text=""' \
+    | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' \
+    | awk '{w=$3-$1; if (w>=800 && $2>=400 && $4<=1700) {print int(($1+$3)/2) " " int(($2+$4)/2); exit}}'
+}
 tap() { adb shell input tap "$1" "$2"; sleep 1; }
 shot() { adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null || true; echo "shot $1"; }
 miss() { echo "$1" >> "$OUT/misses.txt"; }
@@ -134,16 +143,17 @@ drug_page() {  # $1 tag, $2 query
   adb shell input keyevent 4; sleep 3
   i=0; R=""
   while [ "$i" -lt 12 ]; do
-    R=$(dump | grep 'text="' | grep -iF "$q" | grep -v 'text="'"$q"'"' | centers | head -1)
+    R=$(card)
     [ -n "$R" ] && break
     sleep 3; i=$((i+1))
   done
   shot "$tag-01-search"
   dump > "$OUT/$tag-01-search.xml"
-  if [ -z "$R" ]; then miss "DRUG MISS: no result row for $q ($tag)"; return 1; fi
+  if [ -z "$R" ]; then miss "DRUG MISS: no product card in the results for $q ($tag)"; return 1; fi
   tap $R; sleep 14
   shot "$tag-02-page"
   dump > "$OUT/$tag-02-page.xml"
+  dump | grep -qE 'text="(Search results|نتائج البحث)"' && miss "DRUG MISS: the card tap did not leave the results page ($tag)"
   adb shell input swipe 540 1500 540 700 300; sleep 4
   shot "$tag-03-page-scrolled"
   dump > "$OUT/$tag-03-page-scrolled.xml"
@@ -167,12 +177,12 @@ dose_results() {  # $1 tag, $2 query, $3 age, $4 weight, $5 creatinine, $6 sex l
   done
   shot "$tag-01-search"
   dump > "$OUT/$tag-01-search.xml"
-  R=$(dump | grep 'text="' | grep -iF "$q" | grep -v 'text="'"$q"'"' | centers | head -1)
-  [ -z "$R" ] && R=$(dump | grep 'text="' | grep -iF "$q" | centers | tail -1)
-  if [ -z "$R" ]; then miss "DOSE MISS: no result row for $q ($tag)"; return 1; fi
-  tap $R; sleep 8
+  R=$(card)
+  if [ -z "$R" ]; then miss "DOSE MISS: no product card in the results for $q ($tag)"; return 1; fi
+  tap $R; sleep 10
   shot "$tag-02-picked"
   dump > "$OUT/$tag-02-picked.xml"
+  dump | grep -qE 'text="(Search results|نتائج البحث)"' && miss "DOSE MISS: the card tap did not open the dose form ($tag)"
 
   A=$(field_near "السن"); [ -z "$A" ] && A=$(field_near "Age")
   W=$(field_near "الوزن"); [ -z "$W" ] && W=$(field_near "Weight")
