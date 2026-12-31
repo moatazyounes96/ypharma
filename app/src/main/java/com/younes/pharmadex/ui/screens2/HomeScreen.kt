@@ -42,6 +42,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -360,11 +361,6 @@ fun HomeScreen(
                     },
                     label = "hero-fold",
                 )
-                // Two independent causes, one state: typing hides the card wherever the page is, and
-                // the scroll hides it while the page is down. Clearing the search while the page is
-                // still scrolled therefore leaves it folded - the card never reappears in the middle
-                // of the list - and it returns only when the page is back at the top.
-                val heroHidden = searchMode || fold > 0.995f
                 // The card is drawn at its full height inside a box that is clipped to the folded
                 // height, and it fades as it goes: the height and the content move together, so
                 // nothing inside the card snaps when the fold finishes.
@@ -417,6 +413,11 @@ fun HomeScreen(
                 Box(
                     Modifier
                         .fillMaxWidth()
+                        // The field is the only thing on its line (his word, 31 Dec 2026: "يسيب شريط
+                        // البحث بس كانه عايم"). It rides above the page so the slider passes behind
+                        // it instead of sitting on a strip of page colour, and nothing is painted
+                        // around it: no band, no panel, no container.
+                        .zIndex(2f)
                         .padding(start = 34.dp, end = 34.dp, top = barTopPad),
                 ) {
                     HomeSearchField(
@@ -448,9 +449,10 @@ fun HomeScreen(
                             else if (query.isEmpty()) searchMode = false
                         },
                         onFilter = { filterSheet = true },
-                        // Folded, the field is the header: it carries its own card shape and shadow
-                        // and there is no solid band behind it (his word, 30 Dec 2026).
-                        elevated = heroHidden,
+                        // The field always carries its own shape and shadow now: it is the only
+                        // thing on its line, and the shadow is what makes it read as floating over
+                        // the page rather than pasted onto it (his word, 31 Dec 2026).
+                        elevated = true,
                     )
                 }
                 // Department chips, directly under the search as the mock sets them.
@@ -798,16 +800,16 @@ fun HomeScreen(
                     Column(
                         Modifier
                             .fillMaxSize()
+                            // The page starts at the card's bottom edge, not below the search row,
+                            // so the slider runs behind the field. The row itself keeps its own
+                            // place; only the page moves up, which is what removes the band of page
+                            // colour that used to sit around the field (his word, 31 Dec 2026).
+                            .offset(y = -(barTopPad + 48.dp))
                             .verticalScroll(homeScroll)
                             .testTag("home-scroll"),
                     ) {
-                        // The space under the band belongs to the page, not to the header: the grey
-                        // band still ends on its last pixel, and the content starts 14dp below it.
-                        // Putting this on the header would grow the band, which is the one thing he
-                        // asked not to change (Moa, 12 Dec 2026, correcting the earlier read).
-                        // More air between the search band and the department chips: he asked for a
-                        // gap here on 15 Dec 2026, the two sat too close.
-                        Spacer(Modifier.height(22.dp))
+                        // No gap of our own above the slider: the page's first pixel is the card's
+                        // last one, and the field floats over the two of them.
                         // The admin's slider, at the top of the page and inside the scroll, so it moves
                         // with the content instead of pinning itself under the search. It reads
                         // home_slides on the platform, keeps the last good list, and draws nothing at
@@ -940,8 +942,9 @@ fun HomeScreen(
                             }
                             // The bottom nav sits over the end of this list, so the last row of
                             // recent searches was cut off behind it (his design notes, 20 Dec 2026).
-                            // Clear the nav's height plus a margin instead of a token 24dp.
-                            Spacer(Modifier.height(dockInset + 16.dp))
+                            // Clear the nav's height plus a margin instead of a token 24dp, and give
+                            // back the 54dp the page was pulled up by so nothing ends out of reach.
+                            Spacer(Modifier.height(dockInset + 16.dp + barTopPad + 48.dp))
                         }
                     }
                 }
