@@ -127,9 +127,12 @@ if [ -n "$S" ]; then
     echo "LANG MISS: the settings page shows no عربي segment" >> "$OUT/misses.txt"
     dump > "$OUT/settings-no-lang.txt"
   fi
-  # Back to home by the system back key: the dock's labels are translated, so the English
-  # content-desc "Medicines" is not there once the app is in Arabic (run 52939235253).
-  adb shell input keyevent 4; sleep 8
+  # Back to home by restarting the app on its home route: the dock's labels are translated, so the
+  # English content-desc is gone in Arabic, and the back key left the walk on Settings (runs
+  # 52939235253 and 52943899025). The language is persisted, so the restart comes back in Arabic.
+  adb shell am force-stop $PKG >/dev/null 2>&1 || true; sleep 3
+  adb shell am start -n "$PKG/com.younes.pharmadex.MainActivity" --es route home > "$OUT/arabic-home-start.txt" 2>&1 || true
+  sleep 15
 else
   echo "LANG MISS: no Settings entry in the bottom bar" >> "$OUT/misses.txt"
 fi
