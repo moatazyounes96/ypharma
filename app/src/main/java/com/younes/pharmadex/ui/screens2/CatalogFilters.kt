@@ -742,19 +742,26 @@ private fun SheetSectionTitle(text: String, tokens: DdTokens, note: String? = nu
     }
 }
 
-/** Lays chips out in rows of [perRow], so the sheet needs no experimental flow layout. */
+/**
+ * Lays the chips out by their own width, wrapping to the next line when they run out of room.
+ *
+ * It used to place a fixed number per row ([perRow]), which is what squeezed a long strength like
+ * "875 mg + 125 mg" against its neighbours and clipped the ones that did not fit - the fault his
+ * approved mockup fixes (owner, 1 Jan 2027: the chips wrap instead of being squeezed). [perRow] is
+ * kept in the signature so the call sites do not move; it is no longer what decides the break.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun ChunkedChips(
     values: List<String>,
-    perRow: Int,
+    @Suppress("UNUSED_PARAMETER") perRow: Int,
     content: @Composable (String) -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        values.chunked(perRow).forEach { line ->
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                line.forEach { v -> content(v) }
-            }
-        }
+    androidx.compose.foundation.layout.FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        values.forEach { v -> content(v) }
     }
 }
 
