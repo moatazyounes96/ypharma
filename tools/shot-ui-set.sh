@@ -794,6 +794,50 @@ updates_tab() {  # $1 tag
   grep -o 'text="[^"]*"' "$OUT/$tag-02-updates-after.xml" | grep -v 'text=""' > "$OUT/$tag-02-updates-after-texts.txt"
 }
 
+# The filters sheet in a zero-result state: the empty state the owner approved inside the sheet.
+# A search that matches nothing is the deterministic way in - the sheet's own count is 0 the moment it
+# opens - rather than hunting for a chip combination that happens to exclude everything.
+filters_empty() {  # $1 tag, $2 query
+  tag="$1"; q="$2"
+  go_home
+  F=$(wait_field 10)
+  if [ -z "$F" ]; then miss "FILTERS MISS: no search field on home ($tag)"; return 1; fi
+  tap $F; sleep 2
+  adb shell input text "$q"; sleep 7
+  adb shell input keyevent 4; sleep 3
+  B=$(by_desc "Filters"); [ -z "$B" ] && B=$(by_desc "الفلاتر")
+  [ -z "$B" ] && B=$(by_text "Filters"); [ -z "$B" ] && B=$(by_text "الفلاتر")
+  if [ -z "$B" ]; then miss "FILTERS MISS: no filter button on the results page ($tag)"; return 1; fi
+  tap $B; sleep 6
+  shot "$tag-01-sheet"
+  dump > "$OUT/$tag-01-sheet.xml"
+  if dump | grep -qE 'text="(No products match these filters|مفيش منتجات بالفلاتر دي)"'; then
+    shot "$tag-02-empty"
+    dump > "$OUT/$tag-02-empty.xml"
+    echo "filters empty state shown as the sheet opened ($tag)" >> "$OUT/steps.txt"
+    return 0
+  fi
+  # Nothing matched yet: turn on a couple of chips and look again, so the state is reached by using
+  # the sheet the way a person would rather than by guessing a coordinate.
+  i=0
+  while [ "$i" -lt 6 ]; do
+    C=$(dump | grep -o 'text="[^"]*"' | sed -n 's/.*text="\([^"]*\)".*/\1/p' | grep -viE '^(الفلاتر|Filters|مسح|Clear|تم|Apply|ترتيب|Sort)$' | sed -n "$((i+1))p")
+    if [ -z "$C" ]; then break; fi
+    X=$(by_text "$C")
+    if [ -n "$X" ]; then tap $X; sleep 3; fi
+    if dump | grep -qE 'text="(No products match these filters|مفيش منتجات بالفلاتر دي)"'; then
+      shot "$tag-02-empty"
+      dump > "$OUT/$tag-02-empty.xml"
+      echo "filters empty state reached after $((i+1)) chip(s) ($tag)" >> "$OUT/steps.txt"
+      return 0
+    fi
+    i=$((i+1))
+  done
+  miss "FILTERS MISS: the sheet never showed its empty state ($tag)"
+  shot "$tag-02-empty-missing"
+  dump > "$OUT/$tag-02-empty-missing.xml"
+}
+
 # --- English: the drug page, then the dose results
 drug_page en-drug-augmentin "Augmentin"
 drug_page en-drug-panadol "Panadol"
@@ -803,6 +847,7 @@ drug_page en-cosmetic-nivea "Nivea"
 search_letter en-letter-k "k" 0
 search_letter en-letter-none "ڤ" 1
 dose_results en-dose "Primperan" 60 80 "2.5" "Male"
+filters_empty en-filters "zzzq"
 updates_tab en-updates
 shot 04-en-done
 
@@ -817,5 +862,6 @@ search_letter ar-letter-k "ك" 1
 search_letter ar-letter-none "ڤ" 1
 search_letter ar-letter-x "x" 0
 dose_results ar-dose "Primperan" 60 80 "2.5" "أنثى"
+filters_empty ar-filters "zzzq"
 
 ls -l "$OUT"
