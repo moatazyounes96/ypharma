@@ -28,7 +28,7 @@ internal object SearchIds {
         INGREDIENT(3),
         /** A misspelling, within one or two edits depending on the word. */
         NEAR(4),
-        /** One typed character: not a match, the first names in index order, for the suggestion list. */
+        /** One typed character: the names that start with it, in both scripts, for the suggestion list. */
         SUGGEST(0),
     }
 
@@ -55,12 +55,24 @@ internal object SearchIds {
             if (pd != null && seen.add(pd)) hits.add(Hit(pd, stage))
         }
 
+        // One typed character is a search (owner, 16 Dec 2026: «متربطش البحث باول حرفين خليها من اول
+        // حرف عادى»), so it filters like one: the names that start with that character, in both
+        // scripts, through the same indexed range the prefix tier uses. It used to answer with the
+        // first rows of the pack in name_key order and no filter at all, so every letter came back
+        // with the same list - a "k" headed by One-Alpha, Recocibright and Abimol, none of them a k
+        // (owner's device, 1 Jan 2027).
         if (ql.length < 2) {
-            val where = if (target != null) " WHERE dept = ?" else ""
+            if (ql.isEmpty()) return hits
+            val oneHi = ql + "\uFFFF"
+            val where = if (target != null) " AND dept = ?" else ""
             runCatching {
-                exec.run("suggest", "SELECT pd_med FROM search_row$where ORDER BY name_key LIMIT $limit", dept) {
-                    add(it[0], Stage.SUGGEST)
-                }
+                exec.run(
+                    "suggest",
+                    "SELECT pd_med FROM search_row WHERE " +
+                        "((name_key >= ? AND name_key < ?) OR (name_key_ar >= ? AND name_key_ar < ?))" +
+                        "$where ORDER BY name_key LIMIT $limit",
+                    listOf(ql, oneHi, ql, oneHi) + dept,
+                ) { add(it[0], Stage.SUGGEST) }
             }
             return hits
         }

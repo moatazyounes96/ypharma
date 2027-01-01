@@ -412,6 +412,29 @@ class SearchIdsTest {
         assertEquals("the second row of the same medicine is not drawn again", listOf("aug-3"), near.map { it.productId })
     }
 
+    // ---- one typed character filters like a search (owner's device, 1 Jan 2027) ----
+
+    @Test
+    fun aSingleLetterReturnsOnlyTheNamesThatStartWithIt() {
+        // His phone on 1 Jan 2027: typing "k" listed One-Alpha, Recocibright and Abimol. One
+        // character used to run no filter at all - the first rows of the pack in name_key order -
+        // so every letter answered with the same list, whatever was typed.
+        product("one", "1 alpha")
+        product("rec", "recocibright 60")
+        product("abi", "abimol")
+        product("kef", "keflex")
+        assertEquals("a k finds the k", listOf("kef"), search("k"))
+        assertEquals("an a finds the a", listOf("abi"), search("a"))
+        assertEquals("an r finds the r", listOf("rec"), search("r"))
+    }
+
+    @Test
+    fun aSingleLetterWithNoNameStartingWithItFindsNothing() {
+        product("one", "1 alpha")
+        product("rec", "recocibright 60")
+        assertEquals(emptyList<String>(), search("k"))
+    }
+
     @Test
     fun theScreensOwnAvailabilitySortCannotLiftALowerBandAboveAHigherOne() {
         // This is the phone result of 27 Dec 2026: an exact "Augmentin" first, and the second exact
