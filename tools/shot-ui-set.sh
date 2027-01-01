@@ -30,6 +30,34 @@ centers() { sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)
 by_text() { dump | grep -F "text=\"$1\"" | centers | head -1; }
 by_desc() { dump | grep -F "content-desc=\"$1\"" | centers | head -1; }
 fields() { dump | grep -F 'class="android.widget.EditText"' | centers; }
+
+# Wait for an EditText before calling it absent: home draws its search field a moment after the launch,
+# and a check taken too early reported "no search field on home" for a screen that has one (run
+# 53105371067, the Augmentin step, while the Panadol step right after found it).
+wait_field() {  # $1 tries, 3s apart
+  i=0
+  while [ "$i" -lt "${1:-10}" ]; do
+    F=$(fields | sed -n 1p)
+    [ -n "$F" ] && { echo "$F"; return 0; }
+    sleep 3; i=$((i+1))
+  done
+  return 1
+}
+
+# The bottom bar floats over the page, so a label drawn under it cannot be tapped: the tap lands on the
+# bar's own icon. Run 53105371067 opened Settings from a "View All" that sat at y=1770. Only labels
+# whose box ends above the bar are used.
+NAV_TOP=1640
+label_above_nav() {  # $1 text prefix -> "x y" of the first match clear of the bottom bar
+  dump | grep -F "text=\"$1" \
+    | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' \
+    | awk -v nav="$NAV_TOP" '$4 <= nav {print int(($1+$3)/2) " " int(($2+$4)/2); exit}'
+}
+label_above_nav_last() {  # the same, taking the last match (the companies row comes after the classes row)
+  dump | grep -F "text=\"$1" \
+    | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' \
+    | awk -v nav="$NAV_TOP" '$4 <= nav {print int(($1+$3)/2) " " int(($2+$4)/2)}' | tail -1
+}
 # The first product card in a results list. The rows carry no text of their own - the name, the
 # strength and the pack line are child nodes - so the tap goes to the card's own box. The drug-name
 # chips at the top are clickable too and only re-filter the list, which is what the first run tapped
@@ -135,7 +163,10 @@ open_dose() {  # $1 shot name
   # 1.0.277 offers the dose pack on the calculator itself when it is missing; before that the screen
   # was a dead end (run 53069381486 filmed "not available" with nothing to tap). Tap the offer and
   # wait for the calculator to open, up to ~7 minutes for the pack to download and unpack.
-  if dump | grep -qE 'text="(The dose rules are not on this phone|ملف الجرعات مش على الموبايل)"'; then
+  # The line on the screen ends with a full stop ("...not on this phone."), so the pattern must not
+  # require the closing quote: run 53105371067 missed the offer, never downloaded the pack, and then
+  # reported "no search field" on a calculator that had nothing to search yet.
+  if dump | grep -qE 'text="(The dose rules are not on this phone|ملف الجرعات مش على الموبايل)'; then
     shot "$1-pack-prompt"
     dump > "$OUT/$1-pack-prompt.xml"
     B=$(dump | grep -F 'text="Download the dose rules' | centers | head -1)
@@ -234,13 +265,13 @@ dump > "$OUT/03-home-en.xml"
 drug_page() {  # $1 tag, $2 query
   tag="$1"; q="$2"
   go_home
-  F=$(fields | sed -n 1p)
+  F=$(wait_field 10)
   [ -z "$F" ] && F=$(by_text "Search")
   [ -z "$F" ] && F=$(by_desc "Search")
   [ -z "$F" ] && F=$(by_text "ابحث")
   if [ -z "$F" ]; then
     adb shell input swipe 540 900 540 1500 250; sleep 2
-    F=$(fields | sed -n 1p)
+    F=$(wait_field 4)
   fi
   if [ -z "$F" ]; then miss "DRUG MISS: no search field on home ($tag)"; return 1; fi
   tap $F; sleep 3
@@ -267,14 +298,14 @@ drug_page() {  # $1 tag, $2 query
 dose_results() {  # $1 tag, $2 query, $3 age, $4 weight, $5 creatinine, $6 sex label
   tag="$1"; q="$2"; age="$3"; wt="$4"; cr="$5"; sex="$6"
   open_dose "$tag-00-open"
-  F=$(fields | sed -n 1p)
+  F=$(wait_field 8)
   if [ -z "$F" ]; then
     # The calculator may want the drug picked before it shows its form; open its own chooser.
     C=$(dump | grep 'text="' | grep -iE 'choose|pick|select|اختر' | centers | head -1)
     if [ -n "$C" ]; then
       tap $C; sleep 10
       shot "$tag-00b-chooser"; dump > "$OUT/$tag-00b-chooser.xml"
-      F=$(fields | sed -n 1p)
+      F=$(wait_field 6)
     fi
   fi
   if [ -z "$F" ]; then miss "DOSE MISS: no search field on the dose screen ($tag)"; return 1; fi
@@ -386,6 +417,14 @@ companies() {  # $1 tag
   go_home
   to_top
   adb logcat -c >/dev/null 2>&1 || true
+  # The logo strip sits under the Pharma Companies heading, not at the top of home: scroll to it, or the
+  # frame shows the header and proves nothing (run 53105371067 shot the top).
+  i=0
+  while [ "$i" -lt 8 ]; do
+    if dump | grep -qE 'text="(Pharma Companies|شركات الأدوية)'; then break; fi
+    adb shell input swipe 540 1500 540 800 300; sleep 3
+    i=$((i+1))
+  done
   sleep 3
   shot "$tag-01-home-strip"
   dump > "$OUT/$tag-01-home-strip.xml"
@@ -400,11 +439,9 @@ companies() {  # $1 tag
     adb shell input swipe 540 1500 540 800 300; sleep 3
     i=$((i+1))
   done
-  L=$(dump | grep -F 'text="View All' | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' | tail -1)
-  [ -z "$L" ] && L=$(dump | grep -F 'text="عرض الكل' | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' | tail -1)
-  if [ -z "$L" ]; then miss "COMPANIES MISS: no Pharma Companies View All on home ($tag)"; return 1; fi
-  X=$(echo "$L" | awk '{print int(($1+$3)/2)}'); Y=$(echo "$L" | awk '{print int(($2+$4)/2)}')
-  tap $X $Y
+  C=$(label_above_nav_last "View All"); [ -z "$C" ] && C=$(label_above_nav_last "عرض الكل")
+  if [ -z "$C" ]; then miss "COMPANIES MISS: no Pharma Companies View All clear of the bottom bar ($tag)"; return 1; fi
+  tap $C
   sleep 14
   shot "$tag-03-companies-page"
   dump > "$OUT/$tag-03-companies-page.xml"
@@ -432,14 +469,15 @@ directory() {  # $1 tag
   fi
   ok=""
   i=0
-  while [ "$i" -lt 6 ]; do
-    if dump | grep -qF 'text="View All'; then ok=1; break; fi
-    if dump | grep -qF 'text="عرض الكل'; then ok=1; break; fi
+  while [ "$i" -lt 8 ]; do
+    if [ -n "$(label_above_nav 'View All')" ] || [ -n "$(label_above_nav 'عرض الكل')" ]; then ok=1; break; fi
     adb shell input swipe 540 1500 540 800 300; sleep 3
     i=$((i+1))
   done
-  if [ -z "$ok" ]; then miss "DIR MISS: no Therapeutic Classes 'View All' on home ($tag)"; return 1; fi
-  tap_prefix "View All" || tap_prefix "عرض الكل" || { miss "DIR MISS: the View All action could not be tapped ($tag)"; return 1; }
+  if [ -z "$ok" ]; then miss "DIR MISS: no Therapeutic Classes 'View All' clear of the bottom bar on home ($tag)"; return 1; fi
+  C=$(label_above_nav "View All"); [ -z "$C" ] && C=$(label_above_nav "عرض الكل")
+  if [ -z "$C" ]; then miss "DIR MISS: the View All action could not be tapped ($tag)"; return 1; fi
+  tap $C
   sleep 14
   # Say what the tap actually opened, so a wrong screen is visible in misses.txt instead of only in
   # the picture.
