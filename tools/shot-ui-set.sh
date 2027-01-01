@@ -498,16 +498,15 @@ set_lang_ar() {
     if [ -n "$R" ]; then tap $R; sleep 6; dump > "$OUT/lang-row.xml"; A=$(by_text "عربي"); fi
   fi
   if [ -z "$A" ]; then
-    # The Language tile is below the packs list, and the floating nav bar swallows a swipe that starts
-    # near the bottom (run 53158575566 scrolled five times and never reached it). Swipe well inside the
-    # content area and keep going: the settings page grew an "Updates & Offline Database" section above
-    # the packs, so the tile is further down than it used to be.
-    i=0
-    while [ "$i" -lt 10 ] && [ -z "$A" ]; do
-      adb shell input swipe 540 1000 540 260 400; sleep 2
-      A=$(by_text "عربي"); [ -z "$A" ] && A=$(by_desc "عربي")
-      i=$((i+1))
-    done
+    # The Language tile is near the TOP of the Settings page - the run that filmed that page shows
+    # "Language / عربي / EN" as its third, fourth and fifth lines. Every earlier failure was the page
+    # being dumped before it drew, and then the scroll walked the tile off the screen. So: no scrolling.
+    # Wait for the page, and if the tile is not there, go back to the top and wait again.
+    A=$(settle_text "عربي" 10)
+    if [ -z "$A" ]; then
+      adb shell input swipe 540 400 540 1300 300; sleep 2
+      A=$(settle_text "عربي" 8)
+    fi
   fi
   if [ -n "$A" ]; then
     tap $A; sleep 10
