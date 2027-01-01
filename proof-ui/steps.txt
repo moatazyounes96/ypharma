@@ -1,4 +1,4 @@
-home after 270s
+home after 225s
 DOSE NOTE: this build's form has no sex segment ('Male', en-dose)
 DOSE NOTE: the page changed after Show doses, so it answered (en-dose)
 15a16,22

@@ -1,21 +1,16 @@
-01-01 16:00:12.382 15981 16014 I PdTrace : db.audit doses open-before db=42766336 mtime=1798818214029 journal=0,wal=0,shm=0
-01-01 16:00:12.390 15981 16014 I PdTrace : db.open doses try 3 keys sealed=true
-01-01 16:00:12.407 15981 16014 I PdTrace : db.open doses opened with key 1 of 3 in 16ms
-01-01 16:00:12.597 15981 16014 I PdTrace : db.audit doses open-after ok=true db=42766336 mtime=1798818214029 journal=0,wal=0,shm=0
-01-01 16:00:12.613 15981 16014 I PdTrace : db.open done 231ms doses ok=true
-01-01 16:00:17.964 15981 16065 I PdTrace : db.audit doses open-before db=42766336 mtime=1798818214029 journal=0,wal=0,shm=0
-01-01 16:00:17.992 15981 16065 I PdTrace : selfcheck.pack doses v2027010101 installed=true bytes=42766336 encrypted=true opened=true rows=dose_rule_engine=40823 tables=7
-01-01 16:00:21.185   519   754 E WifiStaIfaceAidlImpl: installApfPacketFilter failed with service-specific exception: android.os.ServiceSpecificException:  (code 4)
-01-01 16:00:28.593  1750  2566 W CorpusConfigHelper: android.util.MalformedJsonException: Use JsonReader.setLenient(true) to accept malformed JSON at line 123 column 2
-01-01 16:00:39.393 15981 16065 I PdTrace : search.sql plan exact: MULTI-INDEX OR | INDEX 1 | SEARCH s USING INDEX idx_sr_name_key (name_key=?) | INDEX 2 | SEARCH s USING INDEX idx_sr_name_key_ar (name_key_ar=?) | 
-01-01 16:00:39.517 15981 16065 I PdTrace : db.audit doses open-before db=42766336 mtime=1798818214029 journal=0,wal=0,shm=0
-01-01 16:00:39.691 15981 16065 I PdTrace : db.audit doses open-before db=42766336 mtime=1798818214029 journal=0,wal=0,shm=0
-01-01 16:00:39.705 15981 16065 I PdTrace : db.audit doses open-before db=42766336 mtime=1798818214029 journal=0,wal=0,shm=0
-01-01 16:00:39.707 15981 16065 I PdTrace : db.audit doses open-before db=42766336 mtime=1798818214029 journal=0,wal=0,shm=0
-01-01 16:00:39.713 15981 16065 I PdTrace : db.audit doses open-before db=42766336 mtime=1798818214029 journal=0,wal=0,shm=0
-01-01 16:00:39.714 15981 16065 I PdTrace : db.audit doses open-before db=42766336 mtime=1798818214029 journal=0,wal=0,shm=0
-01-01 16:02:39.934   519   761 E ConnectivityService: RemoteException caught trying to send a callback msg for NetworkRequest [ LISTEN id=54, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&FOREGROUND&NOT_VCN_MANAGED Uid: 10139 RequestorUid: 10139 RequestorPkg: com.google.android.youtube UnderlyingNetworks: Null] ]
-01-01 16:03:07.716 15981 16030 I PdTrace : db.audit doses open-before db=42766336 mtime=1798818214029 journal=0,wal=0,shm=0
-01-01 16:03:07.718 15981 16030 I PdTrace : db.audit doses open-before db=42766336 mtime=1798818214029 journal=0,wal=0,shm=0
-01-01 16:03:07.752 15981 16030 I PdTrace : db.audit doses open-before db=42766336 mtime=1798818214029 journal=0,wal=0,shm=0
-01-01 16:03:19.932   519   761 E ConnectivityService: RemoteException caught trying to send a callback msg for NetworkRequest [ LISTEN id=54, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&FOREGROUND&NOT_VCN_MANAGED Uid: 10139 RequestorUid: 10139 RequestorPkg: com.google.android.youtube UnderlyingNetworks: Null] ]
+01-01 17:24:29.910 15843 15874 I PdTrace : db.audit doses open-before db=42766336 mtime=1798823249233 journal=0,wal=0,shm=0
+01-01 17:24:46.077  1696  2540 W CorpusConfigHelper: android.util.MalformedJsonException: Use JsonReader.setLenient(true) to accept malformed JSON at line 123 column 2
+01-01 17:24:56.441 15843 15893 I PdTrace : search.sql plan exact: MULTI-INDEX OR | INDEX 1 | SEARCH s USING INDEX idx_sr_name_key (name_key=?) | INDEX 2 | SEARCH s USING INDEX idx_sr_name_key_ar (name_key_ar=?) | 
+01-01 17:24:56.577 15843 15893 I PdTrace : db.audit doses open-before db=42766336 mtime=1798823249233 journal=0,wal=0,shm=0
+01-01 17:24:56.693 15843 15893 I PdTrace : db.audit doses open-before db=42766336 mtime=1798823249233 journal=0,wal=0,shm=0
+01-01 17:24:56.709 15843 15893 I PdTrace : db.audit doses open-before db=42766336 mtime=1798823249233 journal=0,wal=0,shm=0
+01-01 17:24:56.710 15843 15893 I PdTrace : db.audit doses open-before db=42766336 mtime=1798823249233 journal=0,wal=0,shm=0
+01-01 17:24:56.718 15843 15893 I PdTrace : db.audit doses open-before db=42766336 mtime=1798823249233 journal=0,wal=0,shm=0
+01-01 17:24:56.719 15843 15893 I PdTrace : db.audit doses open-before db=42766336 mtime=1798823249233 journal=0,wal=0,shm=0
+01-01 17:26:51.853   520   767 E ConnectivityService: RemoteException caught trying to send a callback msg for NetworkRequest [ LISTEN id=54, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&FOREGROUND&NOT_VCN_MANAGED Uid: 10139 RequestorUid: 10139 RequestorPkg: com.google.android.youtube UnderlyingNetworks: Null] ]
+01-01 17:27:26.107 15843 15948 I PdTrace : db.audit doses open-before db=42766336 mtime=1798823249233 journal=0,wal=0,shm=0
+01-01 17:27:26.110 15843 15948 I PdTrace : db.audit doses open-before db=42766336 mtime=1798823249233 journal=0,wal=0,shm=0
+01-01 17:27:26.130 15843 15948 I PdTrace : db.audit doses open-before db=42766336 mtime=1798823249233 journal=0,wal=0,shm=0
+01-01 17:27:31.849   520   767 E ConnectivityService: RemoteException caught trying to send a callback msg for NetworkRequest [ LISTEN id=54, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&FOREGROUND&NOT_VCN_MANAGED Uid: 10139 RequestorUid: 10139 RequestorPkg: com.google.android.youtube UnderlyingNetworks: Null] ]
+01-01 17:27:48.760   520   760 E WifiStaIfaceAidlImpl: installApfPacketFilter failed with service-specific exception: android.os.ServiceSpecificException:  (code 4)
+01-01 17:28:10.809  1696  2501 W CorpusConfigHelper: android.util.MalformedJsonException: Use JsonReader.setLenient(true) to accept malformed JSON at line 123 column 2

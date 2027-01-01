@@ -1,16 +1,3 @@
 --------- beginning of main
-01-01 15:55:15.657 14203 14236 I PdTrace : db.audit search open-before db=142655488 mtime=1798817437149 journal=0,wal=0,shm=0
-01-01 15:55:18.825 14203 14236 I PdTrace : db.audit search open-before db=142655488 mtime=1798817437149 journal=0,wal=0,shm=0
-01-01 15:55:20.006 14203 14236 I PdTrace : db.audit search open-before db=142655488 mtime=1798817437149 journal=0,wal=0,shm=0
-01-01 15:55:22.221 14203 14236 I PdTrace : db.audit search open-before db=142655488 mtime=1798817437149 journal=0,wal=0,shm=0
-01-01 15:55:28.023 14203 14253 I PdTrace : db.audit doses open-before db=42766336 mtime=1798818214029 journal=0,wal=0,shm=0
-01-01 15:55:28.025 14203 14253 I PdTrace : db.open doses try 3 keys sealed=true
-01-01 15:55:28.028 14203 14253 I PdTrace : db.open doses opened with key 1 of 3 in 3ms
-01-01 15:55:28.058 14203 14253 I PdTrace : db.audit doses open-after ok=true db=42766336 mtime=1798818214029 journal=0,wal=0,shm=0
-01-01 15:55:28.058 14203 14253 I PdTrace : db.open done 35ms doses ok=true
-01-01 15:55:28.060 14203 14253 I PdTrace : selfcheck.pack medicines v2027010102 installed=true bytes=239820800 encrypted=true opened=true rows=product=105086,search_row=105086,product_pack_price=30121,logo=660,dosage_form=111 tables=20
-01-01 15:55:28.060 14203 14253 I PdTrace : selfcheck.pack search v2027010103 installed=true bytes=142655488 encrypted=true opened=true rows=search_row=105086 tables=11
-01-01 15:55:28.060 14203 14253 I PdTrace : selfcheck.pack images v2026123004 installed=true bytes=246140928 encrypted=true opened=true rows= tables=3 problem=none of its tables are there
-01-01 15:55:28.060 14203 14253 I PdTrace : selfcheck.pack interactions v2026122313 installed=true bytes=473554944 encrypted=true opened=true rows=interaction_pair=510090,interaction_text=392732 tables=9
-01-01 15:55:28.060 14203 14253 I PdTrace : selfcheck.pack doses v2027010101 installed=true bytes=42766336 encrypted=true opened=true rows=dose_rule_engine=40823 tables=7
-01-01 15:55:28.061 14203 14253 I PdTrace : selfcheck.pack leaflets v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
+01-01 17:19:26.121 14088 14121 I PdTrace : db.audit search open-before db=142655488 mtime=1798822523273 journal=0,wal=0,shm=0
+01-01 17:19:27.435 14088 14121 I PdTrace : db.audit search open-before db=142655488 mtime=1798822523273 journal=0,wal=0,shm=0

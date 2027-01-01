@@ -1,8 +1,6 @@
 TYPING MISS: the letter ڤ never reached the search field (en-letter-none)
 SEARCH MISS: no name starts with ڤ and no empty state either (en-letter-none)
 CREATININE PROBE: no creatinine field found (en-dose)
-UPDATES MISS: no Updates entry reachable from Settings (en-updates): text="Settings &amp; Data" text="v1.0.285" text="Open the permission" text="Database" 
+UPDATES MISS: no Updates entry reachable from Settings (en-updates): text="Settings &amp; Data" text="v1.0.285" text="Updates &amp; Offline Database" text="App version" 
 LANG MISS: the settings page shows no عربي segment
-TYPING MISS: the letter ك never reached the search field (ar-letter-k)
-SEARCH MISS: no name starts with ك and no empty state either (ar-letter-k)
 CREATININE PROBE: no creatinine field found (ar-dose)
