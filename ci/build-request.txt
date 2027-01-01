@@ -1,5 +1,7 @@
-version_code=1589
-version_name=1.0.281
+version_code=1590
+version_name=1.0.282
 commit=HEAD
-publish=false
+publish=true
 abis=arm
+notes_en=A company whose logo is stored in the pack under its initials now finds it: Egyptian Company For Cosmetics (E.c.c) draws its own logo instead of its initials. Nothing is invented - the initials are accepted only when the pack already holds a logo under exactly that key.
+notes_ar=الشركة اللي لوجوها متسجل في الباكدج بحروفها الأولى بقى بيلاقيه: الشركة المصرية لمستحضرات التجميل (E.c.c) بقت بتعرض لوجوها الحقيقي بدل الحروف. مفيش أي حاجة متخترعة — الحروف بتتقبل بس لو الباكدج فيه لوجو مسجل بنفس المفتاح بالظبط.
