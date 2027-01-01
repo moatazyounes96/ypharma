@@ -405,7 +405,16 @@ dose_results() {  # $1 tag, $2 query, $3 age, $4 weight, $5 creatinine, $6 sex l
           sleep 3; i=$((i+1))
         done
       fi
-      if dump | grep -qE 'text="(Enter the age and weight to see the doses|أدخل السن والوزن لعرض الجرعات)"'; then
+      # What the page says after the taps, compared with what it said before them. A refusal or a
+      # guidance card is a real answer even when the prompt line at the top of the page stays put, and
+      # run 53142036696 showed that line is a header, not a state: it is still there on a page that has
+      # answered. So the comparison decides, not the header.
+      tr '>' '\n' < <(dump) | sed -n 's/.*text="\([^"]*\)".*/\1/p' | grep -v '^$' > "$OUT/$tag-04b-after-tap-texts.txt" 2>/dev/null || true
+      if [ -s "$OUT/$tag-03b-inputs-before-tap.txt" ] && \
+         ! diff -q "$OUT/$tag-03b-inputs-before-tap.txt" "$OUT/$tag-04b-after-tap-texts.txt" >/dev/null 2>&1; then
+        echo "DOSE NOTE: the page changed after Show doses, so it answered ($tag)" >> "$OUT/steps.txt"
+        diff "$OUT/$tag-03b-inputs-before-tap.txt" "$OUT/$tag-04b-after-tap-texts.txt" | head -20 >> "$OUT/steps.txt"
+      elif dump | grep -qE 'text="(Enter the age and weight to see the doses|أدخل السن والوزن لعرض الجرعات)"'; then
         miss "DOSE MISS: two taps on Show doses produced nothing at all, and no refusal on screen ($tag)"
         adb logcat -d 2>/dev/null | grep -iE 'PdDose|Exception|FATAL' | tail -30 > "$OUT/$tag-04b-tap2-logcat.txt" || true
       else
@@ -476,8 +485,14 @@ set_lang_ar() {
     if [ -n "$R" ]; then tap $R; sleep 6; dump > "$OUT/lang-row.xml"; A=$(by_text "عربي"); fi
   fi
   if [ -z "$A" ]; then
-    adb shell input swipe 540 1500 540 700 250; sleep 2
-    A=$(by_text "عربي")
+    i=0
+    while [ "$i" -lt 5 ] && [ -z "$A" ]; do
+      adb shell input swipe 540 1500 540 700 250; sleep 2
+      A=$(by_text "عربي")
+      [ -z "$A" ] && A=$(by_text "Language") && { R="$A"; A=""; }
+      i=$((i+1))
+    done
+    if [ -n "${R:-}" ]; then tap $R; sleep 6; A=$(by_text "عربي"); fi
   fi
   if [ -n "$A" ]; then
     tap $A; sleep 10
@@ -691,7 +706,11 @@ directory() {  # $1 tag
 # (run 53136302196 recorded UPDATES MISS); the screen lives inside Settings. The notice is filmed rather
 # than trusted: his report was that the data-update row stayed after the update finished and stacked
 # seven deep, so the frame after the download is the one that answers him.
-open_updates() {  # -> centre of the Updates entry, or nothing
+open_updates() {  # -> centre of the packs list entry, or nothing
+  # Run 53146842109 filmed Settings and found no "Updates" entry because there is none: the packs list
+  # IS the updates surface ("Settings & Data" with one row per pack and its state). If that page is
+  # already on screen there is nothing to open.
+  U=$(by_text "Manage downloaded packs"); [ -n "$U" ] && { echo "$U"; return 0; }
   U=$(by_desc "Updates"); [ -z "$U" ] && U=$(by_text "Updates")
   [ -z "$U" ] && U=$(by_desc "التحديثات"); [ -z "$U" ] && U=$(by_text "التحديثات")
   [ -n "$U" ] && { echo "$U"; return 0; }
@@ -722,6 +741,7 @@ updates_tab() {  # $1 tag
   grep -o 'text="[^"]*"' "$OUT/$tag-01-updates-before.xml" | grep -v 'text=""' > "$OUT/$tag-01-updates-before-texts.txt"
   D=$(by_text "Download"); [ -z "$D" ] && D=$(by_text "تنزيل")
   [ -z "$D" ] && D=$(by_text "Update"); [ -z "$D" ] && D=$(by_text "تحديث")
+  [ -z "$D" ] && D=$(by_text "Update available"); [ -z "$D" ] && D=$(by_text "تحديث متاح")
   if [ -z "$D" ]; then
     # A fresh install lands every pack during setup, so the screen can honestly have nothing pending and
     # a frame of it would prove nothing about his report. Clear the app's own data and launch it again:
