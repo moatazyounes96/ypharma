@@ -452,9 +452,23 @@ dose_results() {  # $1 tag, $2 query, $3 age, $4 weight, $5 creatinine, $6 sex l
 set_lang_ar() {
   S=$(by_desc "Settings")
   [ -z "$S" ] && S=$(by_desc "الإعدادات")
-  if [ -z "$S" ]; then miss "LANG MISS: no Settings entry in the bottom bar"; return 1; fi
+  if [ -z "$S" ]; then
+    # A dump that came back empty reads exactly like a bar with no Settings icon, and that is what run
+    # 53142036696 recorded: lang-settings.xml was written empty, the switch was abandoned, and every
+    # "ar" frame after it was English. Go home and ask again before believing it.
+    go_home >/dev/null 2>&1 || true
+    sleep 4
+    S=$(by_desc "Settings"); [ -z "$S" ] && S=$(by_desc "الإعدادات")
+  fi
+  if [ -z "$S" ]; then miss "LANG MISS: no Settings entry in the bottom bar, twice, after a fresh launch"; return 1; fi
   tap $S; sleep 8
   dump > "$OUT/lang-settings.xml"
+  # The settings page can take longer than one dump on a cold start; retry the tap once rather than
+  # reading an empty tree as "the page has no language row".
+  i=0
+  while [ "$i" -lt 4 ] && [ ! -s "$OUT/lang-settings.xml" ]; do
+    sleep 5; tap $S; sleep 6; dump > "$OUT/lang-settings.xml"; i=$((i+1))
+  done
   A=$(by_text "عربي")
   if [ -z "$A" ]; then
     # The language row sits below the fold on some builds; open it, then pick Arabic.
@@ -465,7 +479,11 @@ set_lang_ar() {
     adb shell input swipe 540 1500 540 700 250; sleep 2
     A=$(by_text "عربي")
   fi
-  if [ -n "$A" ]; then tap $A; sleep 10; else miss "LANG MISS: the settings page shows no عربي segment"; return 1; fi
+  if [ -n "$A" ]; then
+    tap $A; sleep 10
+  else
+    miss "LANG MISS: the settings page shows no عربي segment"; return 1
+  fi
   adb shell input keyevent 4; sleep 8
   if dump | grep -qE 'text="(All sections|كل الأقسام)"' && ! dump | grep -q 'text="كل الأقسام"'; then
     miss "LANG MISS: the app is still in English after the Arabic tap"
@@ -669,6 +687,76 @@ directory() {  # $1 tag
   adb logcat -d -t 300 > "$OUT/$tag-03-logcat.txt" 2>/dev/null || true
 }
 
+# The Updates screen, reached the way a person reaches it. There is no Updates tab in the bottom bar
+# (run 53136302196 recorded UPDATES MISS); the screen lives inside Settings. The notice is filmed rather
+# than trusted: his report was that the data-update row stayed after the update finished and stacked
+# seven deep, so the frame after the download is the one that answers him.
+open_updates() {  # -> centre of the Updates entry, or nothing
+  U=$(by_desc "Updates"); [ -z "$U" ] && U=$(by_text "Updates")
+  [ -z "$U" ] && U=$(by_desc "التحديثات"); [ -z "$U" ] && U=$(by_text "التحديثات")
+  [ -n "$U" ] && { echo "$U"; return 0; }
+  ST=$(by_desc "Settings"); [ -z "$ST" ] && ST=$(by_desc "الإعدادات")
+  [ -z "$ST" ] && ST=$(by_text "Settings"); [ -z "$ST" ] && ST=$(by_text "الإعدادات")
+  [ -z "$ST" ] && return 1
+  tap $ST; sleep 6
+  i=0
+  while [ "$i" -lt 6 ]; do
+    U=$(by_text "Updates"); [ -z "$U" ] && U=$(by_text "التحديثات")
+    [ -n "$U" ] && { echo "$U"; return 0; }
+    adb shell input swipe 540 1400 540 700 300; sleep 2; i=$((i+1))
+  done
+  return 1
+}
+
+updates_tab() {  # $1 tag
+  tag="$1"
+  go_home
+  U=$(open_updates)
+  if [ -z "$U" ]; then
+    miss "UPDATES MISS: no Updates entry reachable from Settings ($tag): $(dump | grep -o 'text="[^"]*"' | grep -v 'text=""' | head -4 | tr '\n' ' ')"
+    return 1
+  fi
+  tap $U; sleep 8
+  shot "$tag-01-updates-before"
+  dump > "$OUT/$tag-01-updates-before.xml"
+  grep -o 'text="[^"]*"' "$OUT/$tag-01-updates-before.xml" | grep -v 'text=""' > "$OUT/$tag-01-updates-before-texts.txt"
+  D=$(by_text "Download"); [ -z "$D" ] && D=$(by_text "تنزيل")
+  [ -z "$D" ] && D=$(by_text "Update"); [ -z "$D" ] && D=$(by_text "تحديث")
+  if [ -z "$D" ]; then
+    # A fresh install lands every pack during setup, so the screen can honestly have nothing pending and
+    # a frame of it would prove nothing about his report. Clear the app's own data and launch it again:
+    # setup then really has packs to fetch, so the notice has something to describe. Nothing is seeded.
+    echo "nothing pending on the Updates screen; clearing app data so a real download is outstanding ($tag)" >> "$OUT/steps.txt"
+    adb shell pm clear $PKG >/dev/null 2>&1 || true
+    sleep 4
+    go_home
+    # Setup downloads the packs itself; give it room, then open the screen while that is still running.
+    sleep 60
+    U=$(open_updates)
+    if [ -z "$U" ]; then miss "UPDATES MISS: no Updates entry after the app data was cleared ($tag)"; return 1; fi
+    tap $U; sleep 8
+    shot "$tag-01-updates-before"
+    dump > "$OUT/$tag-01-updates-before.xml"
+    grep -o 'text="[^"]*"' "$OUT/$tag-01-updates-before.xml" | grep -v 'text=""' > "$OUT/$tag-01-updates-before-texts.txt"
+    D=$(by_text "Download"); [ -z "$D" ] && D=$(by_text "تنزيل")
+    [ -z "$D" ] && D=$(by_text "Update"); [ -z "$D" ] && D=$(by_text "تحديث")
+  fi
+  if [ -n "$D" ]; then
+    tap $D; sleep 10
+    i=0
+    while [ "$i" -lt 30 ]; do
+      if ! dump | grep -qE 'text="(Download|تنزيل|Update|تحديث)'; then break; fi
+      sleep 10; i=$((i+1))
+    done
+    echo "update run took ${i}0s ($tag)" >> "$OUT/steps.txt"
+  else
+    echo "still no pending update offered after the data clear ($tag)" >> "$OUT/steps.txt"
+  fi
+  shot "$tag-02-updates-after"
+  dump > "$OUT/$tag-02-updates-after.xml"
+  grep -o 'text="[^"]*"' "$OUT/$tag-02-updates-after.xml" | grep -v 'text=""' > "$OUT/$tag-02-updates-after-texts.txt"
+}
+
 # --- English: the drug page, then the dose results
 drug_page en-drug-augmentin "Augmentin"
 drug_page en-drug-panadol "Panadol"
@@ -678,6 +766,7 @@ drug_page en-cosmetic-nivea "Nivea"
 search_letter en-letter-k "k" 0
 search_letter en-letter-none "ڤ" 1
 dose_results en-dose "Primperan" 60 80 "2.5" "Male"
+updates_tab en-updates
 shot 04-en-done
 
 # --- Arabic: the same two surfaces, in the language he reads them in
