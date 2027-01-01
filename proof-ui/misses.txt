@@ -1,4 +1,6 @@
+DRUG MISS: no search field on home (en-drug-augmentin)
+DRUG MISS: no product card in the results for Panadol (en-drug-panadol)
 TYPING MISS: the letter ڤ never reached the search field (en-letter-none)
 SEARCH MISS: no name starts with ڤ and no empty state either (en-letter-none)
-TYPING MISS: the letter ڤ never reached the search field (ar-letter-none)
-SEARCH MISS: no name starts with ڤ and no empty state either (ar-letter-none)
+DOSE MISS: no Dose calculator tile on home
+DOSE MISS: no Show doses button (ar-dose)
