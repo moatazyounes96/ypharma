@@ -1,2 +1,2 @@
-home after 165s
-switched to Arabic
+home after 120s
+DOSE NOTE: this build's form has no sex segment ('أنثى', ar-dose)

@@ -1,0 +1,27 @@
+01-01 13:13:43.014  9360  9411 I PdTrace : db.audit doses open-before db=42766336 mtime=1798808760670 journal=0,wal=0,shm=0
+01-01 13:13:43.019  9360  9411 I PdTrace : db.open doses try 3 keys sealed=true
+01-01 13:13:43.022  9360  9411 I PdTrace : db.open doses opened with key 1 of 3 in 3ms
+01-01 13:13:43.050  9360  9411 I PdTrace : db.audit doses open-after ok=true db=42766336 mtime=1798808760670 journal=0,wal=0,shm=0
+01-01 13:13:43.050  9360  9411 I PdTrace : db.open done 36ms doses ok=true
+01-01 13:13:43.052  9360  9411 I PdTrace : selfcheck.pack doses v2026122724 installed=true bytes=42766336 encrypted=true opened=true rows=dose_rule_engine=40831 tables=7
+01-01 13:13:47.093  9360  9392 I PdTrace : db.audit doses open-before db=42766336 mtime=1798808760670 journal=0,wal=0,shm=0
+01-01 13:14:03.219  1651  2241 W CorpusConfigHelper: android.util.MalformedJsonException: Use JsonReader.setLenient(true) to accept malformed JSON at line 123 column 2
+01-01 13:14:13.439  9360  9392 I PdTrace : search.sql plan exact: MULTI-INDEX OR | INDEX 1 | SEARCH s USING INDEX idx_sr_name_key (name_key=?) | INDEX 2 | SEARCH s USING INDEX idx_sr_name_key_ar (name_key_ar=?) | 
+01-01 13:14:13.463  9360  9392 I PdTrace : db.audit doses open-before db=42766336 mtime=1798808760670 journal=0,wal=0,shm=0
+01-01 13:14:13.480  9360  9392 I PdTrace : db.audit doses open-before db=42766336 mtime=1798808760670 journal=0,wal=0,shm=0
+01-01 13:14:13.496  9360  9392 I PdTrace : db.audit doses open-before db=42766336 mtime=1798808760670 journal=0,wal=0,shm=0
+01-01 13:14:13.498  9360  9392 I PdTrace : db.audit doses open-before db=42766336 mtime=1798808760670 journal=0,wal=0,shm=0
+01-01 13:14:13.504  9360  9392 I PdTrace : db.audit doses open-before db=42766336 mtime=1798808760670 journal=0,wal=0,shm=0
+01-01 13:14:13.505  9360  9392 I PdTrace : db.audit doses open-before db=42766336 mtime=1798808760670 journal=0,wal=0,shm=0
+01-01 13:14:32.276  9762  9777 W MessageQueue: java.lang.IllegalStateException: Handler (android.os.Handler) {cf08db9} sending message to a Handler on a dead thread
+01-01 13:14:32.277  9762  9777 W Binder  : Caught a RuntimeException from the binder stub implementation.
+01-01 13:14:32.277  9762  9777 W Binder  : java.util.concurrent.RejectedExecutionException: Handler (android.os.Handler) {cf08db9} is shutting down
+01-01 13:16:39.897  9360  9470 I PdTrace : db.audit doses open-before db=42766336 mtime=1798808760670 journal=0,wal=0,shm=0
+01-01 13:16:39.906  9360  9470 I PdTrace : db.audit doses open-before db=42766336 mtime=1798808760670 journal=0,wal=0,shm=0
+01-01 13:16:39.928  9360  9470 I PdTrace : db.audit doses open-before db=42766336 mtime=1798808760670 journal=0,wal=0,shm=0
+01-01 13:16:52.187  1651  2241 W CorpusConfigHelper: android.util.MalformedJsonException: Use JsonReader.setLenient(true) to accept malformed JSON at line 123 column 2
+01-01 13:17:01.825 10569 10583 W MessageQueue: java.lang.IllegalStateException: Handler (android.os.Handler) {e4c41b5} sending message to a Handler on a dead thread
+01-01 13:17:01.825 10569 10583 W Binder  : Caught a RuntimeException from the binder stub implementation.
+01-01 13:17:01.825 10569 10583 W Binder  : java.util.concurrent.RejectedExecutionException: Handler (android.os.Handler) {e4c41b5} is shutting down
+01-01 13:17:11.756  9286 10714 W ConfigFileUtils: Failed to read asset ChimeraModuleSetList.pb: java.io.FileNotFoundException: ChimeraModuleSetList.pb
+01-01 13:17:22.141  1651  2241 W CorpusConfigHelper: android.util.MalformedJsonException: Use JsonReader.setLenient(true) to accept malformed JSON at line 123 column 2

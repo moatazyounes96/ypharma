@@ -1,21 +1,18 @@
-بريمبران
-أدخل السن والوزن لعرض الجرعات
-الدواء
-ب
-بريمبران
-أقراص · 10 mg · سانوفي
-تغيير
-المريض
-سنين
-شهور
+Primperan
+Enter the age and weight to see the doses
+P
+Primperan
+Tablet · 10 mg · Sanofi
+Change
+THE PATIENT
+Years
+Months
 60
-الوزن
+Weight
 kg
 80
-الكرياتينين (mg/dL)
-2.52.525
-النوع
-ذكر
-أنثى
-اعرض الجرعات
-1
+Creatinine (mg/dL)
+25
+Sex
+Male
+Female

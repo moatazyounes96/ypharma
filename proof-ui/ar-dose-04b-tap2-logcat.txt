@@ -1,0 +1,8 @@
+01-01 13:29:07.960  1651  2240 W CorpusConfigHelper: android.util.MalformedJsonException: Use JsonReader.setLenient(true) to accept malformed JSON at line 123 column 2
+01-01 13:31:56.703 16016 16031 W MessageQueue: java.lang.IllegalStateException: Handler (android.os.Handler) {6fb5614} sending message to a Handler on a dead thread
+01-01 13:31:56.703 16016 16031 W Binder  : Caught a RuntimeException from the binder stub implementation.
+01-01 13:31:56.703 16016 16031 W Binder  : java.util.concurrent.RejectedExecutionException: Handler (android.os.Handler) {6fb5614} is shutting down
+01-01 13:31:56.722  1651  2241 W CorpusConfigHelper: android.util.MalformedJsonException: Use JsonReader.setLenient(true) to accept malformed JSON at line 123 column 2
+01-01 13:32:27.041  1651  2241 W CorpusConfigHelper: android.util.MalformedJsonException: Use JsonReader.setLenient(true) to accept malformed JSON at line 123 column 2
+01-01 13:33:49.831   522   746 E WifiStaIfaceAidlImpl: installApfPacketFilter failed with service-specific exception: android.os.ServiceSpecificException:  (code 4)
+01-01 13:34:12.399  1651  2240 W CorpusConfigHelper: android.util.MalformedJsonException: Use JsonReader.setLenient(true) to accept malformed JSON at line 123 column 2

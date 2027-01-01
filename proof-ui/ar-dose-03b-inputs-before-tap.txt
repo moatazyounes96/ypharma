@@ -1,0 +1,21 @@
+Primperan
+Enter the age and weight to see the doses
+THE MEDICINE
+P
+Primperan
+Tablet · 10 mg · Sanofi
+Change
+THE PATIENT
+Years
+Months
+60
+Weight
+kg
+80
+Creatinine (mg/dL)
+2.5
+Sex
+Male
+Female
+Show doses
+1

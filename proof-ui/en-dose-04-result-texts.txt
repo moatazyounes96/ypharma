@@ -1,6 +1,5 @@
 Primperan
 Enter the age and weight to see the doses
-THE MEDICINE
 P
 Primperan
 Tablet · 10 mg · Sanofi
@@ -13,9 +12,7 @@ Weight
 kg
 80
 Creatinine (mg/dL)
-2.52.525
+25
 Sex
 Male
 Female
-Show doses
-1

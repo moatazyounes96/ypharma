@@ -1,4 +1,7 @@
 TYPING MISS: the letter ڤ never reached the search field (en-letter-none)
 SEARCH MISS: no name starts with ڤ and no empty state either (en-letter-none)
-DOSE MISS: Show doses did not produce a result (en-dose)
-DOSE MISS: Show doses did not produce a result (ar-dose)
+DOSE MISS: two taps on Show doses produced nothing at all, and no refusal on screen (en-dose)
+LANG MISS: no Settings entry in the bottom bar
+TYPING MISS: the letter ك never reached the search field (ar-letter-k)
+SEARCH MISS: no name starts with ك and no empty state either (ar-letter-k)
+DOSE MISS: two taps on Show doses produced nothing at all, and no refusal on screen (ar-dose)
