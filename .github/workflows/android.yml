@@ -718,9 +718,20 @@ jobs:
               'notes_ar': os.environ.get('NOTES_AR') or ('الإصدار %s' % vn),
           }
           keep = [r for r in rows if int(r.get('version_code', 0)) != vc]
-          out = [entry] + [{**r, 'is_active': False} for r in keep]
+          # The bucket holds the last three release APKs and nothing older (R2 cleanup, 1 Jan 2027:
+          # 1.0.213-1.0.280 deleted, 1.0.281-1.0.283 kept), so a manifest row older than that is a
+          # download link to a deleted object - 315 of them before the trim. Keep the new row plus the
+          # two releases before it, newest first, and say what was dropped so the log carries it.
+          keep.sort(key=lambda r: int(r.get('version_code', 0)), reverse=True)
+          kept = [{**r, 'is_active': False} for r in keep[:2]]
+          out = [entry] + kept
+          dropped = keep[2:]
           json.dump(out, open('/tmp/versions.new.json', 'w'), ensure_ascii=False)
           print('manifest entry', vc, vn, size, entry['sha256'][:16], 'rows', len(out))
+          if dropped:
+              names = [str(r.get('version_name') or r.get('version_code')) for r in dropped]
+              print('dropped %d row(s) past the two kept releases: %s%s' % (
+                  len(dropped), ', '.join(names[:5]), ' ...' if len(names) > 5 else ''))
           PYMANIFEST
           echo "writing $(wc -c < /tmp/versions.new.json) bytes back"
           for attempt in 1 2 3; do
@@ -739,7 +750,12 @@ jobs:
           aws s3 cp "s3://${R2_BUCKET}/versions.json" /tmp/versions.back.json --endpoint-url "$EP" || \
             { echo "::error::versions.json could not be read back from the bucket"; exit 1; }
           BACK_CODE=$(python3 -c "import json;d=json.load(open('/tmp/versions.back.json'));print(d[0].get('version_code') if isinstance(d,list) else d['versions'][0].get('version_code'))" 2>/dev/null || echo "")
-          echo "read back head version_code=${BACK_CODE:-unreadable}"
+          BACK_ROWS=$(python3 -c "import json;d=json.load(open('/tmp/versions.back.json'));print(len(d if isinstance(d,list) else d.get('versions') or []))" 2>/dev/null || echo "?")
+          echo "read back head version_code=${BACK_CODE:-unreadable}, rows=${BACK_ROWS}"
+          if [ "$BACK_ROWS" != "?" ] && [ "$BACK_ROWS" -gt 3 ]; then
+            echo "::error::versions.json in the bucket carries ${BACK_ROWS} rows; the cap keeps the new release plus two, and every extra row is a link to an APK the bucket no longer holds"
+            exit 1
+          fi
           if [ "$BACK_CODE" != "$VC" ]; then
             echo "::error::versions.json in the bucket heads at ${BACK_CODE:-unreadable}, expected $VC"
             exit 1
