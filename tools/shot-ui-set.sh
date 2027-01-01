@@ -329,9 +329,30 @@ set_lang_ar() {
   fi
 }
 
+
+# The therapeutic directory: the screen that draws his own 94 icons. Reached from home's "All
+# sections" tile, then scrolled once so a second row of sections is in the frame.
+directory() {  # $1 tag
+  tag="$1"
+  go_home
+  to_top
+  T=$(by_text "All sections"); [ -z "$T" ] && T=$(by_text "كل الأقسام")
+  if [ -z "$T" ]; then miss "DIR MISS: no All sections tile on home ($tag)"; return 1; fi
+  tap_tile "All sections" || tap_tile "كل الأقسام" || tap $T
+  sleep 12
+  shot "$tag-01-directory"
+  dump > "$OUT/$tag-01-directory.xml"
+  adb shell input swipe 540 1500 540 700 300; sleep 4
+  shot "$tag-02-directory-scrolled"
+  dump > "$OUT/$tag-02-directory-scrolled.xml"
+  adb logcat -d -t 300 > "$OUT/$tag-03-logcat.txt" 2>/dev/null || true
+}
+
 # --- English: the drug page, then the dose results
 drug_page en-drug-augmentin "Augmentin"
 drug_page en-drug-panadol "Panadol"
+directory en-directory
+drug_page en-cosmetic-nivea "Nivea"
 dose_results en-dose "Primperan" 60 80 "2.5" "Male"
 shot 04-en-done
 
@@ -339,6 +360,8 @@ shot 04-en-done
 set_lang_ar
 drug_page ar-drug-augmentin "Augmentin"
 drug_page ar-drug-panadol "Panadol"
+directory ar-directory
+drug_page ar-cosmetic-nivea "Nivea"
 dose_results ar-dose "Primperan" 60 80 "2.5" "أنثى"
 
 ls -l "$OUT"
