@@ -130,14 +130,48 @@ object CatalogueAutoUpdate {
         version: Long,
         sizeText: String,
         arabic: Boolean,
-    ): Boolean = com.younes.pharmadex.data.LocalPushInbox.record(
-        ctx = ctx,
-        messageId = "data_update_$version",
-        title = if (arabic) "تحديث بيانات جديد" else "New data update",
-        body = (if (arabic) "التفاعلات والجرعات · " else "Interactions and doses · ") + sizeText +
-            (if (arabic) " · افتح التطبيق للتنزيل" else " · open the app to download"),
-        kind = "data_update",
-    )
+        /** What the update actually contains, named from the files that are waiting. */
+        what: String = "",
+    ): Boolean {
+        // One offer at a time. He reported seven stacked «تحديث بيانات جديد» rows on 1 Jan 2027: each
+        // version wrote its own row, and the older ones were only removed when a pack landed, so a
+        // phone that did not install kept every offer it had ever been given. The older rows go before
+        // the new one is written, so the list can only ever show the update that is actually available.
+        clearOlderUpdateOffers(ctx, version)
+        return com.younes.pharmadex.data.LocalPushInbox.record(
+            ctx = ctx,
+            messageId = "data_update_$version",
+            title = if (arabic) "تحديث بيانات جديد" else "New data update",
+            // What is being updated, then how big it is: the row names the content instead of
+            // guessing at it from a fixed sentence.
+            body = (what.takeIf { it.isNotBlank() }
+                ?: (if (arabic) "التفاعلات والجرعات" else "Interactions and doses")) +
+                " · " + sizeText +
+                (if (arabic) " · افتح التطبيق للتنزيل" else " · open the app to download"),
+            kind = "data_update",
+        )
+    }
+
+    /**
+     * Drops the offer rows a newer offer supersedes, and every offer row when [keepFromVersion] is
+     * null - which is what happens the moment a check finds nothing left to download.
+     */
+    private fun clearOlderUpdateOffers(ctx: Context, keepFromVersion: Long?) {
+        for (e in com.younes.pharmadex.data.LocalPushInbox.list(ctx)) {
+            if (e.kind !in com.younes.pharmadex.ui.screens2.DATA_UPDATE_KINDS) continue
+            val v = dataUpdateVersionOf(e.id)
+            val drop = if (keepFromVersion == null) true else (v != null && v < keepFromVersion)
+            if (drop) com.younes.pharmadex.data.LocalPushInbox.delete(ctx, e.id)
+        }
+    }
+
+    /** The version an offer row was written for, read back out of its id. */
+    private fun dataUpdateVersionOf(id: String): Long? {
+        val mark = "data_update_"
+        val i = id.lastIndexOf(mark)
+        if (i < 0) return null
+        return id.substring(i + mark.length).takeWhile { it.isDigit() }.toLongOrNull()
+    }
 
     /**
      * The same check, without the hourly throttle.
@@ -205,6 +239,10 @@ object CatalogueAutoUpdate {
         }
         val next = if (fresh.isEmpty()) null else Offer(fresh)
         offer = next
+        // The moment the check finds nothing left to download, the notice has served its purpose and
+        // goes - it used to wait for a pack to land, so a phone that had already been updated kept a
+        // row saying otherwise (his report, 1 Jan 2027).
+        if (next == null) clearOlderUpdateOffers(app, null)
         // One notification per version, and none for a version the user already put off. The
         // notification says the update exists; it never starts a download.
         if (next != null && next.newest > prefs.getLong(K_NOTIFIED, 0L)) {
@@ -217,7 +255,12 @@ object CatalogueAutoUpdate {
             // BEFORE the notification, so the two can never disagree about what was offered, and it
             // is written only here, where an update is known to be available: a failed or partial
             // check never reaches this line, because it needs `next` to exist.
-            recordUpdateOffer(app, next.newest, sizeText, arabic)
+            val what = next.pending
+                .map { if (arabic) it.part.labelAr else it.part.labelEn }
+                .filter { it.isNotBlank() }
+                .distinct()
+                .joinToString(if (arabic) " و" else " and ")
+            recordUpdateOffer(app, next.newest, sizeText, arabic, what)
             com.younes.pharmadex.reminders.notification.NotificationHelper.showDataUpdateNotification(
                 app, next.newest, sizeText, arabic,
                 // The part the tap should focus: the newest of the files waiting. The notification
