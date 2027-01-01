@@ -1,7 +1,5 @@
 package com.younes.pharmadex.ui.components
 
-import androidx.annotation.DrawableRes
-
 /**
  * The icon a therapeutic section draws, in one place.
  *
@@ -14,18 +12,20 @@ import androidx.annotation.DrawableRes
  * His file is never edited: this is the call-site rule, not a change to his mapper.
  */
 internal object SectionIcon {
-    @DrawableRes
     fun forCode(
         key: String?,
         labelAr: String = "",
         labelEn: String = "",
-    ): Int {
+    ): OrganVisual {
         val clean = key?.trim()?.uppercase().orEmpty()
         val prefix = if (clean.length >= 3) clean.substring(0, 3) else clean
+        // The old mapping still supplies the accent and the two tints: his pack changes the drawing,
+        // not the palette, so a row keeps the colour it had and only the icon is new.
+        val base = organVisualForKey(prefix, labelAr, labelEn)
         return if (prefix.isNotEmpty() && prefix in AtcLevel2IconsCodes.KNOWN) {
-            AtcLevel2Icons.drawableForAtcCode(prefix)
+            base.copy(drawableRes = AtcLevel2Icons.drawableForAtcCode(prefix))
         } else {
-            organVisualForKey(prefix, labelAr, labelEn).drawableRes
+            base
         }
     }
 }
