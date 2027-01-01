@@ -1,21 +1,4 @@
-home after 225s
+home after 150s
 DOSE NOTE: this build's form has no sex segment ('Male', en-dose)
-DOSE NOTE: the page changed after Show doses, so it answered (en-dose)
-15a16,22
-> WARNINGS
-> Dose warnings
-> Renal adjustment
-> Hepatic adjustment
-> THE DOSE
-> Nausea and vomiting
-> Text only, see the source
+nothing pending on the Updates screen; clearing app data so a real download is outstanding (en-updates)
 DOSE NOTE: this build's form has no sex segment ('أنثى', ar-dose)
-DOSE NOTE: the page changed after Show doses, so it answered (ar-dose)
-15a16,22
-> WARNINGS
-> Dose warnings
-> Renal adjustment
-> Hepatic adjustment
-> THE DOSE
-> Nausea and vomiting
-> Text only, see the source

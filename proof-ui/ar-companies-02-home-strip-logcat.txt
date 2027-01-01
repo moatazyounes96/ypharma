@@ -1,3 +1,0 @@
---------- beginning of main
-01-01 17:19:26.121 14088 14121 I PdTrace : db.audit search open-before db=142655488 mtime=1798822523273 journal=0,wal=0,shm=0
-01-01 17:19:27.435 14088 14121 I PdTrace : db.audit search open-before db=142655488 mtime=1798822523273 journal=0,wal=0,shm=0

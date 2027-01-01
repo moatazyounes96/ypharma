@@ -1,5 +1,5 @@
 Primperan
-Enter the age and weight to see the doses
+Calculated from the values entered
 THE MEDICINE
 P
 Primperan
