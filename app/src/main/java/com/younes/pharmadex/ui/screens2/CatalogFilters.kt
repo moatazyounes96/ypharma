@@ -698,6 +698,27 @@ internal fun CatalogFilterSheetBody(
                 )
             }
 
+            // The approved mockup draws the empty state inside the sheet instead of leaving it blank
+            // (owner, 1 Jan 2027). A set that matches nothing says so here, where the choice is being
+            // made, rather than only after the sheet closes onto an empty list.
+            if (resultCount <= 0) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(top = 16.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(tokens.recessed)
+                        .padding(vertical = 18.dp, horizontal = 14.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = if (arabic) "مفيش منتجات بالفلاتر دي" else "No products match these filters",
+                        style = ddSt(12f, FontWeight.ExtraBold, tokens.textSecondary),
+                        maxLines = 2,
+                    )
+                }
+            }
+
             Spacer(Modifier.height(14.dp))
             Box(
                 Modifier
