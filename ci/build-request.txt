@@ -1,7 +1,5 @@
 version_code=1593
 version_name=1.0.285
 commit=HEAD
-publish=true
+publish=false
 abis=arm
-notes_en=The dose calculator now says why it will not print a dose: when a kidney rule applies but its written band does not cover the value entered, the screen states that and quotes the rule's own sentence, instead of leaving the page silent under a live button.
-notes_ar=حاسبة الجرعات بقت بتقول سبب إنها مش بتحسب جرعة: لما قاعدة كلى تنطبق بس نطاقها المكتوب مش مغطي الرقم اللي اتكتب، الشاشة بتوضح كده وبتنقل جملة القاعدة نفسها، بدل ما تفضل الصفحة ساكتة تحت زرار شغال.
