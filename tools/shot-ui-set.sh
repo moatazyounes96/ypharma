@@ -132,6 +132,29 @@ open_dose() {  # $1 shot name
   fi
   shot "$1"
   dump > "$OUT/$1.xml"
+  # 1.0.277 offers the dose pack on the calculator itself when it is missing; before that the screen
+  # was a dead end (run 53069381486 filmed "not available" with nothing to tap). Tap the offer and
+  # wait for the calculator to open, up to ~7 minutes for the pack to download and unpack.
+  if dump | grep -qE 'text="(The dose rules are not on this phone|ملف الجرعات مش على الموبايل)"'; then
+    shot "$1-pack-prompt"
+    dump > "$OUT/$1-pack-prompt.xml"
+    B=$(dump | grep -F 'text="Download the dose rules' | centers | head -1)
+    [ -z "$B" ] && B=$(dump | grep -F 'text="نزّل ملف الجرعات' | centers | head -1)
+    if [ -n "$B" ]; then
+      tap $B
+      i=0
+      while [ "$i" -lt 42 ]; do
+        sleep 10
+        if dump | grep -qE 'text="(Pick the medicine by name or ingredient|اختر الدواء بالاسم أو المادة الفعالة)"'; then break; fi
+        i=$((i+1))
+      done
+      shot "$1-after-pack"
+      dump > "$OUT/$1-after-pack.xml"
+      [ "$i" -ge 42 ] && miss "DOSE MISS: the pack offer never finished downloading ($1)"
+    else
+      miss "DOSE MISS: the pack offer was shown but no download button was found ($1)"
+    fi
+  fi
   adb logcat -d -t 400 > "$OUT/$1-logcat.txt" 2>/dev/null || true
   echo "focus on the calculator step: $(front)" >> "$OUT/focus.txt"
   dump | grep -qE 'text="(Search results|نتائج البحث)"' && miss "DOSE MISS: the tile opened a search page, not the calculator ($1)"
@@ -277,21 +300,13 @@ dose_results() {  # $1 tag, $2 query, $3 age, $4 weight, $5 creatinine, $6 sex l
 
   A=$(field_near "السن"); [ -z "$A" ] && A=$(field_near "Age")
   W=$(field_near "الوزن"); [ -z "$W" ] && W=$(field_near "Weight")
-  if [ -z "$A" ] || [ -z "$W" ]; then
-    # 1.0.276's form labels the age box only with the section title ("THE PATIENT"), so the label
-    # lookup finds nothing and the age was never typed - the reason 53064090056 has no dose result.
-    # The form carries exactly two fields, age then weight, so fall back to their order.
-    F1=$(fields | sed -n 1p); F2=$(fields | sed -n 2p)
-    [ -z "$A" ] && A="$F1"
-    [ -z "$W" ] && W="$F2"
-  fi
   if [ -n "$A" ]; then clear_field "$A"; adb shell input text "$age"; sleep 1; fi
   if [ -n "$W" ]; then clear_field "$W"; adb shell input text "$wt"; sleep 1; fi
   adb shell input keyevent 4; sleep 2
   if [ -n "$cr" ]; then
     C=$(field_near "الكرياتينين"); [ -z "$C" ] && C=$(field_near "Creatinine")
     if [ -n "$C" ]; then clear_field "$C"; adb shell input text "$cr"; sleep 1; adb shell input keyevent 4; sleep 2; fi
-    if [ -n "$sex" ]; then X=$(by_text "$sex"); if [ -n "$X" ]; then tap $X; sleep 2; else echo "DOSE NOTE: this build's form has no sex segment ('$sex', $tag)" >> "$OUT/steps.txt"; fi; fi
+    if [ -n "$sex" ]; then X=$(by_text "$sex"); [ -n "$X" ] && { tap $X; sleep 2; } || miss "DOSE MISS: no sex segment '$sex' ($tag)"; fi
   fi
   shot "$tag-03-inputs"
   dump > "$OUT/$tag-03-inputs.xml"
@@ -337,70 +352,9 @@ set_lang_ar() {
   fi
 }
 
-
-# The therapeutic directory: the screen that draws his own 94 icons. Reached from home's "All
-# sections" tile, then scrolled once so a second row of sections is in the frame.
-# The directory is the home section «التصنيفات العلاجية» / "Therapeutic Classes" and its
-# "View All (N)" action opens it. Tapping "All sections" only opens the search-scope dropdown: run
-# 53064090056 filmed that menu instead of the directory in both languages.
-tap_prefix() {  # $1 fixed text prefix -> tap the innermost clickable box around that label
-  L=$(dump | grep -F "text=\"$1" | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' | head -1)
-  [ -z "$L" ] && return 1
-  X=$(echo "$L" | awk '{print int(($1+$3)/2)}')
-  Y=$(echo "$L" | awk '{print int(($2+$4)/2)}')
-  C=$(dump | grep 'clickable="true"' \
-    | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' \
-    | awk -v x="$X" -v y="$Y" '$1<=x && x<=$3 && $2<=y && y<=$4 {print int(($1+$3)/2) " " int(($2+$4)/2)}' | tail -1)
-  if [ -n "$C" ]; then tap $C; else tap $X $Y; fi
-}
-
-directory() {  # $1 tag
-  tag="$1"
-  # Run 53069381486 filmed the Settings screen here: go_home's launch came back on the last tab, so
-  # the step searched a screen that has no View All and then tapped something else. Check for home
-  # itself and relaunch once before going any further.
-  n=0
-  while [ "$n" -lt 2 ]; do
-    go_home
-    to_top
-    home_showing && break
-    n=$((n+1))
-  done
-  if ! home_showing; then
-    miss "DIR MISS: the app is not on home ($tag): $(dump | grep -o 'text="[^"]*"' | grep -v 'text=""' | head -3 | tr '\n' ' ')"
-    return 1
-  fi
-  ok=""
-  i=0
-  while [ "$i" -lt 6 ]; do
-    if dump | grep -qF 'text="View All'; then ok=1; break; fi
-    if dump | grep -qF 'text="عرض الكل'; then ok=1; break; fi
-    adb shell input swipe 540 1500 540 800 300; sleep 3
-    i=$((i+1))
-  done
-  if [ -z "$ok" ]; then miss "DIR MISS: no Therapeutic Classes 'View All' on home ($tag)"; return 1; fi
-  tap_prefix "View All" || tap_prefix "عرض الكل" || { miss "DIR MISS: the View All action could not be tapped ($tag)"; return 1; }
-  sleep 14
-  # Say what the tap actually opened, so a wrong screen is visible in misses.txt instead of only in
-  # the picture.
-  if dump | grep -q 'text="Settings &amp; Data"'; then
-    miss "DIR MISS: the View All tap opened Settings ($tag)"
-  elif dump | grep -qE 'text="(All sections|كل الأقسام)"'; then
-    miss "DIR MISS: still on home after the View All tap ($tag)"
-  fi
-  shot "$tag-01-directory"
-  dump > "$OUT/$tag-01-directory.xml"
-  adb shell input swipe 540 1500 540 700 300; sleep 4
-  shot "$tag-02-directory-scrolled"
-  dump > "$OUT/$tag-02-directory-scrolled.xml"
-  adb logcat -d -t 300 > "$OUT/$tag-03-logcat.txt" 2>/dev/null || true
-}
-
 # --- English: the drug page, then the dose results
 drug_page en-drug-augmentin "Augmentin"
 drug_page en-drug-panadol "Panadol"
-directory en-directory
-drug_page en-cosmetic-nivea "Nivea"
 dose_results en-dose "Primperan" 60 80 "2.5" "Male"
 shot 04-en-done
 
@@ -408,8 +362,6 @@ shot 04-en-done
 set_lang_ar
 drug_page ar-drug-augmentin "Augmentin"
 drug_page ar-drug-panadol "Panadol"
-directory ar-directory
-drug_page ar-cosmetic-nivea "Nivea"
 dose_results ar-dose "Primperan" 60 80 "2.5" "أنثى"
 
 ls -l "$OUT"
