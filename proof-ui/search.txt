@@ -1,5 +1,0 @@
-letter=k names-starting-with-it=8 empty-state=0
-letter=ڤ names-starting-with-it=0 empty-state=0
-letter=ك names-starting-with-it=1 empty-state=0
-letter=ڤ names-starting-with-it=0 empty-state=0
-letter=x names-starting-with-it=8 empty-state=0

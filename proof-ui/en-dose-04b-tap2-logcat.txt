@@ -1,8 +1,0 @@
-01-01 13:58:52.979  1732  2337 W CorpusConfigHelper: android.util.MalformedJsonException: Use JsonReader.setLenient(true) to accept malformed JSON at line 123 column 2
-01-01 14:02:05.132  1732  2325 W CorpusConfigHelper: android.util.MalformedJsonException: Use JsonReader.setLenient(true) to accept malformed JSON at line 123 column 2
-01-01 14:02:36.318  1732  2325 W CorpusConfigHelper: android.util.MalformedJsonException: Use JsonReader.setLenient(true) to accept malformed JSON at line 123 column 2
-01-01 14:04:11.221  1732  2337 W CorpusConfigHelper: android.util.MalformedJsonException: Use JsonReader.setLenient(true) to accept malformed JSON at line 123 column 2
-01-01 14:04:34.990  5517 11642 W TapAndPay: java.lang.NullPointerException: NfcAdapter is null
-01-01 14:04:35.265  5517  5758 W GLSUser : [AppCertManager] Exception while requesting key: 
-01-01 14:04:35.265  5517  5758 W GLSUser : java.util.concurrent.ExecutionException: avvw: Parse Proto Exception.
-01-01 14:04:35.265  5517  5758 W GLSUser : Caused by: avvw: Parse Proto Exception.
