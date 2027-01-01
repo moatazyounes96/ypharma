@@ -12,10 +12,5 @@ Months
 Weight
 kg
 80
-Creatinine (mg/dL)
-2.5
-Sex
-Male
-Female
 Show doses
 1

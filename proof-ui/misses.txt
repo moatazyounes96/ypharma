@@ -1,7 +1,10 @@
 TYPING MISS: the letter ڤ never reached the search field (en-letter-none)
 SEARCH MISS: no name starts with ڤ and no empty state either (en-letter-none)
 DOSE MISS: two taps on Show doses produced nothing at all, and no refusal on screen (en-dose)
-LANG MISS: no Settings entry in the bottom bar
-TYPING MISS: the letter ك never reached the search field (ar-letter-k)
-SEARCH MISS: no name starts with ك and no empty state either (ar-letter-k)
+CREATININE PROBE: no creatinine field found (en-dose)
+UPDATES MISS: no Updates entry reachable from Settings (en-updates): text="Settings &amp; Data" text="v1.0.282" text="v2027010102" text="Built: 1 January 2027" 
+LANG MISS: the settings page shows no عربي segment
+TYPING MISS: the letter ڤ never reached the search field (ar-letter-none)
+SEARCH MISS: no name starts with ڤ and no empty state either (ar-letter-none)
 DOSE MISS: two taps on Show doses produced nothing at all, and no refusal on screen (ar-dose)
+CREATININE PROBE: no creatinine field found (ar-dose)

@@ -1,5 +1,6 @@
 Primperan
 Enter the age and weight to see the doses
+THE MEDICINE
 P
 Primperan
 Tablet · 10 mg · Sanofi
@@ -11,8 +12,12 @@ Months
 Weight
 kg
 80
-Creatinine (mg/dL)
-25
-Sex
-Male
-Female
+Show doses
+WARNINGS
+Dose warnings
+Renal adjustment
+Hepatic adjustment
+THE DOSE
+Nausea and vomiting
+Text only, see the source
+1

@@ -1,11 +1,8 @@
-01-01 13:14:03.219  1651  2241 W CorpusConfigHelper: android.util.MalformedJsonException: Use JsonReader.setLenient(true) to accept malformed JSON at line 123 column 2
-01-01 13:14:32.276  9762  9777 W MessageQueue: java.lang.IllegalStateException: Handler (android.os.Handler) {cf08db9} sending message to a Handler on a dead thread
-01-01 13:14:32.277  9762  9777 W Binder  : Caught a RuntimeException from the binder stub implementation.
-01-01 13:14:32.277  9762  9777 W Binder  : java.util.concurrent.RejectedExecutionException: Handler (android.os.Handler) {cf08db9} is shutting down
-01-01 13:16:52.187  1651  2241 W CorpusConfigHelper: android.util.MalformedJsonException: Use JsonReader.setLenient(true) to accept malformed JSON at line 123 column 2
-01-01 13:17:01.825 10569 10583 W MessageQueue: java.lang.IllegalStateException: Handler (android.os.Handler) {e4c41b5} sending message to a Handler on a dead thread
-01-01 13:17:01.825 10569 10583 W Binder  : Caught a RuntimeException from the binder stub implementation.
-01-01 13:17:01.825 10569 10583 W Binder  : java.util.concurrent.RejectedExecutionException: Handler (android.os.Handler) {e4c41b5} is shutting down
-01-01 13:17:11.756  9286 10714 W ConfigFileUtils: Failed to read asset ChimeraModuleSetList.pb: java.io.FileNotFoundException: ChimeraModuleSetList.pb
-01-01 13:17:22.141  1651  2241 W CorpusConfigHelper: android.util.MalformedJsonException: Use JsonReader.setLenient(true) to accept malformed JSON at line 123 column 2
-01-01 13:19:10.135  1651  2241 W CorpusConfigHelper: android.util.MalformedJsonException: Use JsonReader.setLenient(true) to accept malformed JSON at line 123 column 2
+01-01 13:58:52.979  1732  2337 W CorpusConfigHelper: android.util.MalformedJsonException: Use JsonReader.setLenient(true) to accept malformed JSON at line 123 column 2
+01-01 14:02:05.132  1732  2325 W CorpusConfigHelper: android.util.MalformedJsonException: Use JsonReader.setLenient(true) to accept malformed JSON at line 123 column 2
+01-01 14:02:36.318  1732  2325 W CorpusConfigHelper: android.util.MalformedJsonException: Use JsonReader.setLenient(true) to accept malformed JSON at line 123 column 2
+01-01 14:04:11.221  1732  2337 W CorpusConfigHelper: android.util.MalformedJsonException: Use JsonReader.setLenient(true) to accept malformed JSON at line 123 column 2
+01-01 14:04:34.990  5517 11642 W TapAndPay: java.lang.NullPointerException: NfcAdapter is null
+01-01 14:04:35.265  5517  5758 W GLSUser : [AppCertManager] Exception while requesting key: 
+01-01 14:04:35.265  5517  5758 W GLSUser : java.util.concurrent.ExecutionException: avvw: Parse Proto Exception.
+01-01 14:04:35.265  5517  5758 W GLSUser : Caused by: avvw: Parse Proto Exception.
