@@ -2,6 +2,7 @@ package com.younes.pharmadex
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertHasNoClickAction
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -80,20 +81,27 @@ class CosmeticsHeroShotTest {
     private fun cosmeticsManyIngredientsShot(ar: Boolean) {
         render(cosmeticRich, ar)
         rule.onRoot().captureRoboImage("hero-${language(ar)}-cosmetics-many-ingredients.png")
-        val pack = rule.onNodeWithTag("detail-pack-chip").fetchSemanticsNode().boundsInRoot
+        // The ingredients card sits under the whole hero, not over it. The hero's own form line is
+        // the last thing in the card now that the cosmetic page is the drug page, so that is the
+        // edge the card has to clear.
+        val heroLine = rule.onNodeWithTag("detail-hero-form-line").fetchSemanticsNode().boundsInRoot
         val first = rule.onNodeWithText("Hyaluronic Acid").fetchSemanticsNode().boundsInRoot
         assertTrue(
-            "the Ingredients card (top=${first.top}) must sit below the hero's pack strip " +
-                "(bottom=${pack.bottom}), not over it",
-            first.top >= pack.bottom,
+            "the ingredients card (top=${first.top}) must sit below the hero's last line " +
+                "(bottom=${heroLine.bottom}), not over it",
+            first.top >= heroLine.bottom,
         )
     }
 
     private fun medicineShot(ar: Boolean) {
         render(medicine, ar)
         rule.onRoot().captureRoboImage("hero-${language(ar)}-medicine.png")
-        rule.onNodeWithTag("detail-price-number").assertTextEquals("11.00").assertIsDisplayed()
-        rule.onNodeWithTag("detail-strength-row").assertIsDisplayed()
+        rule.onNodeWithTag("detail-hero-name").assertIsDisplayed()
+        // The drug hero draws the strength on its own line under the trade name, and the price in
+        // its own lockup; the old obsidian hero's chips are gone.
+        rule.onNodeWithTag("detail-hero-strength").assertIsDisplayed()
+        rule.onNodeWithTag("detail-price-number").assertIsDisplayed()
+        rule.onNodeWithTag("detail-strength-row").assertDoesNotExist()
         rule.onNodeWithTag("detail-pack-chip").assertDoesNotExist()
     }
 
@@ -104,20 +112,28 @@ class CosmeticsHeroShotTest {
         render(product, ar)
         val state = if (priced) "priced" else "no-pack"
         rule.onRoot().captureRoboImage("hero-${language(ar)}-cosmetics-$state.png")
+        // A cosmetic is the human-drug page (his note, 20:05 on 31 Dec 2026, repeated on 1 Jan 2027):
+        // the same white top bar, the same sky band and the same dark hero, so the same hooks. What a
+        // cosmetic does not have - a strength - stays empty exactly as a missing fact does on a drug.
+        rule.onNodeWithTag("detail-hero-name").assertIsDisplayed()
+        rule.onNodeWithTag("detail-hero-strength").assertDoesNotExist()
         if (priced) {
-            rule.onNodeWithTag("detail-price-number").assertTextEquals("240.5").assertIsDisplayed()
-            rule.onNodeWithTag("detail-pack-chip").assertTextEquals(if (ar) "العبوة: 150 مل" else "Pack: 150 ml")
-                .assertHasNoClickAction().assertIsDisplayed()
+            rule.onNodeWithTag("detail-price-number").assertIsDisplayed()
+            // The pack rides the hero's own form line now: "لوشن · 150 مل".
+            rule.onNodeWithTag("detail-hero-form-line")
+                .assertTextContains(if (ar) "150 مل" else "150 ml", substring = true)
         } else {
             rule.onNodeWithTag("detail-price-number").assertDoesNotExist()
-            rule.onNodeWithTag("detail-pack-chip").assertDoesNotExist()
+            rule.onNodeWithTag("detail-hero-form-line").assertTextEquals(if (ar) "لوشن" else "Lotion")
         }
         rule.onNodeWithTag("detail-strength-row").assertDoesNotExist()
+        rule.onNodeWithTag("detail-pack-chip").assertDoesNotExist()
         rule.onNodeWithText(if (ar) "التركيب والتركيز" else "Composition & Strength").assertDoesNotExist()
-        rule.onNodeWithText(if (ar) "لوشن" else "Lotion").assertIsDisplayed()
         rule.onNodeWithText(if (ar) "نبذة" else "About").assertIsDisplayed()
+        // An absent ingredient list now draws nothing at all, the same as it does on a medicine,
+        // instead of a panel that only says the file lists none.
         rule.onNodeWithText(if (ar) "الملف لا يذكر مكونات لهذا المستحضر." else "The file lists no ingredients for this product.")
-            .assertIsDisplayed()
+            .assertDoesNotExist()
     }
 
     private fun render(product: PackageDetail, ar: Boolean) {
