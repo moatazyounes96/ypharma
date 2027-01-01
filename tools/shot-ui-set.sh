@@ -442,6 +442,12 @@ companies() {  # $1 tag
   sleep 3
   shot "$tag-01-home-strip"
   dump > "$OUT/$tag-01-home-strip.xml"
+  # The companies row is further down than the classes row: take a second frame two swipes lower so the
+  # tile with its logo behind the card is actually on screen (both languages showed the classes only).
+  adb shell input swipe 540 1500 540 800 300; sleep 2
+  adb shell input swipe 540 1500 540 800 300; sleep 3
+  shot "$tag-01b-home-strip-lower"
+  dump > "$OUT/$tag-01b-home-strip-lower.xml"
   adb logcat -d -s PdTrace:I > "$OUT/$tag-02-home-strip-logcat.txt" 2>/dev/null || true
   # Two "View All" actions exist (Therapeutic Classes and Pharma Companies); the companies one comes
   # second on the page, so take the last match rather than the first.
@@ -468,6 +474,14 @@ companies() {  # $1 tag
   if [ -z "$C" ]; then miss "COMPANIES MISS: no Pharma Companies View All clear of the bottom bar ($tag)"; return 1; fi
   tap $C
   sleep 14
+  if ! dump | grep -qE 'text="(Pharma companies|Pharma Companies|شركات الأدوية)'; then
+    miss "COMPANIES MISS: the View All opened something else ($tag): $(dump | grep -o 'text="[^"]*"' | grep -v 'text=""' | head -2 | tr '\n' ' ')"
+    adb shell input keyevent 4; sleep 4
+    i=0
+    while [ "$i" -lt 3 ]; do adb shell input swipe 540 1500 540 800 300; sleep 2; i=$((i+1)); done
+    C=$(label_above_nav_last "View All"); [ -z "$C" ] && C=$(label_above_nav_last "عرض الكل")
+    if [ -n "$C" ]; then tap $C; sleep 14; fi
+  fi
   shot "$tag-03-companies-page"
   dump > "$OUT/$tag-03-companies-page.xml"
   adb logcat -d -s PdTrace:I > "$OUT/$tag-04-companies-page-logcat.txt" 2>/dev/null || true
@@ -591,6 +605,7 @@ companies ar-companies
 drug_page ar-cosmetic-nivea "Nivea"
 search_letter ar-letter-k "ك" 1
 search_letter ar-letter-none "ڤ" 1
+search_letter ar-letter-x "x" 0
 dose_results ar-dose "Primperan" 60 80 "2.5" "أنثى"
 
 ls -l "$OUT"
