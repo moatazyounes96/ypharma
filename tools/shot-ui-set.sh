@@ -31,6 +31,16 @@ by_text() { dump | grep -F "text=\"$1\"" | centers | head -1; }
 by_desc() { dump | grep -F "content-desc=\"$1\"" | centers | head -1; }
 # A label that carries a count or a suffix ("Manage downloaded packs (5)") is not an exact match.
 by_text_prefix() { dump | grep -F "text=\"$1" | centers | head -1; }
+# Wait until a label shows on the page: run 53168673479 dumped Settings a moment after opening it and
+# read the half-drawn page as "no Updates entry" while the packs list was one beat from appearing.
+settle_text() {  # $1 prefix, $2 tries (3s apart)
+  i=0
+  while [ "$i" -lt "${2:-8}" ]; do
+    L=$(by_text_prefix "$1"); [ -n "$L" ] && { echo "$L"; return 0; }
+    sleep 3; i=$((i+1))
+  done
+  return 1
+}
 fields() { dump | grep -F 'class="android.widget.EditText"' | centers; }
 
 # Wait for an EditText before calling it absent: home draws its search field a moment after the launch,
@@ -489,10 +499,12 @@ set_lang_ar() {
   fi
   if [ -z "$A" ]; then
     # The Language tile is below the packs list, and the floating nav bar swallows a swipe that starts
-    # near the bottom (run 53158575566 scrolled five times and never reached it).
+    # near the bottom (run 53158575566 scrolled five times and never reached it). Swipe well inside the
+    # content area and keep going: the settings page grew an "Updates & Offline Database" section above
+    # the packs, so the tile is further down than it used to be.
     i=0
-    while [ "$i" -lt 7 ] && [ -z "$A" ]; do
-      adb shell input swipe 540 1150 540 380 300; sleep 2
+    while [ "$i" -lt 10 ] && [ -z "$A" ]; do
+      adb shell input swipe 540 1000 540 260 400; sleep 2
       A=$(by_text "عربي"); [ -z "$A" ] && A=$(by_desc "عربي")
       i=$((i+1))
     done
@@ -720,12 +732,15 @@ open_updates() {  # -> centre of the packs list entry, or nothing
   ST=$(by_desc "Settings"); [ -z "$ST" ] && ST=$(by_desc "الإعدادات")
   [ -z "$ST" ] && ST=$(by_text "Settings"); [ -z "$ST" ] && ST=$(by_text "الإعدادات")
   [ -z "$ST" ] && return 1
-  tap $ST; sleep 6
+  tap $ST; sleep 5
+  U=$(settle_text "Manage downloaded packs" 10); [ -n "$U" ] && { echo "$U"; return 0; }
+  U=$(settle_text "Updates" 4); [ -n "$U" ] && { echo "$U"; return 0; }
   i=0
   while [ "$i" -lt 6 ]; do
-    U=$(by_text "Updates"); [ -z "$U" ] && U=$(by_text "التحديثات")
-    [ -n "$U" ] && { echo "$U"; return 0; }
-    adb shell input swipe 540 1400 540 700 300; sleep 2; i=$((i+1))
+    adb shell input swipe 540 1100 540 400 300; sleep 2
+    U=$(by_text_prefix "Manage downloaded packs"); [ -n "$U" ] && { echo "$U"; return 0; }
+    U=$(by_text_prefix "Updates"); [ -n "$U" ] && { echo "$U"; return 0; }
+    i=$((i+1))
   done
   return 1
 }
@@ -742,9 +757,11 @@ updates_tab() {  # $1 tag
   shot "$tag-01-updates-before"
   dump > "$OUT/$tag-01-updates-before.xml"
   grep -o 'text="[^"]*"' "$OUT/$tag-01-updates-before.xml" | grep -v 'text=""' > "$OUT/$tag-01-updates-before-texts.txt"
+  # Only the pack's own action. A bare "Update" on this page is the APP update button, and tapping it
+  # would start downloading an APK inside the emulator - the opposite of what this step is filming.
   D=$(by_text "Download"); [ -z "$D" ] && D=$(by_text "تنزيل")
-  [ -z "$D" ] && D=$(by_text "Update"); [ -z "$D" ] && D=$(by_text "تحديث")
-  [ -z "$D" ] && D=$(by_text "Update available"); [ -z "$D" ] && D=$(by_text "تحديث متاح")
+  [ -z "$D" ] && D=$(by_text "Download update"); [ -z "$D" ] && D=$(by_text "تنزيل التحديث")
+  PENDING=$(by_text "Update available"); [ -z "$PENDING" ] && PENDING=$(by_text "تحديث متاح")
   if [ -z "$D" ]; then
     # A fresh install lands every pack during setup, so the screen can honestly have nothing pending and
     # a frame of it would prove nothing about his report. Clear the app's own data and launch it again:
@@ -763,6 +780,10 @@ updates_tab() {  # $1 tag
     grep -o 'text="[^"]*"' "$OUT/$tag-01-updates-before.xml" | grep -v 'text=""' > "$OUT/$tag-01-updates-before-texts.txt"
     D=$(by_text "Download"); [ -z "$D" ] && D=$(by_text "تنزيل")
     [ -z "$D" ] && D=$(by_text "Update"); [ -z "$D" ] && D=$(by_text "تحديث")
+  fi
+  if [ -z "$D" ] && [ -n "$PENDING" ]; then
+    # The row states the state but offers no separate button: tap the row itself.
+    D="$PENDING"
   fi
   if [ -n "$D" ]; then
     tap $D; sleep 10
