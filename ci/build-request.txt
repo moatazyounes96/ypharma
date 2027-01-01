@@ -1,7 +1,5 @@
 version_code=1589
 version_name=1.0.281
 commit=HEAD
-publish=true
+publish=false
 abis=arm
-notes_en=A single typed letter now searches on that letter: the results are the products whose name starts with it, in Arabic or English, instead of the same list of products whatever was typed. The company card on the home screen shows its name once, with the product count under it, and the company's logo is now the card's background instead of a mark beside the name.
-notes_ar=أول حرف بتكتبه بقى بيدوّر عليه فعلاً: النتائج بقت المنتجات اللي اسمها بيبدأ بالحرف ده، عربي أو إنجليزي، بدل ما كانت بترجع نفس القائمة مهما كتبت. وكارت الشركة في الرئيسية بقى الاسم مرة واحدة وتحته عدد المنتجات، ولوجو الشركة بقى خلفية الكارت بدل ما كان جنبه.
