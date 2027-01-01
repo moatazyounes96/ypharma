@@ -199,16 +199,27 @@ function renderSection(view) {
   loadSection(view)
     .then((out) => paintSection(view, out))
     .catch((e) => {
-      body.innerHTML = '<div class="empty-state"><b>القسم مش قادر يقرأ دلوقتي</b><div class="muted small">' +
+      body.innerHTML = (view === 'codes' ? codesEditor() : '') +
+        '<div class="empty-state"><b>القسم مش قادر يقرأ دلوقتي</b><div class="muted small">' +
         esc(String(e && e.message ? e.message : e)) + '</div>' +
         '<div class="muted small">' + esc(def.note || 'القسم ده بيقرا من جداول التطبيق. لو المشروع بيرد بخطأ، مفيش رقم معروض — مش صفر.') +
         '</div></div>';
+      if (view === 'codes') codesForm();
     });
 }
 
 /** The invite-code editor: the panel had only the list, and the owner asked for codes to be made on
  *  the platform (31 Dec 2026). It posts to the worker, which calls admin_codes_create - the same admin
  *  RPC the list reads - so nothing here writes to the database directly. */
+/** The editor markup, from one place. Every branch that can end up on screen (rows, no rows, a failed
+ *  read) uses this, so the form can never be emitted twice - it was, because renderSection and
+ *  paintSection each wrote their own copy (1 Jan 2027). */
+function codesEditor() {
+  return '<div class="section-head" style="margin-top:18px"><h2>كود جديد</h2></div>' +
+    '<p class="muted small">الكود بيتعمل من هنا وبيتطبق على الحساب لما صاحبه يستخدمه في التطبيق.</p>' +
+    '<div id="codes-create"></div>';
+}
+
 function codesForm() {
   const box = document.getElementById('codes-create');
   if (!box) return;
@@ -216,7 +227,7 @@ function codesForm() {
     '<div class="rel-field"><label>النوع</label><select id="cc-kind" class="inp">' +
       '<option value="public">عام (يتكرر استخدامه)</option><option value="private">خاص (استخدام واحد)</option></select></div>' +
     '<div class="rel-field"><label>الباقة</label><select id="cc-tier" class="inp">' +
-      '<option value="pro">احترافي (100)</option><option value="unlimited">صيدلية (200)</option></select></div>' +
+      '<option value="plus">بلس (50)</option><option value="pro">احترافي (100)</option><option value="unlimited">صيدلية (200)</option></select></div>' +
     '<div class="rel-field"><label>الكود (سيبه فاضي ويتولّد)</label><input id="cc-code" class="inp" placeholder="تلقائي"></div>' +
     '<div class="rel-field"><label>عدد الاستخدامات</label><input id="cc-uses" class="inp num" value="1"></div>' +
     '<div class="rel-field"><label>مدة الباقة (أيام)</label><input id="cc-days" class="inp num" value="30"></div>' +
@@ -281,9 +292,8 @@ function paintSection(view, out) {
   const rows = out && out.rows;
   if (!rows) { body.textContent = 'مفيش بيانات'; return; }
   if (!rows.length) {
-    body.innerHTML = (view === 'codes'
-      ? '<div class="section-head" style="margin-top:18px"><h2>كود جديد</h2></div><div id="codes-create"></div>'
-      : '') + '<div class="empty-state"><b>مفيش بيانات</b><div class="muted small">الجدول موجود وفاضي — مفيش صف واحد لحد الآن.</div></div>';
+    body.innerHTML = (view === 'codes' ? codesEditor() : '') +
+      '<div class="empty-state"><b>مفيش بيانات</b><div class="muted small">الجدول موجود وفاضي — مفيش صف واحد لحد الآن.</div></div>';
     if (view === 'codes') codesForm();
     return;
   }
@@ -297,11 +307,7 @@ function paintSection(view, out) {
   const head = cols.map((c) => '<th' + cls(c[0]) + '>' + esc(c[1]) + '</th>').join('');
   const trs = rows.slice(0, 200).map((r) =>
     '<tr>' + cols.map((c) => '<td' + cls(c[0]) + '>' + esc(cellText(r[c[0]])) + '</td>').join('') + '</tr>').join('');
-  const editor = (view === 'codes')
-    ? '<div class="section-head" style="margin-top:18px"><h2>كود جديد</h2></div>'
-      + '<p class="muted small">الكود بيتعمل من هنا وبيتطبق على الحساب لما صاحبه يستخدمه في التطبيق.</p>'
-      + '<div id="codes-create"></div>'
-    : '';
+  const editor = (view === 'codes') ? codesEditor() : '';
   body.innerHTML = editor + '<div class="table-wrap"><table><thead><tr>' + head + '</tr></thead><tbody>' + trs + '</tbody></table></div>';
   if (view === 'codes') codesForm();
   labelTables(body);
