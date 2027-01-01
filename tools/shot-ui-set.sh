@@ -355,7 +355,15 @@ dose_results() {  # $1 tag, $2 query, $3 age, $4 weight, $5 creatinine, $6 sex l
   adb shell input keyevent 4; sleep 2
   if [ -n "$cr" ]; then
     C=$(field_near "الكرياتينين"); [ -z "$C" ] && C=$(field_near "Creatinine")
-    if [ -n "$C" ]; then clear_field "$C"; adb shell input text "$cr"; sleep 1; adb shell input keyevent 4; sleep 2; fi
+    if [ -n "$C" ]; then
+      clear_field "$C"; adb shell input text "$cr"; sleep 2; adb shell input keyevent 4; sleep 2
+      # The creatinine box stayed empty in run 53130777360 and "Show doses" then produced nothing:
+      # type it again if it did not land, and say so if it still will not take it.
+      if ! dump | grep -qF "text=\"$cr\""; then
+        tap $C; sleep 2; clear_field "$C"; adb shell input text "$cr"; sleep 2; adb shell input keyevent 4; sleep 2
+        dump | grep -qF "text=\"$cr\"" || miss "DOSE MISS: the creatinine box would not take $cr ($tag)"
+      fi
+    fi
     if [ -n "$sex" ]; then X=$(by_text "$sex"); if [ -n "$X" ]; then tap $X; sleep 2; else echo "DOSE NOTE: this build's form has no sex segment ('$sex', $tag)" >> "$OUT/steps.txt"; fi; fi
   fi
   shot "$tag-03-inputs"
