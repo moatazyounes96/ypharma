@@ -868,6 +868,27 @@ drug_page en-cosmetic-nivea "Nivea"
 search_letter en-letter-k "k" 0
 search_letter en-letter-none "ڤ" 1
 dose_results en-dose "Primperan" 60 80 "2.5" "Male"
+# The filters screen opened from a search that has real rows, so the dosage-form note has something
+# to count and nothing is selected yet (main, 1 Jan 2027: the note printed "0 forms" beside an All
+# chip showing one result, which read as a broken count).
+filters_form_count() {  # $1 tag, $2 query
+  tag="$1"; q="$2"
+  go_home
+  F=$(wait_field 10)
+  if [ -z "$F" ]; then miss "FORMS MISS: no search field on home ($tag)"; return 1; fi
+  tap $F; sleep 2
+  adb shell input text "$q"; sleep 7
+  adb shell input keyevent 4; sleep 3
+  B=$(by_desc "Filters"); [ -z "$B" ] && B=$(by_desc "الفلاتر")
+  [ -z "$B" ] && B=$(by_text "Filters"); [ -z "$B" ] && B=$(by_text "الفلاتر")
+  if [ -z "$B" ]; then miss "FORMS MISS: no filter button on the results page ($tag)"; return 1; fi
+  tap $B; sleep 6
+  shot "$tag-01-formcount"
+  dump > "$OUT/$tag-01-formcount.xml"
+  echo "filters form count filmed from a '$q' search ($tag)" >> "$OUT/steps.txt"
+}
+
+filters_form_count en-forms "Panadol"
 filters_empty en-filters "zzzq"
 updates_tab en-updates
 shot 04-en-done
@@ -883,6 +904,7 @@ search_letter ar-letter-k "ك" 1
 search_letter ar-letter-none "ڤ" 1
 search_letter ar-letter-x "x" 0
 dose_results ar-dose "Primperan" 60 80 "2.5" "أنثى"
+filters_form_count ar-forms "Panadol"
 filters_empty ar-filters "zzzq"
 
 ls -l "$OUT"
