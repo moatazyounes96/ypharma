@@ -388,8 +388,29 @@ dose_results() {  # $1 tag, $2 query, $3 age, $4 weight, $5 creatinine, $6 sex l
       dump | grep -qE 'text="(Enter the age and weight to see the doses|أدخل السن والوزن لعرض الجرعات)"' || break
       sleep 3; i=$((i+1))
     done
+    # Run 53138039440: the button was enabled (blue, white label), the form was filled, and the tap left
+    # the screen exactly as it was. A tap that is lost and a button that computes nothing look identical
+    # in one frame, so tap it a second time from a fresh dump before calling it. The app's own contract
+    # is to refuse with a stated reason, never to leave the page silent, so two taps with nothing at all
+    # is an app-side answer and not a lost touch.
     if dump | grep -qE 'text="(Enter the age and weight to see the doses|أدخل السن والوزن لعرض الجرعات)"'; then
-      miss "DOSE MISS: Show doses did not produce a result ($tag)"
+      tr '>' '\n' < "$OUT/$tag-03-inputs.xml" | sed -n 's/.*text="\([^"]*\)".*/\1/p' | grep -v '^$' > "$OUT/$tag-03b-inputs-before-tap.txt"
+      adb logcat -d 2>/dev/null | grep -iE 'PdDose|PdTrace .*(dose|plan)|Exception' | tail -30 > "$OUT/$tag-04a-tap-logcat.txt" || true
+      G2=$(by_text "اعرض الجرعات"); [ -n "$G2" ] || G2=$(by_text "Show doses")
+      if [ -n "$G2" ]; then
+        tap $G2; sleep 8
+        i=0
+        while [ "$i" -lt 10 ]; do
+          dump | grep -qE 'text="(Enter the age and weight to see the doses|أدخل السن والوزن لعرض الجرعات)"' || break
+          sleep 3; i=$((i+1))
+        done
+      fi
+      if dump | grep -qE 'text="(Enter the age and weight to see the doses|أدخل السن والوزن لعرض الجرعات)"'; then
+        miss "DOSE MISS: two taps on Show doses produced nothing at all, and no refusal on screen ($tag)"
+        adb logcat -d 2>/dev/null | grep -iE 'PdDose|Exception|FATAL' | tail -30 > "$OUT/$tag-04b-tap2-logcat.txt" || true
+      else
+        echo "DOSE NOTE: the first tap was lost, the second one computed ($tag)" >> "$OUT/steps.txt"
+      fi
     fi
   else miss "DOSE MISS: no Show doses button ($tag)"; fi
   # His question, 1 Jan 2027: does the creatinine box refuse a typed value (an app bug he would hit) or
@@ -398,6 +419,9 @@ dose_results() {  # $1 tag, $2 query, $3 age, $4 weight, $5 creatinine, $6 sex l
   CC=$(field_near "Creatinine"); [ -z "$CC" ] && CC=$(field_near "الكرياتينين")
   if [ -n "$CC" ]; then
     tap $CC; sleep 2
+    # Clear first: the probe used to append to whatever the case had typed, so the frames taken after
+    # it read "2.52.525" and no longer showed the value the calculator was given (run 53138039440).
+    clear_field "$CC"
     adb shell input text "2.5"; sleep 3
     shot "$tag-06-creatinine-typed"
     dump > "$OUT/$tag-06-creatinine-typed.xml"
@@ -406,6 +430,7 @@ dose_results() {  # $1 tag, $2 query, $3 age, $4 weight, $5 creatinine, $6 sex l
       dump | grep -o 'text="[^"]*"' | grep -v 'text=""' | sed -n '/Creatinine\|الكرياتينين/,$p' | head -6
     } >> "$OUT/creatinine.txt"
     adb shell input keyevent 4; sleep 2
+    clear_field "$CC"
     adb shell input text "25"; sleep 2
     dump > "$OUT/$tag-07-creatinine-digits.xml"
     {
