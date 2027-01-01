@@ -831,7 +831,76 @@ private fun SimpleCalculator(
         // Nothing was calculated: the leaflet's own directions are the only thing left to show, and
         // they are the product's own words, not a figure of ours.
         val answered = pl.groups.values.flatten().any { it.dose != null && it.timing != null }
-        if (!answered) label?.let { SimpleLabelCard(it, arabic) }
+        if (!answered) {
+            // The calculator's own contract, in this file's header: it either shows a dose or refuses
+            // with a stated reason. A plan that answers nothing used to fall straight through to the
+            // leaflet card, and on a product with no leaflet directions that left a blank page under a
+            // live button - no number, no refusal, nothing (his report on Primperan 10 mg, 1 Jan 2027).
+            // So the refusal is drawn here, in his words and with the rule's own sentence where the
+            // pack carries one. Nothing is invented: no dose is printed on this path at all.
+            SimpleRefusal(pl, arabic)
+            label?.let { SimpleLabelCard(it, arabic) }
+        }
+    }
+}
+
+/**
+ * Why the calculator will not print a number for this patient.
+ *
+ * Drawn only when the plan answered nothing, so a live button can never leave the page silent. The
+ * reasons are the planner's own states, in his words: a renal rule that applies but whose clearance
+ * band does not cover this patient, a prohibition, or simply no rule written for the case.
+ */
+@Composable
+private fun SimpleRefusal(pl: com.younes.pharmadex.data.DosePlan, arabic: Boolean) {
+    fun t(ar: String, en: String) = if (arabic) ar else en
+    val renal = pl.groups.values.flatten().any {
+        it.block == com.younes.pharmadex.data.Block.RENAL_APPLIES && it.dose == null
+    }
+    val source = pl.alerts.firstOrNull()?.sourceText?.takeIf { it.isNotBlank() }
+    val title = when {
+        renal -> t("مفيش جرعة تنفع للحالة دي", "No dose fits this case")
+        else -> t("مفيش قاعدة جرعة للحالة دي", "No dose rule for this case")
+    }
+    val body = when {
+        renal -> t(
+            "قاعدة الكلى بتنطبق على المريض ده، بس نطاق التصفية المكتوب مش مغطي الرقم اللي اتكتب. الجرعة مش هتتحسب بدل ما تتخمن.",
+            "A kidney rule applies to this patient, but its written clearance band does not cover the value entered. The dose is not guessed in its place.",
+        )
+        else -> t(
+            "الملف مفيهوش قاعدة مكتوبة للسن والوزن دول، والجرعة مش هتتحسب بدل ما تتخمن.",
+            "The pack has no rule written for this age and weight, and the dose is not guessed in its place.",
+        )
+    }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = 12.dp)
+            .clip(RoundedCornerShape(17.dp))
+            .background(Concept.Surface)
+            .border(1.dp, Concept.Border, RoundedCornerShape(17.dp))
+            .padding(14.dp)
+    ) {
+        Text(
+            title,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.ExtraBold,
+            color = Concept.TextPrimary,
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            body,
+            style = MaterialTheme.typography.bodySmall,
+            color = Concept.TextMuted,
+        )
+        if (source != null) {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                source,
+                style = MaterialTheme.typography.labelSmall,
+                color = Concept.TextMuted,
+            )
+        }
     }
 }
 
