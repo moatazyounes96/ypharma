@@ -589,8 +589,57 @@ object DeviceDb {
             // storedVersion already answers from build_info when the sidecars are gone, so a copy
             // whose version is recoverable still reads as installed and is not fetched again.
             val have = storedVersion(ctx, part)
-            if (have <= 0L || meta.version > have) Check.Newer(meta) else Check.UpToDate
+            if (have <= 0L) {
+                // His note, 31 Dec 2026: "compare before downloading so it does not pull the whole
+                // 200 MB again". A copy whose version cannot be read (sidecars gone, no build_info)
+                // used to be fetched whole even when the file on disk is the one the manifest
+                // describes. Compare what the manifest carries against the copy we hold - size
+                // first, then the sha256 of the unpacked file - and when they agree, record the
+                // version and call it current. A mismatch, or a manifest that carries no db sha,
+                // still fetches, so this can only save a download; it can never keep a stale file.
+                if (localCopyIsTheManifestCopy(ctx, part, meta)) {
+                    runCatching {
+                        File(ctx.filesDir, part.versionName).writeText(meta.version.toString())
+                        File(ctx.filesDir, part.metaName).writeText(meta.raw)
+                    }
+                    PdTrace.note("pack.check", "part=${part.key} version unreadable but the copy matches the manifest ${meta.version} (bytes=${meta.dbBytes}) - kept, not re-fetched")
+                    return@withContext Check.UpToDate
+                }
+                return@withContext Check.Newer(meta)
+            }
+            if (meta.version > have) Check.Newer(meta) else Check.UpToDate
         }
+
+    /**
+     * Is the copy on the phone the very file this manifest describes?
+     *
+     * Size decides first because it is free; the sha256 decides only when the manifest carries one
+     * and the sizes already agree. Anything the manifest does not state is "no answer", and no
+     * answer means fetch: a wrong "current" would leave the phone on a file the app cannot describe.
+     */
+    private fun localCopyIsTheManifestCopy(ctx: Context, part: Part, meta: Meta): Boolean {
+        val f = File(ctx.filesDir, part.dbName)
+        if (!f.isFile) return false
+        val len = f.length()
+        // dbBytes describes the unpacked database, which is what dbName holds. A manifest without it
+        // cannot be compared, so it is not a match.
+        if (meta.dbBytes <= 0L || len != meta.dbBytes) return false
+        val want = meta.dbSha256.trim().lowercase()
+        if (want.isEmpty()) return false
+        val got = runCatching {
+            val md = java.security.MessageDigest.getInstance("SHA-256")
+            f.inputStream().use { ins ->
+                val buf = ByteArray(1 shl 16)
+                while (true) {
+                    val n = ins.read(buf)
+                    if (n <= 0) break
+                    md.update(buf, 0, n)
+                }
+            }
+            md.digest().joinToString("") { "%02x".format(it) }
+        }.getOrNull()
+        return got != null && got == want
+    }
 
     // ---------------------------------------------------------------- the download
 

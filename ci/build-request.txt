@@ -1,5 +1,7 @@
-version_code=1587
-version_name=1.0.279
+version_code=1588
+version_name=1.0.280
 commit=HEAD
-publish=false
+publish=true
 abis=arm
+notes_en=A data file whose version the phone can no longer read is no longer downloaded again when the copy it already holds is the exact file the manifest describes: the size and the sha256 are compared first, and the copy is kept when they agree. Anything that disagrees still downloads, so this only ever saves a re-download and can never keep an old file.
+notes_ar=أي ملف بيانات التطبيق مبقاش قادر يقرا إصداره مبقاش بيتنزّل تاني لو النسخة اللي على الموبايل هي نفسها اللي المنيفست بيوصفها: الحجم والـsha256 بيتقارنوا الأول، والنسخة بتتفضل لو متطابقين. وأي اختلاف بيفضل ينزّل عادي، فالتغيير ده بيوفّر تنزيل ومش بيخلّي ملف قديم مكانه.
