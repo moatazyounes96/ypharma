@@ -954,10 +954,16 @@ private fun FieldCard(
     stretch: Boolean = false,
 ) {
     var focused by remember { mutableStateOf(false) }
+    // The box has to read as a box. At rest it used the sheet's divider colour, which on the light
+    // grey page is the same tone as the card edge, so the age and weight fields looked like plain
+    // text with a label over them (his note, 1 Jan 2027: «مش باين»). The resting edge is now the
+    // stronger neutral - still neutral, still the same weight of line - and it takes the brand blue
+    // when the field has focus, so the boundary is visible before anything is typed and changes when
+    // it is being typed into. Nothing else on the card moves.
     val border = when {
         warn -> Concept.Amber
         focused -> Concept.Blue
-        else -> Concept.Border
+        else -> Concept.BorderStrong
     }
     // At the largest font the years/months pill cannot sit beside the label: it squeezed the label
     // and the field and spilled its own letters down the card (26 Dec 2026 frame). Past 1.2x it
