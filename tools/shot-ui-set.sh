@@ -368,7 +368,20 @@ dose_results() {  # $1 tag, $2 query, $3 age, $4 weight, $5 creatinine, $6 sex l
     G=$(by_text "اعرض الجرعات"); [ -n "$G" ] || G=$(by_text "Show doses")
     i=$((i+1))
   done
-  if [ -n "$G" ]; then tap $G; sleep 12; else miss "DOSE MISS: no Show doses button ($tag)"; fi
+  if [ -n "$G" ]; then
+    tap $G; sleep 6
+    # The result can take a moment, and a frame taken too early is the pre-result screen (run
+    # 53126864305 filmed "Enter the age and weight" twice and called it the result). Wait for the
+    # prompt to go away, then shoot; if it never does, say so instead of shipping the wrong state.
+    i=0
+    while [ "$i" -lt 12 ]; do
+      dump | grep -qE 'text="(Enter the age and weight to see the doses|أدخل السن والوزن لعرض الجرعات)"' || break
+      sleep 3; i=$((i+1))
+    done
+    if dump | grep -qE 'text="(Enter the age and weight to see the doses|أدخل السن والوزن لعرض الجرعات)"'; then
+      miss "DOSE MISS: Show doses did not produce a result ($tag)"
+    fi
+  else miss "DOSE MISS: no Show doses button ($tag)"; fi
   shot "$tag-04-result"
   dump > "$OUT/$tag-04-result.xml"
   tr '>' '\n' < "$OUT/$tag-04-result.xml" | sed -n 's/.*text="\([^"]*\)".*/\1/p' | grep -v '^$' > "$OUT/$tag-04-result-texts.txt" 2>/dev/null || true
