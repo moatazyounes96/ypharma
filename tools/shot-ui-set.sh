@@ -112,7 +112,9 @@ shot() { adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null || true; echo "sh
 miss() { echo "$1" >> "$OUT/misses.txt"; }
 
 field_near() {  # $1 label text -> centre of the EditText on that label's row
-  LY=$(dump | grep -F "text=\"$1\"" | centers | head -1 | awk '{print $2}')
+  # Prefix match: the screen writes "Creatinine (mg/dL)", so an exact match found nothing and the field
+  # was never focused (run 53134468510 reported "no creatinine field found" while the label was on screen).
+  LY=$(dump | grep -F "text=\"$1" | centers | head -1 | awk '{print $2}')
   [ -z "$LY" ] && return 1
   dump | grep -F 'class="android.widget.EditText"' | centers | awk -v ly="$LY" '{d=$2-ly; if(d<0)d=-d; if(best==""||d<best){best=d; line=$0}} END{print line}'
 }
