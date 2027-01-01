@@ -1,7 +1,5 @@
 version_code=1592
 version_name=1.0.284
 commit=HEAD
-publish=true
+publish=false
 abis=arm
-notes_en=The filters sheet lays its chips out by their own width, so a long strength like 875 mg + 125 mg wraps to the next line instead of being squeezed against its neighbour or clipped.
-notes_ar=شيبس الفلاتر بقت بتاخد عرضها وبتلف لسطر تاني لما المساحة تخلص، فالقوة الطويلة زي 875 mg + 125 mg مش بتتزنق ولا بتتقطع.
