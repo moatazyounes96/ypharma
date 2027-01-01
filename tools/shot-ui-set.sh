@@ -48,6 +48,17 @@ wait_field() {  # $1 tries, 3s apart
 # bar's own icon. Run 53105371067 opened Settings from a "View All" that sat at y=1770. Only labels
 # whose box ends above the bar are used.
 NAV_TOP=1640
+
+# The companies row's own View All is the one under the companies heading. Taking the first one on the
+# page opened the therapeutic classes in English (run 53108026950) while Arabic happened to take the
+# second one; neither is a rule, so the heading decides.
+label_below_heading() {  # $1 heading text prefix, $2 label prefix
+  HY=$(dump | grep -F "text=\"$1" | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\2/p' | head -1)
+  [ -z "$HY" ] && return 1
+  dump | grep -F "text=\"$2" \
+    | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' \
+    | awk -v nav="$NAV_TOP" -v hy="$HY" '$4 <= nav && $2 >= hy {print int(($1+$3)/2) " " int(($2+$4)/2); exit}'
+}
 label_above_nav() {  # $1 text prefix -> "x y" of the first match clear of the bottom bar
   dump | grep -F "text=\"$1" \
     | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' \
@@ -420,11 +431,14 @@ companies() {  # $1 tag
   # The logo strip sits under the Pharma Companies heading, not at the top of home: scroll to it, or the
   # frame shows the header and proves nothing (run 53105371067 shot the top).
   i=0
-  while [ "$i" -lt 8 ]; do
+  while [ "$i" -lt 12 ]; do
     if dump | grep -qE 'text="(Pharma Companies|شركات الأدوية)'; then break; fi
     adb shell input swipe 540 1500 540 800 300; sleep 3
     i=$((i+1))
   done
+  if ! dump | grep -qE 'text="(Pharma Companies|شركات الأدوية)'; then
+    miss "COMPANIES MISS: the Pharma Companies heading never came on screen ($tag)"
+  fi
   sleep 3
   shot "$tag-01-home-strip"
   dump > "$OUT/$tag-01-home-strip.xml"
@@ -439,7 +453,8 @@ companies() {  # $1 tag
     adb shell input swipe 540 1500 540 800 300; sleep 3
     i=$((i+1))
   done
-  C=$(label_above_nav_last "View All"); [ -z "$C" ] && C=$(label_above_nav_last "عرض الكل")
+  C=$(label_below_heading "Pharma Companies" "View All"); [ -z "$C" ] && C=$(label_below_heading "شركات الأدوية" "عرض الكل")
+  [ -z "$C" ] && C=$(label_above_nav_last "View All"); [ -z "$C" ] && C=$(label_above_nav_last "عرض الكل")
   if [ -z "$C" ]; then miss "COMPANIES MISS: no Pharma Companies View All clear of the bottom bar ($tag)"; return 1; fi
   tap $C
   sleep 14
@@ -449,6 +464,52 @@ companies() {  # $1 tag
   adb shell input swipe 540 1500 540 700 300; sleep 3
   shot "$tag-05-companies-page-scrolled"
   dump > "$OUT/$tag-05-companies-page-scrolled.xml"
+}
+
+
+# Arabic characters cannot go through `adb shell input text` (ASCII only), so a one-letter Arabic query
+# needs ADBKeyboard. Installed and selected only for the call that needs it.
+type_unicode() {  # $1 text
+  adb shell pm list packages 2>/dev/null | grep -q 'com.android.adbkeyboard' \
+    || adb install -r -t ci/ADBKeyboard.apk >/dev/null 2>&1 || true
+  before=$(adb shell settings get secure default_input_method 2>/dev/null | tr -d '\r')
+  adb shell ime enable com.android.adbkeyboard/.AdbIME >/dev/null 2>&1 || true
+  adb shell ime set com.android.adbkeyboard/.AdbIME >/dev/null 2>&1 || true
+  sleep 2
+  adb shell am broadcast -a ADB_INPUT_TEXT --es msg "$1" >/dev/null 2>&1 || true
+  sleep 3
+  [ -n "$before" ] && [ "$before" != "null" ] && adb shell ime set "$before" >/dev/null 2>&1 || true
+  return 0
+}
+
+# His report, 1 Jan 2027: any search showed the same list from the first typed letter, headed by
+# One-Alpha. 1.0.281 makes one letter filter on that letter, so the frame has to show two things: the
+# names that come back start with it, and the old default list (One-Alpha first) is gone.
+search_letter() {  # $1 tag, $2 letter, $3 unicode(0/1)
+  tag="$1"; q="$2"; uni="${3:-0}"
+  go_home
+  to_top
+  F=$(wait_field 10); [ -z "$F" ] && F=$(by_desc "Search"); [ -z "$F" ] && F=$(by_text "Search")
+  if [ -z "$F" ]; then miss "SEARCH MISS: no search field on home ($tag)"; return 1; fi
+  tap $F; sleep 3
+  if [ "$uni" = "1" ]; then type_unicode "$q"; else adb shell input text "$q"; fi
+  sleep 6
+  # The home suggestion row draws from the same query, before anything is submitted.
+  shot "$tag-01-suggest"
+  dump > "$OUT/$tag-01-suggest.xml"
+  adb shell input keyevent 4; sleep 5
+  shot "$tag-02-results"
+  dump > "$OUT/$tag-02-results.xml"
+  D=$(dump)
+  if echo "$D" | grep -qF 'text="One-Alpha'; then
+    miss "SEARCH MISS: One-Alpha is back on top for the letter $q ($tag)"
+  fi
+  hits=$(echo "$D" | grep -oE "text=\"[${q}${q^^}]" | wc -l)
+  empty=$(echo "$D" | grep -cE 'text="(No results|مفيش نتائج|لا توجد نتائج)' || true)
+  echo "letter=$q names-starting-with-it=$hits empty-state=$empty" >> "$OUT/search.txt"
+  if [ "$hits" -eq 0 ] && [ "$empty" -eq 0 ]; then
+    miss "SEARCH MISS: no name starts with $q and no empty state either ($tag)"
+  fi
 }
 
 directory() {  # $1 tag
@@ -500,6 +561,8 @@ drug_page en-drug-panadol "Panadol"
 directory en-directory
 companies en-companies
 drug_page en-cosmetic-nivea "Nivea"
+search_letter en-letter-k "k" 0
+search_letter en-letter-none "ڤ" 1
 dose_results en-dose "Primperan" 60 80 "2.5" "Male"
 shot 04-en-done
 
@@ -510,6 +573,8 @@ drug_page ar-drug-panadol "Panadol"
 directory ar-directory
 companies ar-companies
 drug_page ar-cosmetic-nivea "Nivea"
+search_letter ar-letter-k "ك" 1
+search_letter ar-letter-none "ڤ" 1
 dose_results ar-dose "Primperan" 60 80 "2.5" "أنثى"
 
 ls -l "$OUT"
