@@ -30,6 +30,12 @@ async function sb(path, env, init = {}) {
       apikey: env.USERS_KEY,
       Authorization: 'Bearer ' + (init.token || env.USERS_KEY),
       'content-type': 'application/json',
+      // Every admin RPC runs admin_need(), which resolves the caller through admin_account_id():
+      // a Supabase session or a panel token in x-panel-token, and nothing else. The panel has its own
+      // password, not a Supabase session, so without this header every admin RPC answers FORBIDDEN
+      // (the function's own comment names that bug, 24 Dec 2026). The token is a Worker secret; its
+      // sha256 is the row in admin_panel_sessions, so revoking is deleting that row.
+      ...(env.PANEL_TOKEN ? { 'x-panel-token': env.PANEL_TOKEN } : {}),
       ...(init.headers || {}),
     },
   });
