@@ -409,7 +409,8 @@ dose_results() {  # $1 tag, $2 query, $3 age, $4 weight, $5 creatinine, $6 sex l
       # guidance card is a real answer even when the prompt line at the top of the page stays put, and
       # run 53142036696 showed that line is a header, not a state: it is still there on a page that has
       # answered. So the comparison decides, not the header.
-      tr '>' '\n' < <(dump) | sed -n 's/.*text="\([^"]*\)".*/\1/p' | grep -v '^$' > "$OUT/$tag-04b-after-tap-texts.txt" 2>/dev/null || true
+      # The workflow runs this file with sh, which has no process substitution: pipe the dump.
+      dump | tr '>' '\n' | sed -n 's/.*text="\([^"]*\)".*/\1/p' | grep -v '^$' > "$OUT/$tag-04b-after-tap-texts.txt" 2>/dev/null || true
       if [ -s "$OUT/$tag-03b-inputs-before-tap.txt" ] && \
          ! diff -q "$OUT/$tag-03b-inputs-before-tap.txt" "$OUT/$tag-04b-after-tap-texts.txt" >/dev/null 2>&1; then
         echo "DOSE NOTE: the page changed after Show doses, so it answered ($tag)" >> "$OUT/steps.txt"
