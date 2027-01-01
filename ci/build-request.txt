@@ -1,5 +1,7 @@
-version_code=1583
-version_name=1.0.275
+version_code=1584
+version_name=1.0.276
 commit=HEAD
-publish=false
+publish=true
 abis=arm
+notes_en=The therapeutic directory's sections now draw his own icon set: each of the 94 level-2 codes his mapper names shows the artwork he drew, and a code his mapper does not name keeps the organ glyph it had. Every department opens the drug page, cosmetics included - the composition, the prices and the availability are read the same way they are for a medicine.
+notes_ar=أقسام الدليل العلاجي بقت شايلة الأيقونات بتاعته: كل كود من الـ94 اللي الـmapper بتاعه بيسميهم بيظهر بالفن اللي هو رسمه، والكود اللي هو مش مسميه بيفضل على الأيقونة اللي كانت. وكل قسم بقى بيفتح صفحة الصنف، حتى المكياج - المكونات والأسعار والتوفر بتتقرأ بنفس الطريقة اللي بتتقرأ بيها للأدوية.
