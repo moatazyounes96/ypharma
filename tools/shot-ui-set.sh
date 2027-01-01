@@ -277,13 +277,21 @@ dose_results() {  # $1 tag, $2 query, $3 age, $4 weight, $5 creatinine, $6 sex l
 
   A=$(field_near "السن"); [ -z "$A" ] && A=$(field_near "Age")
   W=$(field_near "الوزن"); [ -z "$W" ] && W=$(field_near "Weight")
+  if [ -z "$A" ] || [ -z "$W" ]; then
+    # 1.0.276's form labels the age box only with the section title ("THE PATIENT"), so the label
+    # lookup finds nothing and the age was never typed - the reason 53064090056 has no dose result.
+    # The form carries exactly two fields, age then weight, so fall back to their order.
+    F1=$(fields | sed -n 1p); F2=$(fields | sed -n 2p)
+    [ -z "$A" ] && A="$F1"
+    [ -z "$W" ] && W="$F2"
+  fi
   if [ -n "$A" ]; then clear_field "$A"; adb shell input text "$age"; sleep 1; fi
   if [ -n "$W" ]; then clear_field "$W"; adb shell input text "$wt"; sleep 1; fi
   adb shell input keyevent 4; sleep 2
   if [ -n "$cr" ]; then
     C=$(field_near "الكرياتينين"); [ -z "$C" ] && C=$(field_near "Creatinine")
     if [ -n "$C" ]; then clear_field "$C"; adb shell input text "$cr"; sleep 1; adb shell input keyevent 4; sleep 2; fi
-    if [ -n "$sex" ]; then X=$(by_text "$sex"); [ -n "$X" ] && { tap $X; sleep 2; } || miss "DOSE MISS: no sex segment '$sex' ($tag)"; fi
+    if [ -n "$sex" ]; then X=$(by_text "$sex"); if [ -n "$X" ]; then tap $X; sleep 2; else echo "DOSE NOTE: this build's form has no sex segment ('$sex', $tag)" >> "$OUT/steps.txt"; fi; fi
   fi
   shot "$tag-03-inputs"
   dump > "$OUT/$tag-03-inputs.xml"
@@ -332,14 +340,35 @@ set_lang_ar() {
 
 # The therapeutic directory: the screen that draws his own 94 icons. Reached from home's "All
 # sections" tile, then scrolled once so a second row of sections is in the frame.
+# The directory is the home section «التصنيفات العلاجية» / "Therapeutic Classes" and its
+# "View All (N)" action opens it. Tapping "All sections" only opens the search-scope dropdown: run
+# 53064090056 filmed that menu instead of the directory in both languages.
+tap_prefix() {  # $1 fixed text prefix -> tap the innermost clickable box around that label
+  L=$(dump | grep -F "text=\"$1" | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' | head -1)
+  [ -z "$L" ] && return 1
+  X=$(echo "$L" | awk '{print int(($1+$3)/2)}')
+  Y=$(echo "$L" | awk '{print int(($2+$4)/2)}')
+  C=$(dump | grep 'clickable="true"' \
+    | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' \
+    | awk -v x="$X" -v y="$Y" '$1<=x && x<=$3 && $2<=y && y<=$4 {print int(($1+$3)/2) " " int(($2+$4)/2)}' | tail -1)
+  if [ -n "$C" ]; then tap $C; else tap $X $Y; fi
+}
+
 directory() {  # $1 tag
   tag="$1"
   go_home
   to_top
-  T=$(by_text "All sections"); [ -z "$T" ] && T=$(by_text "كل الأقسام")
-  if [ -z "$T" ]; then miss "DIR MISS: no All sections tile on home ($tag)"; return 1; fi
-  tap_tile "All sections" || tap_tile "كل الأقسام" || tap $T
-  sleep 12
+  ok=""
+  i=0
+  while [ "$i" -lt 6 ]; do
+    if dump | grep -qF 'text="View All'; then ok=1; break; fi
+    if dump | grep -qF 'text="عرض الكل'; then ok=1; break; fi
+    adb shell input swipe 540 1500 540 800 300; sleep 3
+    i=$((i+1))
+  done
+  if [ -z "$ok" ]; then miss "DIR MISS: no Therapeutic Classes 'View All' on home ($tag)"; return 1; fi
+  tap_prefix "View All" || tap_prefix "عرض الكل" || { miss "DIR MISS: the View All action could not be tapped ($tag)"; return 1; }
+  sleep 14
   shot "$tag-01-directory"
   dump > "$OUT/$tag-01-directory.xml"
   adb shell input swipe 540 1500 540 700 300; sleep 4
