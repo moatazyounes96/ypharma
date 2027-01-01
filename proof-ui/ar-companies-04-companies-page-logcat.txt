@@ -1,5 +1,6 @@
 --------- beginning of main
-01-01 10:30:34.143 12864 12899 I PdTrace : db.audit search open-before db=142655488 mtime=1798798237362 journal=0,wal=0,shm=0
-01-01 10:30:35.463 12864 12899 I PdTrace : db.audit search open-before db=142655488 mtime=1798798237362 journal=0,wal=0,shm=0
-01-01 10:30:37.248 12864 12899 I PdTrace : db.audit search open-before db=142655488 mtime=1798798237362 journal=0,wal=0,shm=0
-01-01 10:31:30.651 12864 12910 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798798371018 journal=0,wal=0,shm=0
+01-01 11:04:40.787 13180 13270 I PdTrace : db.audit search open-before db=142655488 mtime=1798800290799 journal=0,wal=0,shm=0
+01-01 11:04:42.592 13180 13270 I PdTrace : db.audit search open-before db=142655488 mtime=1798800290799 journal=0,wal=0,shm=0
+01-01 11:04:44.249 13180 13270 I PdTrace : db.audit search open-before db=142655488 mtime=1798800290799 journal=0,wal=0,shm=0
+01-01 11:04:46.246 13180 13270 I PdTrace : db.audit search open-before db=142655488 mtime=1798800290799 journal=0,wal=0,shm=0
+01-01 11:05:29.432 13180 13272 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798800422031 journal=0,wal=0,shm=0
