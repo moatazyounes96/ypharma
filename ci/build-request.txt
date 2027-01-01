@@ -1,7 +1,5 @@
 version_code=1586
 version_name=1.0.278
 commit=HEAD
-publish=true
+publish=false
 abis=arm
-notes_en=The therapeutic directory now draws his own icon on every class that has one honest ATC code: 40 of the 48. The eight whose products span several codes keep the older drawing rather than being forced onto a code that does not represent them, and classes share a drawing only where ATC itself gives them the same code.
-notes_ar=الدليل العلاجي بقى شايل أيقونته هو على كل تصنيف ليه كود ATC واحد صحيح: ٤٠ من الـ٤٨. والتمانية اللي منتجاتها بتتمدد على أكتر من كود فضلت على الرسمة القديمة بدل ما تتحط على كود مش بيمثلها، والتصنيفات بتشترك في نفس الرسمة بس لما ATC نفسه بيديها نفس الكود.
