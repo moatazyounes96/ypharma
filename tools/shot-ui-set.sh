@@ -369,6 +369,14 @@ dose_results() {  # $1 tag, $2 query, $3 age, $4 weight, $5 creatinine, $6 sex l
     [ -z "$A" ] && A="$F1"
     [ -z "$W" ] && W="$F2"
   fi
+  # The field at rest has to read as a box, and one frame with a field focused shows the edge change
+  # (main, 1 Jan 2027: the age and weight boxes were invisible on the light grey page). The empty form
+  # above is the resting frame; this one is taken with the age box focused, before anything is typed.
+  if [ -n "$A" ]; then
+    tap $A; sleep 2
+    shot "$tag-02c-field-focused"
+    dump > "$OUT/$tag-02c-field-focused.xml"
+  fi
   if [ -n "$A" ]; then clear_field "$A"; adb shell input text "$age"; sleep 1; fi
   if [ -n "$W" ]; then clear_field "$W"; adb shell input text "$wt"; sleep 1; fi
   adb shell input keyevent 4; sleep 2
@@ -817,8 +825,21 @@ filters_empty() {  # $1 tag, $2 query
     echo "filters empty state shown as the sheet opened ($tag)" >> "$OUT/steps.txt"
     return 0
   fi
-  # Nothing matched yet: turn on a couple of chips and look again, so the state is reached by using
-  # the sheet the way a person would rather than by guessing a coordinate.
+  # Run 53196645674: the "zzzq" search still left 1 result, so the sheet opened with something to
+  # filter. The counts printed beside each option are computed for that result set, so an option with
+  # nothing behind it is the surest way to the zero state - it excludes everything that is left.
+  for L in "Available" "متوفر" "Not found" "غير متوفر"; do
+    X=$(by_text "$L"); [ -z "$X" ] && continue
+    tap $X; sleep 3
+    if dump | grep -qE 'text="(No products match these filters|مفيش منتجات بالفلاتر دي)"'; then
+      shot "$tag-02-empty"
+      dump > "$OUT/$tag-02-empty.xml"
+      echo "filters empty state reached by selecting '$L' ($tag)" >> "$OUT/steps.txt"
+      return 0
+    fi
+  done
+  # Still nothing: turn on a couple of chips and look again, so the state is reached by using the
+  # sheet the way a person would rather than by guessing a coordinate.
   i=0
   while [ "$i" -lt 6 ]; do
     C=$(dump | grep -o 'text="[^"]*"' | sed -n 's/.*text="\([^"]*\)".*/\1/p' | grep -viE '^(الفلاتر|Filters|مسح|Clear|تم|Apply|ترتيب|Sort)$' | sed -n "$((i+1))p")
