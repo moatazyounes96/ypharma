@@ -279,6 +279,32 @@ export default {
         }
       }
 
+      // Create an invite code from the panel. The owner's rule (31 Dec 2026) is that codes are made
+      // on the platform, so this goes through the same admin RPC the list uses and never through SQL.
+      // The RPC validates kind, tier, max_uses, plan_days and count itself and raises on bad input;
+      // its message is passed back so the panel can say what was wrong.
+      if (path === '/api/codes/create' && request.method === 'POST') {
+        const me = await whoami(request, env);
+        if (!me) return json({ error: 'unauthenticated' }, 401);
+        const b = await request.json().catch(() => ({}));
+        const args = {
+          p_kind: String(b.kind || 'public'),
+          p_tier: String(b.tier || ''),
+          p_code: String(b.code || ''),
+          p_max_uses: Number(b.max_uses || 1),
+          p_plan_days: Number(b.plan_days || 30),
+          p_expires_at: b.expires_at ? String(b.expires_at) : null,
+          p_count: Number(b.count || 1),
+          p_note: b.note ? String(b.note) : null,
+        };
+        try {
+          const rows = await sbRpc(env, { rpc: 'admin_codes_create', args: [args] });
+          return json({ ok: true, rows });
+        } catch (e) {
+          return json({ ok: false, error: String(e && e.message ? e.message : e) }, 400);
+        }
+      }
+
       if (path === '/api/me') {
         const me = await whoami(request, env);
         return me ? json(me) : json({ error: 'unauthenticated' }, 401);

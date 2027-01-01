@@ -191,7 +191,7 @@ function renderSection(view) {
   const cached = sectionCache[view];
   main.innerHTML = '<div class="section-head"><h2>' + esc(def.title) + '</h2>' +
     (cached && cached.rows ? '<span class="pill pill-muted">' + fmt(cached.rows.length) + ' صف</span>' : '') +
-    '<span class="pill pill-muted">قراءة فقط</span></div>' +
+    '<span class="pill pill-muted">' + (view === 'codes' ? 'قراءة وإنشاء' : 'قراءة فقط') + '</span></div>' +
     '<p class="muted small">' + esc(def.sub) + '</p>' +
     '<div id="section-body" class="muted small" style="margin-top:14px">جارٍ التحميل…</div>';
   const body = $('section-body');
@@ -206,6 +206,74 @@ function renderSection(view) {
     });
 }
 
+/** The invite-code editor: the panel had only the list, and the owner asked for codes to be made on
+ *  the platform (31 Dec 2026). It posts to the worker, which calls admin_codes_create - the same admin
+ *  RPC the list reads - so nothing here writes to the database directly. */
+function codesForm() {
+  const box = document.getElementById('codes-create');
+  if (!box) return;
+  box.innerHTML =
+    '<div class="rel-field"><label>النوع</label><select id="cc-kind" class="inp">' +
+      '<option value="public">عام (يتكرر استخدامه)</option><option value="private">خاص (استخدام واحد)</option></select></div>' +
+    '<div class="rel-field"><label>الباقة</label><select id="cc-tier" class="inp">' +
+      '<option value="pro">احترافي (100)</option><option value="unlimited">صيدلية (200)</option></select></div>' +
+    '<div class="rel-field"><label>الكود (سيبه فاضي ويتولّد)</label><input id="cc-code" class="inp" placeholder="تلقائي"></div>' +
+    '<div class="rel-field"><label>عدد الاستخدامات</label><input id="cc-uses" class="inp num" value="1"></div>' +
+    '<div class="rel-field"><label>مدة الباقة (أيام)</label><input id="cc-days" class="inp num" value="30"></div>' +
+    '<div class="rel-field"><label>عدد الأكواد</label><input id="cc-count" class="inp num" value="1"></div>' +
+    '<div class="rel-field"><label>الكود ينتهي في (اختياري)</label><input id="cc-exp" class="inp" placeholder="2027-02-01T00:00:00+02:00"></div>' +
+    '<button id="cc-go" class="btn primary">أنشئ الكود</button>' +
+    '<div id="cc-out" class="muted small" style="margin-top:8px"></div>';
+  const btn = document.getElementById('cc-go');
+  if (btn) btn.onclick = codesCreate;
+}
+
+function codesGen(n) {
+  const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let out = '';
+  const r = new Uint8Array(n);
+  crypto.getRandomValues(r);
+  for (let i = 0; i < n; i++) out += a[r[i] % a.length];
+  return out;
+}
+
+async function codesCreate() {
+  const out = document.getElementById('cc-out');
+  const btn = document.getElementById('cc-go');
+  const kind = (document.getElementById('cc-kind') || {}).value || 'public';
+  const tier = (document.getElementById('cc-tier') || {}).value || 'pro';
+  const typed = ((document.getElementById('cc-code') || {}).value || '').trim();
+  const code = typed || codesGen(8);
+  const body = {
+    kind,
+    tier,
+    code,
+    max_uses: Number((document.getElementById('cc-uses') || {}).value || 1),
+    plan_days: Number((document.getElementById('cc-days') || {}).value || 30),
+    count: Number((document.getElementById('cc-count') || {}).value || 1),
+    expires_at: ((document.getElementById('cc-exp') || {}).value || '').trim() || null,
+  };
+  if (btn) btn.disabled = true;
+  if (out) out.textContent = 'بيتعمل…';
+  try {
+    const r = await fetch('/api/codes/create', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const d = await r.json();
+    if (!r.ok || !d.ok) throw new Error(d.error || 'http ' + r.status);
+    if (out) out.innerHTML = '<b>اتعمل:</b> ' + esc(code) + ' — ' + esc(tier) + ' لمدة ' + esc(String(body.plan_days)) + ' يوم';
+    sectionCache.codes = null;
+    renderSection('codes');
+  } catch (e) {
+    if (out) out.textContent = 'مرفوض: ' + String(e.message || e);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
 function paintSection(view, out) {
   const def = SECTIONS[view];
   const body = $('section-body');
@@ -213,7 +281,10 @@ function paintSection(view, out) {
   const rows = out && out.rows;
   if (!rows) { body.textContent = 'مفيش بيانات'; return; }
   if (!rows.length) {
-    body.innerHTML = '<div class="empty-state"><b>مفيش بيانات</b><div class="muted small">الجدول موجود وفاضي — مفيش صف واحد لحد الآن.</div></div>';
+    body.innerHTML = (view === 'codes'
+      ? '<div class="section-head" style="margin-top:18px"><h2>كود جديد</h2></div><div id="codes-create"></div>'
+      : '') + '<div class="empty-state"><b>مفيش بيانات</b><div class="muted small">الجدول موجود وفاضي — مفيش صف واحد لحد الآن.</div></div>';
+    if (view === 'codes') codesForm();
     return;
   }
   // Only the columns this table actually carries: a column the pack does not have would print a row
@@ -226,7 +297,13 @@ function paintSection(view, out) {
   const head = cols.map((c) => '<th' + cls(c[0]) + '>' + esc(c[1]) + '</th>').join('');
   const trs = rows.slice(0, 200).map((r) =>
     '<tr>' + cols.map((c) => '<td' + cls(c[0]) + '>' + esc(cellText(r[c[0]])) + '</td>').join('') + '</tr>').join('');
-  body.innerHTML = '<div class="table-wrap"><table><thead><tr>' + head + '</tr></thead><tbody>' + trs + '</tbody></table></div>';
+  const editor = (view === 'codes')
+    ? '<div class="section-head" style="margin-top:18px"><h2>كود جديد</h2></div>'
+      + '<p class="muted small">الكود بيتعمل من هنا وبيتطبق على الحساب لما صاحبه يستخدمه في التطبيق.</p>'
+      + '<div id="codes-create"></div>'
+    : '';
+  body.innerHTML = editor + '<div class="table-wrap"><table><thead><tr>' + head + '</tr></thead><tbody>' + trs + '</tbody></table></div>';
+  if (view === 'codes') codesForm();
   labelTables(body);
   applyFilter();
 }
