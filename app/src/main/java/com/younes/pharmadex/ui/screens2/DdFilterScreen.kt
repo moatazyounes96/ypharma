@@ -280,6 +280,26 @@ internal fun DdFilterScreen(
                         tokens = tokens,
                     ) { draft = draft.copy(includeNoPrice = it) }
                 }
+                // The approved mockup draws the empty state on this screen, not only in the sheet
+                // (owner, 1 Jan 2027). With a term or a filter set that matches nothing, the screen
+                // said "0 results" and left the space blank - the state he signed off on was missing
+                // on the device because it had only been added to the sheet.
+                if (resultCount <= 0) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(shape)
+                            .background(tokens.recessed)
+                            .padding(vertical = 20.dp, horizontal = 14.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = if (arabic) "مفيش منتجات بالفلاتر دي" else "No products match these filters",
+                            style = ddSt(12.5f, FontWeight.ExtraBold, tokens.textSecondary),
+                            maxLines = 2,
+                        )
+                    }
+                }
                 Spacer(Modifier.height(6.dp))
             }
 

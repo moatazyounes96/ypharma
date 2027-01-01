@@ -964,7 +964,11 @@ private fun FieldCard(
     val border = when {
         warn -> Concept.Amber
         focused -> Concept.Blue
-        else -> Concept.BorderStrong
+        // The theme's own outline, not the screen's local recessed border: measured on the device the
+        // local one drew at (236,236,237) against a page of (246,247,249) - one level apart, which is
+        // why the box still read as plain text (1 Jan 2027 frames). BorderOutline is (203,209,220) in
+        // the light theme and has its own dark counterpart, so the edge is a real edge in both themes.
+        else -> com.younes.pharmadex.ui.theme.PdColor.BorderOutline
     }
     // At the largest font the years/months pill cannot sit beside the label: it squeezed the label
     // and the field and spilled its own letters down the card (26 Dec 2026 frame). Past 1.2x it
@@ -974,7 +978,7 @@ private fun FieldCard(
     Column(
         Modifier.fillMaxWidth().then(if (stretch) Modifier.fillMaxHeight() else Modifier)
             .clip(RoundedCornerShape(15.dp)).background(Concept.Surface)
-            .border(1.5.dp, border, RoundedCornerShape(15.dp))
+            .border(2.dp, border, RoundedCornerShape(15.dp))
             .padding(horizontal = 11.dp, vertical = 9.dp),
     ) {
         Row(
