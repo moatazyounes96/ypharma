@@ -1,6 +1,8 @@
-home after 150s
+home after 225s
 DOSE NOTE: this build's form has no sex segment ('Male', en-dose)
+filters form count filmed from a 'Panadol' search (en-forms)
 nothing pending on the Updates screen; no notice to film (en-updates)
 no pack is behind on this phone, so there is no download to run (en-updates)
 switched to Arabic
 DOSE NOTE: this build's form has no sex segment ('أنثى', ar-dose)
+filters form count filmed from a 'Panadol' search (ar-forms)
