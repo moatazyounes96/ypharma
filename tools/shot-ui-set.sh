@@ -390,6 +390,30 @@ dose_results() {  # $1 tag, $2 query, $3 age, $4 weight, $5 creatinine, $6 sex l
       miss "DOSE MISS: Show doses did not produce a result ($tag)"
     fi
   else miss "DOSE MISS: no Show doses button ($tag)"; fi
+  # His question, 1 Jan 2027: does the creatinine box refuse a typed value (an app bug he would hit) or
+  # does the harness never focus it? Type into it with the keyboard up, screenshot that, then try a value
+  # without the decimal point and read the field back from the dump each time.
+  CC=$(field_near "Creatinine"); [ -z "$CC" ] && CC=$(field_near "الكرياتينين")
+  if [ -n "$CC" ]; then
+    tap $CC; sleep 2
+    adb shell input text "2.5"; sleep 3
+    shot "$tag-06-creatinine-typed"
+    dump > "$OUT/$tag-06-creatinine-typed.xml"
+    {
+      echo "--- $tag after typing 2.5"
+      dump | grep -o 'text="[^"]*"' | grep -v 'text=""' | sed -n '/Creatinine\|الكرياتينين/,$p' | head -6
+    } >> "$OUT/creatinine.txt"
+    adb shell input keyevent 4; sleep 2
+    adb shell input text "25"; sleep 2
+    dump > "$OUT/$tag-07-creatinine-digits.xml"
+    {
+      echo "--- $tag after typing 25"
+      dump | grep -o 'text="[^"]*"' | grep -v 'text=""' | sed -n '/Creatinine\|الكرياتينين/,$p' | head -6
+    } >> "$OUT/creatinine.txt"
+    shot "$tag-08-creatinine-digits"
+  else
+    miss "CREATININE PROBE: no creatinine field found ($tag)"
+  fi
   shot "$tag-04-result"
   dump > "$OUT/$tag-04-result.xml"
   tr '>' '\n' < "$OUT/$tag-04-result.xml" | sed -n 's/.*text="\([^"]*\)".*/\1/p' | grep -v '^$' > "$OUT/$tag-04-result-texts.txt" 2>/dev/null || true
