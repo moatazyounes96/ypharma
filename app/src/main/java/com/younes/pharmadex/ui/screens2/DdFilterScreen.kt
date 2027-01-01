@@ -128,8 +128,12 @@ internal fun DdFilterScreen(
                 // Equal three-across cells cut "Film-coated tablet" down to "Fil...", and in Arabic
                 // two different forms both came out as "أكي...", so the chips could not be told apart
                 // (sweep frames, 30 Dec 2026).
+                // The card's own note says how many forms the card offers. It used to print the number
+                // of forms *selected*, which read "0 forms" beside an All chip showing the whole result
+                // set - two different counts in one card, and the note looked broken before anything
+                // was picked (his frame, 1 Jan 2027).
                 FilterCard(tokens, shape, if (arabic) "الشكل الدوائي" else "Dosage form",
-                    if (arabic) "${isolateNumbers(forms.size.toString())} أشكال" else "${forms.size} forms") {
+                    if (arabic) "${isolateNumbers(formCells.size.toString())} أشكال" else "${formCells.size} forms") {
                     FilterFlow(tokens = tokens, cells = buildList {
                         add(FilterCellModel(
                             label = if (arabic) "الكل" else "All",

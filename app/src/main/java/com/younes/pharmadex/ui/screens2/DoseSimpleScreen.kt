@@ -1217,6 +1217,25 @@ private fun SimpleAnswers(
         rows += WarnRow(tone, title, a.sourceText)
     }
 
+    // The pack flags care in kidney disease, but only a computed clearance makes that an adjustment.
+    // With no creatinine entered - and no renal rule in this patient's band, which is why the form
+    // never asked for one - a "Renal adjustment" chip claims a change nobody made (his frames,
+    // 1 Jan 2027). So the claim is not drawn; the leaflet's own renal sentence carries the same fact
+    // as guidance instead, in the row language the other guidance lines use.
+    if (plan.renalCaution && plan.crcl == null) {
+        val leafletRenal = loadLeafletRenal(
+            androidx.compose.ui.platform.LocalContext.current, pdMed, arabic,
+        )
+        rows += WarnRow(
+            ConceptBlockKind.WARN,
+            t("قصور الكلى", "Kidney impairment"),
+            leafletRenal?.takeIf { it.isNotBlank() } ?: t(
+                "النشرة بتذكر تعديل في قصور الكلى، راجع المصدر.",
+                "The leaflet mentions an adjustment in kidney impairment, see the source.",
+            ),
+        )
+    }
+
     // A renal rule exists and could not be applied.
     if (plan.renalUnchecked) rows += WarnRow(
         ConceptBlockKind.DANGER,
@@ -1265,7 +1284,7 @@ private fun SimpleAnswers(
     // The pack states these two as flags and gives no sentence to put under a title, so they stay the
     // chips they already were, in their own words, at the foot of the same card.
     val cautions = mutableListOf<Pair<String, ConceptBlockKind>>()
-    if (plan.renalCaution) {
+    if (plan.renalCaution && plan.crcl != null) {
         cautions += t("تعديل في قصور الكلى", "Renal adjustment") to ConceptBlockKind.DANGER
     }
     if (plan.hepaticCaution) {
