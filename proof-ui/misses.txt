@@ -1,3 +1,4 @@
-SEARCH MISS: no name starts with k and no empty state either (en-letter-k)
+TYPING MISS: the letter ڤ never reached the search field (en-letter-none)
 SEARCH MISS: no name starts with ڤ and no empty state either (en-letter-none)
-SEARCH MISS: no name starts with ك and no empty state either (ar-letter-k)
+TYPING MISS: the letter ڤ never reached the search field (ar-letter-none)
+SEARCH MISS: no name starts with ڤ and no empty state either (ar-letter-none)
