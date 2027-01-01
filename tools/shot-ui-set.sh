@@ -352,6 +352,11 @@ dose_results() {  # $1 tag, $2 query, $3 age, $4 weight, $5 creatinine, $6 sex l
   tap $R; sleep 10
   shot "$tag-02-picked"
   dump > "$OUT/$tag-02-picked.xml"
+  # The form as it opens, before anything is typed: this is the state whose header must still ask for
+  # the age and weight, and the only frame that shows it. The step used to jump from pick straight to
+  # the filled form, so the empty-header state was never filmed (main, 1 Jan 2027).
+  shot "$tag-02b-form-empty"
+  dump > "$OUT/$tag-02b-form-empty.xml"
   dump | grep -qE 'text="(Search results|نتائج البحث)"' && miss "DOSE MISS: the card tap did not open the dose form ($tag)"
 
   A=$(field_near "السن"); [ -z "$A" ] && A=$(field_near "Age")
@@ -782,7 +787,7 @@ updates_tab() {  # $1 tag
     done
     echo "update run took ${i}0s ($tag)" >> "$OUT/steps.txt"
   else
-    echo "still no pending update offered after the data clear ($tag)" >> "$OUT/steps.txt"
+    echo "no pack is behind on this phone, so there is no download to run ($tag)" >> "$OUT/steps.txt"
   fi
   shot "$tag-02-updates-after"
   dump > "$OUT/$tag-02-updates-after.xml"
