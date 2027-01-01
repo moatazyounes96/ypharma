@@ -29,6 +29,8 @@ dump() {
 centers() { sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' | awk '{print int(($1+$3)/2) " " int(($2+$4)/2)}'; }
 by_text() { dump | grep -F "text=\"$1\"" | centers | head -1; }
 by_desc() { dump | grep -F "content-desc=\"$1\"" | centers | head -1; }
+# A label that carries a count or a suffix ("Manage downloaded packs (5)") is not an exact match.
+by_text_prefix() { dump | grep -F "text=\"$1" | centers | head -1; }
 fields() { dump | grep -F 'class="android.widget.EditText"' | centers; }
 
 # Wait for an EditText before calling it absent: home draws its search field a moment after the launch,
@@ -486,14 +488,14 @@ set_lang_ar() {
     if [ -n "$R" ]; then tap $R; sleep 6; dump > "$OUT/lang-row.xml"; A=$(by_text "عربي"); fi
   fi
   if [ -z "$A" ]; then
+    # The Language tile is below the packs list, and the floating nav bar swallows a swipe that starts
+    # near the bottom (run 53158575566 scrolled five times and never reached it).
     i=0
-    while [ "$i" -lt 5 ] && [ -z "$A" ]; do
-      adb shell input swipe 540 1500 540 700 250; sleep 2
-      A=$(by_text "عربي")
-      [ -z "$A" ] && A=$(by_text "Language") && { R="$A"; A=""; }
+    while [ "$i" -lt 7 ] && [ -z "$A" ]; do
+      adb shell input swipe 540 1150 540 380 300; sleep 2
+      A=$(by_text "عربي"); [ -z "$A" ] && A=$(by_desc "عربي")
       i=$((i+1))
     done
-    if [ -n "${R:-}" ]; then tap $R; sleep 6; A=$(by_text "عربي"); fi
   fi
   if [ -n "$A" ]; then
     tap $A; sleep 10
@@ -711,7 +713,7 @@ open_updates() {  # -> centre of the packs list entry, or nothing
   # Run 53146842109 filmed Settings and found no "Updates" entry because there is none: the packs list
   # IS the updates surface ("Settings & Data" with one row per pack and its state). If that page is
   # already on screen there is nothing to open.
-  U=$(by_text "Manage downloaded packs"); [ -n "$U" ] && { echo "$U"; return 0; }
+  U=$(by_text_prefix "Manage downloaded packs"); [ -n "$U" ] && { echo "$U"; return 0; }
   U=$(by_desc "Updates"); [ -z "$U" ] && U=$(by_text "Updates")
   [ -z "$U" ] && U=$(by_desc "التحديثات"); [ -z "$U" ] && U=$(by_text "التحديثات")
   [ -n "$U" ] && { echo "$U"; return 0; }
