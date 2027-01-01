@@ -1,1 +1,21 @@
-home after 135s
+home after 270s
+DOSE NOTE: this build's form has no sex segment ('Male', en-dose)
+DOSE NOTE: the page changed after Show doses, so it answered (en-dose)
+15a16,22
+> WARNINGS
+> Dose warnings
+> Renal adjustment
+> Hepatic adjustment
+> THE DOSE
+> Nausea and vomiting
+> Text only, see the source
+DOSE NOTE: this build's form has no sex segment ('أنثى', ar-dose)
+DOSE NOTE: the page changed after Show doses, so it answered (ar-dose)
+15a16,22
+> WARNINGS
+> Dose warnings
+> Renal adjustment
+> Hepatic adjustment
+> THE DOSE
+> Nausea and vomiting
+> Text only, see the source

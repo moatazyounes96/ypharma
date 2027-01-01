@@ -1,0 +1,10 @@
+--------- beginning of main
+01-01 15:38:54.424  8359  8440 I PdTrace : db.audit search open-before db=142655488 mtime=1798817437149 journal=0,wal=0,shm=0
+01-01 15:38:56.593  8359  8440 I PdTrace : db.audit search open-before db=142655488 mtime=1798817437149 journal=0,wal=0,shm=0
+01-01 15:38:58.005  8359  8440 I PdTrace : db.audit search open-before db=142655488 mtime=1798817437149 journal=0,wal=0,shm=0
+01-01 15:39:05.771  8359  8405 I PdTrace : selfcheck.pack medicines v2027010102 installed=true bytes=239820800 encrypted=true opened=true rows=product=105086,search_row=105086,product_pack_price=30121,logo=660,dosage_form=111 tables=20
+01-01 15:39:05.771  8359  8405 I PdTrace : selfcheck.pack search v2027010103 installed=true bytes=142655488 encrypted=true opened=true rows=search_row=105086 tables=11
+01-01 15:39:05.771  8359  8405 I PdTrace : selfcheck.pack images v2026123004 installed=true bytes=246140928 encrypted=true opened=true rows= tables=3 problem=none of its tables are there
+01-01 15:39:05.771  8359  8405 I PdTrace : selfcheck.pack interactions v2026122313 installed=true bytes=473554944 encrypted=true opened=true rows=interaction_pair=510090,interaction_text=392732 tables=9
+01-01 15:39:05.771  8359  8405 I PdTrace : selfcheck.pack doses v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
+01-01 15:39:05.771  8359  8405 I PdTrace : selfcheck.pack leaflets v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed

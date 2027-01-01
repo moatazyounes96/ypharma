@@ -1,0 +1,30 @@
+01-01 15:43:32.487  9908  9995 I PdTrace : db.audit doses install-swap-after db=43880448 mtime=1798818210557 journal=0,wal=0,shm=0
+01-01 15:43:32.488  9908  9995 I PdTrace : db.audit doses secure-before db=43880448 mtime=1798818210557 journal=0,wal=0,shm=0
+01-01 15:43:32.488  9908 10219 I PdTrace : db.secure doses holds the copy lock
+01-01 15:43:32.488  9908 10219 I PdTrace : db.secure doses copy start 43880448 bytes
+01-01 15:43:34.037  9908 10219 I PdTrace : db.secure doses copy end ok 42766336 bytes
+01-01 15:43:34.040  9908 10219 I PdTrace : db.secure doses proof ok
+01-01 15:43:34.040  9908 10219 I PdTrace : db.secure doses handle closed before the swap
+01-01 15:43:34.040  9908 10219 I PdTrace : db.secure doses plaintext moved aside
+01-01 15:43:34.045  9908 10219 I PdTrace : db.secure doses swapped in, plaintext deleted
+01-01 15:43:34.050  9908  9995 I PdTrace : db.secure doses installed encrypted 42766336B
+01-01 15:43:34.051  9908  9995 I PdTrace : db.audit doses install-done db=42766336 mtime=1798818214029 journal=0,wal=0,shm=0
+01-01 15:43:34.051  9908  9995 I PdTrace : db.verify doses installed v2027010101 42766336B
+01-01 15:43:34.063  9908  9995 I PdTrace : db.audit doses open-before db=42766336 mtime=1798818214029 journal=0,wal=0,shm=0
+01-01 15:43:34.065  9908  9995 I PdTrace : db.open doses try 3 keys sealed=true
+01-01 15:43:34.068  9908  9995 I PdTrace : db.open doses opened with key 1 of 3 in 3ms
+01-01 15:43:34.113  9908  9995 I PdTrace : db.audit doses open-after ok=true db=42766336 mtime=1798818214029 journal=0,wal=0,shm=0
+01-01 15:43:34.113  9908  9995 I PdTrace : db.open done 50ms doses ok=true
+01-01 15:43:49.595  9908  9995 I PdTrace : search.sql plan exact: MULTI-INDEX OR | INDEX 1 | SEARCH s USING INDEX idx_sr_name_key (name_key=?) | INDEX 2 | SEARCH s USING INDEX idx_sr_name_key_ar (name_key_ar=?) | 
+01-01 15:43:49.729  9908  9942 I PdTrace : db.audit doses open-before db=42766336 mtime=1798818214029 journal=0,wal=0,shm=0
+01-01 15:43:49.738  9908  9942 I PdTrace : db.audit doses open-before db=42766336 mtime=1798818214029 journal=0,wal=0,shm=0
+01-01 15:43:49.745  9908  9942 I PdTrace : db.audit doses open-before db=42766336 mtime=1798818214029 journal=0,wal=0,shm=0
+01-01 15:43:49.746  9908  9942 I PdTrace : db.audit doses open-before db=42766336 mtime=1798818214029 journal=0,wal=0,shm=0
+01-01 15:43:49.751  9908  9942 I PdTrace : db.audit doses open-before db=42766336 mtime=1798818214029 journal=0,wal=0,shm=0
+01-01 15:43:49.752  9908  9942 I PdTrace : db.audit doses open-before db=42766336 mtime=1798818214029 journal=0,wal=0,shm=0
+01-01 15:46:06.711   519   754 E WifiStaIfaceAidlImpl: installApfPacketFilter failed with service-specific exception: android.os.ServiceSpecificException:  (code 4)
+01-01 15:46:17.749  9908 10326 I PdTrace : db.audit doses open-before db=42766336 mtime=1798818214029 journal=0,wal=0,shm=0
+01-01 15:46:17.751  9908 10326 I PdTrace : db.audit doses open-before db=42766336 mtime=1798818214029 journal=0,wal=0,shm=0
+01-01 15:46:17.766  9908 10326 I PdTrace : db.audit doses open-before db=42766336 mtime=1798818214029 journal=0,wal=0,shm=0
+01-01 15:46:30.102  1750  2637 W CorpusConfigHelper: android.util.MalformedJsonException: Use JsonReader.setLenient(true) to accept malformed JSON at line 123 column 2
+01-01 15:47:01.437  1750  2637 W CorpusConfigHelper: android.util.MalformedJsonException: Use JsonReader.setLenient(true) to accept malformed JSON at line 123 column 2

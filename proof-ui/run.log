@@ -5,4 +5,198 @@ downloaded 5abadb5178890dceaaf5ee2b8c8bb1eb1f8845ddfb098275fa0cec4ae2c8aa96 3053
 shot 01-first-screen
 shot 02-after-signin
 shot 03-home-en
-tools/shot-ui-set.sh: 412: Syntax error: redirection unexpected
+shot en-drug-augmentin-01-search
+shot en-drug-augmentin-02-page
+shot en-drug-augmentin-03-page-scrolled
+shot en-drug-panadol-01-search
+shot en-drug-panadol-02-page
+shot en-drug-panadol-03-page-scrolled
+shot en-directory-01-directory
+shot en-directory-02-directory-scrolled
+shot en-companies-01-home-strip
+shot en-companies-01b-home-strip-lower
+shot en-companies-03-companies-page
+shot en-companies-05-companies-page-scrolled
+shot en-cosmetic-nivea-01-search
+shot en-cosmetic-nivea-02-page
+shot en-cosmetic-nivea-03-page-scrolled
+shot en-letter-k-01-suggest
+shot en-letter-k-02-results
+shot en-letter-none-01-suggest
+shot en-letter-none-02-results
+shot en-dose-00-open
+shot en-dose-00-open-pack-prompt
+shot en-dose-00-open-after-pack
+shot en-dose-01-search
+shot en-dose-02-picked
+shot en-dose-03-inputs
+shot en-dose-04-result
+shot en-dose-05-result-scrolled
+shot 04-en-done
+shot ar-drug-augmentin-01-search
+shot ar-drug-augmentin-02-page
+shot ar-drug-augmentin-03-page-scrolled
+shot ar-drug-panadol-01-search
+shot ar-drug-panadol-02-page
+shot ar-drug-panadol-03-page-scrolled
+shot ar-directory-01-directory
+shot ar-directory-02-directory-scrolled
+shot ar-companies-01-home-strip
+shot ar-companies-01b-home-strip-lower
+shot ar-companies-03-companies-page
+shot ar-companies-05-companies-page-scrolled
+shot ar-cosmetic-nivea-01-search
+shot ar-cosmetic-nivea-02-page
+shot ar-cosmetic-nivea-03-page-scrolled
+shot ar-letter-k-01-suggest
+shot ar-letter-k-02-results
+shot ar-letter-none-01-suggest
+shot ar-letter-none-02-results
+shot ar-letter-x-01-suggest
+shot ar-letter-x-02-results
+shot ar-dose-00-open
+shot ar-dose-01-search
+shot ar-dose-02-picked
+shot ar-dose-03-inputs
+shot ar-dose-04-result
+shot ar-dose-05-result-scrolled
+total 25256
+-rw-r--r-- 1 runner runner  601726 Jan  1 15:28 01-first-screen.png
+-rw-r--r-- 1 runner runner  151864 Jan  1 15:29 02-after-signin.png
+-rw-r--r-- 1 runner runner 1336282 Jan  1 15:35 03-home-en.png
+-rw-r--r-- 1 runner runner   17905 Jan  1 15:35 03-home-en.xml
+-rw-r--r-- 1 runner runner  310805 Jan  1 15:50 04-en-done.png
+-rw-r--r-- 1 runner runner  598747 Jan  1 15:55 ar-companies-01-home-strip.png
+-rw-r--r-- 1 runner runner   19155 Jan  1 15:55 ar-companies-01-home-strip.xml
+-rw-r--r-- 1 runner runner  265353 Jan  1 15:55 ar-companies-01b-home-strip-lower.png
+-rw-r--r-- 1 runner runner   18162 Jan  1 15:55 ar-companies-01b-home-strip-lower.xml
+-rw-r--r-- 1 runner runner    2153 Jan  1 15:55 ar-companies-02-home-strip-logcat.txt
+-rw-r--r-- 1 runner runner  215311 Jan  1 15:56 ar-companies-03-companies-page.png
+-rw-r--r-- 1 runner runner   15390 Jan  1 15:56 ar-companies-03-companies-page.xml
+-rw-r--r-- 1 runner runner    4951 Jan  1 15:56 ar-companies-04-companies-page-logcat.txt
+-rw-r--r-- 1 runner runner  207592 Jan  1 15:56 ar-companies-05-companies-page-scrolled.png
+-rw-r--r-- 1 runner runner   15913 Jan  1 15:56 ar-companies-05-companies-page-scrolled.xml
+-rw-r--r-- 1 runner runner  396499 Jan  1 15:56 ar-cosmetic-nivea-01-search.png
+-rw-r--r-- 1 runner runner   19686 Jan  1 15:56 ar-cosmetic-nivea-01-search.xml
+-rw-r--r-- 1 runner runner  462037 Jan  1 15:57 ar-cosmetic-nivea-02-page.png
+-rw-r--r-- 1 runner runner   11646 Jan  1 15:57 ar-cosmetic-nivea-02-page.xml
+-rw-r--r-- 1 runner runner  319410 Jan  1 15:57 ar-cosmetic-nivea-03-page-scrolled.png
+-rw-r--r-- 1 runner runner   11713 Jan  1 15:57 ar-cosmetic-nivea-03-page-scrolled.xml
+-rw-r--r-- 1 runner runner  620791 Jan  1 15:54 ar-directory-01-directory.png
+-rw-r--r-- 1 runner runner   17602 Jan  1 15:54 ar-directory-01-directory.xml
+-rw-r--r-- 1 runner runner  673389 Jan  1 15:54 ar-directory-02-directory-scrolled.png
+-rw-r--r-- 1 runner runner   17261 Jan  1 15:54 ar-directory-02-directory-scrolled.xml
+-rw-r--r-- 1 runner runner   36125 Jan  1 15:54 ar-directory-03-logcat.txt
+-rw-r--r-- 1 runner runner   52232 Jan  1 16:00 ar-dose-00-open-logcat.txt
+-rw-r--r-- 1 runner runner  124458 Jan  1 16:00 ar-dose-00-open.png
+-rw-r--r-- 1 runner runner    7014 Jan  1 16:00 ar-dose-00-open.xml
+-rw-r--r-- 1 runner runner  351255 Jan  1 16:03 ar-dose-01-search.png
+-rw-r--r-- 1 runner runner   18447 Jan  1 16:03 ar-dose-01-search.xml
+-rw-r--r-- 1 runner runner  152511 Jan  1 16:03 ar-dose-02-picked.png
+-rw-r--r-- 1 runner runner   11563 Jan  1 16:03 ar-dose-02-picked.xml
+-rw-r--r-- 1 runner runner  162081 Jan  1 16:03 ar-dose-03-inputs.png
+-rw-r--r-- 1 runner runner   11864 Jan  1 16:03 ar-dose-03-inputs.xml
+-rw-r--r-- 1 runner runner     162 Jan  1 16:05 ar-dose-03b-inputs-before-tap.txt
+-rw-r--r-- 1 runner runner     276 Jan  1 16:06 ar-dose-04-result-texts.txt
+-rw-r--r-- 1 runner runner  200805 Jan  1 16:06 ar-dose-04-result.png
+-rw-r--r-- 1 runner runner   14565 Jan  1 16:06 ar-dose-04-result.xml
+-rw-r--r-- 1 runner runner    3090 Jan  1 16:05 ar-dose-04a-tap-logcat.txt
+-rw-r--r-- 1 runner runner     276 Jan  1 16:06 ar-dose-04b-after-tap-texts.txt
+-rw-r--r-- 1 runner runner  226195 Jan  1 16:06 ar-dose-05-result-scrolled.png
+-rw-r--r-- 1 runner runner   13840 Jan  1 16:06 ar-dose-05-result-scrolled.xml
+-rw-r--r-- 1 runner runner  400694 Jan  1 15:52 ar-drug-augmentin-01-search.png
+-rw-r--r-- 1 runner runner   20698 Jan  1 15:52 ar-drug-augmentin-01-search.xml
+-rw-r--r-- 1 runner runner  602224 Jan  1 15:52 ar-drug-augmentin-02-page.png
+-rw-r--r-- 1 runner runner   12302 Jan  1 15:52 ar-drug-augmentin-02-page.xml
+-rw-r--r-- 1 runner runner  592159 Jan  1 15:52 ar-drug-augmentin-03-page-scrolled.png
+-rw-r--r-- 1 runner runner   16874 Jan  1 15:52 ar-drug-augmentin-03-page-scrolled.xml
+-rw-r--r-- 1 runner runner  392150 Jan  1 15:53 ar-drug-panadol-01-search.png
+-rw-r--r-- 1 runner runner   21029 Jan  1 15:53 ar-drug-panadol-01-search.xml
+-rw-r--r-- 1 runner runner  537844 Jan  1 15:53 ar-drug-panadol-02-page.png
+-rw-r--r-- 1 runner runner   12228 Jan  1 15:53 ar-drug-panadol-02-page.xml
+-rw-r--r-- 1 runner runner  536821 Jan  1 15:53 ar-drug-panadol-03-page-scrolled.png
+-rw-r--r-- 1 runner runner   17192 Jan  1 15:53 ar-drug-panadol-03-page-scrolled.xml
+-rw-r--r-- 1 runner runner 1358897 Jan  1 15:57 ar-letter-k-01-suggest.png
+-rw-r--r-- 1 runner runner   17922 Jan  1 15:58 ar-letter-k-01-suggest.xml
+-rw-r--r-- 1 runner runner 1339930 Jan  1 15:58 ar-letter-k-02-results.png
+-rw-r--r-- 1 runner runner   17926 Jan  1 15:58 ar-letter-k-02-results.xml
+-rw-r--r-- 1 runner runner  140379 Jan  1 15:58 ar-letter-none-01-suggest.png
+-rw-r--r-- 1 runner runner    6608 Jan  1 15:58 ar-letter-none-01-suggest.xml
+-rw-r--r-- 1 runner runner  121676 Jan  1 15:58 ar-letter-none-02-results.png
+-rw-r--r-- 1 runner runner    8233 Jan  1 15:58 ar-letter-none-02-results.xml
+-rw-r--r-- 1 runner runner  220936 Jan  1 15:59 ar-letter-x-01-suggest.png
+-rw-r--r-- 1 runner runner   11664 Jan  1 15:59 ar-letter-x-01-suggest.xml
+-rw-r--r-- 1 runner runner  395095 Jan  1 15:59 ar-letter-x-02-results.png
+-rw-r--r-- 1 runner runner   21725 Jan  1 15:59 ar-letter-x-02-results.xml
+-rw-r--r-- 1 runner runner       0 Jan  1 15:28 display.txt
+-rw-r--r-- 1 runner runner  589261 Jan  1 15:39 en-companies-01-home-strip.png
+-rw-r--r-- 1 runner runner   18539 Jan  1 15:39 en-companies-01-home-strip.xml
+-rw-r--r-- 1 runner runner  257455 Jan  1 15:39 en-companies-01b-home-strip-lower.png
+-rw-r--r-- 1 runner runner   16481 Jan  1 15:39 en-companies-01b-home-strip-lower.xml
+-rw-r--r-- 1 runner runner    1517 Jan  1 15:39 en-companies-02-home-strip-logcat.txt
+-rw-r--r-- 1 runner runner  214890 Jan  1 15:39 en-companies-03-companies-page.png
+-rw-r--r-- 1 runner runner   15390 Jan  1 15:39 en-companies-03-companies-page.xml
+-rw-r--r-- 1 runner runner    4315 Jan  1 15:39 en-companies-04-companies-page-logcat.txt
+-rw-r--r-- 1 runner runner  216156 Jan  1 15:40 en-companies-05-companies-page-scrolled.png
+-rw-r--r-- 1 runner runner   16360 Jan  1 15:40 en-companies-05-companies-page-scrolled.xml
+-rw-r--r-- 1 runner runner  396227 Jan  1 15:40 en-cosmetic-nivea-01-search.png
+-rw-r--r-- 1 runner runner   19686 Jan  1 15:40 en-cosmetic-nivea-01-search.xml
+-rw-r--r-- 1 runner runner  462084 Jan  1 15:40 en-cosmetic-nivea-02-page.png
+-rw-r--r-- 1 runner runner   11646 Jan  1 15:40 en-cosmetic-nivea-02-page.xml
+-rw-r--r-- 1 runner runner  329239 Jan  1 15:40 en-cosmetic-nivea-03-page-scrolled.png
+-rw-r--r-- 1 runner runner   11712 Jan  1 15:41 en-cosmetic-nivea-03-page-scrolled.xml
+-rw-r--r-- 1 runner runner  620639 Jan  1 15:38 en-directory-01-directory.png
+-rw-r--r-- 1 runner runner   17602 Jan  1 15:38 en-directory-01-directory.xml
+-rw-r--r-- 1 runner runner  672729 Jan  1 15:38 en-directory-02-directory-scrolled.png
+-rw-r--r-- 1 runner runner   17261 Jan  1 15:38 en-directory-02-directory-scrolled.xml
+-rw-r--r-- 1 runner runner   36097 Jan  1 15:38 en-directory-03-logcat.txt
+-rw-r--r-- 1 runner runner  124651 Jan  1 15:43 en-dose-00-open-after-pack.png
+-rw-r--r-- 1 runner runner    7014 Jan  1 15:43 en-dose-00-open-after-pack.xml
+-rw-r--r-- 1 runner runner   46136 Jan  1 15:43 en-dose-00-open-logcat.txt
+-rw-r--r-- 1 runner runner  158531 Jan  1 15:43 en-dose-00-open-pack-prompt.png
+-rw-r--r-- 1 runner runner    7780 Jan  1 15:43 en-dose-00-open-pack-prompt.xml
+-rw-r--r-- 1 runner runner  158531 Jan  1 15:43 en-dose-00-open.png
+-rw-r--r-- 1 runner runner    7780 Jan  1 15:43 en-dose-00-open.xml
+-rw-r--r-- 1 runner runner  351398 Jan  1 15:46 en-dose-01-search.png
+-rw-r--r-- 1 runner runner   18447 Jan  1 15:46 en-dose-01-search.xml
+-rw-r--r-- 1 runner runner  152690 Jan  1 15:46 en-dose-02-picked.png
+-rw-r--r-- 1 runner runner   11563 Jan  1 15:46 en-dose-02-picked.xml
+-rw-r--r-- 1 runner runner  161751 Jan  1 15:47 en-dose-03-inputs.png
+-rw-r--r-- 1 runner runner   11864 Jan  1 15:47 en-dose-03-inputs.xml
+-rw-r--r-- 1 runner runner     162 Jan  1 15:48 en-dose-03b-inputs-before-tap.txt
+-rw-r--r-- 1 runner runner     276 Jan  1 15:49 en-dose-04-result-texts.txt
+-rw-r--r-- 1 runner runner  200939 Jan  1 15:49 en-dose-04-result.png
+-rw-r--r-- 1 runner runner   14565 Jan  1 15:49 en-dose-04-result.xml
+-rw-r--r-- 1 runner runner    3467 Jan  1 15:48 en-dose-04a-tap-logcat.txt
+-rw-r--r-- 1 runner runner     276 Jan  1 15:49 en-dose-04b-after-tap-texts.txt
+-rw-r--r-- 1 runner runner  209243 Jan  1 15:49 en-dose-05-result-scrolled.png
+-rw-r--r-- 1 runner runner   11941 Jan  1 15:49 en-dose-05-result-scrolled.xml
+-rw-r--r-- 1 runner runner  400306 Jan  1 15:35 en-drug-augmentin-01-search.png
+-rw-r--r-- 1 runner runner   20698 Jan  1 15:35 en-drug-augmentin-01-search.xml
+-rw-r--r-- 1 runner runner  601609 Jan  1 15:36 en-drug-augmentin-02-page.png
+-rw-r--r-- 1 runner runner   12302 Jan  1 15:36 en-drug-augmentin-02-page.xml
+-rw-r--r-- 1 runner runner  565033 Jan  1 15:36 en-drug-augmentin-03-page-scrolled.png
+-rw-r--r-- 1 runner runner   17221 Jan  1 15:36 en-drug-augmentin-03-page-scrolled.xml
+-rw-r--r-- 1 runner runner  392182 Jan  1 15:36 en-drug-panadol-01-search.png
+-rw-r--r-- 1 runner runner   21029 Jan  1 15:36 en-drug-panadol-01-search.xml
+-rw-r--r-- 1 runner runner  537458 Jan  1 15:37 en-drug-panadol-02-page.png
+-rw-r--r-- 1 runner runner   12228 Jan  1 15:37 en-drug-panadol-02-page.xml
+-rw-r--r-- 1 runner runner  541536 Jan  1 15:37 en-drug-panadol-03-page-scrolled.png
+-rw-r--r-- 1 runner runner   17192 Jan  1 15:37 en-drug-panadol-03-page-scrolled.xml
+-rw-r--r-- 1 runner runner  219091 Jan  1 15:41 en-letter-k-01-suggest.png
+-rw-r--r-- 1 runner runner   10298 Jan  1 15:41 en-letter-k-01-suggest.xml
+-rw-r--r-- 1 runner runner  320773 Jan  1 15:41 en-letter-k-02-results.png
+-rw-r--r-- 1 runner runner   20653 Jan  1 15:41 en-letter-k-02-results.xml
+-rw-r--r-- 1 runner runner  575193 Jan  1 15:42 en-letter-none-01-suggest.png
+-rw-r--r-- 1 runner runner    8647 Jan  1 15:42 en-letter-none-01-suggest.xml
+-rw-r--r-- 1 runner runner 1088327 Jan  1 15:42 en-letter-none-02-results.png
+-rw-r--r-- 1 runner runner   17659 Jan  1 15:42 en-letter-none-02-results.xml
+-rw-r--r-- 1 runner runner     234 Jan  1 16:00 focus.txt
+-rw-r--r-- 1 runner runner      36 Jan  1 15:28 install.txt
+-rw-r--r-- 1 runner runner   18060 Jan  1 15:51 lang-settings.xml
+-rw-r--r-- 1 runner runner     192 Jan  1 15:28 manifest.txt
+-rw-r--r-- 1 runner runner     621 Jan  1 16:06 misses.txt
+-rw-r--r-- 1 runner runner     243 Jan  1 15:59 search.txt
+-rw-r--r-- 1 runner runner     568 Jan  1 16:06 steps.txt
+-rw-r--r-- 1 runner runner     336 Jan  1 15:58 typing.txt
+-rw-r--r-- 1 runner runner     121 Jan  1 15:28 versions.txt
