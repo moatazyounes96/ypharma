@@ -1,2 +1,2 @@
-home after 270s
+home after 225s
 switched to Arabic

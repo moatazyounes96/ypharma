@@ -1,10 +1,6 @@
 --------- beginning of main
-01-01 07:51:11.275  8256  8305 I PdTrace : db.audit search open-before db=142655488 mtime=1798789371168 journal=0,wal=0,shm=0
-01-01 07:51:13.862  8256  8305 I PdTrace : db.audit search open-before db=142655488 mtime=1798789371168 journal=0,wal=0,shm=0
-01-01 07:51:15.570  8256  8305 I PdTrace : db.audit search open-before db=142655488 mtime=1798789371168 journal=0,wal=0,shm=0
-01-01 07:51:22.447  8256  8303 I PdTrace : selfcheck.pack medicines v2027010101 installed=true bytes=238014464 encrypted=true opened=true rows=product=105086,search_row=105086,product_pack_price=30121,logo=660,dosage_form=111 tables=20
-01-01 07:51:22.447  8256  8303 I PdTrace : selfcheck.pack search v2027010103 installed=true bytes=142655488 encrypted=true opened=true rows=search_row=105086 tables=11
-01-01 07:51:22.447  8256  8303 I PdTrace : selfcheck.pack images v2026123004 installed=true bytes=246140928 encrypted=true opened=true rows= tables=3 problem=none of its tables are there
-01-01 07:51:22.447  8256  8303 I PdTrace : selfcheck.pack interactions v2026122313 installed=true bytes=473554944 encrypted=true opened=true rows=interaction_pair=510090,interaction_text=392732 tables=9
-01-01 07:51:22.447  8256  8303 I PdTrace : selfcheck.pack doses v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
-01-01 07:51:22.447  8256  8303 I PdTrace : selfcheck.pack leaflets v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
+01-01 08:54:10.719  8073  8156 I PdTrace : db.audit search open-before db=142655488 mtime=1798793237704 journal=0,wal=0,shm=0
+01-01 08:54:13.276  8073  8156 I PdTrace : db.audit search open-before db=142655488 mtime=1798793237704 journal=0,wal=0,shm=0
+01-01 08:54:14.465  8073  8156 I PdTrace : db.audit search open-before db=142655488 mtime=1798793237704 journal=0,wal=0,shm=0
+01-01 08:54:16.021  8073  8156 I PdTrace : db.audit search open-before db=142655488 mtime=1798793237704 journal=0,wal=0,shm=0
+01-01 08:54:17.951  8073  8156 I PdTrace : db.audit search open-before db=142655488 mtime=1798793237704 journal=0,wal=0,shm=0
