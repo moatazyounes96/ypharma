@@ -1,0 +1,26 @@
+--- en-dose after typing 2.5
+text="Creatinine (mg/dL)"
+text="2.52.5"
+text="Sex"
+text="Male"
+text="Female"
+--- en-dose after typing 25
+text="Creatinine (mg/dL)"
+text="2.52.525"
+text="Sex"
+text="Male"
+text="Female"
+text="Show doses"
+--- ar-dose after typing 2.5
+text="الكرياتينين (mg/dL)"
+text="2.52.5"
+text="النوع"
+text="ذكر"
+text="أنثى"
+--- ar-dose after typing 25
+text="الكرياتينين (mg/dL)"
+text="2.52.525"
+text="النوع"
+text="ذكر"
+text="أنثى"
+text="اعرض الجرعات"

@@ -13,12 +13,9 @@ Weight
 kg
 80
 Creatinine (mg/dL)
+2.52.525
 Sex
 Male
 Female
 Show doses
-WARNINGS
-Dose warnings
 1
-Renal adjustment
-This medicine has a renal adjustment and it was not applied

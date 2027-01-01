@@ -1,6 +1,4 @@
 TYPING MISS: the letter ڤ never reached the search field (en-letter-none)
 SEARCH MISS: no name starts with ڤ and no empty state either (en-letter-none)
 DOSE MISS: Show doses did not produce a result (en-dose)
-CREATININE PROBE: no creatinine field found (en-dose)
 DOSE MISS: Show doses did not produce a result (ar-dose)
-CREATININE PROBE: no creatinine field found (ar-dose)
