@@ -1,0 +1,37 @@
+<?xml version='1.0' encoding='UTF-8' standalone='yes' ?
+<hierarchy rotation="0"
+<node index="0" text="" resource-id="android:id/content" class="android.view.ViewGroup" package="com.pharmadex.app" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[422,556][1038,1470]"
+<node index="0" text="" resource-id="" class="android.view.View" package="com.pharmadex.app" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[422,556][1038,1470]"
+<node index="0" text="" resource-id="" class="android.view.View" package="com.pharmadex.app" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[422,556][1038,1470]"
+<node index="0" text="" resource-id="" class="android.view.View" package="com.pharmadex.app" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[422,556][1038,1470]"
+<node index="0" text="" resource-id="" class="android.widget.ScrollView" package="com.pharmadex.app" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[439,589][1021,1437]"
+<node index="0" text="" resource-id="" class="android.view.View" package="com.pharmadex.app" content-desc="" checkable="false" checked="false" clickable="true" enabled="true" focusable="true" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[439,576][1021,682]"
+<node index="0" text="All sections" resource-id="" class="android.widget.TextView" package="com.pharmadex.app" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[511,611][940,673]" /
+</node
+<node index="1" text="" resource-id="" class="android.view.View" package="com.pharmadex.app" content-desc="" checkable="false" checked="false" clickable="true" enabled="true" focusable="true" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[439,682][1021,788]"
+<node index="0" text="Human Medicines" resource-id="" class="android.widget.TextView" package="com.pharmadex.app" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[511,717][993,779]" /
+</node
+<node index="2" text="" resource-id="" class="android.view.View" package="com.pharmadex.app" content-desc="" checkable="false" checked="false" clickable="true" enabled="true" focusable="true" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[439,788][1021,894]"
+<node index="0" text="Cosmetics" resource-id="" class="android.widget.TextView" package="com.pharmadex.app" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[511,823][993,885]" /
+</node
+<node index="3" text="" resource-id="" class="android.view.View" package="com.pharmadex.app" content-desc="" checkable="false" checked="false" clickable="true" enabled="true" focusable="true" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[439,894][1021,1000]"
+<node index="0" text="Supplements" resource-id="" class="android.widget.TextView" package="com.pharmadex.app" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[511,929][993,991]" /
+</node
+<node index="4" text="" resource-id="" class="android.view.View" package="com.pharmadex.app" content-desc="" checkable="false" checked="false" clickable="true" enabled="true" focusable="true" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[439,1000][1021,1106]"
+<node index="0" text="Herbal" resource-id="" class="android.widget.TextView" package="com.pharmadex.app" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[511,1035][993,1097]" /
+</node
+<node index="5" text="" resource-id="" class="android.view.View" package="com.pharmadex.app" content-desc="" checkable="false" checked="false" clickable="true" enabled="true" focusable="true" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[439,1106][1021,1212]"
+<node index="0" text="Biologicals" resource-id="" class="android.widget.TextView" package="com.pharmadex.app" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[511,1141][993,1203]" /
+</node
+<node index="6" text="" resource-id="" class="android.view.View" package="com.pharmadex.app" content-desc="" checkable="false" checked="false" clickable="true" enabled="true" focusable="true" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[439,1212][1021,1318]"
+<node index="0" text="Biocides" resource-id="" class="android.widget.TextView" package="com.pharmadex.app" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[511,1247][993,1309]" /
+</node
+<node index="7" text="" resource-id="" class="android.view.View" package="com.pharmadex.app" content-desc="" checkable="false" checked="false" clickable="true" enabled="true" focusable="true" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[439,1318][1021,1450]"
+<node index="0" text="Medical Devices" resource-id="" class="android.widget.TextView" package="com.pharmadex.app" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[511,1353][993,1415]" /
+</node
+</node
+</node
+</node
+</node
+</node
+</hierarchy

@@ -1,0 +1,14 @@
+Primperan
+Enter the age and weight to see the doses
+THE MEDICINE
+P
+Primperan
+Tablet · 10 mg · Sanofi
+Change
+THE PATIENT
+Years
+Months
+Weight
+kg
+80
+Show doses
