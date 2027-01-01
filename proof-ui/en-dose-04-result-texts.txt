@@ -14,8 +14,8 @@ kg
 Show doses
 WARNINGS
 Dose warnings
-Renal adjustment
+1
+Kidney impairment
+The leaflet mentions an adjustment in kidney impairment, see the source.
 Hepatic adjustment
 THE DOSE
-Nausea and vomiting
-Text only, see the source

@@ -1,4 +1,4 @@
-home after 135s
+home after 150s
 DOSE NOTE: this build's form has no sex segment ('Male', en-dose)
 nothing pending on the Updates screen; no notice to film (en-updates)
 no pack is behind on this phone, so there is no download to run (en-updates)
