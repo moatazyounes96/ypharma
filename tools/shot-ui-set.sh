@@ -453,7 +453,17 @@ companies() {  # $1 tag
     adb shell input swipe 540 1500 540 800 300; sleep 3
     i=$((i+1))
   done
-  C=$(label_below_heading "Pharma Companies" "View All"); [ -z "$C" ] && C=$(label_below_heading "شركات الأدوية" "عرض الكل")
+  # The heading can sit at the very bottom of the page, with its own View All underneath the floating
+  # bar, where no tap can reach it (run 53114607176 fell back and opened the classes again). Pull the
+  # page up until a View All appears below the heading and clear of the bar.
+  i=0
+  while [ "$i" -lt 4 ]; do
+    C=$(label_below_heading "Pharma Companies" "View All"); [ -z "$C" ] && C=$(label_below_heading "شركات الأدوية" "عرض الكل")
+    [ -n "$C" ] && break
+    adb shell input swipe 540 1200 540 900 300; sleep 3
+    i=$((i+1))
+  done
+  [ -z "$C" ] && C=$(label_below_heading "Pharma Companies" "View All"); [ -z "$C" ] && C=$(label_below_heading "شركات الأدوية" "عرض الكل")
   [ -z "$C" ] && C=$(label_above_nav_last "View All"); [ -z "$C" ] && C=$(label_above_nav_last "عرض الكل")
   if [ -z "$C" ]; then miss "COMPANIES MISS: no Pharma Companies View All clear of the bottom bar ($tag)"; return 1; fi
   tap $C
@@ -470,13 +480,14 @@ companies() {  # $1 tag
 # Arabic characters cannot go through `adb shell input text` (ASCII only), so a one-letter Arabic query
 # needs ADBKeyboard. Installed and selected only for the call that needs it.
 type_unicode() {  # $1 text
-  adb shell pm list packages 2>/dev/null | grep -q 'com.android.adbkeyboard' \
-    || adb install -r -t ci/ADBKeyboard.apk >/dev/null 2>&1 || true
+  if ! adb shell pm list packages 2>/dev/null | grep -q 'com.android.adbkeyboard'; then
+    adb install -r -t ci/ADBKeyboard.apk >> "$OUT/typing.txt" 2>&1 || echo "ADBKeyboard install failed" >> "$OUT/typing.txt"
+  fi
   before=$(adb shell settings get secure default_input_method 2>/dev/null | tr -d '\r')
   adb shell ime enable com.android.adbkeyboard/.AdbIME >/dev/null 2>&1 || true
   adb shell ime set com.android.adbkeyboard/.AdbIME >/dev/null 2>&1 || true
   sleep 2
-  adb shell am broadcast -a ADB_INPUT_TEXT --es msg "$1" >/dev/null 2>&1 || true
+  adb shell am broadcast -a ADB_INPUT_TEXT --es msg "$1" >> "$OUT/typing.txt" 2>&1 || true
   sleep 3
   [ -n "$before" ] && [ "$before" != "null" ] && adb shell ime set "$before" >/dev/null 2>&1 || true
   return 0
@@ -494,6 +505,11 @@ search_letter() {  # $1 tag, $2 letter, $3 unicode(0/1)
   tap $F; sleep 3
   if [ "$uni" = "1" ]; then type_unicode "$q"; else adb shell input text "$q"; fi
   sleep 6
+  # A letter that never reached the field films the home screen and proves nothing (run 53114607176):
+  # say it as a miss instead of leaving it to the picture.
+  if ! dump | grep -qF "text=\"$q"; then
+    miss "TYPING MISS: the letter $q never reached the search field ($tag)"
+  fi
   # The home suggestion row draws from the same query, before anything is submitted.
   shot "$tag-01-suggest"
   dump > "$OUT/$tag-01-suggest.xml"
@@ -504,7 +520,7 @@ search_letter() {  # $1 tag, $2 letter, $3 unicode(0/1)
   if echo "$D" | grep -qF 'text="One-Alpha'; then
     miss "SEARCH MISS: One-Alpha is back on top for the letter $q ($tag)"
   fi
-  hits=$(echo "$D" | grep -oE "text=\"[${q}${q^^}]" | wc -l)
+  hits=$(echo "$D" | grep -oiF "text=\"$q" | wc -l)
   empty=$(echo "$D" | grep -cE 'text="(No results|مفيش نتائج|لا توجد نتائج)' || true)
   echo "letter=$q names-starting-with-it=$hits empty-state=$empty" >> "$OUT/search.txt"
   if [ "$hits" -eq 0 ] && [ "$empty" -eq 0 ]; then
