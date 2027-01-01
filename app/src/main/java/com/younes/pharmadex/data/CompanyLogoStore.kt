@@ -149,7 +149,34 @@ object CompanyLogoStore {
                 bestLen = k.length
             }
         }
-        return best
+        if (best != null) return best
+        // His word, 1 Jan 2027: a company whose logo the pack files under its acronym should find it -
+        // "Egyptian Company For Cosmetics E.c.c" is filed as `ecc`, and the card fell back to initials
+        // while his own logo sat in the data. The candidate is built only from the company's own name
+        // and it wins only on an EXACT match against a key the pack already holds: no near-match, no
+        // fuzzy web-style matching, because a logo that is not in the data must never be drawn.
+        val acronym = acronymOf(n)
+        if (acronym != null) {
+            for (raw in keys) if (normKey(raw) == acronym) return raw
+        }
+        return null
+    }
+
+    /**
+     * The acronym a company's own name spells out: the run of one-letter words it ends with, so
+     * "Egyptian Company For Cosmetics E.c.c" gives "ecc"; or, when the name is written without the
+     * dots, its last word if that word is long enough to be an acronym.
+     *
+     * Deliberately narrow. A general "first letter of every word" acronym would produce candidates for
+     * every company in the pack, and the more candidates there are the more chances one of them
+     * matches some other company's key - which is the fault he reported, a mark on a company that has
+     * no logo of its own.
+     */
+    private fun acronymOf(normalised: String): String? {
+        val words = normalised.split(' ').filter { it.isNotBlank() }
+        val tail = words.takeLastWhile { it.length == 1 }
+        if (tail.size >= 2) return tail.joinToString("")
+        return words.lastOrNull()?.takeIf { it.length in 3..6 }?.takeIf { words.size > 1 }
     }
 
     /**
