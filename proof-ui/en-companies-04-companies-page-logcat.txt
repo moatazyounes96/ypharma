@@ -1,36 +1,5 @@
 --------- beginning of main
-01-01 20:14:13.216  7992  8039 I PdTrace : db.audit search open-before db=142655488 mtime=1798834078118 journal=0,wal=0,shm=0
-01-01 20:14:15.003  7992  8039 I PdTrace : db.audit search open-before db=142655488 mtime=1798834078118 journal=0,wal=0,shm=0
-01-01 20:14:17.102  7992  8039 I PdTrace : db.audit search open-before db=142655488 mtime=1798834078118 journal=0,wal=0,shm=0
-01-01 20:14:22.715  7992  8079 I PdTrace : selfcheck.pack medicines v2027010102 installed=true bytes=239820800 encrypted=true opened=true rows=product=105086,search_row=105086,product_pack_price=30121,logo=660,dosage_form=111 tables=20
-01-01 20:14:22.715  7992  8079 I PdTrace : selfcheck.pack search v2027010103 installed=true bytes=142655488 encrypted=true opened=true rows=search_row=105086 tables=11
-01-01 20:14:22.715  7992  8079 I PdTrace : selfcheck.pack images v2026123004 installed=true bytes=246140928 encrypted=true opened=true rows= tables=3 problem=none of its tables are there
-01-01 20:14:22.715  7992  8079 I PdTrace : selfcheck.pack interactions v2026122313 installed=true bytes=473554944 encrypted=true opened=true rows=interaction_pair=510090,interaction_text=392732 tables=9
-01-01 20:14:22.716  7992  8079 I PdTrace : selfcheck.pack doses v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
-01-01 20:14:22.716  7992  8079 I PdTrace : selfcheck.pack leaflets v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
-01-01 20:14:50.385  7992  8079 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798834238030 journal=0,wal=0,shm=0
-01-01 20:14:58.382  7992  8098 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
-01-01 20:14:58.382  7992  8098 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
-01-01 20:14:58.382  7992  8098 I PdTrace : db.open done 0ms logos ok=false
-01-01 20:14:58.382  7992  8098 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798834238030 journal=0,wal=0,shm=0
-01-01 20:14:58.387  7992  8097 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
-01-01 20:14:58.387  7992  8097 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
-01-01 20:14:58.388  7992  8097 I PdTrace : db.open done 1ms logos ok=false
-01-01 20:14:58.388  7992  8097 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798834238030 journal=0,wal=0,shm=0
-01-01 20:14:58.393  7992  8024 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
-01-01 20:14:58.393  7992  8024 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
-01-01 20:14:58.393  7992  8024 I PdTrace : db.open done 0ms logos ok=false
-01-01 20:14:58.399  7992  8024 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798834238030 journal=0,wal=0,shm=0
-01-01 20:14:58.429  7992  8039 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
-01-01 20:14:58.429  7992  8039 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
-01-01 20:14:58.429  7992  8039 I PdTrace : db.open done 1ms logos ok=false
-01-01 20:14:58.429  7992  8039 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798834238030 journal=0,wal=0,shm=0
-01-01 20:14:58.429  7992  8079 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
-01-01 20:14:58.430  7992  8079 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
-01-01 20:14:58.430  7992  8079 I PdTrace : db.open done 1ms logos ok=false
-01-01 20:14:58.430  7992  8079 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798834238030 journal=0,wal=0,shm=0
-01-01 20:14:58.441  7992  8097 I PdTrace : card.logo key=egyptian company for cosmetics e c c column=png bytes=9334 decoded=181x77
-01-01 20:14:58.444  7992  8098 I PdTrace : card.logo key=hikma pharma column=png bytes=7666 decoded=256x70
-01-01 20:14:58.524  7992  8039 I PdTrace : card.logo key=eipico column=png bytes=7024 decoded=84x75
-01-01 20:14:58.526  7992  8024 I PdTrace : card.logo key=oriflame egypt column=png bytes=18226 decoded=800x223
-01-01 20:14:58.532  7992  8079 I PdTrace : card.logo key=avon column=png bytes=9885 decoded=229x59
+01-01 20:51:28.876  8060  8139 I PdTrace : db.audit search open-before db=142655488 mtime=1798836374674 journal=0,wal=0,shm=0
+01-01 20:51:31.602  8060  8139 I PdTrace : db.audit search open-before db=142655488 mtime=1798836374674 journal=0,wal=0,shm=0
+01-01 20:51:33.189  8060  8139 I PdTrace : db.audit search open-before db=142655488 mtime=1798836374674 journal=0,wal=0,shm=0
+01-01 20:52:15.135  8060  8094 I PdTrace : db.audit medicines open-before db=239816704 mtime=1798836474674 journal=0,wal=0,shm=0
