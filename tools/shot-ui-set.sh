@@ -356,8 +356,20 @@ tap_prefix() {  # $1 fixed text prefix -> tap the innermost clickable box around
 
 directory() {  # $1 tag
   tag="$1"
-  go_home
-  to_top
+  # Run 53069381486 filmed the Settings screen here: go_home's launch came back on the last tab, so
+  # the step searched a screen that has no View All and then tapped something else. Check for home
+  # itself and relaunch once before going any further.
+  n=0
+  while [ "$n" -lt 2 ]; do
+    go_home
+    to_top
+    home_showing && break
+    n=$((n+1))
+  done
+  if ! home_showing; then
+    miss "DIR MISS: the app is not on home ($tag): $(dump | grep -o 'text="[^"]*"' | grep -v 'text=""' | head -3 | tr '\n' ' ')"
+    return 1
+  fi
   ok=""
   i=0
   while [ "$i" -lt 6 ]; do
@@ -369,6 +381,13 @@ directory() {  # $1 tag
   if [ -z "$ok" ]; then miss "DIR MISS: no Therapeutic Classes 'View All' on home ($tag)"; return 1; fi
   tap_prefix "View All" || tap_prefix "عرض الكل" || { miss "DIR MISS: the View All action could not be tapped ($tag)"; return 1; }
   sleep 14
+  # Say what the tap actually opened, so a wrong screen is visible in misses.txt instead of only in
+  # the picture.
+  if dump | grep -q 'text="Settings &amp; Data"'; then
+    miss "DIR MISS: the View All tap opened Settings ($tag)"
+  elif dump | grep -qE 'text="(All sections|كل الأقسام)"'; then
+    miss "DIR MISS: still on home after the View All tap ($tag)"
+  fi
   shot "$tag-01-directory"
   dump > "$OUT/$tag-01-directory.xml"
   adb shell input swipe 540 1500 540 700 300; sleep 4
