@@ -34,6 +34,7 @@ import com.younes.pharmadex.reminders.data.DosageForm
 import com.younes.pharmadex.ui.components.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
@@ -140,11 +141,48 @@ fun DoseSimpleScreen(
     var closed by remember { mutableStateOf<Boolean?>(null) }
     var reminder by remember { mutableStateOf<SimpleDraft?>(null) }
 
-    // Unknown reads as closed until the check has answered.
-    LaunchedEffect(Unit) {
-        closed = withContext(Dispatchers.IO) {
+    // Unknown reads as closed until the check has answered. Two different closed states, told apart:
+    // the service switched the calculator off, or this phone has no dose rules. They shared one dead
+    // end with only Open Updates, so a fresh install that had not downloaded the pack landed on
+    // "not available" with nothing to do (frames run 53069381486, logcat: "doses is not on the phone").
+    var packMissing by remember { mutableStateOf(false) }
+    var packBytes by remember { mutableStateOf(0L) }
+    var fetching by remember { mutableStateOf(false) }
+    var fetchFraction by remember { mutableStateOf(0f) }
+    var fetchNote by remember { mutableStateOf<String?>(null) }
+    var reload by remember { mutableStateOf(0) }
+    LaunchedEffect(reload) {
+        closed = null
+        val state = withContext(Dispatchers.IO) {
             val status = LocalDose.status(ctx)
-            (status != null && status != "open") || !DeviceDb.hasDatabase(ctx, DeviceDb.Part.Doses)
+            val has = DeviceDb.hasDatabase(ctx, DeviceDb.Part.Doses)
+            val bytes = if (has) 0L else (DeviceDb.check(ctx, DeviceDb.Part.Doses) as? DeviceDb.Check.Newer)?.meta?.bytes ?: 0L
+            Triple((status != null && status != "open") || !has, !has, bytes)
+        }
+        closed = state.first; packMissing = state.second; packBytes = state.third
+    }
+    val scope = rememberCoroutineScope()
+    // Nothing is fetched without this tap: the owner's rule is that a pack downloads when he agrees.
+    fun fetchDosePack() {
+        if (fetching) return
+        fetching = true; fetchNote = null; fetchFraction = 0f
+        scope.launch {
+            withContext(Dispatchers.IO) {
+                DeviceDb.syncAll(
+                    ctx = ctx,
+                    parts = listOf(DeviceDb.Part.Doses),
+                    onProgress = { _, done, total -> if (total > 0) fetchFraction = (done.toFloat() / total).coerceIn(0f, 1f) },
+                    onPhase = { _, phase, done, total ->
+                        if (phase == "unpack" && total > 0) fetchFraction = (done.toFloat() / total).coerceIn(0f, 1f)
+                    },
+                )
+            }
+            fetching = false
+            if (DeviceDb.hasDatabase(ctx, DeviceDb.Part.Doses)) reload += 1
+            else fetchNote = t(
+                "ملف الجرعات مانزلش. جرّب تاني، أو نزّله من صفحة التحديثات.",
+                "The dose rules did not arrive. Try again, or download them from the updates page.",
+            )
         }
     }
 
@@ -176,10 +214,40 @@ fun DoseSimpleScreen(
             when {
                 closed == null -> CircularProgressIndicator()
                 closed == true -> {
-                    Text(t("الحاسبة غير متاحة حالياً.", "The calculator is not available."))
+                    if (packMissing) {
+                        // Says what is missing, how big it is, and takes one tap to fix.
+                        Text(t("ملف الجرعات مش على الموبايل.", "The dose rules are not on this phone."))
+                        Text(
+                            if (packBytes > 0) t(
+                                "حاسبة الجرعة بتقرا قواعدها من ملف بيانات (${mb(packBytes, true)}). نزّله مرة واحدة وبتشتغل أوفلاين.",
+                                "The calculator reads its rules from a data file (${mb(packBytes, false)}). Download it once and it works offline.",
+                            ) else t(
+                                "حاسبة الجرعة بتقرا قواعدها من ملف بيانات. نزّله مرة واحدة وبتشتغل أوفلاين.",
+                                "The calculator reads its rules from a data file. Download it once and it works offline.",
+                            ),
+                        )
+                        if (fetching) {
+                            Text(progressLine(fetchFraction, packBytes, arabic))
+                        } else {
+                            DdQuietButton(
+                                if (packBytes > 0) t(
+                                    "نزّل ملف الجرعات (${mb(packBytes, true)})",
+                                    "Download the dose rules (${mb(packBytes, false)})",
+                                ) else t("نزّل ملف الجرعات", "Download the dose rules"),
+                                tokens,
+                                onClick = { fetchDosePack() },
+                                ink = tokens.brand,
+                                minHeight = 34.dp,
+                                radius = 14.dp,
+                            )
+                        }
+                        fetchNote?.let { Text(it) }
+                    } else {
+                        Text(t("الحاسبة غير متاحة حالياً.", "The calculator is not available."))
+                    }
                     // The same action as the interactions screen draws, in the same shape: the
                     // outline at 34 with a 14 radius. It was a filled Material button here and an
-                    // outline there (main, 29 Dec 2026).
+                    // outline there (main, 29 Dec 2026). Kept as the second way in.
                     DdQuietButton(
                         t("فتح صفحة التحديثات", "Open Updates"),
                         tokens,

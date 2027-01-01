@@ -143,6 +143,13 @@ object AuthStore {
         val ref = if (body.isNull("refresh_token")) "" else body.optString("refresh_token").takeIf { it != "null" }.orEmpty()
         tokens.putString("access", acc)
         tokens.putString("refresh", ref)
+        // Every session this app saves comes through here: a fresh sign-in, a restored session and a
+        // refreshed token. The plan lives on the account, so it is fetched now that a token exists.
+        // Without this the only refresh ran at startup before a new install had signed in, and a code
+        // redeemed on the panel left the phone saying "free" until the next cold start (frames run
+        // 53069381486: the Settings screen showed Free, and the API log for that minute had no
+        // my_tier call at all).
+        if (acc.isNotBlank()) runCatching { TierServer.refresh() }
         prefs.edit().putString("email", email).apply()
         if (role != null) prefs.edit().putString("role", role).apply()
         // F8: the verification state comes from the server's app_metadata, never from the client.
