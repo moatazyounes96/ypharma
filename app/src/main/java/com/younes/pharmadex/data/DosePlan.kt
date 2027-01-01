@@ -103,6 +103,14 @@ data class PlanLine(
     val alsoAppliesTo: List<String> = emptyList(),
     /** The indication in English and the rule's population, so a label can follow the UI language. */
     val indicationEn: String = "",
+    /**
+     * The row's own rewritten text, in both languages, carried so a text-only row can print the
+     * language the screen is in. [sourceText] is the single source column and is what used to be
+     * printed on an Arabic card - an English sentence inside an otherwise Arabic row (his frame,
+     * 1 Jan 2027). The source sentence stays as the last resort for a row with no rewritten text.
+     */
+    val rewrittenAr: String = "",
+    val rewrittenEn: String = "",
     val population: String = "",
     val populationAr: String = "",
 )
@@ -353,6 +361,7 @@ object DosePlanner {
         maxTimesByCap = null, sourceText = source(p.rule),
         indicationEn = p.rule.indicationEn, population = p.rule.population,
         populationAr = p.rule.populationAr,
+        rewrittenAr = p.rule.rewrittenAr.orEmpty(), rewrittenEn = p.rule.rewrittenEn.orEmpty(),
     )
 
     private fun line(p: PlanRule, patient: PlanPatient, product: PlanProduct, needs: MutableSet<PlanNeed>): PlanLine {
@@ -438,6 +447,7 @@ object DosePlanner {
             sourceText = source(r), singleCap = singleCap, perDayTotal = perDayBasis,
             contraindication = contraindicationLine(r),
             indicationEn = r.indicationEn, population = r.population, populationAr = r.populationAr,
+            rewrittenAr = r.rewrittenAr.orEmpty(), rewrittenEn = r.rewrittenEn.orEmpty(),
         )
     }
 

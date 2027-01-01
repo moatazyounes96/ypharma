@@ -1,5 +1,7 @@
-version_code=1594
-version_name=1.0.286
+version_code=1595
+version_name=1.0.287
 commit=HEAD
-publish=false
+publish=true
 abis=arm
+notes_en=The dose calculator's text-only rows now print the pack's own sentence in the language on screen, so an Arabic card no longer carries an English line; the source sentence is the fallback when the row has no rewritten text.
+notes_ar=صفوف الجرعة النصية بقت بتطبع جملة الباكدج بلغة الشاشة، فالكارت العربي مش هيعرض سطر إنجليزي؛ وجملة المصدر بتبقى الاحتياطي لما الصف مفيهوش نص مترجم.

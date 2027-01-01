@@ -1494,7 +1494,16 @@ private fun SimpleLine(
 
     if (d == null || timing == null) {
         Text(blockText(l.block ?: Block.TEXT_ONLY, arabic), color = MaterialTheme.colorScheme.error)
-        Text(l.sourceText, style = MaterialTheme.typography.bodySmall, color = Concept.TextSecondary)
+        // The row's own rewritten text, in the card's language. It used to print the single source
+        // column, which is the pack's English sentence, so an Arabic card carried an English line
+        // (his frame, 1 Jan 2027). The source sentence is printed only when neither language has one.
+        val own = (if (arabic) l.rewrittenAr else l.rewrittenEn).trim()
+            .ifEmpty { (if (arabic) l.rewrittenEn else l.rewrittenAr).trim() }
+        Text(
+            own.ifEmpty { l.sourceText },
+            style = MaterialTheme.typography.bodySmall,
+            color = Concept.TextSecondary,
+        )
         return
     }
 
