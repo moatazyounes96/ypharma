@@ -1,0 +1,4 @@
+--------- beginning of main
+01-01 19:40:39.047 13484 13530 I PdTrace : db.audit search open-before db=142655488 mtime=1798831077763 journal=0,wal=0,shm=0
+01-01 19:40:40.086 13484 13530 I PdTrace : db.audit search open-before db=142655488 mtime=1798831077763 journal=0,wal=0,shm=0
+01-01 19:40:41.408 13484 13530 I PdTrace : db.audit search open-before db=142655488 mtime=1798831077763 journal=0,wal=0,shm=0

@@ -1,15 +1,4 @@
 TYPING MISS: the letter ڤ never reached the search field (en-letter-none)
 SEARCH MISS: no name starts with ڤ and no empty state either (en-letter-none)
 CREATININE PROBE: no creatinine field found (en-dose)
-UPDATES MISS: no Updates entry after the app data was cleared (en-updates)
-LANG MISS: no Settings entry in the bottom bar, twice, after a fresh launch
-DIR MISS: the app is not on home (ar-directory): text="AR" text="Sign in to your account" text="Your medicines and reminders in one place" 
-COMPANIES MISS: the Pharma Companies heading never came on screen (ar-companies)
-COMPANIES MISS: no Pharma Companies View All clear of the bottom bar (ar-companies)
-TYPING MISS: the letter ك never reached the search field (ar-letter-k)
-SEARCH MISS: no name starts with ك and no empty state either (ar-letter-k)
-TYPING MISS: the letter ڤ never reached the search field (ar-letter-none)
-SEARCH MISS: no name starts with ڤ and no empty state either (ar-letter-none)
-DOSE MISS: no Dose calculator tile on home
-DOSE MISS: no Show doses button (ar-dose)
 CREATININE PROBE: no creatinine field found (ar-dose)

@@ -1,13 +1,22 @@
-AR
-Sign in to your account
-Your medicines and reminders in one place
-Sign In
-Sign Up
-Email Address
+بريمبران
+الجرعة بتتحسب على الأرقام المكتوبة
+الدواء
+ب
+بريمبران
+أقراص · 10 mg · سانوفي
+تغيير
+المريض
+سنين
+شهور
+60
+الوزن
+kg
 80
-Password
-Enter your password
-Keep me signed in
-Forgot password?
-Sign In
-For reference and reminders only — not a substitute for medical advice.
+اعرض الجرعات
+التحذيرات
+تنبيهات الجرعة
+تعديل في قصور الكلى
+تعديل في قصور الكبد
+الجرعة
+الغثيان والقيء (Nausea and vomiting)
+الجرعة نصية، راجع المصدر

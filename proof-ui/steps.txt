@@ -1,4 +1,6 @@
-home after 150s
+home after 225s
 DOSE NOTE: this build's form has no sex segment ('Male', en-dose)
-nothing pending on the Updates screen; clearing app data so a real download is outstanding (en-updates)
+nothing pending on the Updates screen; no notice to film (en-updates)
+still no pending update offered after the data clear (en-updates)
+switched to Arabic
 DOSE NOTE: this build's form has no sex segment ('أنثى', ar-dose)
