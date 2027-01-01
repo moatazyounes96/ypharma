@@ -1,2 +1,2 @@
-focus on the calculator step:   mCurrentFocus=Window{fffe9b0 u0 com.pharmadex.app/com.younes.pharmadex.MainActivity}
-focus on the calculator step:   mCurrentFocus=Window{45fabe u0 com.pharmadex.app/com.younes.pharmadex.MainActivity}
+focus on the calculator step:   mCurrentFocus=Window{8a4d903 u0 com.pharmadex.app/com.younes.pharmadex.MainActivity}
+focus on the calculator step:   mCurrentFocus=Window{41693d5 u0 com.pharmadex.app/com.younes.pharmadex.MainActivity}
