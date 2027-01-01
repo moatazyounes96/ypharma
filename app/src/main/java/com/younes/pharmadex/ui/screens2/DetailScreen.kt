@@ -950,68 +950,82 @@ fun DetailScreen(
                     // The product's active substances, read once here: the drug page's ingredient card
                     // uses them and that card now sits outside the branch below, after the move (his
                     // note, 31 Dec 2026: the maker card goes above it). One read, not one per branch.
-                    val ddRows = ingredientRows(p, ar)
+                    // A cosmetic reads its own field: the sheet lists its components the same way but
+                    // carries no strength for any of them, so every row's dose stays null.
+                    val ddRows = if (isCos) cosmeticHeroFields(p, ar).ingredients.map { it to null }
+                        else ingredientRows(p, ar)
                     if (isCos) {
-                        // One page shape for every department (his ask, 23 Dec 2026). The cosmetic page
-                        // opens on the same obsidian hero the human drug page uses - same name and price
-                        // lockup, same route/form/pack strip, same ingredient card - instead of its own
-                        // light summary card. A cosmetic has no route and no strengths, so those slots
-                        // stay empty exactly as the drug page leaves any missing fact empty.
+                        // A cosmetic opens exactly like a human medicine (his note, 31 Dec 2026, repeated
+                        // on 1 Jan 2027: «خلي الكوزمو كله نفس تصميم الادويه الهيومان في تفاصيل الدوا»).
+                        // The page used to start on the older obsidian hero, which is a different card
+                        // with its own controls; it now takes the same three pieces the drug page takes
+                        // - the white top bar, the sky band and the dark hero under it - and every slot
+                        // a cosmetic does not have (strength, route, ATC group) stays empty exactly as
+                        // the drug page leaves a missing fact empty.
+                        DdDrugTopBar(
+                            ar = ar,
+                            title = headerTitle,
+                            saved = isSavedNow,
+                            onBack = onBack,
+                            onSaved = toggleSaveAction,
+                        )
                         val cosFields = cosmeticHeroFields(p, ar)
                         val cosForm = DosageForms.display(p.dosageFormShortEn, p.dosageFormShortAr, ar)
-                        DdObsidianDrugHero(
-                            ar = ar,
-                            categoryTitle = headerTitle,
-                            availabilityText = availabilityStatus
-                                ?.takeIf { it.isNotBlank() }
-                                ?.let { availabilityLabel(it, ar) }
-                                ?.takeIf { it.isNotBlank() },
-                            availabilityPositive = availabilityStatus?.lowercase()?.contains("avail") == true &&
-                                availabilityStatus?.lowercase()?.contains("unavail") != true,
-                            saved = isSavedNow,
-                            name = ddName,
-                            priceNumber = ArNum.digitsOrNull(cosFields.priceNumber, ar),
-                            priceCurrency = if (ar) "ج.م" else "EGP",
-                            concentrations = emptyList(),
-                            selectedConcentration = 0,
-                            manufacturerShort = null,
-                            routeLabel = "",
-                            route = null,
-                            formLabel = if (ar) "الشكل الدوائي" else "Dosage form",
-                            form = cosForm,
-                            packLabel = cosFields.packDescription,
-                            formIcon = formStyleFor(p, cosForm).icon,
-                            formDrawable = com.younes.pharmadex.ui.components.DosageForm3dIcons.drawableFor(
-                                null,
-                                p.dosageFormShortEn,
-                                p.dosageFormShortAr,
-                                null,
-                                p.category,
-                            ),
-                            productImage = ddPhoto,
-                            photoProductId = ddPhotoId,
-                            tokens = dd,
-                            onBack = onBack,
-                            onLanguage = toggleLangAction,
-                            onSaved = toggleSaveAction,
-                            onSelectConcentration = {},
-                        )
-                        // His report of 23 Dec 2026: this card was pulled up 56dp and drew over the
-                        // hero's Dosage form / Pack strip. The pull belonged to the light summary card
-                        // the cosmetic page used to have; with the shared obsidian hero there is
-                        // nothing to tuck under, so the card now sits below the hero with the same
-                        // 14dp gap the human drug page uses - one shape, one spacing, no overlap.
-                        DdActiveIngredientCard(
-                            label = if (ar) "المكونات" else "Ingredients",
-                            ingredients = cosFields.ingredients.map { it to null },
-                            unpairedStrength = null,
-                            tokens = dd,
-                            modifier = Modifier.padding(
-                                start = PdSpace.ScreenPadding,
-                                end = PdSpace.ScreenPadding,
-                                top = 14.dp,
-                            ),
-                        )
+                        // The same "form · pack" line the drug hero carries, from the cosmetic's own
+                        // two fields; whichever one the sheet does not carry is simply absent.
+                        val cosFormLine = listOfNotNull(
+                            cosForm?.takeIf { it.isNotBlank() },
+                            cosFields.packDescription?.takeIf { it.isNotBlank() },
+                        ).joinToString(" · ").takeIf { it.isNotBlank() }
+                        var cosPhotoOpen by remember(stateKey) { mutableStateOf(false) }
+                        // One card: the band's bottom edge meets the hero's top instead of a seam, the
+                        // same 24dp radius and the same shadow the drug page uses.
+                        val cosCardShape = RoundedCornerShape(24.dp)
+                        val cosAvail = availabilityStatus
+                            ?.takeIf { it.isNotBlank() }
+                            ?.let { availabilityLabel(it, ar) }
+                            ?.takeIf { it.isNotBlank() }
+                        Box(
+                            Modifier
+                                .padding(horizontal = 18.dp)
+                                .fillMaxWidth()
+                                .ddCardShadow(cosCardShape)
+                                .clip(cosCardShape),
+                        ) {
+                            // No ATC group on a cosmetic, so the band carries the status alone - which
+                            // is the same band the drug page draws for a medicine with no group.
+                            DdDrugClassStrip(
+                                atcDescription = null,
+                                availabilityText = if (availabilityKnown(availabilityStatus)) cosAvail else null,
+                                availabilityStatus = availabilityStatus,
+                                underlap = 24.dp,
+                            )
+                            Column(Modifier.padding(top = 34.dp)) {
+                                DdDrugHeroBlock(
+                                    ar = ar,
+                                    name = ddName,
+                                    strengthLine = null,
+                                    formLine = cosFormLine,
+                                    priceNumber = ArNum.digitsOrNull(cosFields.priceNumber, ar),
+                                    priceCurrency = if (ar) "ج.م" else "EGP",
+                                    priceMoveText = priceMoveText,
+                                    priceMoveUp = (priceMove?.direction ?: 0) > 0,
+                                    packDrawable = com.younes.pharmadex.ui.components.DosageForm3dIcons.drawableFor(
+                                        null,
+                                        p.dosageFormShortEn,
+                                        p.dosageFormShortAr,
+                                        null,
+                                        p.category,
+                                    ),
+                                    photo = ddPhoto,
+                                    formIcon = formStyleFor(p, cosForm).icon,
+                                    onOpenPhoto = { cosPhotoOpen = true },
+                                )
+                            }
+                        }
+                        if (cosPhotoOpen && ddPhoto != null) {
+                            ProductPhotoPreview(ddPhoto!!, ddPhotoId, ar) { cosPhotoOpen = false }
+                        }
                     } else {
                         // The hero badge sits right beside the trade name, so it carries the amount
                         // and unit only: "500 mg" / "500 مجم", never the substance name again.
@@ -1184,18 +1198,23 @@ fun DetailScreen(
                     }
 
                     // Block 2: the active ingredient card, now under the company card (his note,
-                    // 31 Dec 2026: the maker sits above what the product is made of). The guard keeps
-                    // it on the drug page only - the cosmetic page draws its own ingredients card in
-                    // its own branch above, and must not get this one as well.
-                    if (!isCos) {
-                        DdDrugIngredientBlock(
-                            ar = ar,
-                            label = if (ddRows.size > 1) (if (ar) "المواد الفعالة" else "Active ingredients") else (if (ar) "المادة الفعالة" else "Active ingredient"),
-                            ingredients = ddRows,
-                            unpairedStrength = unpairedStrengthLine(p, ar),
-                            modifier = Modifier.padding(start = PdSpace.ScreenPadding, end = PdSpace.ScreenPadding, top = 14.dp),
-                        )
-                    }
+                    // 31 Dec 2026: the maker sits above what the product is made of). Every department
+                    // draws it: a cosmetic's components are the same card under their own label, which
+                    // is what «نفس تصميم الأدوية البشرية» means for this block, and it replaces the
+                    // separate card the cosmetic branch used to draw for itself.
+                    DdDrugIngredientBlock(
+                        ar = ar,
+                        label = when {
+                            isCos -> if (ar) "المكونات" else "Ingredients"
+                            ddRows.size > 1 -> if (ar) "المواد الفعالة" else "Active ingredients"
+                            else -> if (ar) "المادة الفعالة" else "Active ingredient"
+                        },
+                        ingredients = ddRows,
+                        // A cosmetic's sheet carries no strength for its components, so there is
+                        // nothing to un-pair; the drug page's line stays exactly as it was.
+                        unpairedStrength = if (isCos) null else unpairedStrengthLine(p, ar),
+                        modifier = Modifier.padding(start = PdSpace.ScreenPadding, end = PdSpace.ScreenPadding, top = 14.dp),
+                    )
 
                     // The sheet's own legal classification, in his own card, under the company card
                     // and above the four quick tools. Nothing is drawn when the pack is absent or

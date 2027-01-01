@@ -38,6 +38,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -205,7 +206,9 @@ internal fun DdDrugHeroBlock(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Start,
-                    modifier = Modifier.fillMaxWidth(),
+                    // Stable hooks for the frame tests: the hero is the same block on every
+                    // department's page since 1 Jan 2027, so one tag set proves them all.
+                    modifier = Modifier.fillMaxWidth().testTag("detail-hero-name"),
                 )
                 // The concentration sat 2dp under the name (his correction, 30 Dec 2026) until he
                 // called the block's gaps uneven (31 Dec 2026). It now takes the card's own 8dp, so
@@ -218,7 +221,7 @@ internal fun DdDrugHeroBlock(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.Start,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().testTag("detail-hero-strength"),
                     )
                 }
                 formLine?.takeIf { it.isNotBlank() }?.let { line ->
@@ -229,7 +232,7 @@ internal fun DdDrugHeroBlock(
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.Start,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().testTag("detail-hero-form-line"),
                     )
                 }
                 if (!priceNumber.isNullOrBlank()) {
@@ -242,6 +245,7 @@ internal fun DdDrugHeroBlock(
                         priceColor = HeroPriceGold,
                         currencyColor = HeroPriceGold.copy(alpha = 0.75f),
                         intSize = 36f,
+                        modifier = Modifier.testTag("detail-price-number"),
                     )
                 }
                 if (!priceMoveText.isNullOrBlank()) {
