@@ -186,6 +186,11 @@ fun DoseSimpleScreen(
         }
     }
 
+    // Whether the form's inputs are satisfied. The header used to say "Enter the age and weight to
+    // see the doses" for the whole visit, with 60 and 80 filled in and the answer already on screen
+    // (his frame, 1 Jan 2027). The form owns that state, so it publishes it here and the header reads
+    // it - the line changes the moment the inputs are satisfied instead of contradicting them.
+    var inputsReady by remember { mutableStateOf(false) }
     val four = com.younes.pharmadex.ui.theme.rememberFourThemeTokens()
     val tokens = ddTokens()
     fun back() { if (picked != null && productId == null) picked = null else onBack() }
@@ -204,6 +209,7 @@ fun DoseSimpleScreen(
                     title = picked?.name?.takeIf { it.isNotBlank() }
                         ?: t("حاسبة الجرعة", "Dose calculator"),
                     subtitle = if (picked == null) t("اختر الدواء بالاسم أو المادة الفعالة", "Pick the medicine by name or ingredient")
+                    else if (inputsReady) t("الجرعة بتتحسب على الأرقام المكتوبة", "Calculated from the values entered")
                     else t("أدخل السن والوزن لعرض الجرعات", "Enter the age and weight to see the doses"),
                     onBack = { back() },
                 )
@@ -259,7 +265,11 @@ fun DoseSimpleScreen(
                 }
                 p == null -> SimpleSearch(arabic) { picked = it }
                 else -> key(p.row, p.pdMed) {
-                    SimpleCalculator(arabic, p, onChangeDrug = { picked = null }) { reminder = it }
+                    SimpleCalculator(
+                        arabic, p,
+                        onChangeDrug = { picked = null },
+                        onReady = { inputsReady = it },
+                    ) { reminder = it }
                 }
             }
         }
@@ -645,6 +655,8 @@ private fun SimpleCalculator(
     arabic: Boolean,
     picked: SimplePicked,
     onChangeDrug: () -> Unit,
+    /** Tells the header whether the inputs are satisfied, so its line stops asking for them. */
+    onReady: (Boolean) -> Unit = {},
     onRemind: (SimpleDraft) -> Unit,
 ) {
     val ctx = LocalContext.current
@@ -814,6 +826,7 @@ private fun SimpleCalculator(
     val ready = ageMonths != null && !weightBad && (!child || kg != null) &&
         (creatinine.isBlank() || (number(creatinine)?.let { it in 0.1..20.0 } == true && female != null))
     val go = ready && (!odd || confirmed)
+    LaunchedEffect(go) { onReady(go) }
     CtaButton(
         text = t("اعرض الجرعات", "Show doses"),
         enabled = go,

@@ -1,5 +1,7 @@
-version_code=1593
-version_name=1.0.285
+version_code=1594
+version_name=1.0.286
 commit=HEAD
-publish=false
+publish=true
 abis=arm
+notes_en=The dose calculator's header line now follows the form: it asks for the age and weight only while they are missing, and once they are filled in it says the dose is calculated from the values entered instead of asking for numbers that are already there.
+notes_ar=السطر اللي فوق في حاسبة الجرعات بقى بيتحرك مع الفورم: بيطلب السن والوزن وهما ناقصين، وأول ما يتكتبوا بيقول إن الجرعة بتتحسب على الأرقام المكتوبة، بدل ما يفضل يطلب أرقام موجودة أصلاً.
