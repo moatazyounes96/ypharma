@@ -18,6 +18,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -1807,10 +1808,38 @@ private fun MedicineCard(arabic: Boolean, picked: SimplePicked, onChange: () -> 
             .padding(horizontal = 12.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // His note, 1 Jan 2027: the product's own pack image takes this tile's place, in the same box
+        // and the same radius, fitted inside it so nothing is stretched. A row the image pack has no
+        // photo for keeps the letter tile exactly as it was - the fallback is the mark we already had,
+        // not a placeholder and not an empty box.
+        val imgCtx = LocalContext.current
+        val shot by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(null, picked.pdMed) {
+            value = picked.pdMed?.takeIf { it.isNotBlank() }?.let { id ->
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    runCatching {
+                        com.younes.pharmadex.data.ProductImageStore.forProduct(imgCtx.applicationContext, id)
+                    }.getOrNull()
+                }
+            }
+        }
         // The mark is the trade name's own first letter. A name we do not hold draws no mark at all
         // rather than the first letter of a fallback label.
         val letter = picked.name.trim().take(1)
-        if (letter.isNotEmpty()) {
+        val packShot = shot
+        if (packShot != null) {
+            Box(
+                Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(Concept.SurfaceAlt),
+                contentAlignment = Alignment.Center,
+            ) {
+                androidx.compose.foundation.Image(
+                    bitmap = packShot.asImageBitmap(),
+                    contentDescription = null,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize().padding(3.dp),
+                )
+            }
+            Spacer(Modifier.width(10.dp))
+        } else if (letter.isNotEmpty()) {
             Box(
                 Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(Concept.AccentSoft)
                     .border(1.dp, Concept.AccentBorder, RoundedCornerShape(14.dp)),
