@@ -762,24 +762,13 @@ updates_tab() {  # $1 tag
   D=$(by_text "Download"); [ -z "$D" ] && D=$(by_text "تنزيل")
   [ -z "$D" ] && D=$(by_text "Download update"); [ -z "$D" ] && D=$(by_text "تنزيل التحديث")
   PENDING=$(by_text "Update available"); [ -z "$PENDING" ] && PENDING=$(by_text "تحديث متاح")
-  if [ -z "$D" ]; then
-    # A fresh install lands every pack during setup, so the screen can honestly have nothing pending and
-    # a frame of it would prove nothing about his report. Clear the app's own data and launch it again:
-    # setup then really has packs to fetch, so the notice has something to describe. Nothing is seeded.
-    echo "nothing pending on the Updates screen; clearing app data so a real download is outstanding ($tag)" >> "$OUT/steps.txt"
-    adb shell pm clear $PKG >/dev/null 2>&1 || true
-    sleep 4
-    go_home
-    # Setup downloads the packs itself; give it room, then open the screen while that is still running.
-    sleep 60
-    U=$(open_updates)
-    if [ -z "$U" ]; then miss "UPDATES MISS: no Updates entry after the app data was cleared ($tag)"; return 1; fi
-    tap $U; sleep 8
-    shot "$tag-01-updates-before"
-    dump > "$OUT/$tag-01-updates-before.xml"
-    grep -o 'text="[^"]*"' "$OUT/$tag-01-updates-before.xml" | grep -v 'text=""' > "$OUT/$tag-01-updates-before-texts.txt"
-    D=$(by_text "Download"); [ -z "$D" ] && D=$(by_text "تنزيل")
-    [ -z "$D" ] && D=$(by_text "Update"); [ -z "$D" ] && D=$(by_text "تحديث")
+  if [ -z "$D" ] && [ -z "$PENDING" ]; then
+    # Nothing is outstanding on this phone, so there is no notice to film. It is not faked: clearing the
+    # app's data was tried in run 53178914300 and it signs the phone out, which then broke every step
+    # after it (the app sat on "Sign in to your account" for the rest of the run). The honest answer is
+    # that the state is not on this phone right now, and the pending frame is filmed on a run that
+    # starts while a pack is genuinely behind.
+    echo "nothing pending on the Updates screen; no notice to film ($tag)" >> "$OUT/steps.txt"
   fi
   if [ -z "$D" ] && [ -n "$PENDING" ]; then
     # The row states the state but offers no separate button: tap the row itself.
