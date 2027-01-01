@@ -493,6 +493,18 @@ companies() {  # $1 tag
 
 # Arabic characters cannot go through `adb shell input text` (ASCII only), so a one-letter Arabic query
 # needs ADBKeyboard. Installed and selected only for the call that needs it.
+
+# Put a real keyboard back after ADBKeyboard: while it stays selected, plain `adb shell input text`
+# stops landing and the later steps film empty fields (run 53123264146 lost the drug page and the dose
+# tile that way).
+restore_ime() {
+  for ime in $(adb shell ime list -s 2>/dev/null | tr -d '\r'); do
+    case "$ime" in *adbkeyboard*) continue;; esac
+    adb shell ime set "$ime" >/dev/null 2>&1 && return 0
+  done
+  return 0
+}
+
 type_unicode() {  # $1 text
   if ! adb shell pm list packages 2>/dev/null | grep -q 'com.android.adbkeyboard'; then
     adb install -r -t ci/ADBKeyboard.apk >> "$OUT/typing.txt" 2>&1 || echo "ADBKeyboard install failed" >> "$OUT/typing.txt"
@@ -503,7 +515,7 @@ type_unicode() {  # $1 text
   sleep 2
   adb shell am broadcast -a ADB_INPUT_TEXT --es msg "$1" >> "$OUT/typing.txt" 2>&1 || true
   sleep 3
-  [ -n "$before" ] && [ "$before" != "null" ] && adb shell ime set "$before" >/dev/null 2>&1 || true
+  restore_ime
   return 0
 }
 
