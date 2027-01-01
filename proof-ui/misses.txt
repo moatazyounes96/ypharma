@@ -1,2 +1,2 @@
-DOSE MISS: no sex segment 'Male' (en-dose)
-DOSE MISS: no sex segment 'أنثى' (ar-dose)
+DOSE MISS: no search field on the dose screen (en-dose)
+DOSE MISS: no search field on the dose screen (ar-dose)
