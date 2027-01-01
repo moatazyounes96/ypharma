@@ -317,50 +317,66 @@ internal fun HomeCompaniesSection(
         ) {
             HOME_COMPANIES.forEach { co ->
                 val shape = RoundedCornerShape(18.dp)
-                // His correction, 30 Dec 2026: the company's mark is a small icon at the start of a
-                // row, the name beside it, and the name's Latin line under it - not a large tile with
-                // the name below the logo. The mark is fitted inside one small fixed box, untinted,
-                // and a company the logos pack has no row for keeps its code chip in that same box.
-                Row(
+                // His note, 1 Jan 2027: the name was printed twice (Sanofi over SANOFI), the mark sat
+                // beside it, and the tile carried no number. Now: the name once in the screen's own
+                // language, the measured product count under it, and the company's own logo as the
+                // card's background instead of a mark beside the text. The logo is the store's, from
+                // the logos pack and nowhere else; a company with no logo draws a plain card.
+                val logoNames = listOfNotNull(co.ar, co.en) + co.aliases
+                val logoBg by produceState<android.graphics.Bitmap?>(null, logoNames) {
+                    value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        runCatching {
+                            logoNames.firstNotNullOfOrNull { n ->
+                                com.younes.pharmadex.data.CompanyLogoStore.forManufacturer(
+                                    ctx.applicationContext, n,
+                                )
+                            }
+                        }.getOrNull()
+                    }
+                }
+                val products = counts[co.searchQuery] ?: counts[co.aliases.firstOrNull() ?: co.searchQuery]
+                Box(
                     Modifier
                         .width(172.dp)
+                        .height(72.dp)
                         .then(if (tokens.cardShadow > 0.dp) Modifier.shadow(tokens.cardShadow, shape, clip = false) else Modifier)
                         .clip(shape)
                         .background(tokens.card)
                         .border(1.dp, tokens.cardBorder, shape)
                         .clickable { onSelectCompany(co) }
-                        .padding(horizontal = 10.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    // His note, 1 Jan 2027: the logos on the home are taken from the wrong source and
-                    // some companies show none. The tile used to hand the store its two display names
-                    // only; the company's own canonical keys were already in the item and never
-                    // reached the lookup, and those are the spellings the logos pack is keyed by.
-                    CompanyLogoMark(
-                        names = listOfNotNull(co.ar, co.en) + co.aliases,
-                        tokens = tokens,
-                        box = 30.dp,
-                        code = co.code,
-                        codeInk = co.accent,
-                    )
-                    Spacer(Modifier.width(9.dp))
-                    Column(Modifier.weight(1f)) {
+                    logoBg?.let { bg ->
+                        androidx.compose.foundation.Image(
+                            bitmap = bg.asImageBitmap(),
+                            contentDescription = null,
+                            contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                            // A background, not a badge: it sits behind the text at a low alpha, so
+                            // the name stays the thing that is read and the mark never competes.
+                            alpha = 0.16f,
+                            modifier = Modifier
+                                .align(Alignment.CenterEnd)
+                                .fillMaxHeight()
+                                .width(104.dp)
+                                .padding(6.dp),
+                        )
+                    }
+                    Column(
+                        Modifier.align(Alignment.CenterStart).padding(horizontal = 12.dp),
+                    ) {
                         Text(
                             text = if (arabic) co.ar else co.en,
-                            style = ddSt(12.5f, FontWeight.ExtraBold, tokens.textPrimary),
+                            style = ddSt(13.5f, FontWeight.ExtraBold, tokens.textPrimary),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        Spacer(Modifier.height(2.dp))
-                        // The Latin name under the Arabic one. The count line this tile used to carry
-                        // ("لا بيانات") is gone: with no pack read there was nothing honest to print
-                        // there, and the mock prints a name instead.
-                        Text(
-                            text = co.en.uppercase(),
-                            style = ddSt(9.5f, FontWeight.Bold, tokens.textSecondary),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        if (products != null && products >= 0) {
+                            Spacer(Modifier.height(3.dp))
+                            Text(
+                                text = if (arabic) "$products منتج" else "$products products",
+                                style = ddSt(10f, FontWeight.Bold, tokens.textSecondary),
+                                maxLines = 1,
+                            )
+                        }
                     }
                 }
             }
