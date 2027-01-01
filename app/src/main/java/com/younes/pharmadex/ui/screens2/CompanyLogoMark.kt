@@ -58,7 +58,12 @@ internal fun CompanyLogoMark(
         }
     }
     val bitmap = logo
-    if (bitmap == null && code.isNullOrBlank()) return
+    // His note, 1 Jan 2027: a company the pack has no logo for shows its initials as text. The code
+    // chip used to stand in that box, and a two- or three-letter mark reads as a logo the pack does
+    // not have - which is half of "فيه شركات ليها لوجو ظاهر ان ملهاش". The code is kept only as the
+    // last resort, for a caller that passes one and no name at all.
+    val initials = wanted.firstOrNull()?.let { initialsOf(it) }
+    if (bitmap == null && initials.isNullOrBlank() && code.isNullOrBlank()) return
     Box(
         modifier
             .size(box)
@@ -75,7 +80,7 @@ internal fun CompanyLogoMark(
             )
         } else {
             Text(
-                text = code.orEmpty(),
+                text = initials?.takeIf { it.isNotBlank() } ?: code.orEmpty(),
                 style = ddSt(box.value * 0.42f, FontWeight.Black, codeInk),
                 maxLines = 1,
                 textAlign = TextAlign.Center,
@@ -83,3 +88,8 @@ internal fun CompanyLogoMark(
         }
     }
 }
+
+/** "Eva Pharma" -> "EP", "Amoun" -> "A", "إيفا فارما" -> "إف": the first letter of up to two words. */
+private fun initialsOf(name: String): String =
+    name.trim().split(Regex("\\s+")).filter { it.isNotBlank() }.take(2)
+        .map { it.first().uppercaseChar().toString() }.joinToString("")

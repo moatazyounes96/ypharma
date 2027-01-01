@@ -1,5 +1,7 @@
-version_code=1586
-version_name=1.0.278
+version_code=1587
+version_name=1.0.279
 commit=HEAD
-publish=false
+publish=true
 abis=arm
+notes_en=The company logos now resolve on the home strip and the companies page the same way they do on the drug page: the company's own key is tried alongside its names, so a company whose name in the list is not the key the logo store holds stops drawing blank. A company the pack truly has no logo for shows its initials instead of a code chip that read like a mark.
+notes_ar=لوجوهات الشركات بقت تطلع في شريط الرئيسية وصفحة الشركات بنفس طريقة صفحة الصنف: مفتاح الشركة نفسه بقى بيتجرب مع أسمائها، فالشركة اللي اسمها في القائمة مش هو المفتاح اللي مخزّن عنده اللوجو بقت مش بتطلع فاضية. والشركة اللي ملهاش لوجو خالص بقت بتعرض الحروف الأولي بدل شيب الكود اللي كان بيبان كلوجو.

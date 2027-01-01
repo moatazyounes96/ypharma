@@ -159,8 +159,11 @@ internal fun CompanyListScreen(
                                 // His correction, 30 Dec 2026: the company's mark is a small icon at
                                 // the start of the row, the name beside it, the count after the name.
                                 // Nothing is drawn for a company the logos pack has no row for.
+                                // Same rule as the home strip (1 Jan 2027): the row's canonical key is
+                                // a candidate the store can match, and without it a company whose
+                                // company-table name is not the logo table's key draws nothing.
                                 CompanyLogoMark(
-                                    names = listOf(row.nameEn, row.nameAr),
+                                    names = listOfNotNull(row.nameEn, row.nameAr, row.routeKey),
                                     tokens = tokens,
                                     box = 28.dp,
                                 )

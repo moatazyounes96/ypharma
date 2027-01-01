@@ -332,8 +332,12 @@ internal fun HomeCompaniesSection(
                         .padding(horizontal = 10.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    // His note, 1 Jan 2027: the logos on the home are taken from the wrong source and
+                    // some companies show none. The tile used to hand the store its two display names
+                    // only; the company's own canonical keys were already in the item and never
+                    // reached the lookup, and those are the spellings the logos pack is keyed by.
                     CompanyLogoMark(
-                        names = listOf(co.en, co.ar),
+                        names = listOfNotNull(co.ar, co.en) + co.aliases,
                         tokens = tokens,
                         box = 30.dp,
                         code = co.code,
