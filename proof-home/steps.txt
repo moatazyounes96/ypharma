@@ -1,0 +1,4 @@
+sign-in tap at 540 1580
+download tap at 540 1733
+home reached after 120s
+tapped عربي at 179 1051

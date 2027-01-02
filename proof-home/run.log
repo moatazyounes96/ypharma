@@ -1,0 +1,28 @@
+-rw-r--r-- 1 runner runner 30531158 Jan  2 05:48 /tmp/pharmadex.apk
+--- the APK this phone installed, against the manifest head
+manifest head 1.0.291 1599 9c456d062c21d187bc31e38a0ae395f79fddeda51d92bc9a62b89bdabd907f97 30531158
+downloaded 9c456d062c21d187bc31e38a0ae395f79fddeda51d92bc9a62b89bdabd907f97 30531158 bytes
+shot 01-first-screen
+shot 02-after-signin
+shot 03-setup-started
+shot 03-home-en
+shot 05-settings
+shot 04-home-ar
+total 3732
+-rw-r--r-- 1 runner runner  554506 Jan  2 05:48 01-first-screen.png
+-rw-r--r-- 1 runner runner   10068 Jan  2 05:48 01-first-screen.xml
+-rw-r--r-- 1 runner runner  151502 Jan  2 05:49 02-after-signin.png
+-rw-r--r-- 1 runner runner   14167 Jan  2 05:49 02-after-signin.xml
+-rw-r--r-- 1 runner runner  998591 Jan  2 05:51 03-home-en.png
+-rw-r--r-- 1 runner runner   17905 Jan  2 05:51 03-home-en.xml
+-rw-r--r-- 1 runner runner  113808 Jan  2 05:49 03-setup-started.png
+-rw-r--r-- 1 runner runner 1314548 Jan  2 05:52 04-home-ar.png
+-rw-r--r-- 1 runner runner   18586 Jan  2 05:52 04-home-ar.xml
+-rw-r--r-- 1 runner runner  566942 Jan  2 05:52 05-settings.png
+-rw-r--r-- 1 runner runner   21229 Jan  2 05:52 05-settings.xml
+-rw-r--r-- 1 runner runner      68 Jan  2 05:48 apk.txt
+-rw-r--r-- 1 runner runner      90 Jan  2 05:52 arabic-home-start.txt
+-rw-r--r-- 1 runner runner       0 Jan  2 05:48 display.txt
+-rw-r--r-- 1 runner runner      36 Jan  2 05:48 install.txt
+-rw-r--r-- 1 runner runner     192 Jan  2 05:48 manifest.txt
+-rw-r--r-- 1 runner runner     101 Jan  2 05:52 steps.txt
