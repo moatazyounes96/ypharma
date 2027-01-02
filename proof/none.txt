@@ -1,0 +1,22 @@
+total 3700
+-rw-r--r-- 1 runner runner    4228 Jan  2 05:55 build.log
+-rw-r--r-- 1 runner runner    1597 Jan  2 05:55 cache-1.txt
+-rw-r--r-- 1 runner runner    1751 Jan  2 05:55 cache-2-after.txt
+-rw-r--r-- 1 runner runner    1597 Jan  2 05:55 cache-2-before.txt
+-rw-r--r-- 1 runner runner       0 Jan  2 05:55 display.txt
+-rw-r--r-- 1 runner runner 1431219 Jan  2 05:55 first-launch.png
+-rw-r--r-- 1 runner runner      36 Jan  2 05:55 install.txt
+-rw-r--r-- 1 runner runner      57 Jan  2 05:55 misses.txt
+-rw-r--r-- 1 runner runner       0 Jan  2 05:55 none.txt
+-rw-r--r-- 1 runner runner    1559 Jan  2 05:55 removed.txt
+-rw-r--r-- 1 runner runner   41766 Jan  2 05:55 run.log
+-rw-r--r-- 1 runner runner 1094030 Jan  2 05:55 second-before.png
+-rw-r--r-- 1 runner runner   12258 Jan  2 05:55 second-notifications-dump.xml
+-rw-r--r-- 1 runner runner  339130 Jan  2 05:55 second-notifications.png
+-rw-r--r-- 1 runner runner  339815 Jan  2 05:55 second-started.png
+-rw-r--r-- 1 runner runner  153235 Jan  2 05:55 setup-before.png
+-rw-r--r-- 1 runner runner  161337 Jan  2 05:55 setup-optional-off.png
+-rw-r--r-- 1 runner runner  114000 Jan  2 05:55 setup-started.png
+-rw-r--r-- 1 runner runner   10186 Jan  2 05:55 trace-1-first-install.txt
+-rw-r--r-- 1 runner runner   10810 Jan  2 05:55 trace-2-after-removal.txt
+-rw-r--r-- 1 runner runner   26056 Jan  2 05:55 verdict.txt
