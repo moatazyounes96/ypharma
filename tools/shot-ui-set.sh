@@ -888,30 +888,38 @@ filters_empty() {  # $1 tag, $2 query
 # --- English: the drug page, then the dose results
 ensure_leaflets() {  # $1 tag
   tag="$1"
-  # Two runs got this wrong: open_updates() sometimes returns the Settings page's entry without the
-  # packs list having drawn (run 53228871655 filmed Settings & Data). Tap the row by its own text and
-  # wait for the list before reading it.
+  # The packs screen has resisted three attempts, each failing a different way (Notifications, Settings
+  # & Data twice), so this step now records every stage and decides by what the page actually shows:
+  # the list carries pack names, the Settings page carries the entry's label.
+  on_list() { dump | grep -qE 'text="(Medicines|Doses|Leaflets|Interactions|Images|Search index|الأدوية|الجرعات|النشرات)'; }
   P=$(open_updates "$tag") || true
-  # The dump escapes the ampersand ("Updates &amp; Offline Database"), so the full label never matched
-  # and the tap never happened (run 53236399228 filmed Settings & Data twice). Match the first word.
-  S=$(by_text_prefix "Updates"); [ -z "$S" ] && S=$(by_text_prefix "التحديثات")
-  [ -n "$S" ] && { tap $S; sleep 8; }
-  shot "$tag-01-packs"
-  dump > "$OUT/$tag-01-packs.xml"
-  L=$(by_text_prefix "Leaflet"); [ -z "$L" ] && L=$(by_text_prefix "leaflet")
-  [ -z "$L" ] && L=$(by_text_prefix "النشرات"); [ -z "$L" ] && L=$(by_text_prefix "النشرة")
-  if [ -z "$L" ]; then
-    # The list can draw a beat after the page; scroll and look once more before calling it absent.
-    adb shell input swipe 540 1400 540 800 250; sleep 3
-    L=$(by_text_prefix "Leaflet"); [ -z "$L" ] && L=$(by_text_prefix "النشرات")
+  sleep 3
+  shot "$tag-00-settings"
+  dump > "$OUT/$tag-00-settings.xml"
+  if ! on_list; then
+    S=$(dump | grep -F 'text="Updates &amp; Offline Database"' | centers | head -1)
+    [ -z "$S" ] && S=$(dump | grep -F 'text="Updates' | centers | head -1)
+    [ -n "$S" ] && { tap $S; sleep 8; }
+    shot "$tag-01-packs"
+    dump > "$OUT/$tag-01-packs.xml"
   fi
-  if [ -z "$L" ]; then miss "LEAFLETS MISS: no leaflet row in the packs list ($tag)"; return 1; fi
+  if ! on_list; then
+    # One retry from a clean page: back out, come in again, tap the same label.
+    adb shell input keyevent 4; sleep 3
+    S=$(dump | grep -F 'text="Updates' | centers | head -1)
+    [ -n "$S" ] && { tap $S; sleep 10; }
+    shot "$tag-01b-packs-retry"
+    dump > "$OUT/$tag-01b-packs-retry.xml"
+  fi
+  if ! on_list; then miss "LEAFLETS MISS: the packs list never drew ($tag)"; return 1; fi
+  L=$(dump | grep -iE 'text="[^"]*(Leaflet|leaflet|نشرات|النشرة)' | centers | head -1)
+  if [ -z "$L" ]; then miss "LEAFLETS MISS: the packs list shows no leaflet row ($tag)"; return 1; fi
   tap $L; sleep 6
   shot "$tag-02-row"
   dump > "$OUT/$tag-02-row.xml"
   D=$(dump | grep 'text="' | grep -iE 'text="[^"]{0,30}(Download|download|تحميل|نزّل|تنزيل|Install|تثبيت)[^"]{0,30}"' | centers | head -1)
   if [ -z "$D" ]; then
-    echo "leaflets: no download action offered on its row - the pack is already installed ($tag)" >> "$OUT/steps.txt"
+    echo "leaflets: its row offers no download - the pack is already installed ($tag)" >> "$OUT/steps.txt"
     return 0
   fi
   tap $D; sleep 12
@@ -922,7 +930,7 @@ ensure_leaflets() {  # $1 tag
   done
   shot "$tag-03-after"
   dump > "$OUT/$tag-03-after.xml"
-  echo "leaflets: install offered and tapped, waited $((i * 15))s for it to finish ($tag)" >> "$OUT/steps.txt"
+  echo "leaflets: install tapped, waited $((i * 15))s for it to finish ($tag)" >> "$OUT/steps.txt"
   return 0
 }
 
