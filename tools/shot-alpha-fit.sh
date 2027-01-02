@@ -151,22 +151,30 @@ install_version() {  # $1 version
   else
     miss "SIGN-IN MISS: no email field on the first screen ($v)"
   fi
-  # The first-run page, then the updates page behind it, then the download itself. Nothing here
-  # re-taps a button it already pressed: a second press can restart the pack download.
-  i=0; tapped=""
-  while [ "$i" -lt 40 ]; do
-    if pack_ready; then echo "pack ready after $((i*5))s ($v)" >> "$OUT/steps.txt"; break; fi
-    D=$(dump | grep 'text="' | grep -iE 'text="[^"]{0,50}(download|تحميل|تنزيل|نزّل|ابدأ|updates page)' | centers | head -1)
-    if [ -n "$D" ] && [ "$D" != "$tapped" ]; then
-      echo "tapping the setup download button at $D ($v)" >> "$OUT/steps.txt"
-      tapped="$D"; tap $D
-      j=0; while [ "$j" -lt 12 ]; do pack_ready && break; sleep 10; j=$((j+1)); done
+  # The screen a phone with no pack shows (run 53265286433, frame 1.0.291-en-centrum-01-rows.png):
+  # a banner "Missing database: Medicine data, Search index" with a small Download link, and under it
+  # a big green "Open the updates page". Tapping the small link did nothing; the big button is the
+  # way in. Then the pack's own action on the updates page starts a ~100 MB download, which needs
+  # minutes, so this waits for the pack itself instead of calling it missing after two.
+  if ! pack_ready; then
+    U=$(by_text "Open the updates page"); [ -z "$U" ] && U=$(by_text_prefix "Open the updates")
+    [ -z "$U" ] && U=$(by_text "افتح صفحة التحديثات")
+    if [ -n "$U" ]; then
+      echo "opening the updates page at $U ($v)" >> "$OUT/steps.txt"
+      tap $U; sleep 12
+      shot "$v-02-updates"
+      A=$(dump | grep 'text="' | grep -iE 'text="[^"]{0,60}(download|install|تنزيل|تحميل|تثبيت)' | centers | head -1)
+      if [ -n "$A" ]; then echo "pack action at $A ($v)" >> "$OUT/steps.txt"; tap $A; sleep 10; fi
     else
-      sleep 5
-      [ -n "$D" ] || adb shell input swipe $MX $((H*88/100)) $MX $((H*40/100)) 250
+      miss "SETUP MISS: no updates-page button and no pack ($v)"
     fi
-    i=$((i + 1))
-  done
+    i=0
+    while [ "$i" -lt 40 ]; do
+      pack_ready && { echo "pack ready after $((i*15))s ($v)" >> "$OUT/steps.txt"; break; }
+      if [ "$i" = 6 ] || [ "$i" = 16 ]; then go_home; sleep 5; fi
+      sleep 15; i=$((i + 1))
+    done
+  fi
   pack_ready || miss "SETUP MISS: the pack never became ready ($v)"
   sleep 8
   return 0
