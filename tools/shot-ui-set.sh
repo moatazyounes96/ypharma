@@ -877,11 +877,19 @@ filters_empty() {  # $1 tag, $2 query
 # --- English: the drug page, then the dose results
 ensure_leaflets() {  # $1 tag
   tag="$1"
+  # open_updates() already opens the packs list and returns that entry's centre; tapping the centre
+  # again navigated away from it (run 53220651220 filmed the Notifications screen instead).
   P=$(open_updates "$tag") || { miss "LEAFLETS MISS: no packs list reachable ($tag)"; return 1; }
-  tap $P; sleep 6
+  sleep 6
   shot "$tag-01-packs"
   dump > "$OUT/$tag-01-packs.xml"
-  L=$(by_text_prefix "Leaflet"); [ -z "$L" ] && L=$(by_text_prefix "النشرات"); [ -z "$L" ] && L=$(by_text_prefix "النشرة")
+  L=$(by_text_prefix "Leaflet"); [ -z "$L" ] && L=$(by_text_prefix "leaflet")
+  [ -z "$L" ] && L=$(by_text_prefix "النشرات"); [ -z "$L" ] && L=$(by_text_prefix "النشرة")
+  if [ -z "$L" ]; then
+    # The list can draw a beat after the page; scroll and look once more before calling it absent.
+    adb shell input swipe 540 1400 540 800 250; sleep 3
+    L=$(by_text_prefix "Leaflet"); [ -z "$L" ] && L=$(by_text_prefix "النشرات")
+  fi
   if [ -z "$L" ]; then miss "LEAFLETS MISS: no leaflet row in the packs list ($tag)"; return 1; fi
   tap $L; sleep 6
   shot "$tag-02-row"
