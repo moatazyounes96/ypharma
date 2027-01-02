@@ -1,0 +1,172 @@
+name: Publish objects
+
+# Uploads files that were already built and signed elsewhere to the R2 bucket behind the Worker.
+#
+# Why it exists (2 Jan 2027): publishing used to need a Cloudflare token on the build box, and when
+# that box was rebuilt the token went with it. The repo's workflows already hold the R2 credentials,
+# so publishing moves here - where it is reviewable in the repository rather than in a shell.
+#
+# What it can do: take a release tag whose assets are the built files, check every asset against the
+# manifest's sha256, verify the signature on every signed file against the public keys the app pins,
+# and copy each file to the one object key the manifest names.
+# What it cannot do: build anything, run any repository script, write a key outside the pack paths
+# listed in ALLOWED below, or upload a file the manifest does not name. A mismatch fails the run
+# before anything is written; a bucket error fails the run after.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag holding the built assets'
+        type: string
+        required: true
+      manifest:
+        description: 'Asset name of the publish manifest (JSON)'
+        type: string
+        required: true
+        default: 'publish-manifest.json'
+
+permissions:
+  contents: read
+
+env:
+  R2_ACCOUNT_ID: 752593f8494c46a50929481eb5c3369d
+  R2_BUCKET: ypharma-leaflet
+  TAG: ${{ inputs.tag }}
+  MANIFEST: ${{ inputs.manifest }}
+
+jobs:
+  publish:
+    name: Verify then upload the manifest's objects
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Fetch the release assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p assets
+          gh release download "$TAG" --dir assets --repo "$GITHUB_REPOSITORY"
+          ls -l assets
+
+      - name: Verify every asset against the manifest, and every signature
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import base64, hashlib, json, os, sys
+          from cryptography.hazmat.primitives import hashes, serialization
+          from cryptography.hazmat.primitives.asymmetric import ec
+
+          # The keys the app pins, copied from DeviceDb.kt. A signed file whose key_id is not one of
+          # these is refused, and so is a signature that does not verify.
+          PINNED = {
+              "pharmadex-db-2026b": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAECtssVmts1wnK8SLMC3J+Xs/eXsyq1X5T3a3IHNjSzqkqOdVWyzjMrRAKDlWqz4ODZB9QPSLtQEopIuwnoLqubA==",
+              "pharmadex-db-2026c": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEjNoWgfva3YI1d3bWjD+QoH5kBb0p/29mE6vHmEOtH6F06t8jC7mTv8DZfJmj8k8Kw3wg+jc4yC1HrU0swXGXvA==",
+              "pharmadex-db-2026a": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEUAPv9NDzWCGndrdCqWvnkBHtQ2Q+c9ba+/HBjt5LELkE1hiQOyTnwfcQMcfO+WHHFIrDOVqyLsYZKIAcDmJEIg==",
+          }
+          VERSION_SCHEME, VERSION_FIELDS = "pd-db-manifest-v1", ["part","version","built","file","codec","bytes","db_bytes","sha256","db_sha256"]
+          CHUNK1 = ("pd-chunk-index-v1", ["part","version","chunk_size","chunk_count","db_bytes","db_sha256","encoding","chunks"])
+          CHUNK2 = ("pd-chunk-index-v2", CHUNK1[1] + ["chunk_sizes"])
+          CHUNK3 = ("pd-chunk-index-v3", CHUNK2[1] + ["plain_sizes"])
+
+          ALLOWED = (
+              "chunks/", "img/",
+          )
+          ALLOWED_SUFFIX = (".version.txt",)
+          ALLOWED_CONTAINS = (".chunks.", ".chunks2.", ".chunks3.")
+          ALLOWED_EXACT_PREFIX = ("images.index",)
+
+          def key_allowed(key):
+              if key.startswith(ALLOWED): return True
+              if key.endswith(ALLOWED_SUFFIX) and "/" not in key: return True
+              if any(t in key for t in ALLOWED_CONTAINS) and "/" not in key: return True
+              if key.startswith(ALLOWED_EXACT_PREFIX) and "/" not in key: return True
+              return False
+
+          def verify_sig(doc, name):
+              key_id = doc.get("key_id")
+              if key_id not in PINNED:
+                  sys.exit("REFUSED: %s names key %r, which the app does not pin" % (name, key_id))
+              if doc.get("alg") != "ES256":
+                  sys.exit("REFUSED: %s is not ES256" % name)
+              pub = serialization.load_der_public_key(base64.b64decode(PINNED[key_id]))
+              sig = base64.urlsafe_b64decode(doc["sig"] + "==")
+              candidates = [VERSION_FIELDS, CHUNK1[1], CHUNK2[1], CHUNK3[1]]
+              schemes = [VERSION_SCHEME, CHUNK1[0], CHUNK2[0], CHUNK3[0]]
+              for scheme, fields in zip(schemes, candidates):
+                  if not all(f in doc for f in fields):
+                      continue
+                  body = (scheme + "\n" + "".join("%s=%s\n" % (f, doc[f]) for f in fields)).encode()
+                  try:
+                      pub.verify(sig, body, ec.ECDSA(hashes.SHA256()))
+                      return scheme
+                  except Exception:
+                      continue
+              sys.exit("REFUSED: %s has no signature that verifies against %s" % (name, key_id))
+
+          man = json.load(open(os.path.join("assets", os.environ["MANIFEST"])))
+          objs = man.get("objects") or []
+          if not objs:
+              sys.exit("REFUSED: the manifest lists no objects")
+          for o in objs:
+              src = os.path.join("assets", o["asset"])
+              key = o["key"]
+              if not key_allowed(key):
+                  sys.exit("REFUSED: object key %r is outside the pack paths this workflow may write" % key)
+              if not os.path.isfile(src):
+                  sys.exit("REFUSED: the release has no asset %r" % o["asset"])
+              h = hashlib.sha256(open(src, "rb").read()).hexdigest()
+              if h != o["sha256"]:
+                  sys.exit("REFUSED: %s hashes to %s, the manifest says %s" % (o["asset"], h, o["sha256"]))
+              if o.get("signed"):
+                  doc = json.load(open(src))
+                  scheme = verify_sig(doc, o["asset"])
+                  print("verified signature on %s (%s, key %s)" % (o["asset"], scheme, doc["key_id"]))
+              print("ok %s -> %s (%d bytes, sha256 %s)" % (o["asset"], key, os.path.getsize(src), h[:16]))
+          print("all %d objects verified" % len(objs))
+          PY
+
+      - name: Upload to the bucket
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY' > /tmp/upload-list.txt
+          import json, os
+          man = json.load(open(os.path.join("assets", os.environ["MANIFEST"])))
+          for o in man["objects"]:
+              print("%s\t%s\t%s" % (o["asset"], o["key"], o.get("content_type", "application/octet-stream")))
+          PY
+          while IFS="$(printf '\t')" read -r asset key ctype; do
+            echo "::group::upload $key"
+            aws s3 cp "assets/$asset" "s3://${R2_BUCKET}/${key}" \
+              --endpoint-url "https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com" \
+              --content-type "$ctype" --no-progress
+            code=$?
+            echo "::endgroup::"
+            if [ "$code" -ne 0 ]; then
+              echo "::error::the bucket rejected $key (aws exit $code)"
+              exit 1
+            fi
+          done < /tmp/upload-list.txt
+          echo "uploaded $(wc -l < /tmp/upload-list.txt) objects"
+
+      - name: Read each object back from the Worker and compare
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json, os, subprocess, sys, time
+          man = json.load(open(os.path.join("assets", os.environ["MANIFEST"])))
+          bad = 0
+          for o in man["objects"]:
+              url = "https://cdn.pharmadex.workers.dev/%s?cb=%d" % (o["key"], int(time.time()))
+              got = subprocess.run(["curl", "-sS", url], capture_output=True)
+              h = hashlib.sha256(got.stdout).hexdigest()
+              if h != o["sha256"]:
+                  print("::error::%s serves %s, expected %s" % (o["key"], h[:16], o["sha256"][:16]))
+                  bad += 1
+              else:
+                  print("served ok %s (%d bytes)" % (o["key"], len(got.stdout)))
+          sys.exit(1 if bad else 0)
+          PY
