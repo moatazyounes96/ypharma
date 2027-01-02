@@ -18,6 +18,18 @@ CUTS="${CUTS:-PD-MED-14053 PD-MED-14060}"
 mkdir -p "$OUT"
 echo "before=$VER_BEFORE after=$VER_AFTER cuts=$CUTS" | tee "$OUT/plan.txt"
 
+# The runner's AVD is not always the same screen: run 53260593619 came up 320x640 while every earlier
+# run was 1080x1920, and every tap and swipe written for 1080 landed somewhere else. So nothing below
+# carries a pixel coordinate of its own: W and H are read off the device and everything is a fraction.
+screen() {
+  SZ=$(adb shell wm size 2>/dev/null | tr -d '\r' | sed -n 's/.*: *\([0-9]*\)x\([0-9]*\)/\1 \2/p' | tail -1)
+  W=$(echo "$SZ" | awk '{print $1}'); H=$(echo "$SZ" | awk '{print $2}')
+  [ -z "${W:-}" ] && { W=1080; H=1920; }
+  MX=$((W / 2))
+  echo "screen ${W}x${H}" | tee -a "$OUT/plan.txt"
+}
+screen
+
 dump() {
   n=0
   while [ "$n" -lt 4 ]; do
@@ -67,6 +79,13 @@ tap() {
 shot() { adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null || true; echo "shot $1"; }
 miss() { echo "$1" >> "$OUT/misses.txt"; }
 home_showing() { dump | grep -qE 'text="(All sections|كل الأقسام|Quick tools|All tools|الأدوات السريعة)"'; }
+# The pack, not the home screen, is what the proof needs: home draws over an empty database.
+pack_ready() {
+  D=$(dump)
+  echo "$D" | grep -qiE 'missing database|not on the phone yet|قاعدة البيانات غير' && return 1
+  echo "$D" | grep -q 'class="android.widget.EditText"' && return 0
+  return 1
+}
 go_home() {
   i=0
   while [ "$i" -lt 6 ]; do
@@ -81,7 +100,7 @@ go_home() {
 card() {
   dump | grep 'clickable="true"' | grep -F 'text=""' \
     | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' \
-    | awk '{w=$3-$1; if (w>=800 && $2>=400 && $4<=1700) {print int(($1+$3)/2) " " int(($2+$4)/2); exit}}'
+    | awk -v wmin="$((W*6/10))" -v ymin="$((H*20/100))" -v ymax="$((H*88/100))" '{w=$3-$1; if (w>=wmin && $2>=ymin && $4<=ymax) {print int(($1+$3)/2) " " int(($2+$4)/2); exit}}'
 }
 
 # The photos, written where the card reads them, then the app restarted so its bitmap cache is empty.
@@ -132,21 +151,23 @@ install_version() {  # $1 version
   else
     miss "SIGN-IN MISS: no email field on the first screen ($v)"
   fi
-  i=0
-  while [ "$i" -lt 14 ]; do
-    D=$(dump | grep 'text="' | grep -iE 'text="[^"]{0,40}(start the download|download|تحميل|تنزيل|نزّل|ابدأ)[^"]{0,40}"' | centers | head -1)
-    [ -n "$D" ] && break
-    adb shell input swipe 540 1700 540 800 250; sleep 2
+  # The first-run page, then the updates page behind it, then the download itself. Nothing here
+  # re-taps a button it already pressed: a second press can restart the pack download.
+  i=0; tapped=""
+  while [ "$i" -lt 40 ]; do
+    if pack_ready; then echo "pack ready after $((i*5))s ($v)" >> "$OUT/steps.txt"; break; fi
+    D=$(dump | grep 'text="' | grep -iE 'text="[^"]{0,50}(download|تحميل|تنزيل|نزّل|ابدأ|updates page)' | centers | head -1)
+    if [ -n "$D" ] && [ "$D" != "$tapped" ]; then
+      echo "tapping the setup download button at $D ($v)" >> "$OUT/steps.txt"
+      tapped="$D"; tap $D
+      j=0; while [ "$j" -lt 12 ]; do pack_ready && break; sleep 10; j=$((j+1)); done
+    else
+      sleep 5
+      [ -n "$D" ] || adb shell input swipe $MX $((H*88/100)) $MX $((H*40/100)) 250
+    fi
     i=$((i + 1))
   done
-  [ -n "${D:-}" ] && { tap $D; sleep 8; } || miss "SETUP MISS: no download button ($v)"
-  i=0
-  while [ "$i" -lt 40 ]; do
-    home_showing && { echo "home after $((i*15))s ($v)" >> "$OUT/steps.txt"; break; }
-    if [ "$i" = 10 ] || [ "$i" = 25 ]; then go_home; fi
-    sleep 15; i=$((i + 1))
-  done
-  [ "$i" -ge 40 ] && miss "HOME MISS: home never came up ($v)"
+  pack_ready || miss "SETUP MISS: the pack never became ready ($v)"
   sleep 8
   return 0
 }
@@ -160,7 +181,7 @@ rows() {  # $1 tag, $2 query
   [ -z "$F" ] && F=$(by_desc "Search")
   [ -z "$F" ] && F=$(by_text "ابحث")
   if [ -z "$F" ]; then
-    adb shell input swipe 540 900 540 1500 250; sleep 2
+    adb shell input swipe $MX $((H*47/100)) $MX $((H*78/100)) 250; sleep 2
     F=$(wait_field 4)
   fi
   if [ -z "$F" ]; then miss "ROWS MISS: no search field ($tag)"; return 1; fi
@@ -174,7 +195,7 @@ rows() {  # $1 tag, $2 query
   done
   shot "$tag-01-rows"
   dump > "$OUT/$tag-01-rows.xml"
-  adb shell input swipe 540 1500 540 900 300; sleep 3
+  adb shell input swipe $MX $((H*78/100)) $MX $((H*47/100)) 300; sleep 3
   shot "$tag-02-rows-scrolled"
   dump > "$OUT/$tag-02-rows-scrolled.xml"
   [ -z "$R" ] && miss "ROWS MISS: no product card for $q ($tag)"
@@ -198,7 +219,7 @@ set_lang_ar() {
   if [ -z "$A" ]; then
     A=$(settle_text "عربي" 10)
     if [ -z "$A" ]; then
-      adb shell input swipe 540 400 540 1300 300; sleep 2
+      adb shell input swipe $MX $((H*20/100)) $MX $((H*68/100)) 300; sleep 2
       A=$(settle_text "عربي" 8)
     fi
   fi
