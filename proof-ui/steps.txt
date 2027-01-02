@@ -1,6 +1,6 @@
 === 1.0.291
-tapping the setup download button at 617 583 (1.0.291)
+pack ready after 30s (1.0.291)
 switched to Arabic
 === 1.0.292
-tapping the setup download button at 617 583 (1.0.292)
+pack ready after 30s (1.0.292)
 switched to Arabic
