@@ -477,6 +477,7 @@ dose_results() {  # $1 tag, $2 query, $3 age, $4 weight, $5 creatinine, $6 sex l
     miss "CREATININE PROBE: no creatinine field found ($tag)"
   fi
   shot "$tag-04-result"
+  adb logcat -d -s PdPackRead:D 2>/dev/null | tail -40 > "$OUT/$tag-leaflet-log.txt"
   dump > "$OUT/$tag-04-result.xml"
   tr '>' '\n' < "$OUT/$tag-04-result.xml" | sed -n 's/.*text="\([^"]*\)".*/\1/p' | grep -v '^$' > "$OUT/$tag-04-result-texts.txt" 2>/dev/null || true
   adb shell input swipe 540 1400 540 800 300; sleep 3
@@ -838,6 +839,20 @@ filters_empty() {  # $1 tag, $2 query
       return 0
     fi
   done
+  # The message is drawn at the foot of the scroll column, below the Options card, so a dump of the
+  # visible screen never contains it - run 53213100611 read "never showed" on a build that does draw
+  # it (1.0.291). Scroll to the bottom before calling it missing.
+  i=0
+  while [ "$i" -lt 6 ]; do
+    adb shell input swipe 540 1300 540 600 250; sleep 2
+    if dump | grep -qE 'text="(No products match these filters|مفيش منتجات بالفلاتر دي)"'; then
+      shot "$tag-02-empty"
+      dump > "$OUT/$tag-02-empty.xml"
+      echo "filters empty state found after scrolling ($tag)" >> "$OUT/steps.txt"
+      return 0
+    fi
+    i=$((i+1))
+  done
   # Still nothing: turn on a couple of chips and look again, so the state is reached by using the
   # sheet the way a person would rather than by guessing a coordinate.
   i=0
@@ -860,6 +875,34 @@ filters_empty() {  # $1 tag, $2 query
 }
 
 # --- English: the drug page, then the dose results
+ensure_leaflets() {  # $1 tag
+  tag="$1"
+  P=$(open_updates "$tag") || { miss "LEAFLETS MISS: no packs list reachable ($tag)"; return 1; }
+  tap $P; sleep 6
+  shot "$tag-01-packs"
+  dump > "$OUT/$tag-01-packs.xml"
+  L=$(by_text_prefix "Leaflet"); [ -z "$L" ] && L=$(by_text_prefix "النشرات"); [ -z "$L" ] && L=$(by_text_prefix "النشرة")
+  if [ -z "$L" ]; then miss "LEAFLETS MISS: no leaflet row in the packs list ($tag)"; return 1; fi
+  tap $L; sleep 6
+  shot "$tag-02-row"
+  dump > "$OUT/$tag-02-row.xml"
+  D=$(dump | grep 'text="' | grep -iE 'text="[^"]{0,30}(Download|download|تحميل|نزّل|تنزيل|Install|تثبيت)[^"]{0,30}"' | centers | head -1)
+  if [ -z "$D" ]; then
+    echo "leaflets: no download action offered on its row - the pack is already installed ($tag)" >> "$OUT/steps.txt"
+    return 0
+  fi
+  tap $D; sleep 12
+  i=0
+  while [ "$i" -lt 40 ]; do
+    dump | grep -qiE 'text="[^"]{0,30}(Download|تحميل|نزّل|تنزيل)[^"]{0,30}"' || break
+    sleep 15; i=$((i+1))
+  done
+  shot "$tag-03-after"
+  dump > "$OUT/$tag-03-after.xml"
+  echo "leaflets: install offered and tapped, waited $((i * 15))s for it to finish ($tag)" >> "$OUT/steps.txt"
+  return 0
+}
+
 drug_page en-drug-augmentin "Augmentin"
 drug_page en-drug-panadol "Panadol"
 directory en-directory
@@ -867,10 +910,16 @@ companies en-companies
 drug_page en-cosmetic-nivea "Nivea"
 search_letter en-letter-k "k" 0
 search_letter en-letter-none "ڤ" 1
+ensure_leaflets leaflets
 dose_results en-dose "Primperan" 60 80 "2.5" "Male"
 # The filters screen opened from a search that has real rows, so the dosage-form note has something
 # to count and nothing is selected yet (main, 1 Jan 2027: the note printed "0 forms" beside an All
 # chip showing one result, which read as a broken count).
+# The leaflets pack is 337 MB and the first-run download does not always bring it: the renal
+# guidance row then falls back to the generic sentence, and "the lookup found nothing" cannot be told
+# apart from "the pack is not here" (main, 2 Jan 2027). This step records which packs the phone holds,
+# installs the leaflets pack when it is missing, and says which of the two it was.
+
 filters_form_count() {  # $1 tag, $2 query
   tag="$1"; q="$2"
   go_home
