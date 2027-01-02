@@ -1,4 +1,5 @@
 before=1.0.291 after=1.0.292 cuts=PD-MED-14053 PD-MED-14060
+screen 1080x2340
 === 1.0.291
 downloaded 1.0.291 9c456d062c21d187bc31e38a0ae395f79fddeda51d92bc9a62b89bdabd907f97 30531158 bytes
 shot 1.0.291-01-first-screen
@@ -27,49 +28,49 @@ shot 1.0.292-ar-centrum-01-rows
 shot 1.0.292-ar-centrum-02-rows-scrolled
 shot 1.0.292-ar-panadol-01-rows
 shot 1.0.292-ar-panadol-02-rows-scrolled
-total 1168
--rw-r--r-- 1 runner runner 99741 Jan  2 06:34 1.0.291-01-first-screen.png
--rw-r--r-- 1 runner runner 38192 Jan  2 06:44 1.0.291-ar-centrum-01-rows.png
--rw-r--r-- 1 runner runner 11123 Jan  2 06:44 1.0.291-ar-centrum-01-rows.xml
--rw-r--r-- 1 runner runner 38228 Jan  2 06:44 1.0.291-ar-centrum-02-rows-scrolled.png
--rw-r--r-- 1 runner runner 11123 Jan  2 06:44 1.0.291-ar-centrum-02-rows-scrolled.xml
--rw-r--r-- 1 runner runner 38387 Jan  2 06:45 1.0.291-ar-panadol-01-rows.png
--rw-r--r-- 1 runner runner 11123 Jan  2 06:45 1.0.291-ar-panadol-01-rows.xml
--rw-r--r-- 1 runner runner 38332 Jan  2 06:45 1.0.291-ar-panadol-02-rows-scrolled.png
--rw-r--r-- 1 runner runner 11123 Jan  2 06:45 1.0.291-ar-panadol-02-rows-scrolled.xml
--rw-r--r-- 1 runner runner 43760 Jan  2 06:39 1.0.291-en-00-relaunch.png
--rw-r--r-- 1 runner runner 40028 Jan  2 06:40 1.0.291-en-centrum-01-rows.png
--rw-r--r-- 1 runner runner 10931 Jan  2 06:40 1.0.291-en-centrum-01-rows.xml
--rw-r--r-- 1 runner runner 40078 Jan  2 06:40 1.0.291-en-centrum-02-rows-scrolled.png
--rw-r--r-- 1 runner runner 10931 Jan  2 06:40 1.0.291-en-centrum-02-rows-scrolled.xml
--rw-r--r-- 1 runner runner 40000 Jan  2 06:42 1.0.291-en-panadol-01-rows.png
--rw-r--r-- 1 runner runner 10931 Jan  2 06:42 1.0.291-en-panadol-01-rows.xml
--rw-r--r-- 1 runner runner 40028 Jan  2 06:42 1.0.291-en-panadol-02-rows-scrolled.png
--rw-r--r-- 1 runner runner 10931 Jan  2 06:42 1.0.291-en-panadol-02-rows-scrolled.xml
--rw-r--r-- 1 runner runner 99091 Jan  2 06:46 1.0.292-01-first-screen.png
--rw-r--r-- 1 runner runner 37651 Jan  2 06:56 1.0.292-ar-centrum-01-rows.png
--rw-r--r-- 1 runner runner 10479 Jan  2 06:56 1.0.292-ar-centrum-01-rows.xml
--rw-r--r-- 1 runner runner 37689 Jan  2 06:56 1.0.292-ar-centrum-02-rows-scrolled.png
--rw-r--r-- 1 runner runner 10479 Jan  2 06:56 1.0.292-ar-centrum-02-rows-scrolled.xml
--rw-r--r-- 1 runner runner 37678 Jan  2 06:57 1.0.292-ar-panadol-01-rows.png
--rw-r--r-- 1 runner runner 10479 Jan  2 06:57 1.0.292-ar-panadol-01-rows.xml
--rw-r--r-- 1 runner runner 37687 Jan  2 06:57 1.0.292-ar-panadol-02-rows-scrolled.png
--rw-r--r-- 1 runner runner 10479 Jan  2 06:57 1.0.292-ar-panadol-02-rows-scrolled.xml
--rw-r--r-- 1 runner runner 43549 Jan  2 06:51 1.0.292-en-00-relaunch.png
--rw-r--r-- 1 runner runner 39649 Jan  2 06:52 1.0.292-en-centrum-01-rows.png
--rw-r--r-- 1 runner runner 10288 Jan  2 06:52 1.0.292-en-centrum-01-rows.xml
--rw-r--r-- 1 runner runner 39708 Jan  2 06:52 1.0.292-en-centrum-02-rows-scrolled.png
--rw-r--r-- 1 runner runner 10288 Jan  2 06:52 1.0.292-en-centrum-02-rows-scrolled.xml
--rw-r--r-- 1 runner runner 39621 Jan  2 06:54 1.0.292-en-panadol-01-rows.png
--rw-r--r-- 1 runner runner 10288 Jan  2 06:54 1.0.292-en-panadol-01-rows.xml
--rw-r--r-- 1 runner runner 39648 Jan  2 06:54 1.0.292-en-panadol-02-rows-scrolled.png
--rw-r--r-- 1 runner runner 10288 Jan  2 06:54 1.0.292-en-panadol-02-rows-scrolled.xml
--rw-r--r-- 1 runner runner    36 Jan  2 06:33 install-1.0.291.txt
--rw-r--r-- 1 runner runner    36 Jan  2 06:45 install-1.0.292.txt
--rw-r--r-- 1 runner runner 19443 Jan  2 06:54 lang-settings.xml
--rw-r--r-- 1 runner runner     0 Jan  2 06:57 listing.txt
--rw-r--r-- 1 runner runner   198 Jan  2 06:45 manifest.txt
--rw-r--r-- 1 runner runner   562 Jan  2 06:57 misses.txt
--rw-r--r-- 1 runner runner    60 Jan  2 06:33 plan.txt
--rw-r--r-- 1 runner runner   128 Jan  2 06:51 seed.txt
--rw-r--r-- 1 runner runner   112 Jan  2 06:55 steps.txt
+total 4476
+-rw-r--r-- 1 runner runner 657556 Jan  2 07:20 1.0.291-01-first-screen.png
+-rw-r--r-- 1 runner runner 157606 Jan  2 07:35 1.0.291-ar-centrum-01-rows.png
+-rw-r--r-- 1 runner runner  11547 Jan  2 07:35 1.0.291-ar-centrum-01-rows.xml
+-rw-r--r-- 1 runner runner 157659 Jan  2 07:35 1.0.291-ar-centrum-02-rows-scrolled.png
+-rw-r--r-- 1 runner runner  11547 Jan  2 07:35 1.0.291-ar-centrum-02-rows-scrolled.xml
+-rw-r--r-- 1 runner runner 158305 Jan  2 07:36 1.0.291-ar-panadol-01-rows.png
+-rw-r--r-- 1 runner runner  11547 Jan  2 07:36 1.0.291-ar-panadol-01-rows.xml
+-rw-r--r-- 1 runner runner 158258 Jan  2 07:36 1.0.291-ar-panadol-02-rows-scrolled.png
+-rw-r--r-- 1 runner runner  11547 Jan  2 07:36 1.0.291-ar-panadol-02-rows-scrolled.xml
+-rw-r--r-- 1 runner runner 165454 Jan  2 07:30 1.0.291-en-00-relaunch.png
+-rw-r--r-- 1 runner runner 175354 Jan  2 07:31 1.0.291-en-centrum-01-rows.png
+-rw-r--r-- 1 runner runner  11351 Jan  2 07:31 1.0.291-en-centrum-01-rows.xml
+-rw-r--r-- 1 runner runner 175254 Jan  2 07:31 1.0.291-en-centrum-02-rows-scrolled.png
+-rw-r--r-- 1 runner runner  11351 Jan  2 07:31 1.0.291-en-centrum-02-rows-scrolled.xml
+-rw-r--r-- 1 runner runner 175686 Jan  2 07:33 1.0.291-en-panadol-01-rows.png
+-rw-r--r-- 1 runner runner  11351 Jan  2 07:33 1.0.291-en-panadol-01-rows.xml
+-rw-r--r-- 1 runner runner 175538 Jan  2 07:33 1.0.291-en-panadol-02-rows-scrolled.png
+-rw-r--r-- 1 runner runner  11351 Jan  2 07:33 1.0.291-en-panadol-02-rows-scrolled.xml
+-rw-r--r-- 1 runner runner 655465 Jan  2 07:37 1.0.292-01-first-screen.png
+-rw-r--r-- 1 runner runner 154781 Jan  2 07:51 1.0.292-ar-centrum-01-rows.png
+-rw-r--r-- 1 runner runner  10899 Jan  2 07:51 1.0.292-ar-centrum-01-rows.xml
+-rw-r--r-- 1 runner runner 154824 Jan  2 07:51 1.0.292-ar-centrum-02-rows-scrolled.png
+-rw-r--r-- 1 runner runner  10899 Jan  2 07:51 1.0.292-ar-centrum-02-rows-scrolled.xml
+-rw-r--r-- 1 runner runner 155824 Jan  2 07:52 1.0.292-ar-panadol-01-rows.png
+-rw-r--r-- 1 runner runner  10899 Jan  2 07:52 1.0.292-ar-panadol-01-rows.xml
+-rw-r--r-- 1 runner runner 155779 Jan  2 07:52 1.0.292-ar-panadol-02-rows-scrolled.png
+-rw-r--r-- 1 runner runner  10899 Jan  2 07:52 1.0.292-ar-panadol-02-rows-scrolled.xml
+-rw-r--r-- 1 runner runner 165152 Jan  2 07:46 1.0.292-en-00-relaunch.png
+-rw-r--r-- 1 runner runner 172896 Jan  2 07:47 1.0.292-en-centrum-01-rows.png
+-rw-r--r-- 1 runner runner  10703 Jan  2 07:47 1.0.292-en-centrum-01-rows.xml
+-rw-r--r-- 1 runner runner 172790 Jan  2 07:47 1.0.292-en-centrum-02-rows-scrolled.png
+-rw-r--r-- 1 runner runner  10703 Jan  2 07:47 1.0.292-en-centrum-02-rows-scrolled.xml
+-rw-r--r-- 1 runner runner 174090 Jan  2 07:49 1.0.292-en-panadol-01-rows.png
+-rw-r--r-- 1 runner runner  10703 Jan  2 07:49 1.0.292-en-panadol-01-rows.xml
+-rw-r--r-- 1 runner runner 173978 Jan  2 07:49 1.0.292-en-panadol-02-rows-scrolled.png
+-rw-r--r-- 1 runner runner  10703 Jan  2 07:49 1.0.292-en-panadol-02-rows-scrolled.xml
+-rw-r--r-- 1 runner runner     36 Jan  2 07:20 install-1.0.291.txt
+-rw-r--r-- 1 runner runner     36 Jan  2 07:36 install-1.0.292.txt
+-rw-r--r-- 1 runner runner  22590 Jan  2 07:49 lang-settings.xml
+-rw-r--r-- 1 runner runner      0 Jan  2 07:52 listing.txt
+-rw-r--r-- 1 runner runner    198 Jan  2 07:36 manifest.txt
+-rw-r--r-- 1 runner runner    580 Jan  2 07:52 misses.txt
+-rw-r--r-- 1 runner runner     77 Jan  2 07:20 plan.txt
+-rw-r--r-- 1 runner runner    128 Jan  2 07:46 seed.txt
+-rw-r--r-- 1 runner runner    172 Jan  2 07:49 steps.txt
