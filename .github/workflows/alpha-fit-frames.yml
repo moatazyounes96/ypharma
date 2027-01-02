@@ -1,0 +1,64 @@
+name: Alpha-fit proof
+
+# The cut-out product photo in a result tile, on the build before the fit and on the build that
+# carries it: 1.0.291 then 1.0.292, the same two seeded cut-outs on both, both languages, with an
+# ordinary row beside them. Nothing is built here and nothing is published - the two photos are
+# written into the app's own files directory on the emulator (see tools/shot-alpha-fit.sh).
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/alpha-fit-frames.yml'
+      - 'tools/shot-alpha-fit.sh'
+      - 'ci/alphafit/**'
+
+permissions:
+  contents: write
+
+jobs:
+  frames:
+    name: Alpha-fit, 1.0.291 then 1.0.292
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Install both builds and shoot the rows
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: |
+            sh tools/shot-alpha-fit.sh 2>&1 | tee /tmp/alpha-fit.log || true
+            cp /tmp/alpha-fit.log proof-out-ui/run.log 2>/dev/null || true
+            ls -l proof-out-ui 2>/dev/null || true
+
+      - name: Upload the frames
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: alpha-fit-frames
+          path: proof-out-ui/
+          if-no-files-found: warn
+
+      - name: Commit the frames to ci/ui-frames
+        if: always()
+        run: |
+          set -uo pipefail
+          git config user.name "proof"
+          git config user.email "proof@pharmadex"
+          rm -rf proof-ui && mkdir -p proof-ui
+          cp -a proof-out-ui/. proof-ui/ 2>/dev/null || true
+          git add -A proof-ui
+          git commit -q -m "proof: alpha-fit rows, 1.0.291 and 1.0.292 (run $GITHUB_RUN_ID)" || echo "nothing to commit"
+          git push origin HEAD:ci/ui-frames || echo "push failed"
