@@ -565,7 +565,10 @@ private fun AltPeerCard(
     val chips = buildList {
         if (a.badge && ref != null && ref > 0 && price != null && price < ref) {
             add((if (arabic) "أرخص " else "") + priceLabel(ref - price, arabic) + (if (arabic) "" else " cheaper"))
-            add((if (arabic) "المرجع " else "Reference ") + priceLabel(ref, arabic))
+            // "Ref." rather than "Reference": the long word pushed the amount past the chip and the
+            // currency was cut off on an English card (his frame, 2 Jan 2027). The Arabic stays as it
+            // is - «المرجع» is short enough to fit with its amount.
+            add((if (arabic) "المرجع " else "Ref. ") + priceLabel(ref, arabic))
         }
     }
     // The card reads a catalogue row, and the peer carries the same facts under its own names: the

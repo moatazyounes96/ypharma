@@ -1487,26 +1487,12 @@ internal fun CatalogResultCard(
                     }
                     if (extraChips.isNotEmpty()) {
                         Spacer(Modifier.height(4.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            extraChips.forEach { chip ->
-                                Box(
-                                    Modifier
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .background(
-                                            if (tokens.isDark) Color.White.copy(alpha = 0.09f)
-                                            else Color(0xFF111318).copy(alpha = 0.07f)
-                                        )
-                                        .padding(horizontal = 6.dp, vertical = 1.5.dp),
-                                ) {
-                                    Text(
-                                        chip,
-                                        style = ddSt(10f, FontWeight.ExtraBold, tokens.textSecondary),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                            }
-                        }
+                        // A flow, not a single row: two chips whose text is long enough to meet used to
+                        // push the second one past the card's width, where it was cut with an ellipsis -
+                        // "Reference 137.00 E..." lost the currency, which on a price comparison is the
+                        // one thing that must never be cut (his frames, 2 Jan 2027). Wrapping costs a
+                        // taller card and keeps both values whole.
+                        ExtraChipFlow(chips = extraChips, tokens = tokens)
                     }
                 }
 
@@ -1593,6 +1579,35 @@ internal fun CatalogResultCard(
         }
     }
 
+}
+
+/** The card's extra chips, wrapped onto as many lines as they need. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ExtraChipFlow(chips: List<String>, tokens: DdTokens) {
+    androidx.compose.foundation.layout.FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        chips.forEach { chip ->
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(
+                        if (tokens.isDark) Color.White.copy(alpha = 0.09f)
+                        else Color(0xFF111318).copy(alpha = 0.07f)
+                    )
+                    .padding(horizontal = 6.dp, vertical = 1.5.dp),
+            ) {
+                Text(
+                    chip,
+                    style = ddSt(10f, FontWeight.ExtraBold, tokens.textSecondary),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
 }
 
 @Composable
