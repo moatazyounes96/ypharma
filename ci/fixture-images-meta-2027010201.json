@@ -1,0 +1,14 @@
+{
+ "alg": "ES256",
+ "built": "2027-01-02",
+ "bytes": 203388000,
+ "codec": "xz",
+ "db_bytes": 242135040,
+ "db_sha256": "18a25284c4147244e91e3c89792c91f0c538cc1cd69e917ebe8f873fdbde3bf2",
+ "file": "pd_images.db.xz.pdenc",
+ "key_id": "pharmadex-db-2026b",
+ "part": "images",
+ "sha256": "9b18e1da0a9f25418214e7197b8dde421b1234b8171b7392f173253a840f67d8",
+ "sig": "MEUCIA6FFnk2uk_bPgMGOnqnIdsqhKX5kY1LJYlCLxBBQLuKAiEAiMPLidEWTAzq6-q3G40ql_3HUuEynU3sKGPWiMZI6EA",
+ "version": 2027010201
+}

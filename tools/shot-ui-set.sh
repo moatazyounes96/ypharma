@@ -735,26 +735,27 @@ directory() {  # $1 tag
 # than trusted: his report was that the data-update row stayed after the update finished and stacked
 # seven deep, so the frame after the download is the one that answers him.
 open_updates() {  # -> centre of the packs list entry, or nothing
-  # Run 53146842109 filmed Settings and found no "Updates" entry because there is none: the packs list
-  # IS the updates surface ("Settings & Data" with one row per pack and its state). If that page is
-  # already on screen there is nothing to open.
+  # Run 53287131836 landed on the Notifications screen twice, once in the leaflets step and once here:
+  # the first thing this function asked for was content-desc "Updates", and the bell in the app's top
+  # bar carries exactly that, so the frame came back as "No notifications right now". The bell is gone
+  # from this list of candidates. What 1.0.293 actually draws is Settings with one row named
+  # "Updates & Offline Database" (SettingsScreen), and that row opens the list with one line per pack.
   U=$(by_text_prefix "Manage downloaded packs"); [ -n "$U" ] && { echo "$U"; return 0; }
-  U=$(by_desc "Updates"); [ -z "$U" ] && U=$(by_text "Updates")
-  [ -z "$U" ] && U=$(by_desc "التحديثات"); [ -z "$U" ] && U=$(by_text "التحديثات")
-  [ -n "$U" ] && { echo "$U"; return 0; }
   ST=$(by_desc "Settings"); [ -z "$ST" ] && ST=$(by_desc "الإعدادات")
   [ -z "$ST" ] && ST=$(by_text "Settings"); [ -z "$ST" ] && ST=$(by_text "الإعدادات")
   [ -z "$ST" ] && return 1
-  tap $ST; sleep 5
-  U=$(settle_text "Manage downloaded packs" 10); [ -n "$U" ] && { echo "$U"; return 0; }
-  U=$(settle_text "Updates" 4); [ -n "$U" ] && { echo "$U"; return 0; }
+  tap $ST; sleep 6
+  U=$(settle_text "Manage downloaded packs" 8); [ -n "$U" ] && { echo "$U"; return 0; }
+  # The settings section's own row, by the words it draws. The ampersand is escaped in the dump.
   i=0
   while [ "$i" -lt 6 ]; do
-    adb shell input swipe 540 1100 540 400 300; sleep 2
-    U=$(by_text_prefix "Manage downloaded packs"); [ -n "$U" ] && { echo "$U"; return 0; }
-    U=$(by_text_prefix "Updates"); [ -n "$U" ] && { echo "$U"; return 0; }
+    U=$(dump | grep -F 'text="Updates &amp; Offline Database"' | centers | head -1)
+    [ -z "$U" ] && U=$(dump | grep -F 'text="التحديثات وقاعدة البيانات"' | centers | head -1)
+    [ -n "$U" ] && { echo "$U"; return 0; }
+    adb shell input swipe 540 1200 540 500 300; sleep 2
     i=$((i+1))
   done
+  U=$(settle_text "Updates &amp; Offline" 3); [ -n "$U" ] && { echo "$U"; return 0; }
   return 1
 }
 

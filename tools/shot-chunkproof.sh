@@ -339,22 +339,19 @@ build_fixture() {
   # The planted database is the served one, unchanged, labelled one version behind: the point of
   # stage 2 is the update path, not new photo bytes. The first version of this fixture appended a
   # byte to ten photos, which only muddied what the trace was supposed to show.
-  # The meta has to carry every field the app reads: run 53287131930 planted only version, file,
-  # codec and the two hashes, the app treated it as no meta at all, kept its own version and never
-  # offered the update - so stage 2 filmed a phone re-securing its own database instead of an update.
-  # The pack's own size and hash come from the served version file, exactly as a real install left them.
-  curl -sS -o /tmp/fx/served.version.txt "$BASE/images.version.txt" || return 1
-  python3 - <<'FX'
+  # The meta has to be the real thing, signature and all. Two runs failed here: 53287131930 planted
+  # four fields and 53292849068 planted six without a signature, and both times the app read the file
+  # as no meta at all ("images v0 installed=true") and never offered the update. ci/fixture-images-meta-
+  # 2027010201.json is that version file signed with the release key for version 2027010201 over this
+  # pack's own bytes and hash, so the phone accepts it as a real older install and is offered the
+  # served version. Nothing is published: it is a fixture the proof plants on its own emulator.
+  cp "$repo/ci/fixture-images-meta-2027010201.json" /tmp/fx/images.meta || return 1
+  python3 -c "
 import hashlib, json
 h = hashlib.sha256(open('/tmp/fx/images.v1.db','rb').read()).hexdigest()
-size = len(open('/tmp/fx/images.v1.db','rb').read())
-served = json.load(open('/tmp/fx/served.version.txt'))
-meta = {"version": 2027010201, "file": served["file"], "codec": served["codec"],
-        "bytes": served["bytes"], "sha256": served["sha256"],
-        "db_bytes": size, "db_sha256": h}
-open('/tmp/fx/images.meta','w').write(json.dumps(meta))
-print("fixture db", size, "bytes, sha", h, "labelled 2027010201 against served", served["version"])
-FX
+meta = json.load(open('/tmp/fx/images.meta'))
+print('fixture db sha', h, 'meta db_sha256', meta['db_sha256'], 'labelled', meta['version'])
+"
   cd "$repo" || true
   FIXTURE=/tmp/fx/images.v1.db
   FIXTURE_META=/tmp/fx/images.meta
@@ -431,10 +428,15 @@ adb shell "cp /data/local/tmp/images.meta /data/data/$PKG/files/images.meta" 2>>
 # The cache is left in place: it was seeded from the version this phone installed, on the index's
 # own boundaries, and keeping it is the whole point of stage 2. Five blocks are dropped so the
 # update has a small, countable amount to fetch instead of nothing at all.
-adb shell "ls /data/data/$PKG/files/chunks/images" 2>/dev/null | head -5 > /tmp/dropped.txt
-adb shell "for f in \$(ls /data/data/$PKG/files/chunks/images | head -5); do rm -f /data/data/$PKG/files/chunks/images/\$f; done" 2>/dev/null || true
-adb shell "ls /data/data/$PKG/files/chunks/images | wc -l" >> "$OUT/steps.txt" 2>&1
-echo "dropped 5 cached blocks before the update" | tee -a "$OUT/steps.txt"
+# As root: the cache is app-private, and run 53292849068 counted it as a plain shell user, read
+# "0" and deleted nothing.
+adb root >/dev/null 2>&1 || true
+adb wait-for-device; sleep 2
+HELD=$(adb shell "ls /data/data/$PKG/files/chunks/images 2>/dev/null | wc -l" | tr -d '\r')
+echo "cache holds $HELD blocks before the update" | tee -a "$OUT/steps.txt"
+adb shell "for f in \$(ls /data/data/$PKG/files/chunks/images 2>/dev/null | head -5); do rm -f /data/data/$PKG/files/chunks/images/\$f; done" 2>/dev/null || true
+LEFT=$(adb shell "ls /data/data/$PKG/files/chunks/images 2>/dev/null | wc -l" | tr -d '\r')
+echo "cache holds $LEFT blocks after dropping five" | tee -a "$OUT/steps.txt"
 adb shell "chown \$(stat -c %u /data/data/$PKG):\$(stat -c %g /data/data/$PKG) /data/data/$PKG/files/images.v1.db /data/data/$PKG/files/images.meta" 2>/dev/null || true
 adb shell "ls -l /data/data/$PKG/files/images.v1.db /data/data/$PKG/files/images.meta" >> "$OUT/steps.txt" 2>&1
 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
