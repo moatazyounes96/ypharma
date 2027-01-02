@@ -1,0 +1,60 @@
++ echo --- steps reached
+--- steps reached
++ cat proof-out/steps.txt
++ echo none
+none
++ echo --- the break
+--- the break
++ cat proof-out/break.txt
+1+0 records in
+1+0 records out
+4096 bytes (4.0 K) copied, 0.001 s, 3.9 M/s
+pack size before 142303232, after 142303232 (unchanged on purpose)
+total 370388
+-rw------- 1 u0_a192 u0_a192       572 2027-01-02 05:52 PersistedInstallation.W0RFRkFVTFRd+MTo3ODQ5NTU2MjQ3NzY6YW5kcm9pZDpjZTYyOTk4MzA0NmE2MWMyZjU3Nzdk.json
+drwx------ 8 u0_a192 u0_a192      4096 2027-01-02 05:55 chunks
+-rw------- 1 u0_a192 u0_a192         0 2027-01-02 05:52 generatefid.lock
+-rw------- 1 u0_a192 u0_a192 234520576 2027-01-02 05:56 medicines.v1.db
+-rw------- 1 u0_a192 u0_a192   2369096 2027-01-02 05:56 medicines.v1.db-journal
+-rw------- 1 u0_a192 u0_a192        64 2027-01-02 05:54 medicines.v1.db.part.part.sha
+-rw------- 1 u0_a192 u0_a192         9 2027-01-02 05:55 medicines.v1.db.size
+-rw------- 1 u0_a192 u0_a192       487 2027-01-02 05:54 medicines.v1.meta
+-rw------- 1 u0_a192 u0_a192        10 2027-01-02 05:54 medicines.v1.version
+-rw------- 1 u0_a192 u0_a192        24 2027-01-02 05:56 profileInstalled
+-rw------- 1 u0_a192 u0_a192       483 2027-01-02 05:55 search.meta
+-rw------- 1 u0_a192 u0_a192 142303232 2027-01-02 05:56 search.v1.db
+-rw------- 1 u0_a192 u0_a192        64 2027-01-02 05:55 search.v1.db.part.part.sha
+-rw------- 1 u0_a192 u0_a192         9 2027-01-02 05:55 search.v1.db.size
+-rw------- 1 u0_a192 u0_a192        10 2027-01-02 05:55 search.version.txt
++ echo --- step 1: the app noticed (second launch)
+--- step 1: the app noticed (second launch)
++ cat proof-out/step-noticed.txt
+01-02 05:56:43.103  6687  6744 I PdTrace : db.open search is on the phone and did not open; the next launch looks at it
+01-02 05:57:11.322  6848  6883 I PdTrace : db.open search is on the phone and did not open; the next launch looks at it
++ echo --- step 2 and 3: forgotten and downloaded again (third launch)
+--- step 2 and 3: forgotten and downloaded again (third launch)
++ cat proof-out/step-healed.txt
+01-02 05:57:47.306  7119  7119 I PdTrace : db.heal medicines skipped: its file changed 62s ago
+01-02 05:57:47.309  7119  7119 I PdTrace : db.heal search skipped: its file changed 69s ago
++ echo --- step 4: the launch after the repair
+--- step 4: the launch after the repair
++ grep -E db.heal|db.verify search installed proof-out/trace-4-second-launch.txt
+01-02 06:13:51.096  8001  8001 I PdTrace : db.heal search unusable (will not open) at v2027010104: forgetting it
+01-02 06:13:52.621  8001  8001 I PdTrace : db.heal search forgotten: 6 files, 23 cached blocks
++ echo --- what the phone still holds
+--- what the phone still holds
++ cat proof-out/final-inventory.txt
+01-02 06:13:54.885  8001  8084 I PdTrace : selfcheck.pack medicines v2027010107 installed=true bytes=234340352 encrypted=true opened=true rows=product=105081,search_row=105081,product_pack_price=30118,logo=660,dosage_form=111 tables=18
+01-02 06:13:54.886  8001  8084 I PdTrace : selfcheck.pack search v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
+01-02 06:13:54.888  8001  8084 I PdTrace : selfcheck.pack images v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
+01-02 06:14:30.213  8132  8244 I PdTrace : selfcheck.pack medicines v2027010107 installed=true bytes=234340352 encrypted=true opened=true rows=product=105081,search_row=105081,product_pack_price=30118,logo=660,dosage_form=111 tables=18
+01-02 06:14:30.217  8132  8244 I PdTrace : selfcheck.pack search v2027010104 installed=true bytes=136425472 encrypted=false opened=true rows=search_row=105081 tables=11
+01-02 06:14:30.218  8132  8244 I PdTrace : selfcheck.pack images v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
++ echo --- misses
+--- misses
++ cat proof-out/misses.txt
+SEARCH MISS: the list drew no medicine rows for panadol (first)
+SEARCH MISS: the list drew no medicine rows for panadol (second-broken)
+SEARCH MISS: the list drew no medicine rows for panadol (third-repaired)
+LOOP: the heal fired again on a pack it had already repaired
+SEARCH MISS: no search box on the home screen (fourth-healthy)

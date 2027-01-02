@@ -1,0 +1,20 @@
+1+0 records in
+1+0 records out
+4096 bytes (4.0 K) copied, 0.001 s, 3.9 M/s
+pack size before 142303232, after 142303232 (unchanged on purpose)
+total 370388
+-rw------- 1 u0_a192 u0_a192       572 2027-01-02 05:52 PersistedInstallation.W0RFRkFVTFRd+MTo3ODQ5NTU2MjQ3NzY6YW5kcm9pZDpjZTYyOTk4MzA0NmE2MWMyZjU3Nzdk.json
+drwx------ 8 u0_a192 u0_a192      4096 2027-01-02 05:55 chunks
+-rw------- 1 u0_a192 u0_a192         0 2027-01-02 05:52 generatefid.lock
+-rw------- 1 u0_a192 u0_a192 234520576 2027-01-02 05:56 medicines.v1.db
+-rw------- 1 u0_a192 u0_a192   2369096 2027-01-02 05:56 medicines.v1.db-journal
+-rw------- 1 u0_a192 u0_a192        64 2027-01-02 05:54 medicines.v1.db.part.part.sha
+-rw------- 1 u0_a192 u0_a192         9 2027-01-02 05:55 medicines.v1.db.size
+-rw------- 1 u0_a192 u0_a192       487 2027-01-02 05:54 medicines.v1.meta
+-rw------- 1 u0_a192 u0_a192        10 2027-01-02 05:54 medicines.v1.version
+-rw------- 1 u0_a192 u0_a192        24 2027-01-02 05:56 profileInstalled
+-rw------- 1 u0_a192 u0_a192       483 2027-01-02 05:55 search.meta
+-rw------- 1 u0_a192 u0_a192 142303232 2027-01-02 05:56 search.v1.db
+-rw------- 1 u0_a192 u0_a192        64 2027-01-02 05:55 search.v1.db.part.part.sha
+-rw------- 1 u0_a192 u0_a192         9 2027-01-02 05:55 search.v1.db.size
+-rw------- 1 u0_a192 u0_a192        10 2027-01-02 05:55 search.version.txt

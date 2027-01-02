@@ -1,0 +1,2 @@
+01-02 05:57:47.306  7119  7119 I PdTrace : db.heal medicines skipped: its file changed 62s ago
+01-02 05:57:47.309  7119  7119 I PdTrace : db.heal search skipped: its file changed 69s ago

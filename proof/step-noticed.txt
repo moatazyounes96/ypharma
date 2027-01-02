@@ -1,0 +1,2 @@
+01-02 05:56:43.103  6687  6744 I PdTrace : db.open search is on the phone and did not open; the next launch looks at it
+01-02 05:57:11.322  6848  6883 I PdTrace : db.open search is on the phone and did not open; the next launch looks at it

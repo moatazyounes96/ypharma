@@ -1,0 +1,5 @@
+SEARCH MISS: the list drew no medicine rows for panadol (first)
+SEARCH MISS: the list drew no medicine rows for panadol (second-broken)
+SEARCH MISS: the list drew no medicine rows for panadol (third-repaired)
+LOOP: the heal fired again on a pack it had already repaired
+SEARCH MISS: no search box on the home screen (fourth-healthy)

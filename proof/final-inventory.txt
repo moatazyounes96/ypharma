@@ -1,0 +1,6 @@
+01-02 06:13:54.885  8001  8084 I PdTrace : selfcheck.pack medicines v2027010107 installed=true bytes=234340352 encrypted=true opened=true rows=product=105081,search_row=105081,product_pack_price=30118,logo=660,dosage_form=111 tables=18
+01-02 06:13:54.886  8001  8084 I PdTrace : selfcheck.pack search v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
+01-02 06:13:54.888  8001  8084 I PdTrace : selfcheck.pack images v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
+01-02 06:14:30.213  8132  8244 I PdTrace : selfcheck.pack medicines v2027010107 installed=true bytes=234340352 encrypted=true opened=true rows=product=105081,search_row=105081,product_pack_price=30118,logo=660,dosage_form=111 tables=18
+01-02 06:14:30.217  8132  8244 I PdTrace : selfcheck.pack search v2027010104 installed=true bytes=136425472 encrypted=false opened=true rows=search_row=105081 tables=11
+01-02 06:14:30.218  8132  8244 I PdTrace : selfcheck.pack images v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed

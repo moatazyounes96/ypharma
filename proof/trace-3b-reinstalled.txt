@@ -1,0 +1,128 @@
+01-02 05:57:44.243  7119  7155 I PdTrace : db.audit medicines open-before db=234340352 mtime=1798869404456 journal=0,wal=0,shm=0
+01-02 05:57:44.307  7119  7155 I PdTrace : db.open medicines try 3 keys sealed=true
+01-02 05:57:44.502  7119  7155 I PdTrace : db.open medicines opened with key 1 of 3 in 193ms
+01-02 05:57:44.613  7119  7155 I PdTrace : db.audit medicines open-after ok=true db=234340352 mtime=1798869404456 journal=0,wal=0,shm=0
+01-02 05:57:44.614  7119  7155 I PdTrace : db.open done 373ms medicines ok=true
+01-02 05:57:45.044  7119  7155 I PdTrace : selfcheck.rows done 417ms search_row=105081
+01-02 05:57:45.059  7119  7155 I PdTrace : db.audit search open-before db=142303232 mtime=1798869397464 journal=0,wal=0,shm=0
+01-02 05:57:45.071  7119  7155 I PdTrace : db.open search try 3 keys sealed=true
+01-02 05:57:45.125  7119  7155 I PdTrace : db.open search key 1 of 3 missed in 44ms: SQLiteNotADatabaseException: file is not a database (code 26): , while compiling: SELECT COUNT(*) FROM sqlite_schema;
+01-02 05:57:47.305  7119  7119 I PdTrace : db.audit medicines heal-check db=234340352 mtime=1798869404456 journal=0,wal=0,shm=0
+01-02 05:57:47.306  7119  7119 I PdTrace : db.heal medicines skipped: its file changed 62s ago
+01-02 05:57:47.308  7119  7119 I PdTrace : db.audit search heal-check db=142303232 mtime=1798869397464 journal=0,wal=0,shm=0
+01-02 05:57:47.309  7119  7119 I PdTrace : db.heal search skipped: its file changed 69s ago
+01-02 05:57:48.086  7119  7155 I PdTrace : db.open search key 2 of 3 missed in 2959ms: SQLiteNotADatabaseException: file is not a database (code 26): , while compiling: SELECT COUNT(*) FROM sqlite_schema;
+01-02 05:57:48.094  7119  7155 I PdTrace : db.open search key 3 of 3 missed in 6ms: SQLiteNotADatabaseException: file is not a database (code 26): , while compiling: SELECT COUNT(*) FROM sqlite_schema;
+01-02 05:57:48.097  7119  7155 I PdTrace : db.audit search open-after ok=false db=142303232 mtime=1798869397464 journal=0,wal=0,shm=0
+01-02 05:57:48.098  7119  7155 I PdTrace : db.open done 3040ms search ok=false
+01-02 05:57:48.099  7119  7155 I PdTrace : db.open search is on the phone and did not open; the next launch looks at it
+01-02 05:57:48.100  7119  7169 I PdTrace : db.audit medicines open-before db=234340352 mtime=1798869404456 journal=0,wal=0,shm=0
+01-02 05:57:48.102  7119  7170 I PdTrace : db.audit medicines open-before db=234340352 mtime=1798869404456 journal=0,wal=0,shm=0
+01-02 05:57:48.103  7119  7170 I PdTrace : db.audit search open-before db=142303232 mtime=1798869397464 journal=0,wal=0,shm=0
+01-02 05:57:48.105  7119  7155 I PdTrace : search no index pack on the phone after 3043ms
+01-02 05:57:48.108  7119  7170 I PdTrace : db.open search try 3 keys sealed=true
+01-02 05:57:48.113  7119  7170 I PdTrace : db.open search key 1 of 3 missed in 3ms: SQLiteNotADatabaseException: file is not a database (code 26): , while compiling: SELECT COUNT(*) FROM sqlite_schema;
+01-02 05:57:49.482  7119  7170 I PdTrace : db.open search key 2 of 3 missed in 1368ms: SQLiteNotADatabaseException: file is not a database (code 26): , while compiling: SELECT COUNT(*) FROM sqlite_schema;
+01-02 05:57:49.489  7119  7170 I PdTrace : db.open search key 3 of 3 missed in 4ms: SQLiteNotADatabaseException: file is not a database (code 26): , while compiling: SELECT COUNT(*) FROM sqlite_schema;
+01-02 05:57:49.490  7119  7170 I PdTrace : db.audit search open-after ok=false db=142303232 mtime=1798869397464 journal=0,wal=0,shm=0
+01-02 05:57:49.490  7119  7170 I PdTrace : db.open done 1388ms search ok=false
+01-02 05:57:49.492  7119  7119 I PdTrace : db.audit search open-before db=142303232 mtime=1798869397464 journal=0,wal=0,shm=0
+01-02 05:57:49.496  7119  7119 I PdTrace : db.open search try 3 keys sealed=true
+01-02 05:57:49.500  7119  7119 I PdTrace : db.open search key 1 of 3 missed in 3ms: SQLiteNotADatabaseException: file is not a database (code 26): , while compiling: SELECT COUNT(*) FROM sqlite_schema;
+01-02 05:57:50.898  7119  7119 I PdTrace : db.open search key 2 of 3 missed in 1396ms: SQLiteNotADatabaseException: file is not a database (code 26): , while compiling: SELECT COUNT(*) FROM sqlite_schema;
+01-02 05:57:50.905  7119  7119 I PdTrace : db.open search key 3 of 3 missed in 6ms: SQLiteNotADatabaseException: file is not a database (code 26): , while compiling: SELECT COUNT(*) FROM sqlite_schema;
+01-02 05:57:50.907  7119  7119 I PdTrace : db.audit search open-after ok=false db=142303232 mtime=1798869397464 journal=0,wal=0,shm=0
+01-02 05:57:50.908  7119  7119 I PdTrace : db.open done 1416ms search ok=false
+01-02 05:57:50.910  7119  7200 I PdTrace : db.audit medicines open-before db=234340352 mtime=1798869404456 journal=0,wal=0,shm=0
+01-02 05:57:50.912  7119  7155 I PdTrace : db.audit search open-before db=142303232 mtime=1798869397464 journal=0,wal=0,shm=0
+01-02 05:57:50.926  7119  7155 I PdTrace : db.open search try 3 keys sealed=true
+01-02 05:57:50.943  7119  7155 I PdTrace : db.open search key 1 of 3 missed in 10ms: SQLiteNotADatabaseException: file is not a database (code 26): , while compiling: SELECT COUNT(*) FROM sqlite_schema;
+01-02 05:57:52.711  7119  7155 I PdTrace : db.open search key 2 of 3 missed in 1767ms: SQLiteNotADatabaseException: file is not a database (code 26): , while compiling: SELECT COUNT(*) FROM sqlite_schema;
+01-02 05:57:52.715  7119  7155 I PdTrace : db.open search key 3 of 3 missed in 3ms: SQLiteNotADatabaseException: file is not a database (code 26): , while compiling: SELECT COUNT(*) FROM sqlite_schema;
+01-02 05:57:52.716  7119  7155 I PdTrace : db.audit search open-after ok=false db=142303232 mtime=1798869397464 journal=0,wal=0,shm=0
+01-02 05:57:52.717  7119  7155 I PdTrace : db.open done 1805ms search ok=false
+01-02 05:57:52.719  7119  7155 I PdTrace : search no index pack on the phone after 4612ms
+01-02 05:57:52.719  7119  7200 I PdTrace : db.audit search open-before db=142303232 mtime=1798869397464 journal=0,wal=0,shm=0
+01-02 05:57:52.726  7119  7200 I PdTrace : db.open search try 3 keys sealed=true
+01-02 05:57:52.729  7119  7200 I PdTrace : db.open search key 1 of 3 missed in 3ms: SQLiteNotADatabaseException: file is not a database (code 26): , while compiling: SELECT COUNT(*) FROM sqlite_schema;
+01-02 05:57:54.041  7119  7200 I PdTrace : db.open search key 2 of 3 missed in 1309ms: SQLiteNotADatabaseException: file is not a database (code 26): , while compiling: SELECT COUNT(*) FROM sqlite_schema;
+01-02 05:57:54.045  7119  7200 I PdTrace : db.open search key 3 of 3 missed in 3ms: SQLiteNotADatabaseException: file is not a database (code 26): , while compiling: SELECT COUNT(*) FROM sqlite_schema;
+01-02 05:57:54.047  7119  7200 I PdTrace : db.audit search open-after ok=false db=142303232 mtime=1798869397464 journal=0,wal=0,shm=0
+01-02 05:57:54.048  7119  7200 I PdTrace : db.open done 1329ms search ok=false
+01-02 05:57:54.050  7119  7200 I PdTrace : selfcheck.pack medicines v2027010107 installed=true bytes=234340352 encrypted=true opened=true rows=product=105081,search_row=105081,product_pack_price=30118,logo=660,dosage_form=111 tables=18
+01-02 05:57:54.051  7119  7200 I PdTrace : selfcheck.pack search v2027010104 installed=true bytes=142303232 encrypted=true opened=false rows= tables=0 problem=will not open with this phone's key
+01-02 05:57:54.051  7119  7200 I PdTrace : selfcheck.pack images v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
+01-02 05:57:54.052  7119  7119 I PdTrace : db.audit medicines open-before db=234340352 mtime=1798869404456 journal=0,wal=0,shm=0
+01-02 05:57:54.056  7119  7155 I PdTrace : db.audit search open-before db=142303232 mtime=1798869397464 journal=0,wal=0,shm=0
+01-02 05:57:54.061  7119  7155 I PdTrace : db.open search try 3 keys sealed=true
+01-02 05:57:54.072  7119  7155 I PdTrace : db.open search key 1 of 3 missed in 10ms: SQLiteNotADatabaseException: file is not a database (code 26): , while compiling: SELECT COUNT(*) FROM sqlite_schema;
+01-02 05:57:56.500  7119  7155 I PdTrace : db.open search key 2 of 3 missed in 2426ms: SQLiteNotADatabaseException: file is not a database (code 26): , while compiling: SELECT COUNT(*) FROM sqlite_schema;
+01-02 05:57:56.514  7119  7155 I PdTrace : db.open search key 3 of 3 missed in 11ms: SQLiteNotADatabaseException: file is not a database (code 26): , while compiling: SELECT COUNT(*) FROM sqlite_schema;
+01-02 05:57:56.516  7119  7155 I PdTrace : db.audit search open-after ok=false db=142303232 mtime=1798869397464 journal=0,wal=0,shm=0
+01-02 05:57:56.520  7119  7155 I PdTrace : db.open done 2466ms search ok=false
+01-02 05:57:56.521  7119  7155 I PdTrace : search no index pack on the phone after 3799ms
+01-02 05:57:56.522  7119  7169 I PdTrace : db.audit medicines open-before db=234340352 mtime=1798869404456 journal=0,wal=0,shm=0
+01-02 05:57:56.525  7119  7156 I PdTrace : db.audit medicines open-before db=234340352 mtime=1798869404456 journal=0,wal=0,shm=0
+01-02 05:57:56.527  7119  7199 I PdTrace : db.audit search open-before db=142303232 mtime=1798869397464 journal=0,wal=0,shm=0
+01-02 05:57:56.545  7119  7199 I PdTrace : db.open search try 3 keys sealed=true
+01-02 05:57:56.590  7119  7199 I PdTrace : db.open search key 1 of 3 missed in 42ms: SQLiteNotADatabaseException: file is not a database (code 26): , while compiling: SELECT COUNT(*) FROM sqlite_schema;
+01-02 05:57:59.592  7119  7199 I PdTrace : db.open search key 2 of 3 missed in 2998ms: SQLiteNotADatabaseException: file is not a database (code 26): , while compiling: SELECT COUNT(*) FROM sqlite_schema;
+01-02 05:57:59.598  7119  7199 I PdTrace : db.open search key 3 of 3 missed in 3ms: SQLiteNotADatabaseException: file is not a database (code 26): , while compiling: SELECT COUNT(*) FROM sqlite_schema;
+01-02 05:57:59.600  7119  7199 I PdTrace : db.audit search open-after ok=false db=142303232 mtime=1798869397464 journal=0,wal=0,shm=0
+01-02 05:57:59.600  7119  7199 I PdTrace : db.open done 3075ms search ok=false
+01-02 05:57:59.602  7119  7201 I PdTrace : db.audit search open-before db=142303232 mtime=1798869397464 journal=0,wal=0,shm=0
+01-02 05:57:59.607  7119  7201 I PdTrace : db.open search try 3 keys sealed=true
+01-02 05:57:59.611  7119  7201 I PdTrace : db.open search key 1 of 3 missed in 3ms: SQLiteNotADatabaseException: file is not a database (code 26): , while compiling: SELECT COUNT(*) FROM sqlite_schema;
+01-02 05:58:00.917  7119  7201 I PdTrace : db.open search key 2 of 3 missed in 1303ms: SQLiteNotADatabaseException: file is not a database (code 26): , while compiling: SELECT COUNT(*) FROM sqlite_schema;
+01-02 05:58:00.922  7119  7201 I PdTrace : db.open search key 3 of 3 missed in 3ms: SQLiteNotADatabaseException: file is not a database (code 26): , while compiling: SELECT COUNT(*) FROM sqlite_schema;
+01-02 05:58:00.923  7119  7201 I PdTrace : db.audit search open-after ok=false db=142303232 mtime=1798869397464 journal=0,wal=0,shm=0
+01-02 05:58:00.924  7119  7201 I PdTrace : db.open done 1322ms search ok=false
+01-02 05:58:00.929  7119  7169 I PdTrace : db.audit search open-before db=142303232 mtime=1798869397464 journal=0,wal=0,shm=0
+01-02 05:58:00.933  7119  7169 I PdTrace : db.open search try 3 keys sealed=true
+01-02 05:58:00.936  7119  7169 I PdTrace : db.open search key 1 of 3 missed in 3ms: SQLiteNotADatabaseException: file is not a database (code 26): , while compiling: SELECT COUNT(*) FROM sqlite_schema;
+01-02 05:58:02.258  7119  7169 I PdTrace : db.open search key 2 of 3 missed in 1320ms: SQLiteNotADatabaseException: file is not a database (code 26): , while compiling: SELECT COUNT(*) FROM sqlite_schema;
+01-02 05:58:02.262  7119  7169 I PdTrace : db.open search key 3 of 3 missed in 3ms: SQLiteNotADatabaseException: file is not a database (code 26): , while compiling: SELECT COUNT(*) FROM sqlite_schema;
+01-02 05:58:02.263  7119  7169 I PdTrace : db.audit search open-after ok=false db=142303232 mtime=1798869397464 journal=0,wal=0,shm=0
+01-02 05:58:02.264  7119  7169 I PdTrace : db.open done 1336ms search ok=false
+01-02 05:58:02.265  7119  7201 I PdTrace : db.audit search open-before db=142303232 mtime=1798869397464 journal=0,wal=0,shm=0
+01-02 05:58:02.270  7119  7201 I PdTrace : db.open search try 3 keys sealed=true
+01-02 05:58:02.273  7119  7201 I PdTrace : db.open search key 1 of 3 missed in 2ms: SQLiteNotADatabaseException: file is not a database (code 26): , while compiling: SELECT COUNT(*) FROM sqlite_schema;
+01-02 05:58:03.804  7119  7201 I PdTrace : db.open search key 2 of 3 missed in 1530ms: SQLiteNotADatabaseException: file is not a database (code 26): , while compiling: SELECT COUNT(*) FROM sqlite_schema;
+01-02 05:58:03.810  7119  7201 I PdTrace : db.open search key 3 of 3 missed in 3ms: SQLiteNotADatabaseException: file is not a database (code 26): , while compiling: SELECT COUNT(*) FROM sqlite_schema;
+01-02 05:58:03.811  7119  7201 I PdTrace : db.audit search open-after ok=false db=142303232 mtime=1798869397464 journal=0,wal=0,shm=0
+01-02 05:58:03.812  7119  7201 I PdTrace : db.open done 1547ms search ok=false
+01-02 05:58:03.813  7119  7170 I PdTrace : db.audit medicines open-before db=234340352 mtime=1798869404456 journal=0,wal=0,shm=0
+01-02 05:58:03.814  7119  7201 I PdTrace : db.audit search open-before db=142303232 mtime=1798869397464 journal=0,wal=0,shm=0
+01-02 05:58:03.819  7119  7201 I PdTrace : db.open search try 3 keys sealed=true
+01-02 05:58:03.825  7119  7201 I PdTrace : db.open search key 1 of 3 missed in 5ms: SQLiteNotADatabaseException: file is not a database (code 26): , while compiling: SELECT COUNT(*) FROM sqlite_schema;
+01-02 05:58:05.559  7119  7201 I PdTrace : db.open search key 2 of 3 missed in 1730ms: SQLiteNotADatabaseException: file is not a database (code 26): , while compiling: SELECT COUNT(*) FROM sqlite_schema;
+01-02 05:58:05.564  7119  7201 I PdTrace : db.open search key 3 of 3 missed in 3ms: SQLiteNotADatabaseException: file is not a database (code 26): , while compiling: SELECT COUNT(*) FROM sqlite_schema;
+01-02 05:58:05.565  7119  7201 I PdTrace : db.audit search open-after ok=false db=142303232 mtime=1798869397464 journal=0,wal=0,shm=0
+01-02 05:58:05.566  7119  7201 I PdTrace : db.open done 1752ms search ok=false
+01-02 05:58:05.570  7119  7223 I PdTrace : db.audit medicines open-before db=234340352 mtime=1798869404456 journal=0,wal=0,shm=0
+01-02 05:58:05.574  7119  7224 I PdTrace : db.audit medicines open-before db=234340352 mtime=1798869404456 journal=0,wal=0,shm=0
+01-02 05:58:05.581  7119  7225 I PdTrace : db.audit medicines open-before db=234340352 mtime=1798869404456 journal=0,wal=0,shm=0
+01-02 05:58:05.585  7119  7201 I PdTrace : db.audit search open-before db=142303232 mtime=1798869397464 journal=0,wal=0,shm=0
+01-02 05:58:05.591  7119  7201 I PdTrace : db.open search try 3 keys sealed=true
+01-02 05:58:05.604  7119  7201 I PdTrace : db.open search key 1 of 3 missed in 12ms: SQLiteNotADatabaseException: file is not a database (code 26): , while compiling: SELECT COUNT(*) FROM sqlite_schema;
+01-02 05:58:07.495  7119  7201 I PdTrace : db.open search key 2 of 3 missed in 1889ms: SQLiteNotADatabaseException: file is not a database (code 26): , while compiling: SELECT COUNT(*) FROM sqlite_schema;
+01-02 05:58:07.500  7119  7201 I PdTrace : db.open search key 3 of 3 missed in 3ms: SQLiteNotADatabaseException: file is not a database (code 26): , while compiling: SELECT COUNT(*) FROM sqlite_schema;
+01-02 05:58:07.501  7119  7201 I PdTrace : db.audit search open-after ok=false db=142303232 mtime=1798869397464 journal=0,wal=0,shm=0
+01-02 05:58:07.502  7119  7201 I PdTrace : db.open done 1918ms search ok=false
+01-02 05:58:07.506  7119  7216 I PdTrace : db.audit medicines open-before db=234340352 mtime=1798869404456 journal=0,wal=0,shm=0
+01-02 05:58:07.511  7119  7226 I PdTrace : db.audit medicines open-before db=234340352 mtime=1798869404456 journal=0,wal=0,shm=0
+01-02 05:58:07.517  7119  7170 I PdTrace : db.audit medicines open-before db=234340352 mtime=1798869404456 journal=0,wal=0,shm=0
+01-02 05:58:07.518  7119  7201 I PdTrace : db.audit search open-before db=142303232 mtime=1798869397464 journal=0,wal=0,shm=0
+01-02 05:58:07.522  7119  7201 I PdTrace : db.open search try 3 keys sealed=true
+01-02 05:58:07.525  7119  7201 I PdTrace : db.open search key 1 of 3 missed in 3ms: SQLiteNotADatabaseException: file is not a database (code 26): , while compiling: SELECT COUNT(*) FROM sqlite_schema;
+01-02 05:58:09.035  7119  7201 I PdTrace : db.open search key 2 of 3 missed in 1508ms: SQLiteNotADatabaseException: file is not a database (code 26): , while compiling: SELECT COUNT(*) FROM sqlite_schema;
+01-02 05:58:09.041  7119  7201 I PdTrace : db.open search key 3 of 3 missed in 3ms: SQLiteNotADatabaseException: file is not a database (code 26): , while compiling: SELECT COUNT(*) FROM sqlite_schema;
+01-02 05:58:09.043  7119  7201 I PdTrace : db.audit search open-after ok=false db=142303232 mtime=1798869397464 journal=0,wal=0,shm=0
+01-02 05:58:09.044  7119  7201 I PdTrace : db.open done 1526ms search ok=false
+01-02 05:58:09.046  7119  7201 I PdTrace : db.audit search open-before db=142303232 mtime=1798869397464 journal=0,wal=0,shm=0
+01-02 05:58:09.052  7119  7201 I PdTrace : db.open search try 3 keys sealed=true
+01-02 05:58:09.058  7119  7201 I PdTrace : db.open search key 1 of 3 missed in 3ms: SQLiteNotADatabaseException: file is not a database (code 26): , while compiling: SELECT COUNT(*) FROM sqlite_schema;
+01-02 05:58:10.355  7119  7201 I PdTrace : db.open search key 2 of 3 missed in 1294ms: SQLiteNotADatabaseException: file is not a database (code 26): , while compiling: SELECT COUNT(*) FROM sqlite_schema;
+01-02 05:58:10.359  7119  7201 I PdTrace : db.open search key 3 of 3 missed in 3ms: SQLiteNotADatabaseException: file is not a database (code 26): , while compiling: SELECT COUNT(*) FROM sqlite_schema;
+01-02 05:58:10.361  7119  7201 I PdTrace : db.audit search open-after ok=false db=142303232 mtime=1798869397464 journal=0,wal=0,shm=0
+01-02 05:58:10.362  7119  7201 I PdTrace : db.open done 1317ms search ok=false

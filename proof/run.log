@@ -1,0 +1,1433 @@
++ PKG=com.pharmadex.app
++ PART=search
++ APK=app/build/outputs/apk/debug/app-debug.apk
++ OUT=proof-out
++ mkdir -p proof-out
++ adb wait-for-device
++ adb shell wm size 1080x1920
++ adb shell wm density 440
++ sleep 3
++ adb install -r app/build/outputs/apk/debug/app-debug.apk
++ grep -q Success proof-out/install.txt
++ adb shell pm grant com.pharmadex.app android.permission.POST_NOTIFICATIONS
++ cat
++ echo == first run: the app installs the search index and answers a search
+== first run: the app installs the search index and answers a search
++ adb logcat -c
++ launch
++ adb shell am force-stop com.pharmadex.app
++ adb shell monkey -p com.pharmadex.app -c android.intent.category.LAUNCHER 1
++ sleep 8
++ shot first-launch
++ adb exec-out screencap -p
++ signin
++ class_centers android.widget.EditText
++ sed -n 1p
++ dump
++ n=0
++ [ 0 -lt 4 ]
++ grep -F class="android.widget.EditText"
++ grep -q+  dumped to
+bounds_to_center
++ adb shell uiautomator dump /sdcard/ui.xml
++ awk {print int(($1 + $3) / 2) " " int(($2 + $4) / 2)}
++ sed -n s/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p
++ adb shell cat /sdcard/ui.xml
++ tr > \n
++ return 0
++ EMAIL=540 1054
++ [ -z 540 1054 ]
++ tap 540 1054
++ adb shell input tap 540 1054
++ sleep 1
++ sleep 3
++ adb shell input text test@pharmadex.app
++ sleep 2
++ + grep -qFdump text="test@pharmadex.app"
+
++ n=0
++ [ 0 -lt 4 ]
++ adb shell uiautomator dump /sdcard/ui.xml
++ grep -q dumped to
++ adb shell cat /sdcard/ui.xml
++ tr > \n
++ return 0
++ class_centers android.widget.EditText
++ sed -n 2p
++ grep -F class="android.widget.EditText"
++ bounds_to_center
++ dump
++ + n=0
++ sed[ -n 0 s/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p -lt
+ 4 ]
++ awk {print int(($1 + $3) / 2) " " int(($2 + $4) / 2)}
++ adb shell uiautomator dump /sdcard/ui.xml
++ grep -q dumped to
++ + tr >adb \n shell
+ cat /sdcard/ui.xml
++ return 0
++ PASS=483 801
++ [ -z 483 801 ]
++ tap 483 801
++ adb shell input tap 483 801
++ sleep 1
++ sleep 2
++ adb shell input text 123456
++ sleep 2
++ field_texts
++ sed -n 2p
++ dump
++ n=0
++ [ 0 -lt 4 ]
++ grep -F class="android.widget.EditText"
++ sed -n s/.*text="\([^"]*\)".*/\1/p
++ adb shell uiautomator dump /sdcard/ui.xml
++ grep -q dumped to
++ adb shell cat /sdcard/ui.xml
++ tr > \n
++ return 0
++ HELD=••••••
++ [ 18 -lt 6 ]
++ adb shell input keyevent 4
++ sleep 2
++ + tail -1text_centers
+ Sign In
++ grep -F text="Sign In"
++ dump
++ n=0
++ [ 0 -lt 4 ]
++ bounds_to_center
++ grep -q dumped to
++ sed -n s/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p
++ + awk {print int(($1 + $3) / 2) " " int(($2 + $4) / 2)}
+adb shell uiautomator dump /sdcard/ui.xml
++ adb shell cat /sdcard/ui.xml
++ tr > \n
++ return 0
++ BTN=540 1580
++ [ -n 540 1580 ]
++ [ -z 540 1580 ]
++ tap 540 1580
++ adb shell input tap 540 1580
++ sleep 1
++ sleep 10
++ sleep 3
++ shot setup-before
++ adb exec-out screencap -p
++ switch_off_row Product photos
++ text_centers Product photos
++ head -1
++ dump
++ n=0
++ [ 0 -lt 4 ]
++ grep -F text="Product photos"
++ adb shell uiautomator dump /sdcard/ui.xml
++ bounds_to_center
++ + grep -q dumped to
+sed -n s/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p
++ awk {print int(($1 + $3) / 2) " " int(($2 + $4) / 2)}
++ adb shell cat /sdcard/ui.xml
++ tr > \n
++ return 0
++ LBL=327 909
++ [ -n 327 909 ]
++ [ -n 327 909 ]
++ echo 327 909
++ awk {print $2}
++ LY=909
++ dump
++ n=0
++ [ 0 -lt 4 ]
++ adb+  shell uiautomator dump /sdcard/ui.xml
+grep -F checkable="true"
++ awk -v ly=909 {d = $2 - ly; if (d < 0) d = -d; if (best == "" || d < best) { best = d; line = $0 } } END { print line }
++ bounds_to_center
++ grep -q dumped to
++ sed -n s/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p
++ awk {print int(($1 + $3) / 2) " " int(($2 + $4) / 2)}
++ adb shell cat /sdcard/ui.xml
++ tr > \n
++ return 0
++ CHOSEN=876 909
++ [ -n 876 909 ]
++ tap 876 909
++ adb shell input tap 876 909
++ sleep 1
++ sleep 1
++ switch_off_row Interactions
++ text_centers Interactions
++ dump
++ n=0
++ + [ 0 -lt 4head ] -1
+
++ bounds_to_center
++ sed -n s/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p
++ adb shell uiautomator dump /sdcard/ui.xml
++ + + grep -q dumped to
+awk {print int(($1 + $3) / 2) " " int(($2 + $4) / 2)}
+grep -F text="Interactions"
++ adb shell cat /sdcard/ui.xml
++ tr > \n
++ return 0
++ LBL=336 1129
++ [ -n 336 1129 ]
++ [ -n 336 1129 ]
++ echo 336 1129
++ awk {print $2}
++ LY=1129
++ dump
++ n=0
++ [ 0 -lt 4 ]
++ adb shell uiautomator dump /sdcard/ui.xml
++ grep -F checkable="true"
++ grep -q dumped to
++ bounds_to_center
++ awk -v ly=1129 {d = $2 - ly; if (d < 0) d = -d; if (best == "" || d < best) { best = d; line = $0 } } END { print line }
++ awk {print int(($1 + $3) / 2) " " int(($2 + $4) / 2)}
++ sed -n s/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p
++ adb shell cat /sdcard/ui.xml
++ tr > \n
++ return 0
++ CHOSEN=876 1129
++ [ -n 876 1129 ]
++ tap 876 1129
++ adb shell input tap 876 1129
++ sleep 1
++ sleep 1
++ switch_off_row Dose rules
++ text_centers Dose rules
++ head -1
++ dump
++ n=0
++ [ 0 -lt 4 ]
++ grep -F text="Dose rules"
++ adb shell uiautomator dump /sdcard/ui.xml
++ bounds_to_center
++ sed -n s/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p
++ + grep -q dumped toawk
+ {print int(($1 + $3) / 2) " " int(($2 + $4) / 2)}
++ adb shell cat /sdcard/ui.xml
++ tr > \n
++ return 0
++ LBL=345 1349
++ [ -n 345 1349 ]
++ [ -n 345 1349 ]
++ echo 345 1349
++ awk {print $2}
++ LY=1349
++ grep+  -F checkable="true"
+dump
++ n=0
++ [ 0 -lt 4 ]
++ bounds_to_center
++ + adb shell uiautomator dump /sdcard/ui.xmlawk
+ {print int(($1 + $3) / 2) " " int(($2 + $4) / 2)}
++ awk -v ly=1349 {d = $2 - ly; if (d < 0) d = -d; if (best == "" || d < best) { best = d; line = $0 } } END { print line }
++ grep -q dumped to
++ sed -n s/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p
++ tr > \n
++ adb shell cat /sdcard/ui.xml
++ return 0
++ CHOSEN=876 1349
++ [ -n 876 1349 ]
++ tap 876 1349
++ adb shell input tap 876 1349
++ sleep 1
++ sleep 1
++ shot setup-optional-off
++ adb exec-out screencap -p
++ start_download setup-started
++ find_start_button
++ i=0
++ [ 0 -lt 8 ]
++ dump
++ n=0
++ [ 0 -lt 4 ]
++ adb shell uiautomator dump /sdcard/ui.xml
++ + grep -iF start the download
+grep text="
++ grep -q dumped to
++ bounds_to_center
++ head -1
++ sed -n s/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p
++ awk {print int(($1 + $3) / 2) " " int(($2 + $4) / 2)}
++ adb shell cat /sdcard/ui.xml
++ tr > \n
++ return 0
++ C=540 1891
++ [ -n 540 1891 ]
++ echo 540 1891
++ return 0
++ BTN=540 1891
++ [ -z 540 1891 ]
++ tap 540 1891
++ adb shell input tap 540 1891
++ sleep 1
++ sleep 3
++ i=0
++ [ 0 -lt 60 ]
++ trace
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ installed_re
++ echo db.verify search installed v|db.secure search installed encrypted|selfcheck.pack search v[0-9]+ installed=true
++ grep -qE db.verify search installed v|db.secure search installed encrypted|selfcheck.pack search v[0-9]+ installed=true
++ sleep 10
++ i=1
++ [ 1 -lt 60 ]
++ trace
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ installed_re
++ echo db.verify search installed v|db.secure search installed encrypted|selfcheck.pack search v[0-9]+ installed=true
++ grep -qE db.verify search installed v|db.secure search installed encrypted|selfcheck.pack search v[0-9]+ installed=true
++ sleep 10
++ i=2
++ [ 2 -lt 60 ]
++ trace
++ adb logcat -d -s PdTrace -t 6000
++ + installed_regrep
+ -iE medicines|search|images
++ echo db.verify search installed v|db.secure search installed encrypted|selfcheck.pack search v[0-9]+ installed=true
++ grep -qE db.verify search installed v|db.secure search installed encrypted|selfcheck.pack search v[0-9]+ installed=true
++ sleep 10
++ i=3
++ [ 3 -lt 60 ]
++ trace
++ installed_re
++ echo db.verify search installed v|db.secure search installed encrypted|selfcheck.pack search v[0-9]+ installed=true
++ grep -qE db.verify search installed v|db.secure search installed encrypted|selfcheck.pack search v[0-9]+ installed=true
++ grep -iE medicines|search|images+ 
+adb logcat -d -s PdTrace -t 6000
++ sleep 10
++ i=4
++ [ 4 -lt 60 ]
++ trace
++ grep -iE medicines|search|images
++ installed_re
++ echo db.verify search installed v|db.secure search installed encrypted|selfcheck.pack search v[0-9]+ installed=true
++ grep -qE db.verify search installed v|db.secure search installed encrypted|selfcheck.pack search v[0-9]+ installed=true
++ adb logcat -d -s PdTrace -t 6000
++ sleep 10
++ i=5
++ [ 5 -lt 60 ]
++ installed_re
++ echo db.verify search installed v|db.secure search installed encrypted|selfcheck.pack search v[0-9]+ installed=true
++ trace
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ grep -qE db.verify search installed v|db.secure search installed encrypted|selfcheck.pack search v[0-9]+ installed=true
++ sleep 10
++ i=6
++ [ 6 -lt 60 ]
++ trace
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ installed_re
++ echo db.verify search installed v|db.secure search installed encrypted|selfcheck.pack search v[0-9]+ installed=true
++ grep -qE db.verify search installed v|db.secure search installed encrypted|selfcheck.pack search v[0-9]+ installed=true
++ sleep 10
++ i=7
++ [ 7 -lt 60 ]
++ trace
++ adb logcat -d -s PdTrace -t 6000
++ installed_re
++ + echo db.verify search installed v|db.secure search installed encrypted|selfcheck.pack search v[0-9]+ installed=true
+grep -iE medicines|search|images
++ grep -qE db.verify search installed v|db.secure search installed encrypted|selfcheck.pack search v[0-9]+ installed=true
++ sleep 10
++ i=8
++ [ 8 -lt 60 ]
++ trace
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ installed_re
++ echo db.verify search installed v|db.secure search installed encrypted|selfcheck.pack search v[0-9]+ installed=true
++ grep -qE db.verify search installed v|db.secure search installed encrypted|selfcheck.pack search v[0-9]+ installed=true
++ sleep 10
++ i=9
++ [ 9 -lt 60 ]
++ trace
++ installed_re
++ echo db.verify search installed v|db.secure search installed encrypted|selfcheck.pack search v[0-9]+ installed=true
++ + grep -qEadb db.verify search installed v|db.secure search installed encrypted|selfcheck.pack search v[0-9]+ installed=true logcat
+ -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=10
++ [ 10 -lt 60 ]
++ trace
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ installed_re
++ echo db.verify search installed v|db.secure search installed encrypted|selfcheck.pack search v[0-9]+ installed=true
++ grep -qE db.verify search installed v|db.secure search installed encrypted|selfcheck.pack search v[0-9]+ installed=true
++ break
++ trace
++ grep -iE medicines|search|images
++ adb logcat -d -s PdTrace -t 6000
++ installed_re
++ echo db.verify search installed v|db.secure search installed encrypted|selfcheck.pack search v[0-9]+ installed=true
++ grep -qE db.verify search installed v|db.secure search installed encrypted|selfcheck.pack search v[0-9]+ installed=true
++ trace
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ search_works first
++ adb shell am force-stop com.pharmadex.app
++ adb shell monkey -p com.pharmadex.app -c android.intent.category.LAUNCHER 1
++ sleep 7
++ FIELD=
++ dump_raw
++ cp /tmp/ui.xml proof-out/first-home-1.xml
++ dump
++ n=0
++ [ 0 -lt 4 ]
++ grep -F resource-id="home-search-input"
++ + bounds_to_centeradb
+ shell uiautomator dump /sdcard/ui.xml
++ grep -q dumped to
++ head -1
++ sed -n s/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p
++ awk {print int(($1 + $3) / 2) " " int(($2 + $4) / 2)}
++ adb shell cat /sdcard/ui.xml
++ tr > \n
++ return 0
++ FIELD=500 682
++ [ -n 500 682 ]
++ break
++ [ -z 500 682 ]
++ tap 500 682
++ adb shell input tap 500 682
++ sleep 1
++ sleep 3
++ adb shell input text panadol
++ sleep 8
++ shot first-search-typed
++ adb exec-out screencap -p
++ dump_raw
++ cp /tmp/ui.xml proof-out/first-search.xml
++ grep -qiE Missing database|not on the phone yet|ليست على الهاتف /tmp/ui.xml
++ grep -q home-catalog-results /tmp/ui.xml
++ grep -qiE (بانادول|Panadol) /tmp/ui.xml
++ grep -qE EGP /tmp/ui.xml
++ echo SEARCH MISS: the list drew no medicine rows for panadol (first)
++ shot first-search-empty
++ adb exec-out screencap -p
++ return 1
++ echo == the pack is broken in place: same size, cannot be opened
+== the pack is broken in place: same size, cannot be opened
++ break_pack
++ tr -d \r\n
++ adb shell run-as com.pharmadex.app stat -c %s files/search.v1.db
++ SIZE_BEFORE=142303232
++ adb shell run-as com.pharmadex.app sh -c 'dd if=/dev/urandom of=files/search.v1.db bs=4096 count=1 seek=0 conv=notrunc'
++ adb shell run-as com.pharmadex.app stat -c %s files/search.v1.db
++ tr -d \r\n
++ SIZE_AFTER=142303232
++ echo pack size before 142303232, after 142303232 (unchanged on purpose)
++ adb shell run-as com.pharmadex.app ls -l files
++ [ -n 142303232 ]
++ [ 142303232 = 142303232 ]
++ shot broken-pack
++ adb exec-out screencap -p
++ echo == second launch: the app notices and leaves the note the heal looks for
+== second launch: the app notices and leaves the note the heal looks for
++ adb logcat -c
++ launch
++ adb shell am force-stop com.pharmadex.app
++ adb shell monkey -p com.pharmadex.app -c android.intent.category.LAUNCHER 1
++ sleep 8
++ sleep 20
++ search_works second-broken
++ adb shell am force-stop com.pharmadex.app
++ adb shell monkey -p com.pharmadex.app -c android.intent.category.LAUNCHER 1
++ sleep 7
++ FIELD=
++ dump_raw
++ cp /tmp/ui.xml proof-out/second-broken-home-1.xml
++ dump
++ n=0
++ [ 0 -lt 4 ]
++ + grep -Fbounds_to_center resource-id="home-search-input"
+
++ adb shell uiautomator dump /sdcard/ui.xml
++ head -1
++ + grep -q dumped to
+sed -n s/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p
++ awk {print int(($1 + $3) / 2) " " int(($2 + $4) / 2)}
++ adb shell cat /sdcard/ui.xml
++ tr > \n
++ return 0
++ FIELD=500 682
++ [ -n 500 682 ]
++ break
++ [ -z 500 682 ]
++ tap 500 682
++ adb shell input tap 500 682
++ sleep 1
++ sleep 3
++ adb shell input text panadol
++ sleep 8
++ shot second-broken-search-typed
++ adb exec-out screencap -p
++ dump_raw
++ cp /tmp/ui.xml proof-out/second-broken-search.xml
++ grep -qiE Missing database|not on the phone yet|ليست على الهاتف /tmp/ui.xml
++ grep -q home-catalog-results /tmp/ui.xml
++ grep -qiE (بانادول|Panadol) /tmp/ui.xml
++ grep -qE EGP /tmp/ui.xml
++ echo SEARCH MISS: the list drew no medicine rows for panadol (second-broken)
++ shot second-broken-search-empty
++ adb exec-out screencap -p
++ return 1
++ true
++ trace
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ grep -E db.open .*search .*(did not open|not on the phone) proof-out/trace-2-noticed.txt
++ adb shell run-as com.pharmadex.app ls -l files
++ echo == third launch: the heal forgets the part and downloads it again whole
+== third launch: the heal forgets the part and downloads it again whole
++ adb logcat -c
++ launch
++ adb shell am force-stop com.pharmadex.app
++ adb shell monkey -p com.pharmadex.app -c android.intent.category.LAUNCHER 1
++ sleep 8
++ i=0
++ [ 0 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=1
++ [ 1 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=2
++ [ 2 -lt 90 ]
++ grep -qE db.heal search (forgotten|unusable)
++ trace
++ grep -iE medicines|search|images
++ adb logcat -d -s PdTrace -t 6000
++ sleep 10
++ i=3
++ [ 3 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=4
++ [ 4 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=5
++ [ 5 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=6
++ [ 6 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=7
++ [ 7 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=8
++ [ 8 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=9
++ [ 9 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=10
++ [ 10 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=11
++ [ 11 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=12
++ [ 12 -lt 90 ]
++ trace
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ grep -qE db.heal search (forgotten|unusable)
++ sleep 10
++ i=13
++ [ 13 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=14
++ [ 14 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=15
++ [ 15 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=16
++ [ 16 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=17
++ [ 17 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=18
++ [ 18 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=19
++ [ 19 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=20
++ [ 20 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=21
++ [ 21 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=22
++ [ 22 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=23
++ [ 23 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=24
++ [ 24 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=25
++ [ 25 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=26
++ [ 26 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=27
++ [ 27 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=28
++ [ 28 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=29
++ [ 29 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=30
++ [ 30 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=31
++ [ 31 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=32
++ [ 32 -lt 90 ]
++ trace
++ + grep -qE db.heal search (forgotten|unusable)adb
+ logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=33
++ [ 33 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=34
++ [ 34 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=35
++ [ 35 -lt 90 ]
++ trace
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ grep -qE db.heal search (forgotten|unusable)
++ sleep 10
++ i=36
++ [ 36 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=37
++ [ 37 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=38
++ [ 38 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=39
++ [ 39 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=40
++ [ 40 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=41
++ [ 41 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=42
++ [ 42 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=43
++ [ 43 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=44
++ [ 44 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=45
++ [ 45 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ grep -iE medicines|search|images
++ adb logcat -d -s PdTrace -t 6000
++ sleep 10
++ i=46
++ [ 46 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=47
++ [ 47 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=48
++ [ 48 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=49
++ [ 49 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=50
++ [ 50 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ grep -iE medicines|search|images
++ adb logcat -d -s PdTrace -t 6000
++ sleep 10
++ i=51
++ [ 51 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=52
++ [ 52 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=53
++ [ 53 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ grep -iE medicines|search|images
++ adb logcat -d -s PdTrace -t 6000
++ sleep 10
++ i=54
++ [ 54 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=55
++ [ 55 -lt 90 ]
++ grep -qE db.heal search (forgotten|unusable)
++ trace
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=56
++ [ 56 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=57
++ [ 57 -lt 90 ]
++ trace
++ + adb logcatgrep -d -iE -s medicines|search|images PdTrace
+ -t 6000
++ grep -qE db.heal search (forgotten|unusable)
++ sleep 10
++ i=58
++ [ 58 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=59
++ [ 59 -lt 90 ]
++ + grep -qE db.heal search (forgotten|unusable)trace
+
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=60
++ [ 60 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=61
++ [ 61 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ grep -iE medicines|search|images
++ adb logcat -d -s PdTrace -t 6000
++ sleep 10
++ i=62
++ [ 62 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=63
++ [ 63 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=64
++ [ 64 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=65
++ [ 65 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=66
++ [ 66 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=67
++ [ 67 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=68
++ [ 68 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=69
++ [ 69 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=70
++ [ 70 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=71
++ [ 71 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=72
++ [ 72 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=73
++ [ 73 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=74
++ [ 74 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=75
++ [ 75 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=76
++ [ 76 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=77
++ [ 77 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=78
++ [ 78 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=79
++ [ 79 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=80
++ [ 80 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=81
++ [ 81 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=82
++ [ 82 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=83
++ [ 83 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=84
++ [ 84 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=85
++ [ 85 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=86
++ [ 86 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=87
++ [ 87 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=88
++ [ 88 -lt 90 ]
++ trace
++ + grep -qE db.heal search (forgotten|unusable)
+adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=89
++ [ 89 -lt 90 ]
++ trace
++ grep -qE db.heal search (forgotten|unusable)
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=90
++ [ 90 -lt 90 ]
++ sleep 10
++ trace
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ grep -E db.heal|db.verify search|db.secure search|self-heal proof-out/trace-3-healed.txt
++ shot healed
++ adb exec-out screencap -p
++ i=0
++ [ 0 -lt 60 ]
++ trace
++ adb logcat -d -s PdTrace -t 6000
++ installed_re
++ echo db.verify search installed v|db.secure search installed encrypted|selfcheck.pack search v[0-9]+ installed=true+ 
+grep -iE medicines|search|images
++ grep -qE db.verify search installed v|db.secure search installed encrypted|selfcheck.pack search v[0-9]+ installed=true
++ break
++ trace
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ search_works third-repaired
++ adb shell am force-stop com.pharmadex.app
++ adb shell monkey -p com.pharmadex.app -c android.intent.category.LAUNCHER 1
++ sleep 7
++ FIELD=
++ dump_raw
++ cp /tmp/ui.xml proof-out/third-repaired-home-1.xml
++ dump
++ n=0
++ [ 0 -lt 4 ]
++ grep -F resource-id="home-search-input"
++ + adbbounds_to_center shell
+ uiautomator dump /sdcard/ui.xml
++ head -1
++ + sedgrep -n -q s/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p dumped to
+
++ awk {print int(($1 + $3) / 2) " " int(($2 + $4) / 2)}
++ adb shell cat /sdcard/ui.xml
++ tr > \n
++ return 0
++ FIELD=500 682
++ [ -n 500 682 ]
++ break
++ [ -z 500 682 ]
++ tap 500 682
++ adb shell input tap 500 682
++ sleep 1
++ sleep 3
++ adb shell input text panadol
++ sleep 8
++ shot third-repaired-search-typed
++ adb exec-out screencap -p
++ dump_raw
++ cp /tmp/ui.xml proof-out/third-repaired-search.xml
++ grep -qiE Missing database|not on the phone yet|ليست على الهاتف /tmp/ui.xml
++ grep -q home-catalog-results /tmp/ui.xml
++ grep -qiE (بانادول|Panadol) /tmp/ui.xml
++ grep -qE EGP /tmp/ui.xml
++ echo SEARCH MISS: the list drew no medicine rows for panadol (third-repaired)
++ shot third-repaired-search-empty
++ adb exec-out screencap -p
++ return 1
++ shot repaired-search
++ adb exec-out screencap -p
++ echo == fourth launch: the heal does not fire again, and the pack it repaired is left alone
+== fourth launch: the heal does not fire again, and the pack it repaired is left alone
++ adb logcat -c
++ launch
++ adb shell am force-stop com.pharmadex.app
++ adb shell monkey -p com.pharmadex.app -c android.intent.category.LAUNCHER 1
++ sleep 8
++ sleep 30
++ trace
++ grep -iE medicines|search|images
++ adb logcat -d -s PdTrace -t 6000
++ grep -qE db.heal search proof-out/trace-4-second-launch.txt
++ echo LOOP: the heal fired again on a pack it had already repaired
++ search_works fourth-healthy
++ adb shell am force-stop com.pharmadex.app
++ adb shell monkey -p com.pharmadex.app -c android.intent.category.LAUNCHER 1
++ sleep 7
++ FIELD=
++ dump_raw
++ cp /tmp/ui.xml proof-out/fourth-healthy-home-1.xml
++ dump
++ n=0
++ [ 0 -lt 4 ]
++ grep -F resource-id="home-search-input"
++ bounds_to_center
++ adb shell uiautomator dump /sdcard/ui.xml
++ head -1
++ grep -q dumped to
++ awk {print int(($1 + $3) / 2) " " int(($2 + $4) / 2)}
++ sed -n s/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p
++ adb shell cat /sdcard/ui.xml
++ tr > \n
++ return 0
++ FIELD=
++ [ -n  ]
++ grep -F resource-id="home-search-field"
++ dump
++ n=0
++ [ 0 -lt 4 ]
++ bounds_to_center
++ adb+  shell uiautomator dump /sdcard/ui.xml
+head -1
++ awk {print int(($1 + $3) / 2) " " int(($2 + $4) / 2)}
++ grep -q dumped to
++ sed -n s/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p
++ tr > \n
++ adb shell cat /sdcard/ui.xml
++ return 0
++ FIELD=
++ [ -n  ]
++ adb shell input keyevent 4
++ sleep 2
++ adb shell input keyevent 4
++ sleep 2
++ dump_raw
++ cp /tmp/ui.xml proof-out/fourth-healthy-home-2.xml
++ dump
++ n=0
++ [ 0 -lt 4 ]
++ bounds_to_center
++ grep -F resource-id="home-search-input"
++ grep -q dumped to
++ head -1
++ adb shell uiautomator dump /sdcard/ui.xml
++ sed -n s/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p
++ awk {print int(($1 + $3) / 2) " " int(($2 + $4) / 2)}
++ tr > \n
++ adb shell cat /sdcard/ui.xml
++ return 0
++ FIELD=
++ [ -n  ]
++ + dump
+grep -F+  resource-id="home-search-field"n=0
+
++ [ 0 -lt 4 ]
++ bounds_to_center
++ head -1
++ grep -q dumped to
++ sed -n s/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p
++ adb shell uiautomator dump /sdcard/ui.xml
++ awk {print int(($1 + $3) / 2) " " int(($2 + $4) / 2)}
++ + tr >adb \n shell
+ cat /sdcard/ui.xml
++ return 0
++ FIELD=
++ [ -n  ]
++ adb shell input keyevent 4
++ sleep 2
++ adb shell input keyevent 4
++ sleep 2
++ dump_raw
++ cp /tmp/ui.xml proof-out/fourth-healthy-home-3.xml
++ dump
++ n=0
++ [ 0 -lt 4 ]
++ bounds_to_center
++ adb shell uiautomator dump /sdcard/ui.xml
++ + grephead -q -1 dumped to
++ 
+awk {print int(($1 + $3) / 2) " " int(($2 + $4) / 2)}
++ grep -F resource-id="home-search-input"
++ sed -n s/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p
++ adb shell cat /sdcard/ui.xml
++ tr > \n
++ return 0
++ FIELD=
++ [ -n  ]
++ dump
++ n=0
++ [ 0 -lt 4 ]
++ adb shell uiautomator dump+  /sdcard/ui.xml
+grep -F resource-id="home-search-field"
++ grep -q dumped to
++ bounds_to_center
++ head -1
++ + awksed {print int(($1 + $3) / 2) " " int(($2 + $4) / 2)} -n
+ s/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p
++ adb shell cat /sdcard/ui.xml
++ tr > \n
++ return 0
++ FIELD=
++ [ -n  ]
++ adb shell input keyevent 4
++ sleep 2
++ adb shell input keyevent 4
++ sleep 2
++ [ -z  ]
++ echo SEARCH MISS: no search box on the home screen (fourth-healthy)
++ shot fourth-healthy-no-field
++ adb exec-out screencap -p
++ return 1
++ echo == what the phone still holds at the end
+== what the phone still holds at the end
++ trace
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ grep -E selfcheck.pack proof-out/trace-5-final-inventory.txt
++ tail -6
++ grep -qE selfcheck.pack medicines .*installed=true proof-out/final-inventory.txt
++ echo == verdict
+== verdict
++ cat proof-out/verdict.txt
++ echo --- steps reached
+--- steps reached
++ cat proof-out/steps.txt
++ echo none
+none
++ echo --- the break
+--- the break
++ cat proof-out/break.txt
+1+0 records in
+1+0 records out
+4096 bytes (4.0 K) copied, 0.001 s, 3.9 M/s
+pack size before 142303232, after 142303232 (unchanged on purpose)
+total 370388
+-rw------- 1 u0_a192 u0_a192       572 2027-01-02 05:52 PersistedInstallation.W0RFRkFVTFRd+MTo3ODQ5NTU2MjQ3NzY6YW5kcm9pZDpjZTYyOTk4MzA0NmE2MWMyZjU3Nzdk.json
+drwx------ 8 u0_a192 u0_a192      4096 2027-01-02 05:55 chunks
+-rw------- 1 u0_a192 u0_a192         0 2027-01-02 05:52 generatefid.lock
+-rw------- 1 u0_a192 u0_a192 234520576 2027-01-02 05:56 medicines.v1.db
+-rw------- 1 u0_a192 u0_a192   2369096 2027-01-02 05:56 medicines.v1.db-journal
+-rw------- 1 u0_a192 u0_a192        64 2027-01-02 05:54 medicines.v1.db.part.part.sha
+-rw------- 1 u0_a192 u0_a192         9 2027-01-02 05:55 medicines.v1.db.size
+-rw------- 1 u0_a192 u0_a192       487 2027-01-02 05:54 medicines.v1.meta
+-rw------- 1 u0_a192 u0_a192        10 2027-01-02 05:54 medicines.v1.version
+-rw------- 1 u0_a192 u0_a192        24 2027-01-02 05:56 profileInstalled
+-rw------- 1 u0_a192 u0_a192       483 2027-01-02 05:55 search.meta
+-rw------- 1 u0_a192 u0_a192 142303232 2027-01-02 05:56 search.v1.db
+-rw------- 1 u0_a192 u0_a192        64 2027-01-02 05:55 search.v1.db.part.part.sha
+-rw------- 1 u0_a192 u0_a192         9 2027-01-02 05:55 search.v1.db.size
+-rw------- 1 u0_a192 u0_a192        10 2027-01-02 05:55 search.version.txt
++ echo --- step 1: the app noticed (second launch)
+--- step 1: the app noticed (second launch)
++ cat proof-out/step-noticed.txt
+01-02 05:56:43.103  6687  6744 I PdTrace : db.open search is on the phone and did not open; the next launch looks at it
+01-02 05:57:11.322  6848  6883 I PdTrace : db.open search is on the phone and did not open; the next launch looks at it
++ echo --- step 2 and 3: forgotten and downloaded again (third launch)
+--- step 2 and 3: forgotten and downloaded again (third launch)
++ cat proof-out/step-healed.txt
+01-02 05:57:47.306  7119  7119 I PdTrace : db.heal medicines skipped: its file changed 62s ago
+01-02 05:57:47.309  7119  7119 I PdTrace : db.heal search skipped: its file changed 69s ago
++ echo --- step 4: the launch after the repair
+--- step 4: the launch after the repair
++ grep -E db.heal|db.verify search installed proof-out/trace-4-second-launch.txt
+01-02 06:13:51.096  8001  8001 I PdTrace : db.heal search unusable (will not open) at v2027010104: forgetting it
+01-02 06:13:52.621  8001  8001 I PdTrace : db.heal search forgotten: 6 files, 23 cached blocks
++ echo --- what the phone still holds
+--- what the phone still holds
++ cat proof-out/final-inventory.txt
+01-02 06:13:54.885  8001  8084 I PdTrace : selfcheck.pack medicines v2027010107 installed=true bytes=234340352 encrypted=true opened=true rows=product=105081,search_row=105081,product_pack_price=30118,logo=660,dosage_form=111 tables=18
+01-02 06:13:54.886  8001  8084 I PdTrace : selfcheck.pack search v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
+01-02 06:13:54.888  8001  8084 I PdTrace : selfcheck.pack images v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
+01-02 06:14:30.213  8132  8244 I PdTrace : selfcheck.pack medicines v2027010107 installed=true bytes=234340352 encrypted=true opened=true rows=product=105081,search_row=105081,product_pack_price=30118,logo=660,dosage_form=111 tables=18
+01-02 06:14:30.217  8132  8244 I PdTrace : selfcheck.pack search v2027010104 installed=true bytes=136425472 encrypted=false opened=true rows=search_row=105081 tables=11
+01-02 06:14:30.218  8132  8244 I PdTrace : selfcheck.pack images v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
++ echo --- misses
+--- misses
++ cat proof-out/misses.txt
+SEARCH MISS: the list drew no medicine rows for panadol (first)
+SEARCH MISS: the list drew no medicine rows for panadol (second-broken)
+SEARCH MISS: the list drew no medicine rows for panadol (third-repaired)
+LOOP: the heal fired again on a pack it had already repaired
+SEARCH MISS: no search box on the home screen (fourth-healthy)
+total 5436
+-rw-r--r-- 1 runner runner    1356 Jan  2 05:56 break.txt
+-rw-r--r-- 1 runner runner  154771 Jan  2 05:56 broken-pack.png
+-rw-r--r-- 1 runner runner       0 Jan  2 05:52 display.txt
+-rw-r--r-- 1 runner runner      39 Jan  2 05:51 emulator-requested.txt
+-rw-r--r-- 1 runner runner    1289 Jan  2 05:57 files-after-notice.txt
+-rw-r--r-- 1 runner runner    1115 Jan  2 06:15 final-inventory.txt
+-rw-r--r-- 1 runner runner   21168 Jan  2 05:56 first-home-1.xml
+-rw-r--r-- 1 runner runner 1413599 Jan  2 05:53 first-launch.png
+-rw-r--r-- 1 runner runner  154651 Jan  2 05:56 first-search-empty.png
+-rw-r--r-- 1 runner runner  154651 Jan  2 05:56 first-search-typed.png
+-rw-r--r-- 1 runner runner    5721 Jan  2 05:56 first-search.xml
+-rw-r--r-- 1 runner runner    4533 Jan  2 06:14 fourth-healthy-home-1.xml
+-rw-r--r-- 1 runner runner    4533 Jan  2 06:14 fourth-healthy-home-2.xml
+-rw-r--r-- 1 runner runner   11927 Jan  2 06:15 fourth-healthy-home-3.xml
+-rw-r--r-- 1 runner runner 1234734 Jan  2 06:15 fourth-healthy-no-field.png
+-rw-r--r-- 1 runner runner 1084596 Jan  2 06:13 healed.png
+-rw-r--r-- 1 runner runner      36 Jan  2 05:52 install.txt
+-rw-r--r-- 1 runner runner     333 Jan  2 06:15 misses.txt
+-rw-r--r-- 1 runner runner  138713 Jan  2 06:13 repaired-search.png
+-rw-r--r-- 1 runner runner   39537 Jan  2 06:15 run.log
+-rw-r--r-- 1 runner runner     237 Jan  2 06:15 script-started.txt
+-rw-r--r-- 1 runner runner   21481 Jan  2 05:57 second-broken-home-1.xml
+-rw-r--r-- 1 runner runner  138080 Jan  2 05:57 second-broken-search-empty.png
+-rw-r--r-- 1 runner runner  138080 Jan  2 05:57 second-broken-search-typed.png
+-rw-r--r-- 1 runner runner    7384 Jan  2 05:57 second-broken-search.xml
+-rw-r--r-- 1 runner runner  153444 Jan  2 05:53 setup-before.png
+-rw-r--r-- 1 runner runner  166851 Jan  2 05:54 setup-optional-off.png
+-rw-r--r-- 1 runner runner     187 Jan  2 06:13 step-healed.txt
+-rw-r--r-- 1 runner runner     240 Jan  2 05:57 step-noticed.txt
+-rw-r--r-- 1 runner runner   21168 Jan  2 06:13 third-repaired-home-1.xml
+-rw-r--r-- 1 runner runner  138713 Jan  2 06:13 third-repaired-search-empty.png
+-rw-r--r-- 1 runner runner  138574 Jan  2 06:13 third-repaired-search-typed.png
+-rw-r--r-- 1 runner runner    7384 Jan  2 06:13 third-repaired-search.xml
+-rw-r--r-- 1 runner runner    6178 Jan  2 05:56 trace-1-first-install.txt
+-rw-r--r-- 1 runner runner   39682 Jan  2 05:57 trace-2-noticed.txt
+-rw-r--r-- 1 runner runner   18117 Jan  2 06:13 trace-3-healed.txt
+-rw-r--r-- 1 runner runner   18117 Jan  2 06:13 trace-3b-reinstalled.txt
+-rw-r--r-- 1 runner runner    8514 Jan  2 06:14 trace-4-second-launch.txt
+-rw-r--r-- 1 runner runner   18615 Jan  2 06:15 trace-5-final-inventory.txt
+-rw-r--r-- 1 runner runner    4210 Jan  2 06:15 verdict.txt
