@@ -1,15 +1,5 @@
 --------- beginning of main
-01-02 10:22:52.977 14707 14781 I PdTrace : db.audit search open-before db=142303232 mtime=1798883797785 journal=0,wal=0,shm=0
-01-02 10:22:55.562 14707 14781 I PdTrace : db.audit search open-before db=142303232 mtime=1798883797785 journal=0,wal=0,shm=0
-01-02 10:22:56.789 14707 14781 I PdTrace : db.audit search open-before db=142303232 mtime=1798883797785 journal=0,wal=0,shm=0
-01-02 10:23:06.327 14707 14782 I PdTrace : db.audit doses open-before db=42766336 mtime=1798884582953 journal=0,wal=0,shm=0
-01-02 10:23:06.329 14707 14782 I PdTrace : db.open doses try 3 keys sealed=true
-01-02 10:23:06.332 14707 14782 I PdTrace : db.open doses opened with key 1 of 3 in 3ms
-01-02 10:23:06.361 14707 14782 I PdTrace : db.audit doses open-after ok=true db=42766336 mtime=1798884582953 journal=0,wal=0,shm=0
-01-02 10:23:06.361 14707 14782 I PdTrace : db.open done 35ms doses ok=true
-01-02 10:23:06.362 14707 14782 I PdTrace : selfcheck.pack medicines v2027010108 installed=true bytes=239828992 encrypted=true opened=true rows=product=105081,search_row=105081,product_pack_price=30118,logo=660,dosage_form=111 tables=20
-01-02 10:23:06.362 14707 14782 I PdTrace : selfcheck.pack search v2027010104 installed=true bytes=142303232 encrypted=true opened=true rows=search_row=105081 tables=11
-01-02 10:23:06.362 14707 14782 I PdTrace : selfcheck.pack images v2027010202 installed=true bytes=246202368 encrypted=true opened=true rows= tables=3 problem=none of its tables are there
-01-02 10:23:06.362 14707 14782 I PdTrace : selfcheck.pack interactions v2026122313 installed=true bytes=473554944 encrypted=true opened=true rows=interaction_pair=510090,interaction_text=392732 tables=9
-01-02 10:23:06.362 14707 14782 I PdTrace : selfcheck.pack doses v2027010101 installed=true bytes=42766336 encrypted=true opened=true rows=dose_rule_engine=40823 tables=7
-01-02 10:23:06.362 14707 14782 I PdTrace : selfcheck.pack leaflets v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
+01-02 11:23:52.891 15107 15154 I PdTrace : db.audit search open-before db=142303232 mtime=1798887426268 journal=0,wal=0,shm=0
+01-02 11:23:59.662 15107 15154 I PdTrace : db.audit search open-before db=142303232 mtime=1798887426268 journal=0,wal=0,shm=0
+01-02 11:24:06.802 15107 15154 I PdTrace : db.audit search open-before db=142303232 mtime=1798887426268 journal=0,wal=0,shm=0
+01-02 11:24:12.509 15107 15154 I PdTrace : db.audit search open-before db=142303232 mtime=1798887426268 journal=0,wal=0,shm=0

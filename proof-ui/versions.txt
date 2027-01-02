@@ -1,1 +1,1 @@
-pinned='1.0.292' head='1.0.292' filming='1.0.292' url='https://cdn.pharmadex.workers.dev/releases/pharmadex-1.0.292.apk'
+pinned='1.0.293' head='1.0.293' filming='1.0.293' url='https://cdn.pharmadex.workers.dev/releases/pharmadex-1.0.293.apk'
