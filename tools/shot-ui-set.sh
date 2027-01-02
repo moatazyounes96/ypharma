@@ -892,7 +892,9 @@ ensure_leaflets() {  # $1 tag
   # packs list having drawn (run 53228871655 filmed Settings & Data). Tap the row by its own text and
   # wait for the list before reading it.
   P=$(open_updates "$tag") || true
-  S=$(by_text_prefix "Updates & Offline Database"); [ -z "$S" ] && S=$(by_text_prefix "التحديثات")
+  # The dump escapes the ampersand ("Updates &amp; Offline Database"), so the full label never matched
+  # and the tap never happened (run 53236399228 filmed Settings & Data twice). Match the first word.
+  S=$(by_text_prefix "Updates"); [ -z "$S" ] && S=$(by_text_prefix "التحديثات")
   [ -n "$S" ] && { tap $S; sleep 8; }
   shot "$tag-01-packs"
   dump > "$OUT/$tag-01-packs.xml"
