@@ -1,0 +1,85 @@
+01-02 06:05:11.421  7411  7446 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:11.460  7411  7446 I PdTrace : db.open medicines try 3 keys sealed=true
+01-02 06:05:11.529  7411  7446 I PdTrace : db.open medicines opened with key 1 of 3 in 68ms
+01-02 06:05:11.618  7411  7446 I PdTrace : db.audit medicines open-after ok=true db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:11.619  7411  7446 I PdTrace : db.open done 197ms medicines ok=true
+01-02 06:05:11.852  7411  7446 I PdTrace : selfcheck.rows done 231ms search_row=105081
+01-02 06:05:11.857  7411  7446 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:05:11.920  7411  7446 I PdTrace : db.open search try 3 keys sealed=true
+01-02 06:05:11.980  7411  7446 I PdTrace : db.open search opened with key 1 of 3 in 59ms
+01-02 06:05:12.186  7411  7446 I PdTrace : db.audit search open-after ok=true db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:05:12.188  7411  7446 I PdTrace : db.open done 331ms search ok=true
+01-02 06:05:12.188  7411  7446 I PdTrace : search.open done 332ms len=1
+01-02 06:05:12.190  7411  7446 I PdTrace : search.sql suggest start cap=2500ms
+01-02 06:05:12.205  7411  7446 I PdTrace : search.sql suggest 15ms rows=80
+01-02 06:05:12.206  7411  7446 I PdTrace : search.sql fetch start rows=80
+01-02 06:05:12.269  7411  7446 I PdTrace : search.sql fetch 63ms rows=80
+01-02 06:05:12.287  7411  7446 I PdTrace : search done 431ms rows=80 candidates=80 failedTiers=0 timedOut=0 len=1
+01-02 06:05:12.289  7411  7446 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:05:12.290  7411  7446 I PdTrace : search.open done 1ms len=8
+01-02 06:05:12.291  7411  7446 I PdTrace : search.sql exact start cap=2500ms
+01-02 06:05:12.295  7411  7446 I PdTrace : search.sql plan exact: MULTI-INDEX OR | INDEX 1 | SEARCH s USING INDEX idx_sr_name_key (name_key=?) | INDEX 2 | SEARCH s USING INDEX idx_sr_name_key_ar (name_key_ar=?) | 
+01-02 06:05:12.299  7411  7446 I PdTrace : search.sql exact 8ms rows=3
+01-02 06:05:12.300  7411  7446 I PdTrace : search.sql prefix start cap=2500ms
+01-02 06:05:12.302  7411  7446 I PdTrace : search.sql prefix 2ms rows=3
+01-02 06:05:12.303  7411  7446 I PdTrace : search.sql fts start cap=2500ms
+01-02 06:05:12.349  7411  7446 I PdTrace : search.sql fts 30ms rows=34
+01-02 06:05:12.350  7411  7446 I PdTrace : search.fts rows=34 in 48ms limit=320
+01-02 06:05:12.351  7411  7446 I PdTrace : search.sql fetch start rows=34
+01-02 06:05:12.358  7411  7462 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:12.369  7411  7461 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:12.383  7411  7461 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:05:12.390  7411  7500 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:12.397  7411  7446 I PdTrace : search.sql fetch 47ms rows=34
+01-02 06:05:12.414  7411  7446 I PdTrace : search done 125ms rows=34 candidates=34 failedTiers=0 timedOut=0 len=8
+01-02 06:05:12.485  7411  7446 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:05:12.508  7411  7446 I PdTrace : search.open done 24ms len=7
+01-02 06:05:12.522  7411  7446 I PdTrace : search.sql exact start cap=2500ms
+01-02 06:05:12.665  7411  7446 I PdTrace : search.sql plan exact: MULTI-INDEX OR | INDEX 1 | SEARCH s USING INDEX idx_sr_name_key (name_key=?) | INDEX 2 | SEARCH s USING INDEX idx_sr_name_key_ar (name_key_ar=?) | 
+01-02 06:05:12.697  7411  7446 I PdTrace : search.sql exact 187ms rows=0
+01-02 06:05:12.701  7411  7446 I PdTrace : search.sql prefix start cap=2500ms
+01-02 06:05:12.703  7411  7446 I PdTrace : search.sql prefix 4ms rows=0
+01-02 06:05:12.707  7411  7446 I PdTrace : search.sql fts start cap=2500ms
+01-02 06:05:12.822  7411  7446 I PdTrace : search.sql fts 118ms rows=0
+01-02 06:05:12.823  7411  7446 I PdTrace : search.fts rows=0 in 119ms limit=320
+01-02 06:05:12.835  7411  7446 I PdTrace : search.sql near start cap=2500ms
+01-02 06:05:13.120  7411  7411 I PdTrace : db.audit medicines heal-check db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:13.123  7411  7411 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:13.175  7411  7411 I PdTrace : db.audit search heal-check db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:05:13.754  7411  7500 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:05:14.646  7411  7500 I PdTrace : selfcheck.pack medicines v2027010107 installed=true bytes=239820800 encrypted=true opened=true rows=product=105081,search_row=105081,product_pack_price=30118,logo=660,dosage_form=111 tables=20
+01-02 06:05:14.651  7411  7500 I PdTrace : selfcheck.pack search v2027010104 installed=true bytes=142303232 encrypted=true opened=true rows=search_row=105081 tables=11
+01-02 06:05:14.653  7411  7500 I PdTrace : selfcheck.pack images v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
+01-02 06:05:15.364  7411  7510 I PdTrace : search.sql near cancelled at 2500ms
+01-02 06:05:15.431  7411  7446 I PdTrace : search.sql near 2608ms rows=2731
+01-02 06:05:15.433  7411  7446 I PdTrace : search.sql near start cap=2500ms
+01-02 06:05:16.295  7411  7446 I PdTrace : search.sql near 863ms rows=792
+01-02 06:05:16.296  7411  7446 I PdTrace : search.sql near start cap=2500ms
+01-02 06:05:16.437  7411  7446 I PdTrace : search.sql near 140ms rows=24
+01-02 06:05:16.450  7411  7446 I PdTrace : search.sql near start cap=2500ms
+01-02 06:05:16.674  7411  7446 I PdTrace : search.sql near 224ms rows=16
+01-02 06:05:16.675  7411  7446 I PdTrace : search.sql near start cap=2500ms
+01-02 06:05:16.872  7411  7446 I PdTrace : search.sql near 197ms rows=776
+01-02 06:05:16.873  7411  7446 I PdTrace : search.sql near start cap=2500ms
+01-02 06:05:16.893  7411  7411 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:17.231  7411  7446 I PdTrace : search.sql near 359ms rows=3603
+01-02 06:05:17.232  7411  7446 I PdTrace : search.sql fetch start rows=3
+01-02 06:05:17.235  7411  7446 I PdTrace : search.sql fetch 2ms rows=3
+01-02 06:05:17.236  7411  7446 I PdTrace : search done 4751ms rows=3 candidates=3 failedTiers=0 timedOut=0 len=7
+01-02 06:05:18.677  7411  7446 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:18.678  7411  7446 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:05:18.681  7411  7501 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:18.803  7411  7461 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:05:18.817  7411  7448 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:05:18.823  7411  7462 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:19.323  7411  7526 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:19.336  7411  7524 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:19.361  7411  7446 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:19.367  7411  7462 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:19.386  7411  7499 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:19.392  7411  7525 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:21.012  7411  7461 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:05:23.720  7411  7461 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:05:24.348  7411  7461 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:05:24.984  7411  7461 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:05:25.607  7411  7461 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0

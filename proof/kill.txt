@@ -1,0 +1,34 @@
+force-stop with .migrating at 43573248 bytes
++ pack_size search.v1.db
++ adb shell run-as com.pharmadex.app stat -c %s files/search.v1.db
++ tr -d \r\n
++ echo after the kill: search.v1.db plaintext=yes size=136425472
+after the kill: search.v1.db plaintext=yes size=136425472
++ echo after the kill: search.v1.db.migrating=44388352
+after the kill: search.v1.db.migrating=44388352
++ adb shell run-as com.pharmadex.app ls -l files
++ tr -d \r
+total 405540
+-rw------- 1 u0_a192 u0_a192       573 2027-01-02 05:51 PersistedInstallation.W0RFRkFVTFRd+MTo3ODQ5NTU2MjQ3NzY6YW5kcm9pZDpjZTYyOTk4MzA0NmE2MWMyZjU3Nzdk.json
+drwx------ 8 u0_a192 u0_a192      4096 2027-01-02 05:53 chunks
+-rw------- 1 u0_a192 u0_a192         0 2027-01-02 05:51 generatefid.lock
+-rw------- 1 u0_a192 u0_a192 234340352 2027-01-02 05:53 medicines.v1.db
+-rw------- 1 u0_a192 u0_a192        64 2027-01-02 05:53 medicines.v1.db.part.part.sha
+-rw------- 1 u0_a192 u0_a192         9 2027-01-02 05:53 medicines.v1.db.size
+-rw------- 1 u0_a192 u0_a192       487 2027-01-02 05:53 medicines.v1.meta
+-rw------- 1 u0_a192 u0_a192        10 2027-01-02 05:53 medicines.v1.version
+-rw------- 1 u0_a192 u0_a192        24 2027-01-02 05:51 profileInstalled
+-rw------- 1 u0_a192 u0_a192       483 2027-01-02 05:53 search.meta
+-rw------- 1 u0_a192 u0_a192 136425472 2027-01-02 05:53 search.v1.db
+-rw------- 1 u0_a192 u0_a192  44388352 2027-01-02 05:53 search.v1.db.migrating
+-rw------- 1 u0_a192 u0_a192      9728 2027-01-02 05:53 search.v1.db.migrating-journal
+-rw------- 1 u0_a192 u0_a192        23 2027-01-02 05:53 search.v1.db.migrating.src
+-rw------- 1 u0_a192 u0_a192        64 2027-01-02 05:53 search.v1.db.part.part.sha
+-rw------- 1 u0_a192 u0_a192        10 2027-01-02 05:53 search.version.txt
++ pack_size search.v1.db
++ adb shell run-as com.pharmadex.app stat -c %s files/search.v1.db
++ tr -d \r\n
++ echo after the relaunch: search.v1.db plaintext=no size=142303232
+after the relaunch: search.v1.db plaintext=no size=142303232
++ echo after the relaunch: leftovers=[]
+after the relaunch: leftovers=[]

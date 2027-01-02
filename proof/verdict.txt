@@ -1,0 +1,309 @@
++ echo --- sizes, launch by launch
+--- sizes, launch by launch
++ echo medicines.v1.db: 239820800 -> 239820800   search.v1.db: 142303232 -> 142303232
+medicines.v1.db: 239820800 -> 239820800   search.v1.db: 142303232 -> 142303232
++ echo --- the kill test
+--- the kill test
++ cat proof-out/kill.txt
+force-stop with .migrating at 43573248 bytes
++ pack_size search.v1.db
++ adb shell run-as com.pharmadex.app stat -c %s files/search.v1.db
++ tr -d \r\n
++ echo after the kill: search.v1.db plaintext=yes size=136425472
+after the kill: search.v1.db plaintext=yes size=136425472
++ echo after the kill: search.v1.db.migrating=44388352
+after the kill: search.v1.db.migrating=44388352
++ adb shell run-as com.pharmadex.app ls -l files
++ tr -d \r
+total 405540
+-rw------- 1 u0_a192 u0_a192       573 2027-01-02 05:51 PersistedInstallation.W0RFRkFVTFRd+MTo3ODQ5NTU2MjQ3NzY6YW5kcm9pZDpjZTYyOTk4MzA0NmE2MWMyZjU3Nzdk.json
+drwx------ 8 u0_a192 u0_a192      4096 2027-01-02 05:53 chunks
+-rw------- 1 u0_a192 u0_a192         0 2027-01-02 05:51 generatefid.lock
+-rw------- 1 u0_a192 u0_a192 234340352 2027-01-02 05:53 medicines.v1.db
+-rw------- 1 u0_a192 u0_a192        64 2027-01-02 05:53 medicines.v1.db.part.part.sha
+-rw------- 1 u0_a192 u0_a192         9 2027-01-02 05:53 medicines.v1.db.size
+-rw------- 1 u0_a192 u0_a192       487 2027-01-02 05:53 medicines.v1.meta
+-rw------- 1 u0_a192 u0_a192        10 2027-01-02 05:53 medicines.v1.version
+-rw------- 1 u0_a192 u0_a192        24 2027-01-02 05:51 profileInstalled
+-rw------- 1 u0_a192 u0_a192       483 2027-01-02 05:53 search.meta
+-rw------- 1 u0_a192 u0_a192 136425472 2027-01-02 05:53 search.v1.db
+-rw------- 1 u0_a192 u0_a192  44388352 2027-01-02 05:53 search.v1.db.migrating
+-rw------- 1 u0_a192 u0_a192      9728 2027-01-02 05:53 search.v1.db.migrating-journal
+-rw------- 1 u0_a192 u0_a192        23 2027-01-02 05:53 search.v1.db.migrating.src
+-rw------- 1 u0_a192 u0_a192        64 2027-01-02 05:53 search.v1.db.part.part.sha
+-rw------- 1 u0_a192 u0_a192        10 2027-01-02 05:53 search.version.txt
++ pack_size search.v1.db
++ adb shell run-as com.pharmadex.app stat -c %s files/search.v1.db
++ tr -d \r\n
++ echo after the relaunch: search.v1.db plaintext=no size=142303232
+after the relaunch: search.v1.db plaintext=no size=142303232
++ echo after the relaunch: leftovers=[]
+after the relaunch: leftovers=[]
++ echo --- pack files after each launch
+--- pack files after each launch
++ echo [files-launch1.txt]
+[files-launch1.txt]
++ grep -E v1\.db|\.size|\.version|plain-at-rest|migrating|journal|wal|shm proof-out/files-launch1.txt
+-rw------- 1 u0_a192 u0_a192 239820800 2027-01-02 05:54 medicines.v1.db
+-rw------- 1 u0_a192 u0_a192         9 2027-01-02 05:54 medicines.v1.db.broken
+-rw------- 1 u0_a192 u0_a192        11 2027-01-02 05:54 medicines.v1.db.migrations
+-rw------- 1 u0_a192 u0_a192        64 2027-01-02 05:53 medicines.v1.db.part.part.sha
+-rw------- 1 u0_a192 u0_a192         9 2027-01-02 05:53 medicines.v1.db.size
+-rw------- 1 u0_a192 u0_a192        10 2027-01-02 05:53 medicines.v1.version
+-rw------- 1 u0_a192 u0_a192 142303232 2027-01-02 05:54 search.v1.db
+-rw------- 1 u0_a192 u0_a192        64 2027-01-02 05:53 search.v1.db.part.part.sha
+-rw------- 1 u0_a192 u0_a192        10 2027-01-02 05:53 search.version.txt
++ echo [files-launch2.txt]
+[files-launch2.txt]
++ grep -E v1\.db|\.size|\.version|plain-at-rest|migrating|journal|wal|shm proof-out/files-launch2.txt
+-rw------- 1 u0_a192 u0_a192 239820800 2027-01-02 05:54 medicines.v1.db
+-rw------- 1 u0_a192 u0_a192        11 2027-01-02 05:54 medicines.v1.db.migrations
+-rw------- 1 u0_a192 u0_a192        64 2027-01-02 05:53 medicines.v1.db.part.part.sha
+-rw------- 1 u0_a192 u0_a192         9 2027-01-02 06:05 medicines.v1.db.size
+-rw------- 1 u0_a192 u0_a192        10 2027-01-02 05:53 medicines.v1.version
+-rw------- 1 u0_a192 u0_a192 142303232 2027-01-02 05:54 search.v1.db
+-rw------- 1 u0_a192 u0_a192        64 2027-01-02 05:53 search.v1.db.part.part.sha
+-rw------- 1 u0_a192 u0_a192         9 2027-01-02 06:05 search.v1.db.size
+-rw------- 1 u0_a192 u0_a192        10 2027-01-02 05:53 search.version.txt
++ echo [files-launch3.txt]
+[files-launch3.txt]
++ grep -E v1\.db|\.size|\.version|plain-at-rest|migrating|journal|wal|shm proof-out/files-launch3.txt
+-rw------- 1 u0_a192 u0_a192 239820800 2027-01-02 05:54 medicines.v1.db
+-rw------- 1 u0_a192 u0_a192        11 2027-01-02 05:54 medicines.v1.db.migrations
+-rw------- 1 u0_a192 u0_a192        64 2027-01-02 05:53 medicines.v1.db.part.part.sha
+-rw------- 1 u0_a192 u0_a192         9 2027-01-02 06:05 medicines.v1.db.size
+-rw------- 1 u0_a192 u0_a192        10 2027-01-02 05:53 medicines.v1.version
+-rw------- 1 u0_a192 u0_a192 142303232 2027-01-02 05:54 search.v1.db
+-rw------- 1 u0_a192 u0_a192        64 2027-01-02 05:53 search.v1.db.part.part.sha
+-rw------- 1 u0_a192 u0_a192         9 2027-01-02 06:05 search.v1.db.size
+-rw------- 1 u0_a192 u0_a192        10 2027-01-02 05:53 search.version.txt
++ echo --- audit lines per launch
+--- audit lines per launch
++ echo [audit-launch1.txt]
+[audit-launch1.txt]
++ cat proof-out/audit-launch1.txt
+01-02 05:53:48.103  6366  6406 I PdTrace : db.audit medicines open-before db=234340352 mtime=1798869208691 journal=0,wal=0,shm=0
+01-02 05:53:48.308  6366  6406 I PdTrace : db.audit medicines open-after ok=true db=234340352 mtime=1798869208691 journal=0,wal=0,shm=0
+01-02 05:53:48.528  6366  6406 I PdTrace : db.audit search open-before db=136425472 mtime=1798869218499 journal=0,wal=0,shm=0
+01-02 05:53:48.546  6366  6406 I PdTrace : db.audit search open-after ok=true db=136425472 mtime=1798869218499 journal=0,wal=0,shm=0
+01-02 05:53:48.596  6366  6406 I PdTrace : db.audit search open-before db=136425472 mtime=1798869218499 journal=0,wal=0,shm=0
+01-02 05:53:48.607  6366  6406 I PdTrace : db.audit search open-before db=136425472 mtime=1798869218499 journal=0,wal=0,shm=0
+01-02 05:53:49.197  6366  6407 I PdTrace : db.audit medicines open-before db=234340352 mtime=1798869208691 journal=0,wal=0,shm=0
+01-02 05:53:49.211  6366  6409 I PdTrace : db.audit medicines open-before db=234340352 mtime=1798869208691 journal=0,wal=0,shm=0
+01-02 05:53:49.222  6366  6409 I PdTrace : db.audit search open-before db=136425472 mtime=1798869218499 journal=0,wal=0,shm=0
+01-02 05:53:49.234  6366  6427 I PdTrace : db.audit medicines open-before db=234340352 mtime=1798869208691 journal=0,wal=0,shm=0
+01-02 05:53:50.270  6366  6366 I PdTrace : db.audit medicines heal-check db=234340352 mtime=1798869208691 journal=0,wal=0,shm=0
+01-02 05:53:50.272  6366  6366 I PdTrace : db.audit search heal-check db=136425472 mtime=1798869218499 journal=0,wal=0,shm=0
+01-02 05:53:50.913  6366  6427 I PdTrace : db.audit search open-before db=136425472 mtime=1798869218499 journal=0,wal=0,shm=0
+01-02 05:53:50.944  6366  6427 I PdTrace : db.audit search open-after ok=true db=136425472 mtime=1798869218499 journal=0,wal=0,shm=0
+01-02 05:53:53.839  6366  6366 I PdTrace : db.audit medicines open-before db=234340352 mtime=1798869208691 journal=0,wal=0,shm=0
+01-02 05:53:54.396  6366  6478 I PdTrace : db.audit medicines open-before db=234340352 mtime=1798869208691 journal=0,wal=0,shm=0
+01-02 05:53:54.413  6366  6426 I PdTrace : db.audit search open-before db=136425472 mtime=1798869218499 journal=0,wal=0,shm=0
+01-02 05:53:54.415  6366  6409 I PdTrace : db.audit search open-before db=136425472 mtime=1798869218499 journal=0,wal=0,shm=0
+01-02 05:53:54.417  6366  6407 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 05:53:54.418  6366  6407 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 05:53:54.544  6366  6407 I PdTrace : db.audit medicines open-before db=234340352 mtime=1798869208691 journal=0,wal=0,shm=0
+01-02 05:53:55.941  6366  6496 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 05:53:55.942  6366  6496 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 05:53:56.026  6366  6493 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 05:53:56.031  6366  6493 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 05:53:56.033  6366  6407 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 05:53:56.034  6366  6407 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 05:53:56.038  6366  6407 I PdTrace : db.audit medicines open-before db=234340352 mtime=1798869208691 journal=0,wal=0,shm=0
+01-02 05:53:56.039  6366  6493 I PdTrace : db.audit medicines open-before db=234340352 mtime=1798869208691 journal=0,wal=0,shm=0
+01-02 05:53:56.046  6366  6496 I PdTrace : db.audit medicines open-before db=234340352 mtime=1798869208691 journal=0,wal=0,shm=0
+01-02 05:53:56.154  6366  6498 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 05:53:56.176  6366  6498 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 05:53:56.216  6366  6498 I PdTrace : db.audit medicines open-before db=234340352 mtime=1798869208691 journal=0,wal=0,shm=0
+01-02 05:53:56.226  6366  6499 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 05:53:56.235  6366  6499 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 05:53:56.245  6366  6499 I PdTrace : db.audit medicines open-before db=234340352 mtime=1798869208691 journal=0,wal=0,shm=0
+01-02 05:53:56.328  6366  6497 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 05:53:56.329  6366  6497 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 05:53:56.353  6366  6497 I PdTrace : db.audit medicines open-before db=234340352 mtime=1798869208691 journal=0,wal=0,shm=0
+01-02 05:53:56.533  6366  6492 I PdTrace : db.audit medicines open-before db=234340352 mtime=1798869208691 journal=0,wal=0,shm=0
+01-02 05:53:56.562  6366  6492 I PdTrace : db.audit search open-before db=136425472 mtime=1798869218499 journal=0,wal=0,shm=0
+01-02 05:53:56.671  6366  6492 I PdTrace : db.audit search open-before db=136425472 mtime=1798869218499 journal=0,wal=0,shm=0
+01-02 05:53:57.455  6366  6492 I PdTrace : db.audit medicines open-before db=234340352 mtime=1798869208691 journal=0,wal=0,shm=0
+01-02 05:53:57.975  6366  6426 I PdTrace : db.audit search open-before db=136425472 mtime=1798869218499 journal=0,wal=0,shm=0
+01-02 05:53:59.875  6366  6426 I PdTrace : db.audit search open-before db=136425472 mtime=1798869218499 journal=0,wal=0,shm=0
+01-02 05:54:01.402  6366  6426 I PdTrace : db.audit search open-before db=136425472 mtime=1798869218499 journal=0,wal=0,shm=0
+01-02 05:54:02.774  6366  6426 I PdTrace : db.audit search open-before db=136425472 mtime=1798869218499 journal=0,wal=0,shm=0
+01-02 05:54:03.961  6366  6426 I PdTrace : db.audit search open-before db=136425472 mtime=1798869218499 journal=0,wal=0,shm=0
+01-02 05:54:13.014  6572  6609 I PdTrace : db.audit medicines open-before db=235433984 mtime=1798869251131 journal=5062728,wal=0,shm=0
+01-02 05:54:13.095  6572  6609 I PdTrace : db.audit medicines open-after ok=false db=235433984 mtime=1798869251131 journal=5062728,wal=0,shm=0
+01-02 05:54:13.941  6572  6611 I PdTrace : db.audit medicines open-before db=235433984 mtime=1798869251131 journal=5062728,wal=0,shm=0
+01-02 05:54:14.141  6572  6611 I PdTrace : db.audit medicines open-after ok=false db=235433984 mtime=1798869251131 journal=5062728,wal=0,shm=0
+01-02 05:54:14.146  6572  6625 I PdTrace : db.audit medicines open-before db=235433984 mtime=1798869251131 journal=5062728,wal=0,shm=0
+01-02 05:54:14.347  6572  6625 I PdTrace : db.audit medicines open-after ok=false db=235433984 mtime=1798869251131 journal=5062728,wal=0,shm=0
+01-02 05:54:14.377  6572  6609 I PdTrace : db.audit medicines open-before db=235433984 mtime=1798869251131 journal=5062728,wal=0,shm=0
+01-02 05:54:14.425  6572  6609 I PdTrace : db.audit medicines open-after ok=false db=235433984 mtime=1798869251131 journal=5062728,wal=0,shm=0
+01-02 05:54:14.426  6572  6625 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 05:54:15.027  6572  6625 I PdTrace : db.audit search open-after ok=true db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 05:54:15.029  6572  6609 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 05:54:15.060  6572  6572 I PdTrace : db.audit medicines heal-check db=234962944 mtime=1798869255043 journal=0,wal=0,shm=0
+01-02 05:54:15.061  6572  6572 I PdTrace : db.audit search heal-check db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 05:54:15.066  6572  6572 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 05:54:15.199  6572  6572 I PdTrace : db.audit medicines open-before db=234962944 mtime=1798869255043 journal=0,wal=0,shm=0
+01-02 05:54:15.231  6572  6572 I PdTrace : db.audit medicines open-after ok=true db=234962944 mtime=1798869255043 journal=0,wal=0,shm=0
+01-02 05:54:18.428  6572  6627 I PdTrace : db.audit medicines open-before db=234962944 mtime=1798869255043 journal=0,wal=0,shm=0
+01-02 05:54:18.831  6572  6627 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 05:54:19.922  6572  6611 I PdTrace : db.audit medicines open-before db=234962944 mtime=1798869255043 journal=0,wal=0,shm=0
+01-02 05:54:19.923  6572  6611 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 05:54:19.923  6572  6611 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 05:54:19.969  6572  6611 I PdTrace : db.audit medicines open-before db=234962944 mtime=1798869255043 journal=0,wal=0,shm=0
+01-02 05:54:19.970  6572  6611 I PdTrace : db.audit medicines open-before db=234962944 mtime=1798869255043 journal=0,wal=0,shm=0
+01-02 05:54:25.819  6572  6572 I PdTrace : db.audit medicines open-before db=239292416 mtime=1798869265815 journal=17863664,wal=0,shm=0
+01-02 05:54:26.279  6572  6572 I PdTrace : db.audit medicines open-after ok=true db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 05:54:26.281  6572  6611 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 05:54:26.329  6572  6611 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 05:54:26.654  6572  6655 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 05:54:26.668  6572  6654 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 05:54:26.671  6572  6609 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 05:54:26.757  6572  6753 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 05:54:26.761  6572  6753 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 05:54:26.773  6572  6753 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 05:54:27.117  6572  6749 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 05:54:27.130  6572  6749 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 05:54:27.149  6572  6749 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 05:54:27.151  6572  6608 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 05:54:27.152  6572  6608 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 05:54:27.167  6572  6608 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 05:54:27.187  6572  6752 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 05:54:27.197  6572  6752 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 05:54:27.209  6572  6753 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 05:54:27.210  6572  6753 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 05:54:27.213  6572  6753 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 05:54:27.215  6572  6752 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 05:54:27.216  6572  6751 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 05:54:27.219  6572  6751 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 05:54:27.226  6572  6751 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 05:54:27.228  6572  6750 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 05:54:27.229  6572  6750 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 05:54:27.232  6572  6750 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 05:54:31.049  6572  6654 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 05:54:37.144  6572  6654 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 05:54:38.422  6572  6750 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 05:54:40.650  6572  6750 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 05:54:40.678  6572  6750 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 05:54:40.792  6572  6572 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 05:54:40.793  6572  6572 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 05:54:40.811  6572  6654 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 05:54:40.860  6572  6751 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 05:54:40.879  6572  6751 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 05:54:40.956  6572  6655 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 05:54:40.970  6572  6749 I PdTrace : db.audit images open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 05:54:40.975  6572  6749 I PdTrace : db.audit images open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 05:54:41.876  6572  6654 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 05:54:42.472  6572  6654 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
++ echo [audit-launch2.txt]
+[audit-launch2.txt]
++ cat proof-out/audit-launch2.txt
+01-02 06:05:11.421  7411  7446 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:11.618  7411  7446 I PdTrace : db.audit medicines open-after ok=true db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:11.857  7411  7446 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:05:12.186  7411  7446 I PdTrace : db.audit search open-after ok=true db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:05:12.289  7411  7446 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:05:12.358  7411  7462 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:12.369  7411  7461 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:12.383  7411  7461 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:05:12.390  7411  7500 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:12.485  7411  7446 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:05:13.120  7411  7411 I PdTrace : db.audit medicines heal-check db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:13.123  7411  7411 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:13.175  7411  7411 I PdTrace : db.audit search heal-check db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:05:13.754  7411  7500 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:05:16.893  7411  7411 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:18.677  7411  7446 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:18.678  7411  7446 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:05:18.681  7411  7501 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:18.803  7411  7461 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:05:18.817  7411  7448 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:05:18.819  7411  7462 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 06:05:18.820  7411  7462 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 06:05:18.823  7411  7462 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:19.298  7411  7526 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 06:05:19.312  7411  7526 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 06:05:19.323  7411  7526 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:19.328  7411  7524 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 06:05:19.331  7411  7524 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 06:05:19.336  7411  7524 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:19.344  7411  7446 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 06:05:19.348  7411  7446 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 06:05:19.361  7411  7446 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:19.362  7411  7462 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 06:05:19.363  7411  7462 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 06:05:19.367  7411  7462 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:19.379  7411  7525 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 06:05:19.380  7411  7525 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 06:05:19.383  7411  7499 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 06:05:19.384  7411  7499 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 06:05:19.386  7411  7499 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:19.392  7411  7525 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:21.012  7411  7461 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:05:23.720  7411  7461 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:05:24.348  7411  7461 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:05:24.984  7411  7461 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:05:25.607  7411  7461 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
++ echo [audit-launch3.txt]
+[audit-launch3.txt]
++ cat proof-out/audit-launch3.txt
+01-02 06:05:50.411  7588  7626 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:50.628  7588  7626 I PdTrace : db.audit medicines open-after ok=true db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:50.835  7588  7626 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:05:51.039  7588  7626 I PdTrace : db.audit search open-after ok=true db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:05:51.135  7588  7626 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:05:51.200  7588  7626 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:05:51.399  7588  7627 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:51.408  7588  7639 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:51.409  7588  7639 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:05:51.410  7588  7639 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:52.170  7588  7588 I PdTrace : db.audit medicines heal-check db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:52.172  7588  7588 I PdTrace : db.audit search heal-check db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:05:52.174  7588  7588 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:05:53.022  7588  7639 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:05:55.921  7588  7588 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:59.112  7588  7626 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:59.113  7588  7626 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:05:59.114  7588  7625 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:59.198  7588  7683 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:05:59.206  7588  7627 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 06:05:59.207  7588  7627 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 06:05:59.211  7588  7640 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:05:59.231  7588  7627 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:59.780  7588  7697 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 06:05:59.781  7588  7697 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 06:05:59.784  7588  7697 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:59.794  7588  7700 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 06:05:59.795  7588  7700 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 06:05:59.830  7588  7700 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:59.831  7588  7701 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 06:05:59.831  7588  7701 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 06:05:59.832  7588  7701 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:59.851  7588  7639 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 06:05:59.852  7588  7639 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 06:05:59.853  7588  7627 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 06:05:59.854  7588  7627 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 06:05:59.855  7588  7627 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:59.855  7588  7639 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:59.857  7588  7626 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 06:05:59.857  7588  7626 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 06:05:59.863  7588  7626 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:06:03.734  7588  7640 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:06:04.381  7588  7640 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:06:04.963  7588  7640 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:06:05.609  7588  7640 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:06:06.230  7588  7640 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
++ echo --- install and secure lines
+--- install and secure lines
++ grep -hE install-swap|secure-before|install-done|db.verify .* installed|db.secure .* copy|pack.migrate proof-out/trace-launch1.txt proof-out/trace-launch2.txt proof-out/trace-launch3.txt
++ head -30
+01-02 05:53:49.580  6366  6483 I PdTrace : db.secure search holds the copy lock
+01-02 05:53:49.597  6366  6483 I PdTrace : db.secure search found an unswapped copy of 44388352 bytes, proof failed
+01-02 05:53:49.618  6366  6483 I PdTrace : db.secure search copy start 136425472 bytes
+01-02 05:54:08.281  6366  6483 I PdTrace : db.secure search copy end ok 142303232 bytes
++ echo --- misses
+--- misses
++ cat proof-out/misses.txt
++ echo none
+none

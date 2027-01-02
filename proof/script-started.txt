@@ -1,0 +1,8 @@
+Sat Jan  2 05:51:36 UTC 2027
+Android Debug Bridge version 1.0.41
+Version 37.0.3-16887417
+Installed as /usr/local/lib/android/sdk/platform-tools/adb
+Running on Linux 7.0.0-1024-azure (x86_64)
+about to run the proof
+proof command exited 
+proof command finished

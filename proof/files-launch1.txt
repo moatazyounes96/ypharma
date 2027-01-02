@@ -1,0 +1,16 @@
+total 373284
+-rw------- 1 u0_a192 u0_a192       573 2027-01-02 05:51 PersistedInstallation.W0RFRkFVTFRd+MTo3ODQ5NTU2MjQ3NzY6YW5kcm9pZDpjZTYyOTk4MzA0NmE2MWMyZjU3Nzdk.json
+drwx------ 8 u0_a192 u0_a192      4096 2027-01-02 05:53 chunks
+-rw------- 1 u0_a192 u0_a192         0 2027-01-02 05:51 generatefid.lock
+-rw------- 1 u0_a192 u0_a192 239820800 2027-01-02 05:54 medicines.v1.db
+-rw------- 1 u0_a192 u0_a192         9 2027-01-02 05:54 medicines.v1.db.broken
+-rw------- 1 u0_a192 u0_a192        11 2027-01-02 05:54 medicines.v1.db.migrations
+-rw------- 1 u0_a192 u0_a192        64 2027-01-02 05:53 medicines.v1.db.part.part.sha
+-rw------- 1 u0_a192 u0_a192         9 2027-01-02 05:53 medicines.v1.db.size
+-rw------- 1 u0_a192 u0_a192       487 2027-01-02 05:53 medicines.v1.meta
+-rw------- 1 u0_a192 u0_a192        10 2027-01-02 05:53 medicines.v1.version
+-rw------- 1 u0_a192 u0_a192        24 2027-01-02 05:53 profileInstalled
+-rw------- 1 u0_a192 u0_a192       483 2027-01-02 05:53 search.meta
+-rw------- 1 u0_a192 u0_a192 142303232 2027-01-02 05:54 search.v1.db
+-rw------- 1 u0_a192 u0_a192        64 2027-01-02 05:53 search.v1.db.part.part.sha
+-rw------- 1 u0_a192 u0_a192        10 2027-01-02 05:53 search.version.txt

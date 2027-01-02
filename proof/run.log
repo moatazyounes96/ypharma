@@ -1,0 +1,1620 @@
++ PKG=com.pharmadex.app
++ PART=search
++ APK=app/build/outputs/apk/debug/app-debug.apk
++ OUT=proof-out
++ mkdir -p proof-out
++ adb wait-for-device
++ adb shell wm size 1080x1920
++ adb shell wm density 440
++ sleep 3
++ adb install -r app/build/outputs/apk/debug/app-debug.apk
++ grep -q Success proof-out/install.txt
++ adb shell pm grant com.pharmadex.app android.permission.POST_NOTIFICATIONS
++ cat
++ echo == launch 1: install the packs
+== launch 1: install the packs
++ adb logcat -c
++ launch
++ adb shell am force-stop com.pharmadex.app
++ adb shell monkey -p com.pharmadex.app -c android.intent.category.LAUNCHER 1
++ sleep 8
++ shot launch1-home
++ adb exec-out screencap -p
++ signin
++ class_centers android.widget.EditText
++ sed -n 1p
++ dump
++ n=0
++ [ 0 -lt 4 ]
++ bounds_to_center
++ adb shell uiautomator dump /sdcard/ui.xml
++ grep -q dumped to
++ grep -F class="android.widget.EditText"
++ awk {print int(($1 + $3) / 2) " " int(($2 + $4) / 2)}
++ sed -n s/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p
++ sleep 2
++ n=1
++ [ 1 -lt 4 ]
++ adb shell uiautomator dump /sdcard/ui.xml
++ grep -q dumped to
++ adb shell cat /sdcard/ui.xml
++ tr > \n
++ return 0
++ EMAIL=540 1054
++ [ -z 540 1054 ]
++ tap 540 1054
++ adb shell input tap 540 1054
++ sleep 1
++ sleep 3
++ adb shell input text test@pharmadex.app
++ sleep 2
++ dump
++ n=0
++ [ 0 -lt 4 ]
++ adb shell uiautomator dump /sdcard/ui.xml
++ grep -qF text="test@pharmadex.app"
++ grep -q dumped to
++ adb shell cat /sdcard/ui.xml
++ tr > \n
++ return 0
++ class_centers android.widget.EditText
++ sed -n 2p
++ grep -F class="android.widget.EditText"
++ dump
++ n=0
++ [ 0 -lt 4 ]
++ adb shell uiautomator dump /sdcard/ui.xml
++ bounds_to_center
++ sed -n s/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p
++ grep -q dumped to
++ awk {print int(($1 + $3) / 2) " " int(($2 + $4) / 2)}
++ adb shell cat /sdcard/ui.xml
++ tr > \n
++ return 0
++ PASS=483 750
++ [ -z 483 750 ]
++ tap 483 750
++ adb shell input tap 483 750
++ sleep 1
++ sleep 2
++ adb shell input text 123456
++ sleep 2
++ field_texts
++ sed -n 2p
++ dump
++ n=0
++ [ 0 -lt 4 ]
++ adb shell uiautomator dump /sdcard/ui.xml
++ grep -F class="android.widget.EditText"
++ grep -q dumped to
++ sed -n s/.*text="\([^"]*\)".*/\1/p
++ adb shell cat /sdcard/ui.xml
++ tr > \n
++ return 0
++ HELD=â€¢â€¢â€¢â€¢â€¢â€¢
++ [ 18 -lt 6 ]
++ adb shell input keyevent 4
++ sleep 2
++ text_centers Sign In
++ + tail -1
+dump
++ n=0
++ [ 0 -lt 4 ]
++ grep -F text="Sign In"
++ adb shell uiautomator dump /sdcard/ui.xml
++ bounds_to_center
++ awk {print int(($1 + $3) / 2) " " int(($2 + $4) / 2)}
++ grep -q dumped to
++ sed -n s/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p
++ adb shell cat /sdcard/ui.xml
++ tr > \n
++ return 0
++ BTN=540 1580
++ [ -n 540 1580 ]
++ [ -z 540 1580 ]
++ tap 540 1580
++ adb shell input tap 540 1580
++ sleep 1
++ sleep 10
++ sleep 3
++ switch_off_row Product photos
++ text_centers Product photos
++ grep -F text="Product photos"
++ dump
++ n=0
++ [ 0 -lt 4 ]
++ adb shell uiautomator dump /sdcard/ui.xml
++ grep -q dumped to
++ head -1
++ bounds_to_center
++ + awk {print int(($1 + $3) / 2) " " int(($2 + $4) / 2)}
+sed -n s/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p
++ adb shell cat /sdcard/ui.xml
++ tr > \n
++ return 0
++ LBL=327 909
++ [ -n 327 909 ]
++ [ -n 327 909 ]
++ awk+  {print $2}
+echo 327 909
++ LY=909
++ dump
++ n=0
++ [ 0 -lt 4 ]
++ adb shell uiautomator dump /sdcard/ui.xml
++ awk -v ly=909 {d = $2 - ly; if (d < 0) d = -d; if (best == "" || d < best) { best = d; line = $0 } } END { print line }
++ grep -F checkable="true"
++ bounds_to_center
++ sed -n s/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p
++ awk {print int(($1 + $3) / 2) " " int(($2 + $4) / 2)}
++ grep -q dumped to
++ adb shell cat /sdcard/ui.xml
++ tr > \n
++ return 0
++ CHOSEN=876 909
++ [ -n 876 909 ]
++ tap 876 909
++ adb shell input tap 876 909
++ sleep 1
++ sleep 1
++ switch_off_row Interactions
++ text_centers Interactions
++ head -1
++ dump
++ n=0
++ [ 0 -lt 4 ]
++ grep -F text="Interactions"
++ bounds_to_center
++ adb shell uiautomator dump /sdcard/ui.xml
++ sed -n s/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p
++ awk {print int(($1 + $3) / 2) " " int(($2 + $4) / 2)}
++ grep -q dumped to
++ adb shell cat /sdcard/ui.xml
++ tr > \n
++ return 0
++ LBL=336 1129
++ [ -n 336 1129 ]
++ [ -n 336 1129 ]
++ echo 336 1129
++ awk {print $2}
++ LY=1129
++ dump
++ n=0
++ [ 0 -lt 4 ]
++ grep -F checkable="true"
++ adb shell uiautomator dump /sdcard/ui.xml
++ grep -q dumped to
++ bounds_to_center
++ awk -v ly=1129 {d = $2 - ly; if (d < 0) d = -d; if (best == "" || d < best) { best = d; line = $0 } } END { print line }
++ sed -n s/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p
++ awk {print int(($1 + $3) / 2) " " int(($2 + $4) / 2)}
++ adb shell cat /sdcard/ui.xml
++ tr > \n
++ return 0
++ CHOSEN=876 1129
++ [ -n 876 1129 ]
++ tap 876 1129
++ adb shell input tap 876 1129
++ sleep 1
++ sleep 1
++ switch_off_row Dose rules
++ text_centers Dose rules
++ head -1
++ dump
++ n=0
++ [ 0 -lt 4 ]
++ bounds_to_center
++ grep -F text="Dose rules"
++ adb shell uiautomator dump /sdcard/ui.xml
++ sed -n s/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p
++ awk {print int(($1 + $3) / 2) " " int(($2 + $4) / 2)}
++ grep -q dumped to
++ adb shell cat /sdcard/ui.xml
++ tr > \n
++ return 0
++ LBL=345 1349
++ [ -n 345 1349 ]
++ [ -n 345 1349 ]
++ echo 345 1349
++ awk {print $2}
++ LY=1349
++ grep -F checkable="true"
++ + dump
+awk -v ly=1349 {d = $2 - ly; if (d < 0) d = -d; if (best == "" || d < best) { best = d; line = $0 } } END { print line }
++ n=0
++ [ 0 -lt 4 ]
++ bounds_to_center
++ sed -n s/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p
++ awk {print int(($1 + $3) / 2) " " int(($2 + $4) / 2)}
++ adb shell uiautomator dump /sdcard/ui.xml
++ grep -q dumped to
++ adb shell cat /sdcard/ui.xml
++ tr > \n
++ return 0
++ CHOSEN=876 1349
++ [ -n 876 1349 ]
++ tap 876 1349
++ adb shell input tap 876 1349
++ sleep 1
++ sleep 1
++ start_download launch1-started
++ find_start_button
++ i=0
++ [ 0 -lt 8 ]
++ dump
++ n=0
++ [ 0 -lt 4 ]
++ grep text="
++ adb shell uiautomator dump /sdcard/ui.xml
++ grep -q dumped to
++ grep -iF start the download
++ bounds_to_center
++ head -1
++ sed -n s/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p
++ awk {print int(($1 + $3) / 2) " " int(($2 + $4) / 2)}
++ adb shell cat /sdcard/ui.xml
++ tr > \n
++ return 0
++ C=540 1891
++ [ -n 540 1891 ]
++ echo 540 1891
++ return 0
++ BTN=540 1891
++ [ -z 540 1891 ]
++ tap 540 1891
++ adb shell input tap 540 1891
++ sleep 1
++ sleep 3
++ echo == case 1: kill the app about 10 s into the copy
+== case 1: kill the app about 10 s into the copy
++ KILLED=no
++ i=0
++ [ 0 -lt 300 ]
++ pack_size search.v1.db.migrating
++ adb shell run-as com.pharmadex.app stat -c %s files/search.v1.db.migrating
++ tr -d \r\n
++ MIG=
++ MIG=0
++ [ 0 -gt 20000000 ]
++ sleep 1
++ i=1
++ [ 1 -lt 300 ]
++ pack_size search.v1.db.migrating
++ adb shell run-as com.pharmadex.app stat -c %s files/search.v1.db.migrating
++ tr -d \r\n
++ MIG=
++ MIG=0
++ [ 0 -gt 20000000 ]
++ sleep 1
++ i=2
++ [ 2 -lt 300 ]
++ pack_size search.v1.db.migrating
++ adb shell run-as com.pharmadex.app stat -c %s files/search.v1.db.migrating
++ tr -d \r\n
++ MIG=
++ MIG=0
++ [ 0 -gt 20000000 ]
++ sleep 1
++ i=3
++ [ 3 -lt 300 ]
++ pack_size search.v1.db.migrating
++ adb shell run-as com.pharmadex.app stat -c %s files/search.v1.db.migrating
++ tr -d \r\n
++ MIG=
++ MIG=0
++ [ 0 -gt 20000000 ]
++ sleep 1
++ i=4
++ [ 4 -lt 300 ]
++ pack_size search.v1.db.migrating
++ adb shell run-as com.pharmadex.app stat -c %s files/search.v1.db.migrating
++ tr -d \r\n
++ MIG=
++ MIG=0
++ [ 0 -gt 20000000 ]
++ sleep 1
++ i=5
++ [ 5 -lt 300 ]
++ pack_size search.v1.db.migrating
++ tr -d \r\n
++ adb shell run-as com.pharmadex.app stat -c %s files/search.v1.db.migrating
++ MIG=
++ MIG=0
++ [ 0 -gt 20000000 ]
++ sleep 1
++ i=6
++ [ 6 -lt 300 ]
++ pack_size search.v1.db.migrating
++ adb shell run-as com.pharmadex.app stat -c %s files/search.v1.db.migrating
++ tr -d \r\n
++ MIG=
++ MIG=0
++ [ 0 -gt 20000000 ]
++ sleep 1
++ i=7
++ [ 7 -lt 300 ]
++ pack_size search.v1.db.migrating
++ adb shell run-as com.pharmadex.app stat -c %s files/search.v1.db.migrating
++ tr -d \r\n
++ MIG=
++ MIG=0
++ [ 0 -gt 20000000 ]
++ sleep 1
++ i=8
++ [ 8 -lt 300 ]
++ pack_size search.v1.db.migrating
++ adb shell run-as com.pharmadex.app stat -c %s files/search.v1.db.migrating
++ tr -d \r\n
++ MIG=
++ MIG=0
++ [ 0 -gt 20000000 ]
++ sleep 1
++ i=9
++ [ 9 -lt 300 ]
++ pack_size search.v1.db.migrating
++ adb shell run-as com.pharmadex.app stat -c %s files/search.v1.db.migrating
++ tr -d \r\n
++ MIG=
++ MIG=0
++ [ 0 -gt 20000000 ]
++ sleep 1
++ i=10
++ [ 10 -lt 300 ]
++ pack_size search.v1.db.migrating
++ adb shell run-as com.pharmadex.app stat -c %s files/search.v1.db.migrating
++ tr -d \r\n
++ MIG=
++ MIG=0
++ [ 0 -gt 20000000 ]
++ sleep 1
++ i=11
++ [ 11 -lt 300 ]
++ pack_size search.v1.db.migrating
++ adb shell run-as com.pharmadex.app stat -c %s files/search.v1.db.migrating
++ tr -d \r\n
++ MIG=
++ MIG=0
++ [ 0 -gt 20000000 ]
++ sleep 1
++ i=12
++ [ 12 -lt 300 ]
++ pack_size search.v1.db.migrating
++ adb shell run-as com.pharmadex.app stat -c %s files/search.v1.db.migrating
++ tr -d \r\n
++ MIG=
++ MIG=0
++ [ 0 -gt 20000000 ]
++ sleep 1
++ i=13
++ [ 13 -lt 300 ]
++ pack_size search.v1.db.migrating
++ adb shell run-as com.pharmadex.app stat -c %s files/search.v1.db.migrating
++ tr -d \r\n
++ MIG=
++ MIG=0
++ [ 0 -gt 20000000 ]
++ sleep 1
++ i=14
++ [ 14 -lt 300 ]
++ pack_size search.v1.db.migrating
++ adb shell run-as com.pharmadex.app stat -c %s files/search.v1.db.migrating
++ tr -d \r\n
++ MIG=
++ MIG=0
++ [ 0 -gt 20000000 ]
++ sleep 1
++ i=15
++ [ 15 -lt 300 ]
++ pack_size search.v1.db.migrating
++ adb shell run-as com.pharmadex.app stat -c %s files/search.v1.db.migrating
++ tr -d \r\n
++ MIG=
++ MIG=0
++ [ 0 -gt 20000000 ]
++ sleep 1
++ i=16
++ [ 16 -lt 300 ]
++ pack_size search.v1.db.migrating
++ tr -d \r\n
++ adb shell run-as com.pharmadex.app stat -c %s files/search.v1.db.migrating
++ MIG=
++ MIG=0
++ [ 0 -gt 20000000 ]
++ sleep 1
++ i=17
++ [ 17 -lt 300 ]
++ pack_size search.v1.db.migrating
++ adb shell run-as com.pharmadex.app stat -c %s files/search.v1.db.migrating
++ tr -d \r\n
++ MIG=
++ MIG=0
++ [ 0 -gt 20000000 ]
++ sleep 1
++ i=18
++ [ 18 -lt 300 ]
++ pack_size search.v1.db.migrating
++ adb shell run-as com.pharmadex.app stat -c %s files/search.v1.db.migrating
++ tr -d \r\n
++ MIG=
++ MIG=0
++ [ 0 -gt 20000000 ]
++ sleep 1
++ i=19
++ [ 19 -lt 300 ]
++ pack_size search.v1.db.migrating
++ adb shell run-as com.pharmadex.app stat -c %s files/search.v1.db.migrating
++ tr -d \r\n
++ MIG=
++ MIG=0
++ [ 0 -gt 20000000 ]
++ sleep 1
++ i=20
++ [ 20 -lt 300 ]
++ pack_size search.v1.db.migrating
++ adb shell run-as com.pharmadex.app stat -c %s files/search.v1.db.migrating
++ tr -d \r\n
++ MIG=
++ MIG=0
++ [ 0 -gt 20000000 ]
++ sleep 1
++ i=21
++ [ 21 -lt 300 ]
++ pack_size search.v1.db.migrating
++ adb shell run-as com.pharmadex.app stat -c %s files/search.v1.db.migrating
++ tr -d \r\n
++ MIG=
++ MIG=0
++ [ 0 -gt 20000000 ]
++ sleep 1
++ i=22
++ [ 22 -lt 300 ]
++ pack_size search.v1.db.migrating
++ adb shell run-as com.pharmadex.app stat -c %s files/search.v1.db.migrating
++ tr -d \r\n
++ MIG=
++ MIG=0
++ [ 0 -gt 20000000 ]
++ sleep 1
++ i=23
++ [ 23 -lt 300 ]
++ pack_size search.v1.db.migrating
++ tr -d \r\n
++ adb shell run-as com.pharmadex.app stat -c %s files/search.v1.db.migrating
++ MIG=
++ MIG=0
++ [ 0 -gt 20000000 ]
++ sleep 1
++ i=24
++ [ 24 -lt 300 ]
++ pack_size search.v1.db.migrating
++ adb shell run-as com.pharmadex.app stat -c %s files/search.v1.db.migrating
++ tr -d \r\n
++ MIG=
++ MIG=0
++ [ 0 -gt 20000000 ]
++ sleep 1
++ i=25
++ [ 25 -lt 300 ]
++ pack_size search.v1.db.migrating
++ tr -d \r\n
++ adb shell run-as com.pharmadex.app stat -c %s files/search.v1.db.migrating
++ MIG=
++ MIG=0
++ [ 0 -gt 20000000 ]
++ sleep 1
++ i=26
++ [ 26 -lt 300 ]
++ pack_size search.v1.db.migrating
++ adb shell run-as com.pharmadex.app stat -c %s files/search.v1.db.migrating
++ tr -d \r\n
++ MIG=
++ MIG=0
++ [ 0 -gt 20000000 ]
++ sleep 1
++ i=27
++ [ 27 -lt 300 ]
++ pack_size search.v1.db.migrating
++ adb shell run-as com.pharmadex.app stat -c %s files/search.v1.db.migrating
++ tr -d \r\n
++ MIG=
++ MIG=0
++ [ 0 -gt 20000000 ]
++ sleep 1
++ i=28
++ [ 28 -lt 300 ]
++ pack_size search.v1.db.migrating
++ adb shell run-as com.pharmadex.app stat -c %s files/search.v1.db.migrating
++ tr -d \r\n
++ MIG=
++ MIG=0
++ [ 0 -gt 20000000 ]
++ sleep 1
++ i=29
++ [ 29 -lt 300 ]
++ pack_size search.v1.db.migrating
++ adb shell run-as com.pharmadex.app stat -c %s files/search.v1.db.migrating
++ tr -d \r\n
++ MIG=
++ MIG=0
++ [ 0 -gt 20000000 ]
++ sleep 1
++ i=30
++ [ 30 -lt 300 ]
++ pack_size search.v1.db.migrating
++ adb shell run-as com.pharmadex.app stat -c %s files/search.v1.db.migrating
++ tr -d \r\n
++ MIG=
++ MIG=0
++ [ 0 -gt 20000000 ]
++ sleep 1
++ i=31
++ [ 31 -lt 300 ]
++ pack_size search.v1.db.migrating
++ adb shell run-as com.pharmadex.app stat -c %s files/search.v1.db.migrating
++ tr -d \r\n
++ MIG=
++ MIG=0
++ [ 0 -gt 20000000 ]
++ sleep 1
++ i=32
++ [ 32 -lt 300 ]
++ pack_size search.v1.db.migrating
++ adb shell run-as com.pharmadex.app stat -c %s files/search.v1.db.migrating
++ tr -d \r\n
++ MIG=
++ MIG=0
++ [ 0 -gt 20000000 ]
++ sleep 1
++ i=33
++ [ 33 -lt 300 ]
++ pack_size search.v1.db.migrating
++ adb shell run-as com.pharmadex.app stat -c %s files/search.v1.db.migrating
++ tr -d \r\n
++ MIG=
++ MIG=0
++ [ 0 -gt 20000000 ]
++ sleep 1
++ i=34
++ [ 34 -lt 300 ]
++ pack_size search.v1.db.migrating
++ adb shell run-as com.pharmadex.app stat -c %s files/search.v1.db.migrating
++ tr -d \r\n
++ MIG=
++ MIG=0
++ [ 0 -gt 20000000 ]
++ sleep 1
++ i=35
++ [ 35 -lt 300 ]
++ pack_size search.v1.db.migrating
++ adb shell run-as com.pharmadex.app stat -c %s files/search.v1.db.migrating
++ tr -d \r\n
++ MIG=
++ MIG=0
++ [ 0 -gt 20000000 ]
++ sleep 1
++ i=36
++ [ 36 -lt 300 ]
++ pack_size search.v1.db.migrating
++ tr -d \r\n
++ adb shell run-as com.pharmadex.app stat -c %s files/search.v1.db.migrating
++ MIG=11751424
++ [ 11751424 -gt 20000000 ]
++ sleep 1
++ i=37
++ [ 37 -lt 300 ]
++ pack_size search.v1.db.migrating
++ adb shell run-as com.pharmadex.app stat -c %s files/search.v1.db.migrating
++ tr -d \r\n
++ MIG=43573248
++ [ 43573248 -gt 20000000 ]
++ adb shell am force-stop com.pharmadex.app
++ KILLED=yes
++ echo force-stop with .migrating at 43573248 bytes
++ shot case1-killed
++ adb exec-out screencap -p
++ break
++ [ yes != yes ]
++ sleep 2
++ is_plain search.v1.db
++ adb shell run-as com.pharmadex.app head -c 15 files/search.v1.db
++ tr -d \r\n
++ H=SQLite format 3
++ echo yes
++ SRC_PLAIN=yes
++ pack_size search.v1.db.migrating
++ adb shell run-as com.pharmadex.app stat -c %s files/search.v1.db.migrating
++ tr -d \r\n
++ MIG_AFTER=44388352
++ [ yes = yes ]
++ [ 44388352 -gt 0 ]
++ echo == case 1: relaunch, the copy must finish on its own
+== case 1: relaunch, the copy must finish on its own
++ adb logcat -c
++ launch
++ adb shell am force-stop com.pharmadex.app
++ adb shell monkey -p com.pharmadex.app -c android.intent.category.LAUNCHER 1
++ sleep 8
++ i=0
++ [ 0 -lt 72 ]
++ pack_size search.v1.db.migrating
++ tr -d \r\n
++ adb shell run-as com.pharmadex.app stat -c %s files/search.v1.db.migrating
++ MIG=70500352
++ [ 70500352 -eq 0 ]
++ sleep 5
++ i=1
++ [ 1 -lt 72 ]
++ pack_size search.v1.db.migrating
++ tr -d \r\n
++ adb shell run-as com.pharmadex.app stat -c %s files/search.v1.db.migrating
++ MIG=92934144
++ [ 92934144 -eq 0 ]
++ sleep 5
++ i=2
++ [ 2 -lt 72 ]
++ pack_size search.v1.db.migrating
++ adb shell run-as com.pharmadex.app stat -c %s files/search.v1.db.migrating
++ tr -d \r\n
++ MIG=123633664
++ [ 123633664 -eq 0 ]
++ sleep 5
++ i=3
++ [ 3 -lt 72 ]
++ pack_size search.v1.db.migrating
++ adb shell run-as com.pharmadex.app stat -c %s files/search.v1.db.migrating
++ tr -d \r\n
++ MIG=
++ MIG=0
++ [ 0 -eq 0 ]
++ is_plain search.v1.db
++ adb shell run-as com.pharmadex.app head -c 15 files/search.v1.db
++ tr -d \r\n
++ H=úŒøàÂ¥Òor$„ÜUû
++ echo no
++ [ no = no ]
++ break
++ is_plain search.v1.db
++ adb shell run-as com.pharmadex.app head -c 15 files/search.v1.db
++ tr -d \r\n
++ H=úŒøàÂ¥Òor$„ÜUû
++ echo no
++ ENC_AFTER=no
++ leftovers search.v1.db
++ adb shell run-as com.pharmadex.app ls files
++ tr -d \r
++ grep -E ^search.v1.db(-journal|-wal|-shm|\.migrating)$
++ tr \n  
++ LEFT_AFTER=
++ shot case1-relaunched
++ adb exec-out screencap -p
++ [ no = no ]
++ [ -z  ]
++ search_works case1
++ adb shell am force-stop com.pharmadex.app
++ adb shell monkey -p com.pharmadex.app -c android.intent.category.LAUNCHER 1
++ sleep 7
++ FIELD=
++ dump_raw
++ cp /tmp/ui.xml proof-out/case1-home-1.xml
++ dump
++ n=0
++ [ 0 -lt 4 ]
++ grep -F resource-id="home-search-input"
++ + bounds_to_centeradb
+ shell uiautomator dump /sdcard/ui.xml
++ head -1
++ sed -n s/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p
++ grep -q dumped to
++ awk {print int(($1 + $3) / 2) " " int(($2 + $4) / 2)}
++ adb shell cat /sdcard/ui.xml
++ tr > \n
++ return 0
++ FIELD=
++ [ -n  ]
++ dump
++ n=0
++ [ 0 -lt 4 ]
++ grep -F resource-id="home-search-field"
++ adb shell uiautomator dump /sdcard/ui.xml+ 
+bounds_to_center
++ head -1
++ sed -n s/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p
++ grep -q dumped to
++ awk {print int(($1 + $3) / 2) " " int(($2 + $4) / 2)}
++ adb shell cat /sdcard/ui.xml
++ tr > \n
++ return 0
++ FIELD=
++ [ -n  ]
++ adb shell input keyevent 4
++ sleep 2
++ adb shell input keyevent 4
++ sleep 2
++ dump_raw
++ cp /tmp/ui.xml proof-out/case1-home-2.xml
++ dump
++ n=0
++ [ 0 -lt 4 ]
++ grep -F resource-id="home-search-input"
++ + bounds_to_centeradb
+ shell uiautomator dump /sdcard/ui.xml
++ head -1
++ sed -n s/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p
++ grep -q dumped to
++ awk {print int(($1 + $3) / 2) " " int(($2 + $4) / 2)}
++ adb shell cat /sdcard/ui.xml
++ tr > \n
++ return 0
++ FIELD=500 682
++ [ -n 500 682 ]
++ break
++ [ -z 500 682 ]
++ tap 500 682
++ adb shell input tap 500 682
++ sleep 1
++ sleep 3
++ adb shell input text panadol
++ sleep 8
++ shot case1-search-typed
++ adb exec-out screencap -p
++ dump_raw
++ cp /tmp/ui.xml proof-out/case1-search.xml
++ grep -qiE Missing database|not on the phone yet|Ù„ÙŠØ³Øª Ø¹Ù„Ù‰ Ø§Ù„Ù‡Ø§ØªÙ /tmp/ui.xml
++ grep -q home-catalog-results /tmp/ui.xml
++ grep -qiE (Ø¨Ø§Ù†Ø§Ø¯ÙˆÙ„|Panadol) /tmp/ui.xml
++ grep -qE EGP /tmp/ui.xml
++ shot case1-search-results
++ adb exec-out screencap -p
++ return 0
++ i=0
++ [ 0 -lt 60 ]
++ trace
++ grep -qE db.verify medicines installed v
++ + grep -iE medicines|search|images
+adb logcat -d -s PdTrace -t 6000
++ sleep 10
++ i=1
++ [ 1 -lt 60 ]
++ trace
++ grep -qE db.verify medicines installed v
++ grep -iE medicines|search|images
++ adb logcat -d -s PdTrace -t 6000
++ sleep 10
++ i=2
++ [ 2 -lt 60 ]
++ trace
++ grep -qE db.verify medicines installed v
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=3
++ [ 3 -lt 60 ]
++ trace
++ grep -qE db.verify medicines installed v
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=4
++ [ 4 -lt 60 ]
++ trace
++ grep -qE db.verify medicines installed v
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=5
++ [ 5 -lt 60 ]
++ trace
++ grep -qE db.verify medicines installed v
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=6
++ [ 6 -lt 60 ]
++ trace
++ grep -qE db.verify medicines installed v
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=7
++ [ 7 -lt 60 ]
++ trace
++ grep -qE db.verify medicines installed v
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=8
++ [ 8 -lt 60 ]
++ trace
++ grep -qE db.verify medicines installed v
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=9
++ [ 9 -lt 60 ]
++ trace
++ grep -qE db.verify medicines installed v
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=10
++ [ 10 -lt 60 ]
++ trace
++ grep -qE db.verify medicines installed v
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=11
++ [ 11 -lt 60 ]
++ trace
++ grep -qE db.verify medicines installed v
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=12
++ [ 12 -lt 60 ]
++ trace
++ grep -qE db.verify medicines installed v
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=13
++ [ 13 -lt 60 ]
++ trace
++ grep -qE db.verify medicines installed v
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=14
++ [ 14 -lt 60 ]
++ trace
++ grep -qE db.verify medicines installed v
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=15
++ [ 15 -lt 60 ]
++ trace
++ grep -qE db.verify medicines installed v
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=16
++ [ 16 -lt 60 ]
++ trace
++ grep -qE db.verify medicines installed v
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=17
++ [ 17 -lt 60 ]
++ trace
++ grep -qE db.verify medicines installed v
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=18
++ [ 18 -lt 60 ]
++ trace
++ grep -qE db.verify medicines installed v
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=19
++ [ 19 -lt 60 ]
++ trace
++ grep -qE db.verify medicines installed v
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=20
++ [ 20 -lt 60 ]
++ trace
++ grep -qE db.verify medicines installed v
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=21
++ [ 21 -lt 60 ]
++ trace
++ grep -qE db.verify medicines installed v
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=22
++ [ 22 -lt 60 ]
++ trace
++ grep -qE db.verify medicines installed v
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=23
++ [ 23 -lt 60 ]
++ trace
++ grep -qE db.verify medicines installed v
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=24
++ [ 24 -lt 60 ]
++ trace
++ grep -qE db.verify medicines installed v
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=25
++ [ 25 -lt 60 ]
++ trace
++ grep -qE db.verify medicines installed v
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=26
++ [ 26 -lt 60 ]
++ trace
++ grep -qE db.verify medicines installed v
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=27
++ [ 27 -lt 60 ]
++ trace
++ grep -qE db.verify medicines installed v
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=28
++ [ 28 -lt 60 ]
++ trace
++ grep -qE db.verify medicines installed v
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=29
++ [ 29 -lt 60 ]
++ trace
++ grep -qE db.verify medicines installed v
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=30
++ [ 30 -lt 60 ]
++ trace
++ grep -qE db.verify medicines installed v
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=31
++ [ 31 -lt 60 ]
++ trace
++ grep -qE db.verify medicines installed v
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=32
++ [ 32 -lt 60 ]
++ trace
++ grep -qE db.verify medicines installed v
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=33
++ [ 33 -lt 60 ]
++ + trace
+grep -qE db.verify medicines installed v
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=34
++ [ 34 -lt 60 ]
++ trace
++ grep -qE db.verify medicines installed v
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=35
++ [ 35 -lt 60 ]
++ trace
++ grep -qE db.verify medicines installed v
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=36
++ [ 36 -lt 60 ]
++ trace
++ grep -qE db.verify medicines installed v
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=37
++ [ 37 -lt 60 ]
++ trace
++ grep -qE db.verify medicines installed v
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=38
++ [ 38 -lt 60 ]
++ trace
++ grep -qE db.verify medicines installed v
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=39
++ [ 39 -lt 60 ]
++ trace
++ grep -qE db.verify medicines installed v
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=40
++ [ 40 -lt 60 ]
++ trace
++ grep -qE db.verify medicines installed v
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=41
++ [ 41 -lt 60 ]
++ trace
++ grep -qE db.verify medicines installed v
++ adb logcat+  -d -s PdTrace -t 6000
+grep -iE medicines|search|images
++ sleep 10
++ i=42
++ [ 42 -lt 60 ]
++ trace
++ grep -qE db.verify medicines installed v
++ grep -iE medicines|search|images
++ adb logcat -d -s PdTrace -t 6000
++ sleep 10
++ i=43
++ [ 43 -lt 60 ]
++ trace
++ grep -qE db.verify medicines installed v
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=44
++ [ 44 -lt 60 ]
++ trace
++ grep -qE db.verify medicines installed v
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=45
++ [ 45 -lt 60 ]
++ trace
++ grep -qE db.verify medicines installed v
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=46
++ [ 46 -lt 60 ]
++ trace
++ grep -qE db.verify medicines installed v
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=47
++ [ 47 -lt 60 ]
++ trace
++ grep -qE db.verify medicines installed v
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=48
++ [ 48 -lt 60 ]
++ trace
++ grep -qE db.verify medicines installed v
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=49
++ [ 49 -lt 60 ]
++ trace
++ grep -qE db.verify medicines installed v
++ grep -iE medicines|search|images
++ adb logcat -d -s PdTrace -t 6000
++ sleep 10
++ i=50
++ [ 50 -lt 60 ]
++ trace
++ grep -qE db.verify medicines installed v
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=51
++ [ 51 -lt 60 ]
++ trace
++ grep -qE db.verify medicines installed v
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=52
++ [ 52 -lt 60 ]
++ trace
++ grep -qE db.verify medicines installed v
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=53
++ [ 53 -lt 60 ]
++ trace
++ grep -qE db.verify medicines installed v
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=54
++ [ 54 -lt 60 ]
++ trace
++ grep -qE db.verify medicines installed v
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=55
++ [ 55 -lt 60 ]
++ trace
++ grep -qE db.verify medicines installed v
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=56
++ [ 56 -lt 60 ]
++ trace
++ grep -qE db.verify medicines installed v
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=57
++ [ 57 -lt 60 ]
++ trace
++ grep -qE db.verify medicines installed v
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=58
++ [ 58 -lt 60 ]
++ trace
++ grep -qE db.verify medicines installed v
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=59
++ [ 59 -lt 60 ]
++ trace
++ grep -qE db.verify medicines installed v
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ sleep 10
++ i=60
++ [ 60 -lt 60 ]
++ sleep 20
++ trace
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ adb logcat -d -s PdTrace -t 20000
++ grep db.audit
++ adb shell run-as com.pharmadex.app ls -l files
++ tr -d \r
++ shot launch1-installed
++ adb exec-out screencap -p
++ echo == launch 2: nothing touched in between
+== launch 2: nothing touched in between
++ adb logcat -c
++ launch
++ adb shell am force-stop com.pharmadex.app
++ adb shell monkey -p com.pharmadex.app -c android.intent.category.LAUNCHER 1
++ sleep 8
++ sleep 30
++ pack_size medicines.v1.db
++ adb shell run-as com.pharmadex.app stat -c %s files/medicines.v1.db
++ tr -d \r\n
++ MED2=239820800
++ pack_size search.v1.db
++ tr -d \r\n
++ adb shell run-as com.pharmadex.app stat -c %s files/search.v1.db
++ SEARCH2=142303232
++ leftovers medicines.v1.db
++ tr -d \r
++ adb shell run-as com.pharmadex.app ls files
++ tr \n  
++ grep -E ^medicines.v1.db(-journal|-wal|-shm|\.migrating)$
++ leftovers search.v1.db
++ adb shell run-as com.pharmadex.app ls files
++ tr -d \r
++ grep -E ^search.v1.db(-journal|-wal|-shm|\.migrating)$
++ tr \n  
++ LEFT2=
++ adb logcat -d -s PdTrace -t 20000
++ grep db.audit
++ trace
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ adb shell run-as com.pharmadex.app ls -l files
++ tr -d \r
++ shot launch2
++ adb exec-out screencap -p
++ echo == launch 3: again, so a one-off is told apart from a pattern
+== launch 3: again, so a one-off is told apart from a pattern
++ adb logcat -c
++ launch
++ adb shell am force-stop com.pharmadex.app
++ adb shell monkey -p com.pharmadex.app -c android.intent.category.LAUNCHER 1
++ sleep 8
++ sleep 30
++ pack_size medicines.v1.db
++ adb+  shell run-as com.pharmadex.app stat -c %str files/medicines.v1.db -d
+ \r\n
++ MED3=239820800
++ pack_size search.v1.db
++ adb shell run-as com.pharmadex.app stat -c %s files/search.v1.db
++ tr -d \r\n
++ SEARCH3=142303232
++ leftovers medicines.v1.db
++ adb shell run-as com.pharmadex.app+  ls files
+tr -d \r
++ grep -E ^medicines.v1.db(-journal|-wal|-shm|\.migrating)$
++ tr \n  
++ leftovers search.v1.db
++ adb shell run-as com.pharmadex.app ls files+ 
+tr -d \r
++ grep -E ^search.v1.db(-journal|-wal|-shm|\.migrating)$
++ tr \n  
++ LEFT3=
++ adb logcat -d -s PdTrace -t 20000
++ grep db.audit
++ trace
++ adb logcat -d -s PdTrace -t 6000
++ grep -iE medicines|search|images
++ adb shell run-as com.pharmadex.app ls -l files
++ tr -d \r
++ shot launch3
++ adb exec-out screencap -p
++ [ 239820800 = 239820800 ]
++ [ 142303232 = 142303232 ]
++ [ -z  ]
++ [ -z  ]
++ echo == verdict
+== verdict
++ cat proof-out/verdict.txt
++ echo --- sizes, launch by launch
+--- sizes, launch by launch
++ echo medicines.v1.db: 239820800 -> 239820800   search.v1.db: 142303232 -> 142303232
+medicines.v1.db: 239820800 -> 239820800   search.v1.db: 142303232 -> 142303232
++ echo --- the kill test
+--- the kill test
++ cat proof-out/kill.txt
+force-stop with .migrating at 43573248 bytes
++ pack_size search.v1.db
++ adb shell run-as com.pharmadex.app stat -c %s files/search.v1.db
++ tr -d \r\n
++ echo after the kill: search.v1.db plaintext=yes size=136425472
+after the kill: search.v1.db plaintext=yes size=136425472
++ echo after the kill: search.v1.db.migrating=44388352
+after the kill: search.v1.db.migrating=44388352
++ adb shell run-as com.pharmadex.app ls -l files
++ tr -d \r
+total 405540
+-rw------- 1 u0_a192 u0_a192       573 2027-01-02 05:51 PersistedInstallation.W0RFRkFVTFRd+MTo3ODQ5NTU2MjQ3NzY6YW5kcm9pZDpjZTYyOTk4MzA0NmE2MWMyZjU3Nzdk.json
+drwx------ 8 u0_a192 u0_a192      4096 2027-01-02 05:53 chunks
+-rw------- 1 u0_a192 u0_a192         0 2027-01-02 05:51 generatefid.lock
+-rw------- 1 u0_a192 u0_a192 234340352 2027-01-02 05:53 medicines.v1.db
+-rw------- 1 u0_a192 u0_a192        64 2027-01-02 05:53 medicines.v1.db.part.part.sha
+-rw------- 1 u0_a192 u0_a192         9 2027-01-02 05:53 medicines.v1.db.size
+-rw------- 1 u0_a192 u0_a192       487 2027-01-02 05:53 medicines.v1.meta
+-rw------- 1 u0_a192 u0_a192        10 2027-01-02 05:53 medicines.v1.version
+-rw------- 1 u0_a192 u0_a192        24 2027-01-02 05:51 profileInstalled
+-rw------- 1 u0_a192 u0_a192       483 2027-01-02 05:53 search.meta
+-rw------- 1 u0_a192 u0_a192 136425472 2027-01-02 05:53 search.v1.db
+-rw------- 1 u0_a192 u0_a192  44388352 2027-01-02 05:53 search.v1.db.migrating
+-rw------- 1 u0_a192 u0_a192      9728 2027-01-02 05:53 search.v1.db.migrating-journal
+-rw------- 1 u0_a192 u0_a192        23 2027-01-02 05:53 search.v1.db.migrating.src
+-rw------- 1 u0_a192 u0_a192        64 2027-01-02 05:53 search.v1.db.part.part.sha
+-rw------- 1 u0_a192 u0_a192        10 2027-01-02 05:53 search.version.txt
++ pack_size search.v1.db
++ adb shell run-as com.pharmadex.app stat -c %s files/search.v1.db
++ tr -d \r\n
++ echo after the relaunch: search.v1.db plaintext=no size=142303232
+after the relaunch: search.v1.db plaintext=no size=142303232
++ echo after the relaunch: leftovers=[]
+after the relaunch: leftovers=[]
++ echo --- pack files after each launch
+--- pack files after each launch
++ echo [files-launch1.txt]
+[files-launch1.txt]
++ grep -E v1\.db|\.size|\.version|plain-at-rest|migrating|journal|wal|shm proof-out/files-launch1.txt
+-rw------- 1 u0_a192 u0_a192 239820800 2027-01-02 05:54 medicines.v1.db
+-rw------- 1 u0_a192 u0_a192         9 2027-01-02 05:54 medicines.v1.db.broken
+-rw------- 1 u0_a192 u0_a192        11 2027-01-02 05:54 medicines.v1.db.migrations
+-rw------- 1 u0_a192 u0_a192        64 2027-01-02 05:53 medicines.v1.db.part.part.sha
+-rw------- 1 u0_a192 u0_a192         9 2027-01-02 05:53 medicines.v1.db.size
+-rw------- 1 u0_a192 u0_a192        10 2027-01-02 05:53 medicines.v1.version
+-rw------- 1 u0_a192 u0_a192 142303232 2027-01-02 05:54 search.v1.db
+-rw------- 1 u0_a192 u0_a192        64 2027-01-02 05:53 search.v1.db.part.part.sha
+-rw------- 1 u0_a192 u0_a192        10 2027-01-02 05:53 search.version.txt
++ echo [files-launch2.txt]
+[files-launch2.txt]
++ grep -E v1\.db|\.size|\.version|plain-at-rest|migrating|journal|wal|shm proof-out/files-launch2.txt
+-rw------- 1 u0_a192 u0_a192 239820800 2027-01-02 05:54 medicines.v1.db
+-rw------- 1 u0_a192 u0_a192        11 2027-01-02 05:54 medicines.v1.db.migrations
+-rw------- 1 u0_a192 u0_a192        64 2027-01-02 05:53 medicines.v1.db.part.part.sha
+-rw------- 1 u0_a192 u0_a192         9 2027-01-02 06:05 medicines.v1.db.size
+-rw------- 1 u0_a192 u0_a192        10 2027-01-02 05:53 medicines.v1.version
+-rw------- 1 u0_a192 u0_a192 142303232 2027-01-02 05:54 search.v1.db
+-rw------- 1 u0_a192 u0_a192        64 2027-01-02 05:53 search.v1.db.part.part.sha
+-rw------- 1 u0_a192 u0_a192         9 2027-01-02 06:05 search.v1.db.size
+-rw------- 1 u0_a192 u0_a192        10 2027-01-02 05:53 search.version.txt
++ echo [files-launch3.txt]
+[files-launch3.txt]
++ grep -E v1\.db|\.size|\.version|plain-at-rest|migrating|journal|wal|shm proof-out/files-launch3.txt
+-rw------- 1 u0_a192 u0_a192 239820800 2027-01-02 05:54 medicines.v1.db
+-rw------- 1 u0_a192 u0_a192        11 2027-01-02 05:54 medicines.v1.db.migrations
+-rw------- 1 u0_a192 u0_a192        64 2027-01-02 05:53 medicines.v1.db.part.part.sha
+-rw------- 1 u0_a192 u0_a192         9 2027-01-02 06:05 medicines.v1.db.size
+-rw------- 1 u0_a192 u0_a192        10 2027-01-02 05:53 medicines.v1.version
+-rw------- 1 u0_a192 u0_a192 142303232 2027-01-02 05:54 search.v1.db
+-rw------- 1 u0_a192 u0_a192        64 2027-01-02 05:53 search.v1.db.part.part.sha
+-rw------- 1 u0_a192 u0_a192         9 2027-01-02 06:05 search.v1.db.size
+-rw------- 1 u0_a192 u0_a192        10 2027-01-02 05:53 search.version.txt
++ echo --- audit lines per launch
+--- audit lines per launch
++ echo [audit-launch1.txt]
+[audit-launch1.txt]
++ cat proof-out/audit-launch1.txt
+01-02 05:53:48.103  6366  6406 I PdTrace : db.audit medicines open-before db=234340352 mtime=1798869208691 journal=0,wal=0,shm=0
+01-02 05:53:48.308  6366  6406 I PdTrace : db.audit medicines open-after ok=true db=234340352 mtime=1798869208691 journal=0,wal=0,shm=0
+01-02 05:53:48.528  6366  6406 I PdTrace : db.audit search open-before db=136425472 mtime=1798869218499 journal=0,wal=0,shm=0
+01-02 05:53:48.546  6366  6406 I PdTrace : db.audit search open-after ok=true db=136425472 mtime=1798869218499 journal=0,wal=0,shm=0
+01-02 05:53:48.596  6366  6406 I PdTrace : db.audit search open-before db=136425472 mtime=1798869218499 journal=0,wal=0,shm=0
+01-02 05:53:48.607  6366  6406 I PdTrace : db.audit search open-before db=136425472 mtime=1798869218499 journal=0,wal=0,shm=0
+01-02 05:53:49.197  6366  6407 I PdTrace : db.audit medicines open-before db=234340352 mtime=1798869208691 journal=0,wal=0,shm=0
+01-02 05:53:49.211  6366  6409 I PdTrace : db.audit medicines open-before db=234340352 mtime=1798869208691 journal=0,wal=0,shm=0
+01-02 05:53:49.222  6366  6409 I PdTrace : db.audit search open-before db=136425472 mtime=1798869218499 journal=0,wal=0,shm=0
+01-02 05:53:49.234  6366  6427 I PdTrace : db.audit medicines open-before db=234340352 mtime=1798869208691 journal=0,wal=0,shm=0
+01-02 05:53:50.270  6366  6366 I PdTrace : db.audit medicines heal-check db=234340352 mtime=1798869208691 journal=0,wal=0,shm=0
+01-02 05:53:50.272  6366  6366 I PdTrace : db.audit search heal-check db=136425472 mtime=1798869218499 journal=0,wal=0,shm=0
+01-02 05:53:50.913  6366  6427 I PdTrace : db.audit search open-before db=136425472 mtime=1798869218499 journal=0,wal=0,shm=0
+01-02 05:53:50.944  6366  6427 I PdTrace : db.audit search open-after ok=true db=136425472 mtime=1798869218499 journal=0,wal=0,shm=0
+01-02 05:53:53.839  6366  6366 I PdTrace : db.audit medicines open-before db=234340352 mtime=1798869208691 journal=0,wal=0,shm=0
+01-02 05:53:54.396  6366  6478 I PdTrace : db.audit medicines open-before db=234340352 mtime=1798869208691 journal=0,wal=0,shm=0
+01-02 05:53:54.413  6366  6426 I PdTrace : db.audit search open-before db=136425472 mtime=1798869218499 journal=0,wal=0,shm=0
+01-02 05:53:54.415  6366  6409 I PdTrace : db.audit search open-before db=136425472 mtime=1798869218499 journal=0,wal=0,shm=0
+01-02 05:53:54.417  6366  6407 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 05:53:54.418  6366  6407 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 05:53:54.544  6366  6407 I PdTrace : db.audit medicines open-before db=234340352 mtime=1798869208691 journal=0,wal=0,shm=0
+01-02 05:53:55.941  6366  6496 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 05:53:55.942  6366  6496 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 05:53:56.026  6366  6493 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 05:53:56.031  6366  6493 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 05:53:56.033  6366  6407 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 05:53:56.034  6366  6407 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 05:53:56.038  6366  6407 I PdTrace : db.audit medicines open-before db=234340352 mtime=1798869208691 journal=0,wal=0,shm=0
+01-02 05:53:56.039  6366  6493 I PdTrace : db.audit medicines open-before db=234340352 mtime=1798869208691 journal=0,wal=0,shm=0
+01-02 05:53:56.046  6366  6496 I PdTrace : db.audit medicines open-before db=234340352 mtime=1798869208691 journal=0,wal=0,shm=0
+01-02 05:53:56.154  6366  6498 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 05:53:56.176  6366  6498 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 05:53:56.216  6366  6498 I PdTrace : db.audit medicines open-before db=234340352 mtime=1798869208691 journal=0,wal=0,shm=0
+01-02 05:53:56.226  6366  6499 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 05:53:56.235  6366  6499 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 05:53:56.245  6366  6499 I PdTrace : db.audit medicines open-before db=234340352 mtime=1798869208691 journal=0,wal=0,shm=0
+01-02 05:53:56.328  6366  6497 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 05:53:56.329  6366  6497 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 05:53:56.353  6366  6497 I PdTrace : db.audit medicines open-before db=234340352 mtime=1798869208691 journal=0,wal=0,shm=0
+01-02 05:53:56.533  6366  6492 I PdTrace : db.audit medicines open-before db=234340352 mtime=1798869208691 journal=0,wal=0,shm=0
+01-02 05:53:56.562  6366  6492 I PdTrace : db.audit search open-before db=136425472 mtime=1798869218499 journal=0,wal=0,shm=0
+01-02 05:53:56.671  6366  6492 I PdTrace : db.audit search open-before db=136425472 mtime=1798869218499 journal=0,wal=0,shm=0
+01-02 05:53:57.455  6366  6492 I PdTrace : db.audit medicines open-before db=234340352 mtime=1798869208691 journal=0,wal=0,shm=0
+01-02 05:53:57.975  6366  6426 I PdTrace : db.audit search open-before db=136425472 mtime=1798869218499 journal=0,wal=0,shm=0
+01-02 05:53:59.875  6366  6426 I PdTrace : db.audit search open-before db=136425472 mtime=1798869218499 journal=0,wal=0,shm=0
+01-02 05:54:01.402  6366  6426 I PdTrace : db.audit search open-before db=136425472 mtime=1798869218499 journal=0,wal=0,shm=0
+01-02 05:54:02.774  6366  6426 I PdTrace : db.audit search open-before db=136425472 mtime=1798869218499 journal=0,wal=0,shm=0
+01-02 05:54:03.961  6366  6426 I PdTrace : db.audit search open-before db=136425472 mtime=1798869218499 journal=0,wal=0,shm=0
+01-02 05:54:13.014  6572  6609 I PdTrace : db.audit medicines open-before db=235433984 mtime=1798869251131 journal=5062728,wal=0,shm=0
+01-02 05:54:13.095  6572  6609 I PdTrace : db.audit medicines open-after ok=false db=235433984 mtime=1798869251131 journal=5062728,wal=0,shm=0
+01-02 05:54:13.941  6572  6611 I PdTrace : db.audit medicines open-before db=235433984 mtime=1798869251131 journal=5062728,wal=0,shm=0
+01-02 05:54:14.141  6572  6611 I PdTrace : db.audit medicines open-after ok=false db=235433984 mtime=1798869251131 journal=5062728,wal=0,shm=0
+01-02 05:54:14.146  6572  6625 I PdTrace : db.audit medicines open-before db=235433984 mtime=1798869251131 journal=5062728,wal=0,shm=0
+01-02 05:54:14.347  6572  6625 I PdTrace : db.audit medicines open-after ok=false db=235433984 mtime=1798869251131 journal=5062728,wal=0,shm=0
+01-02 05:54:14.377  6572  6609 I PdTrace : db.audit medicines open-before db=235433984 mtime=1798869251131 journal=5062728,wal=0,shm=0
+01-02 05:54:14.425  6572  6609 I PdTrace : db.audit medicines open-after ok=false db=235433984 mtime=1798869251131 journal=5062728,wal=0,shm=0
+01-02 05:54:14.426  6572  6625 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 05:54:15.027  6572  6625 I PdTrace : db.audit search open-after ok=true db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 05:54:15.029  6572  6609 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 05:54:15.060  6572  6572 I PdTrace : db.audit medicines heal-check db=234962944 mtime=1798869255043 journal=0,wal=0,shm=0
+01-02 05:54:15.061  6572  6572 I PdTrace : db.audit search heal-check db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 05:54:15.066  6572  6572 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 05:54:15.199  6572  6572 I PdTrace : db.audit medicines open-before db=234962944 mtime=1798869255043 journal=0,wal=0,shm=0
+01-02 05:54:15.231  6572  6572 I PdTrace : db.audit medicines open-after ok=true db=234962944 mtime=1798869255043 journal=0,wal=0,shm=0
+01-02 05:54:18.428  6572  6627 I PdTrace : db.audit medicines open-before db=234962944 mtime=1798869255043 journal=0,wal=0,shm=0
+01-02 05:54:18.831  6572  6627 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 05:54:19.922  6572  6611 I PdTrace : db.audit medicines open-before db=234962944 mtime=1798869255043 journal=0,wal=0,shm=0
+01-02 05:54:19.923  6572  6611 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 05:54:19.923  6572  6611 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 05:54:19.969  6572  6611 I PdTrace : db.audit medicines open-before db=234962944 mtime=1798869255043 journal=0,wal=0,shm=0
+01-02 05:54:19.970  6572  6611 I PdTrace : db.audit medicines open-before db=234962944 mtime=1798869255043 journal=0,wal=0,shm=0
+01-02 05:54:25.819  6572  6572 I PdTrace : db.audit medicines open-before db=239292416 mtime=1798869265815 journal=17863664,wal=0,shm=0
+01-02 05:54:26.279  6572  6572 I PdTrace : db.audit medicines open-after ok=true db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 05:54:26.281  6572  6611 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 05:54:26.329  6572  6611 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 05:54:26.654  6572  6655 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 05:54:26.668  6572  6654 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 05:54:26.671  6572  6609 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 05:54:26.757  6572  6753 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 05:54:26.761  6572  6753 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 05:54:26.773  6572  6753 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 05:54:27.117  6572  6749 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 05:54:27.130  6572  6749 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 05:54:27.149  6572  6749 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 05:54:27.151  6572  6608 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 05:54:27.152  6572  6608 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 05:54:27.167  6572  6608 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 05:54:27.187  6572  6752 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 05:54:27.197  6572  6752 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 05:54:27.209  6572  6753 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 05:54:27.210  6572  6753 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 05:54:27.213  6572  6753 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 05:54:27.215  6572  6752 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 05:54:27.216  6572  6751 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 05:54:27.219  6572  6751 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 05:54:27.226  6572  6751 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 05:54:27.228  6572  6750 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 05:54:27.229  6572  6750 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 05:54:27.232  6572  6750 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 05:54:31.049  6572  6654 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 05:54:37.144  6572  6654 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 05:54:38.422  6572  6750 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 05:54:40.650  6572  6750 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 05:54:40.678  6572  6750 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 05:54:40.792  6572  6572 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 05:54:40.793  6572  6572 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 05:54:40.811  6572  6654 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 05:54:40.860  6572  6751 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 05:54:40.879  6572  6751 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 05:54:40.956  6572  6655 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 05:54:40.970  6572  6749 I PdTrace : db.audit images open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 05:54:40.975  6572  6749 I PdTrace : db.audit images open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 05:54:41.876  6572  6654 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 05:54:42.472  6572  6654 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
++ echo [audit-launch2.txt]
+[audit-launch2.txt]
++ cat proof-out/audit-launch2.txt
+01-02 06:05:11.421  7411  7446 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:11.618  7411  7446 I PdTrace : db.audit medicines open-after ok=true db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:11.857  7411  7446 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:05:12.186  7411  7446 I PdTrace : db.audit search open-after ok=true db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:05:12.289  7411  7446 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:05:12.358  7411  7462 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:12.369  7411  7461 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:12.383  7411  7461 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:05:12.390  7411  7500 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:12.485  7411  7446 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:05:13.120  7411  7411 I PdTrace : db.audit medicines heal-check db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:13.123  7411  7411 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:13.175  7411  7411 I PdTrace : db.audit search heal-check db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:05:13.754  7411  7500 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:05:16.893  7411  7411 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:18.677  7411  7446 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:18.678  7411  7446 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:05:18.681  7411  7501 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:18.803  7411  7461 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:05:18.817  7411  7448 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:05:18.819  7411  7462 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 06:05:18.820  7411  7462 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 06:05:18.823  7411  7462 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:19.298  7411  7526 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 06:05:19.312  7411  7526 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 06:05:19.323  7411  7526 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:19.328  7411  7524 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 06:05:19.331  7411  7524 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 06:05:19.336  7411  7524 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:19.344  7411  7446 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 06:05:19.348  7411  7446 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 06:05:19.361  7411  7446 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:19.362  7411  7462 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 06:05:19.363  7411  7462 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 06:05:19.367  7411  7462 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:19.379  7411  7525 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 06:05:19.380  7411  7525 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 06:05:19.383  7411  7499 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 06:05:19.384  7411  7499 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 06:05:19.386  7411  7499 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:19.392  7411  7525 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:21.012  7411  7461 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:05:23.720  7411  7461 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:05:24.348  7411  7461 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:05:24.984  7411  7461 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:05:25.607  7411  7461 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
++ echo [audit-launch3.txt]
+[audit-launch3.txt]
++ cat proof-out/audit-launch3.txt
+01-02 06:05:50.411  7588  7626 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:50.628  7588  7626 I PdTrace : db.audit medicines open-after ok=true db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:50.835  7588  7626 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:05:51.039  7588  7626 I PdTrace : db.audit search open-after ok=true db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:05:51.135  7588  7626 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:05:51.200  7588  7626 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:05:51.399  7588  7627 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:51.408  7588  7639 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:51.409  7588  7639 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:05:51.410  7588  7639 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:52.170  7588  7588 I PdTrace : db.audit medicines heal-check db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:52.172  7588  7588 I PdTrace : db.audit search heal-check db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:05:52.174  7588  7588 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:05:53.022  7588  7639 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:05:55.921  7588  7588 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:59.112  7588  7626 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:59.113  7588  7626 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:05:59.114  7588  7625 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:59.198  7588  7683 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:05:59.206  7588  7627 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 06:05:59.207  7588  7627 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 06:05:59.211  7588  7640 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:05:59.231  7588  7627 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:59.780  7588  7697 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 06:05:59.781  7588  7697 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 06:05:59.784  7588  7697 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:59.794  7588  7700 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 06:05:59.795  7588  7700 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 06:05:59.830  7588  7700 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:59.831  7588  7701 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 06:05:59.831  7588  7701 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 06:05:59.832  7588  7701 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:59.851  7588  7639 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 06:05:59.852  7588  7639 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 06:05:59.853  7588  7627 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 06:05:59.854  7588  7627 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 06:05:59.855  7588  7627 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:59.855  7588  7639 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:05:59.857  7588  7626 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 06:05:59.857  7588  7626 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+01-02 06:05:59.863  7588  7626 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798869266175 journal=0,wal=0,shm=0
+01-02 06:06:03.734  7588  7640 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:06:04.381  7588  7640 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:06:04.963  7588  7640 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:06:05.609  7588  7640 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
+01-02 06:06:06.230  7588  7640 I PdTrace : db.audit search open-before db=142303232 mtime=1798869248275 journal=0,wal=0,shm=0
++ echo --- install and secure lines
+--- install and secure lines
++ grep -hE install-swap|secure-before|install-done|db.verify .* installed|db.secure .* copy|pack.migrate proof-out/trace-launch1.txt proof-out/trace-launch2.txt proof-out/trace-launch3.txt
++ head -30
+01-02 05:53:49.580  6366  6483 I PdTrace : db.secure search holds the copy lock
+01-02 05:53:49.597  6366  6483 I PdTrace : db.secure search found an unswapped copy of 44388352 bytes, proof failed
+01-02 05:53:49.618  6366  6483 I PdTrace : db.secure search copy start 136425472 bytes
+01-02 05:54:08.281  6366  6483 I PdTrace : db.secure search copy end ok 142303232 bytes
++ echo --- misses
+--- misses
++ cat proof-out/misses.txt
++ echo none
+none
++ [ -s proof-out/misses.txt ]
++ echo PROOF PASSED
+PROOF PASSED
+total 5592
+-rw-r--r-- 1 runner runner   14158 Jan  2 06:05 audit-launch1.txt
+-rw-r--r-- 1 runner runner    5635 Jan  2 06:05 audit-launch2.txt
+-rw-r--r-- 1 runner runner    5632 Jan  2 06:06 audit-launch3.txt
+-rw-r--r-- 1 runner runner   14123 Jan  2 05:54 case1-home-1.xml
+-rw-r--r-- 1 runner runner   21168 Jan  2 05:54 case1-home-2.xml
+-rw-r--r-- 1 runner runner  120786 Jan  2 05:53 case1-killed.png
+-rw-r--r-- 1 runner runner 1094233 Jan  2 05:54 case1-relaunched.png
+-rw-r--r-- 1 runner runner  189104 Jan  2 05:54 case1-search-results.png
+-rw-r--r-- 1 runner runner  188966 Jan  2 05:54 case1-search-typed.png
+-rw-r--r-- 1 runner runner   11380 Jan  2 05:54 case1-search.xml
+-rw-r--r-- 1 runner runner       0 Jan  2 05:51 display.txt
+-rw-r--r-- 1 runner runner      39 Jan  2 05:50 emulator-requested.txt
+-rw-r--r-- 1 runner runner       1 Jan  2 06:06 exit-code.txt
+-rw-r--r-- 1 runner runner    1222 Jan  2 06:05 files-launch1.txt
+-rw-r--r-- 1 runner runner    1217 Jan  2 06:05 files-launch2.txt
+-rw-r--r-- 1 runner runner    1217 Jan  2 06:06 files-launch3.txt
+-rw-r--r-- 1 runner runner      36 Jan  2 05:51 install.txt
+-rw-r--r-- 1 runner runner    2052 Jan  2 05:54 kill.txt
+-rw-r--r-- 1 runner runner 1439005 Jan  2 05:51 launch1-home.png
+-rw-r--r-- 1 runner runner  189885 Jan  2 06:05 launch1-installed.png
+-rw-r--r-- 1 runner runner 1110372 Jan  2 06:05 launch2.png
+-rw-r--r-- 1 runner runner 1105631 Jan  2 06:06 launch3.png
+-rw-r--r-- 1 runner runner   61540 Jan  2 06:06 run.log
+-rw-r--r-- 1 runner runner     259 Jan  2 06:06 script-started.txt
+-rw-r--r-- 1 runner runner   20391 Jan  2 06:05 trace-launch1.txt
+-rw-r--r-- 1 runner runner    8851 Jan  2 06:05 trace-launch2.txt
+-rw-r--r-- 1 runner runner    8837 Jan  2 06:06 trace-launch3.txt
+-rw-r--r-- 1 runner runner   31399 Jan  2 06:06 verdict.txt
