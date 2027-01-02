@@ -1,5 +1,8 @@
+DRUG MISS: no product card in the results for Augmentin (en-alt-drug)
 TYPING MISS: the letter ڤ never reached the search field (en-letter-none)
 SEARCH MISS: no name starts with ڤ and no empty state either (en-letter-none)
 LEAFLETS MISS: the packs list never drew (leaflets)
 CREATININE PROBE: no creatinine field found (en-dose)
+TYPING MISS: the letter ڤ never reached the search field (ar-letter-none)
+SEARCH MISS: no name starts with ڤ and no empty state either (ar-letter-none)
 CREATININE PROBE: no creatinine field found (ar-dose)

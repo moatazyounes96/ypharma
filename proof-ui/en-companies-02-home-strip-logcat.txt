@@ -1,13 +1,5 @@
 --------- beginning of main
-01-02 11:55:14.296  7765  7798 I PdTrace : db.audit search open-before db=142303232 mtime=1798890580473 journal=0,wal=0,shm=0
-01-02 11:55:18.511  7765  7852 I PdTrace : db.audit doses open-before db=42766336 mtime=1798890680097 journal=0,wal=0,shm=0
-01-02 11:55:18.519  7765  7852 I PdTrace : db.open doses try 3 keys sealed=true
-01-02 11:55:18.522  7765  7852 I PdTrace : db.open doses opened with key 1 of 3 in 3ms
-01-02 11:55:18.547  7765  7852 I PdTrace : db.audit doses open-after ok=true db=42766336 mtime=1798890680097 journal=0,wal=0,shm=0
-01-02 11:55:18.548  7765  7852 I PdTrace : db.open done 37ms doses ok=true
-01-02 11:55:18.549  7765  7852 I PdTrace : selfcheck.pack medicines v2027010108 installed=true bytes=239828992 encrypted=true opened=true rows=product=105081,search_row=105081,product_pack_price=30118,logo=660,dosage_form=111 tables=20
-01-02 11:55:18.551  7765  7852 I PdTrace : selfcheck.pack search v2027010104 installed=true bytes=142303232 encrypted=true opened=true rows=search_row=105081 tables=11
-01-02 11:55:18.552  7765  7852 I PdTrace : selfcheck.pack images v2027010203 installed=true bytes=246202368 encrypted=true opened=true rows=product_image=46165 tables=3
-01-02 11:55:18.552  7765  7852 I PdTrace : selfcheck.pack interactions v2026122313 installed=true bytes=473554944 encrypted=true opened=true rows=interaction_pair=510090,interaction_text=392732 tables=9
-01-02 11:55:18.552  7765  7852 I PdTrace : selfcheck.pack doses v2027010101 installed=true bytes=42766336 encrypted=true opened=true rows=dose_rule_engine=40823 tables=7
-01-02 11:55:18.552  7765  7852 I PdTrace : selfcheck.pack leaflets v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
+01-02 12:42:31.991  8040  8122 I PdTrace : db.audit search open-before db=142303232 mtime=1798893331210 journal=0,wal=0,shm=0
+01-02 12:42:33.122  8040  8122 I PdTrace : db.audit search open-before db=142303232 mtime=1798893331210 journal=0,wal=0,shm=0
+01-02 12:42:34.554  8040  8122 I PdTrace : db.audit search open-before db=142303232 mtime=1798893331210 journal=0,wal=0,shm=0
+01-02 12:42:35.950  8040  8122 I PdTrace : db.audit search open-before db=142303232 mtime=1798893331210 journal=0,wal=0,shm=0
