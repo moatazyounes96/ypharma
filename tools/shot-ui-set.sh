@@ -869,6 +869,17 @@ filters_empty() {  # $1 tag, $2 query
     fi
     i=$((i+1))
   done
+  # Whether or not the message was found, film the foot of the page: a visible-only dump is not
+  # proof that the state is absent, and the message sits below the Options card (run 53213100611).
+  i=0
+  while [ "$i" -lt 4 ]; do adb shell input swipe 540 1500 540 500 200; sleep 1; i=$((i+1)); done
+  shot "$tag-02-bottom"
+  dump > "$OUT/$tag-02-bottom.xml"
+  if dump | grep -qE 'text="(No products match these filters|مفيش منتجات بالفلاتر دي)"'; then
+    shot "$tag-02-empty"
+    echo "filters empty state found at the foot of the page ($tag)" >> "$OUT/steps.txt"
+    return 0
+  fi
   miss "FILTERS MISS: the sheet never showed its empty state ($tag)"
   shot "$tag-02-empty-missing"
   dump > "$OUT/$tag-02-empty-missing.xml"
@@ -877,10 +888,12 @@ filters_empty() {  # $1 tag, $2 query
 # --- English: the drug page, then the dose results
 ensure_leaflets() {  # $1 tag
   tag="$1"
-  # open_updates() already opens the packs list and returns that entry's centre; tapping the centre
-  # again navigated away from it (run 53220651220 filmed the Notifications screen instead).
-  P=$(open_updates "$tag") || { miss "LEAFLETS MISS: no packs list reachable ($tag)"; return 1; }
-  sleep 6
+  # Two runs got this wrong: open_updates() sometimes returns the Settings page's entry without the
+  # packs list having drawn (run 53228871655 filmed Settings & Data). Tap the row by its own text and
+  # wait for the list before reading it.
+  P=$(open_updates "$tag") || true
+  S=$(by_text_prefix "Updates & Offline Database"); [ -z "$S" ] && S=$(by_text_prefix "التحديثات")
+  [ -n "$S" ] && { tap $S; sleep 8; }
   shot "$tag-01-packs"
   dump > "$OUT/$tag-01-packs.xml"
   L=$(by_text_prefix "Leaflet"); [ -z "$L" ] && L=$(by_text_prefix "leaflet")
