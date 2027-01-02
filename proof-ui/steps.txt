@@ -1,10 +1,12 @@
-home after 165s
+home after 135s
+alternatives: a row carries the cheaper chip (en-alt-drug)
 DOSE NOTE: this build's form has no sex segment ('Male', en-dose)
 filters form count filmed from a 'Panadol' search (en-forms)
 filters empty state found at the foot of the page (en-filters)
 nothing pending on the Updates screen; no notice to film (en-updates)
 no pack is behind on this phone, so there is no download to run (en-updates)
 switched to Arabic
+alternatives: a row carries the cheaper chip (ar-alt-drug)
 DOSE NOTE: this build's form has no sex segment ('أنثى', ar-dose)
 filters form count filmed from a 'Panadol' search (ar-forms)
 filters empty state found at the foot of the page (ar-filters)
