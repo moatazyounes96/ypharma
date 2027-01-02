@@ -1,2 +1,0 @@
-before=1.0.291 after=1.0.292 cuts=PD-MED-14053 PD-MED-14060
-screen 1080x2340

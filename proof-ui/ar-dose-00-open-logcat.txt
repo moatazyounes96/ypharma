@@ -1,0 +1,443 @@
+--------- beginning of main
+01-02 10:28:18.001 16782 16782 D UiAutomationConnection: Created on user UserHandle{0}
+01-02 10:28:18.002 16782 16782 I UiAutomation: Initialized for user 0 on display 0
+01-02 10:28:18.002 16782 16782 W UiAutomation: Created with deprecatead constructor, assumes DEFAULT_DISPLAY
+01-02 10:28:17.997 16782 16782 W main    : type=1400 audit(0.0:980): avc:  denied  { read } for  name="u:object_r:build_attestation_prop:s0" dev="tmpfs" ino=86 scontext=u:r:shell:s0 tcontext=u:object_r:build_attestation_prop:s0 tclass=file permissive=0
+--------- beginning of system
+01-02 10:28:18.003   520  1986 D AccessibilityManagerService: changeCurrentUserForTestAutomationIfNeededLocked(0): ignoring because device doesn't support visible background users
+01-02 10:28:18.003   520  1986 I UiAutomationManager: Registering UiTestAutomationService (id=com.android.server.accessibility/UiAutomation) when called by user 0
+01-02 10:28:18.006   520  1986 W WindowMagnificationMgr: requestConnection duplicated request: connect=false, mConnectionState=DISCONNECTED
+--------- beginning of kernel
+01-02 10:28:18.198     0     0 W debug_low_async_space_locked: 9 callbacks suppressed
+01-02 10:28:18.198     0     0 I binder_alloc: 830: pid 520 spamming oneway? 1881 buffers allocated for a total size of 451440
+01-02 10:28:18.007  1699  7205 I AiAiEcho: Settings changed for uri: content://settings/secure/accessibility_enabled
+01-02 10:28:18.008  1699  1813 I AiAiEcho: Predicting[0]: 
+01-02 10:28:18.008  1699  1813 I AiAiEcho: EchoTargets: 
+01-02 10:28:18.008  1699  1813 I AiAiEcho: Filtered by AiAi flag check: 
+01-02 10:28:18.008  1699  1813 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+01-02 10:28:18.008  1699  1813 I AiAiEcho: Predicting[0]: 
+01-02 10:28:18.008  1699  1813 I AiAiEcho: EchoTargets: 
+01-02 10:28:18.008  1699  1813 I AiAiEcho: Filtered by AiAi flag check: 
+01-02 10:28:18.008  1699  1813 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+01-02 10:28:18.008  1699  1813 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0 (types=[])
+01-02 10:28:18.008  1699  1813 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0 (types=[])
+01-02 10:28:17.997 16782 16782 W main    : type=1400 audit(0.0:981): avc:  denied  { read } for  name="u:object_r:build_attestation_prop:s0" dev="tmpfs" ino=86 scontext=u:r:shell:s0 tcontext=u:object_r:build_attestation_prop:s0 tclass=file permissive=0
+01-02 10:28:18.200     0     0 W binder_debug: 104 callbacks suppressed
+01-02 10:28:17.997 16782 16782 W main    : type=1400 audit(0.0:982): avc:  denied  { read } for  name="u:object_r:build_attestation_prop:s0" dev="tmpfs" ino=86 scontext=u:r:shell:s0 tcontext=u:object_r:build_attestation_prop:s0 tclass=file permissive=0
+01-02 10:28:18.014 16782 16795 V UiAutomation: Init UiAutomation@b626ec0[id=307, displayId=0, flags=0]
+01-02 10:28:18.200     0     0 I binder  : cannot allocate buffer: no space left
+01-02 10:28:18.205     0     0 I binder  : 520:520 transaction async to 2326:0 failed 1161137/29201/-28, size 132-0 line 3406
+01-02 10:28:18.208     0     0 I binder  : cannot allocate buffer: no space left
+01-02 10:28:18.208     0     0 I binder  : 520:520 transaction async to 1772:0 failed 1161149/29201/-28, size 132-0 line 3406
+01-02 10:28:18.017   520   520 E IPCThreadState: Binder transaction failure: 1161137/29201/-28
+01-02 10:28:18.017   520   520 E JavaBinder: !!! FAILED BINDER TRANSACTION !!!  (parcel size = 132)
+01-02 10:28:18.017   520  1984 W WindowMagnificationMgr: requestConnection duplicated request: connect=false, mConnectionState=DISCONNECTED
+01-02 10:28:18.020   520   520 E IPCThreadState: Binder transaction failure: 1161149/29201/-28
+01-02 10:28:18.020   520   520 E JavaBinder: !!! FAILED BINDER TRANSACTION !!!  (parcel size = 132)
+01-02 10:28:18.020   829   829 W PageIndicator: Total number of pages invalid: 0. Assuming 1 page.
+01-02 10:28:18.211     0     0 I binder  : cannot allocate buffer: no space left
+01-02 10:28:18.211     0     0 I binder  : 520:520 transaction async to 1768:0 failed 1161163/29201/-28, size 132-0 line 3406
+01-02 10:28:18.022   520   520 E IPCThreadState: Binder transaction failure: 1161163/29201/-28
+01-02 10:28:18.022   520   520 E JavaBinder: !!! FAILED BINDER TRANSACTION !!!  (parcel size = 132)
+01-02 10:28:18.214     0     0 I binder_alloc: 830: pid 520 spamming oneway? 1882 buffers allocated for a total size of 451680
+01-02 10:28:18.215     0     0 I binder  : cannot allocate buffer: no space left
+01-02 10:28:18.215     0     0 I binder  : 520:520 transaction async to 2326:0 failed 1161172/29201/-28, size 132-0 line 3406
+01-02 10:28:18.026   520   520 E IPCThreadState: Binder transaction failure: 1161172/29201/-28
+01-02 10:28:18.026   520   520 E JavaBinder: !!! FAILED BINDER TRANSACTION !!!  (parcel size = 132)
+01-02 10:28:18.028   520   520 E IPCThreadState: Binder transaction failure: 1161182/29201/-28
+01-02 10:28:18.028   520   520 E JavaBinder: !!! FAILED BINDER TRANSACTION !!!  (parcel size = 132)
+01-02 10:28:18.029   520   520 E IPCThreadState: Binder transaction failure: 1161197/29201/-28
+01-02 10:28:18.029   520   520 E JavaBinder: !!! FAILED BINDER TRANSACTION !!!  (parcel size = 132)
+01-02 10:28:18.029  1770  2392 I A       : NGA disabled since it's running Panthera and at least one a11y feature is on.
+01-02 10:28:18.029  1770  2392 I A       : Nga state changed to NgaStateDetails{state=DISABLED, isSpecialExperience=false}
+01-02 10:28:18.217     0     0 I binder  : cannot allocate buffer: no space left
+01-02 10:28:18.217     0     0 I binder  : 520:520 transaction async to 1772:0 failed 1161182/29201/-28, size 132-0 line 3406
+01-02 10:28:18.220     0     0 I binder_alloc: 830: pid 520 spamming oneway? 1883 buffers allocated for a total size of 451920
+01-02 10:28:18.031  1720  2244 I A       : Unsubscribed to apa or classic variant change.
+01-02 10:28:18.031  1720  1780 I A       : APA or Classic session decision: SessionDecision(sessionVariance=CLASSIC, platformVariance=CLASSIC, justification=CURRENT_PLATFORM_VARIANCE).
+01-02 10:28:18.031  1720  1780 I A       : [Memory] eligibility: StashEligibility{4}
+01-02 10:28:18.032   520   520 E IPCThreadState: Binder transaction failure: 1161261/29201/-28
+01-02 10:28:18.032   520   520 E JavaBinder: !!! FAILED BINDER TRANSACTION !!!  (parcel size = 136)
+01-02 10:28:18.032   520   520 E IPCThreadState: Binder transaction failure: 1161263/29201/-28
+01-02 10:28:18.032   520   520 E JavaBinder: !!! FAILED BINDER TRANSACTION !!!  (parcel size = 136)
+01-02 10:28:18.032   520   520 E IPCThreadState: Binder transaction failure: 1161273/29201/-28
+01-02 10:28:18.032   520   520 E JavaBinder: !!! FAILED BINDER TRANSACTION !!!  (parcel size = 136)
+01-02 10:28:18.032  1699  7205 I AiAiEcho: Settings changed for uri: content://settings/secure/accessibility_enabled
+01-02 10:28:18.032  1699  1813 I AiAiEcho: Predicting[0]: 
+01-02 10:28:18.032  1699  1813 I AiAiEcho: EchoTargets: 
+01-02 10:28:18.032  1699  1813 I AiAiEcho: Filtered by AiAi flag check: 
+01-02 10:28:18.032  1699  1813 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+01-02 10:28:18.032  1699  1813 I AiAiEcho: Predicting[0]: 
+01-02 10:28:18.032  1699  1813 I AiAiEcho: EchoTargets: 
+01-02 10:28:18.032  1699  1813 I AiAiEcho: Filtered by AiAi flag check: 
+01-02 10:28:18.032  1699  1813 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+01-02 10:28:18.033  1699  1813 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0 (types=[])
+01-02 10:28:18.033  1699  1813 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0 (types=[])
+01-02 10:28:18.034   520   520 E IPCThreadState: Binder transaction failure: 1161291/29201/-28
+01-02 10:28:18.034   520   520 E JavaBinder: !!! FAILED BINDER TRANSACTION !!!  (parcel size = 136)
+01-02 10:28:18.034   520   520 E IPCThreadState: Binder transaction failure: 1161292/29201/-28
+01-02 10:28:18.034   520   520 E JavaBinder: !!! FAILED BINDER TRANSACTION !!!  (parcel size = 136)
+01-02 10:28:18.034   520   520 E IPCThreadState: Binder transaction failure: 1161300/29201/-28
+01-02 10:28:18.034   520   520 E JavaBinder: !!! FAILED BINDER TRANSACTION !!!  (parcel size = 136)
+01-02 10:28:18.037   520   520 E IPCThreadState: Binder transaction failure: 1161311/29201/-28
+01-02 10:28:18.037   520   520 E JavaBinder: !!! FAILED BINDER TRANSACTION !!!  (parcel size = 136)
+01-02 10:28:18.037   520   520 E IPCThreadState: Binder transaction failure: 1161312/29201/-28
+01-02 10:28:18.037   520   520 E JavaBinder: !!! FAILED BINDER TRANSACTION !!!  (parcel size = 136)
+01-02 10:28:18.037   520   520 E IPCThreadState: Binder transaction failure: 1161320/29201/-28
+01-02 10:28:18.037   520   520 E JavaBinder: !!! FAILED BINDER TRANSACTION !!!  (parcel size = 136)
+01-02 10:28:18.037   520   520 D BatterySaverPolicy: accessibility changed to true, updating policy.
+01-02 10:28:18.223     0     0 I binder_alloc: 830: pid 520 spamming oneway? 1884 buffers allocated for a total size of 452160
+01-02 10:28:18.225     0     0 I binder_alloc: 830: pid 520 spamming oneway? 1885 buffers allocated for a total size of 452400
+01-02 10:28:18.039   829   829 W PageIndicator: Total number of pages invalid: 0. Assuming 1 page.
+01-02 10:28:18.051   520  1984 W WindowManager: Cannot find window which accessibility connection is added to
+01-02 10:28:18.316   520   611 D ActivityManager: freezing 12793 com.google.android.gms
+01-02 10:28:19.031 16782 16782 W AccessibilityNodeInfoDumper: Fetch time: 2ms
+01-02 10:28:19.031   520  1599 W WindowMagnificationMgr: requestConnection duplicated request: connect=false, mConnectionState=DISCONNECTED
+01-02 10:28:19.031   520  1599 D AccessibilityManagerService: restoreCurrentUserForTestAutomationIfNeededLocked(): ignoring because device doesn't support visible background users
+01-02 10:28:19.031  1699  7205 I AiAiEcho: Settings changed for uri: content://settings/secure/accessibility_enabled
+01-02 10:28:19.032 16782 16782 D AndroidRuntime: Shutting down VM
+01-02 10:28:19.032  1699  1813 I AiAiEcho: Predicting[0]: 
+01-02 10:28:19.035   520   520 E IPCThreadState: Binder transaction failure: 1161501/29201/-28
+01-02 10:28:19.035   520   520 E JavaBinder: !!! FAILED BINDER TRANSACTION !!!  (parcel size = 132)
+01-02 10:28:19.035   520   520 E IPCThreadState: Binder transaction failure: 1161502/29201/-28
+01-02 10:28:19.035   520   520 E JavaBinder: !!! FAILED BINDER TRANSACTION !!!  (parcel size = 132)
+01-02 10:28:19.035   520   520 E IPCThreadState: Binder transaction failure: 1161510/29201/-28
+01-02 10:28:19.035   520   520 E JavaBinder: !!! FAILED BINDER TRANSACTION !!!  (parcel size = 132)
+01-02 10:28:19.037  1699  1813 I AiAiEcho: EchoTargets: 
+01-02 10:28:19.037  1699  1813 I AiAiEcho: Filtered by AiAi flag check: 
+01-02 10:28:19.037  1699  1813 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+01-02 10:28:19.037  1699  1813 I AiAiEcho: Predicting[0]: 
+01-02 10:28:19.037  1699  1813 I AiAiEcho: EchoTargets: 
+01-02 10:28:19.037  1699  1813 I AiAiEcho: Filtered by AiAi flag check: 
+01-02 10:28:19.037  1699  1813 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+01-02 10:28:19.037  1699  1813 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0 (types=[])
+01-02 10:28:19.037  1699  1813 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0 (types=[])
+01-02 10:28:19.037   520   520 E IPCThreadState: Binder transaction failure: 1161525/29201/-28
+01-02 10:28:19.037   520   520 E JavaBinder: !!! FAILED BINDER TRANSACTION !!!  (parcel size = 132)
+01-02 10:28:19.037   520   520 E IPCThreadState: Binder transaction failure: 1161526/29201/-28
+01-02 10:28:19.037   520   520 E JavaBinder: !!! FAILED BINDER TRANSACTION !!!  (parcel size = 132)
+01-02 10:28:19.224     0     0 I binder_alloc: 830: pid 520 spamming oneway? 1886 buffers allocated for a total size of 452640
+01-02 10:28:19.226     0     0 I binder_alloc: 830: pid 520 spamming oneway? 1887 buffers allocated for a total size of 452880
+01-02 10:28:19.038  1770  2391 I A       : NGA enabled in interactor.
+01-02 10:28:19.038  1770  2391 I A       : Nga state changed to NgaStateDetails{state=ENABLED, isSpecialExperience=false}
+01-02 10:28:19.039  1720  1780 I A       : Initializing all components
+01-02 10:28:19.040  1720  2244 I A       : onIsEnabledChanged, isEnabled: false
+01-02 10:28:19.040  1720  2244 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+01-02 10:28:19.040  1720  2244 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+01-02 10:28:19.040  1720  1780 I A       : APA or Classic session decision: SessionDecision(sessionVariance=CLASSIC, platformVariance=CLASSIC, justification=CURRENT_PLATFORM_VARIANCE).
+01-02 10:28:19.040  1720  1780 I A       : [Memory] eligibility: StashEligibility{6}
+01-02 10:28:19.040  1720  2244 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+01-02 10:28:19.040  1720  2244 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+01-02 10:28:19.040  1720  2244 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+01-02 10:28:19.040  1720  2244 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+01-02 10:28:19.040   829   829 W PageIndicator: Total number of pages invalid: 0. Assuming 1 page.
+01-02 10:28:19.040  1720  2244 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+01-02 10:28:19.040  1720  2244 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+01-02 10:28:19.041  1720  2244 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+01-02 10:28:19.041  1720  2244 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+01-02 10:28:19.041  1720  2244 I A       : onOpaVisibilityChanged: false
+01-02 10:28:19.042   520   520 E IPCThreadState: Binder transaction failure: 1161579/29201/-28
+01-02 10:28:19.042   520   520 E JavaBinder: !!! FAILED BINDER TRANSACTION !!!  (parcel size = 132)
+01-02 10:28:19.042  1720  2244 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+01-02 10:28:19.042  1720  2244 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+01-02 10:28:19.042  1720  2244 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+01-02 10:28:19.042  1720  2244 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+01-02 10:28:19.043  1720  2244 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+01-02 10:28:19.043  1720  2244 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+01-02 10:28:19.043  1720  2244 I A       : Setting session to type: NO_SESSION
+01-02 10:28:19.043  1720  2244 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+01-02 10:28:19.043  1720  2244 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+01-02 10:28:19.043  1720  2244 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+01-02 10:28:19.043  1720  2244 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+01-02 10:28:19.043  1720  2244 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+01-02 10:28:19.043  1720  2244 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+01-02 10:28:19.043  1720  2244 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+01-02 10:28:19.043  1720  2244 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+01-02 10:28:19.043  1720  2244 I A       : setNavBarVisible: GestureNavBarVisible{navbarVisible=true}
+01-02 10:28:19.043  1720  2244 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+01-02 10:28:19.043  1720  2244 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+01-02 10:28:19.043  1720  2244 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+01-02 10:28:19.043  1720  2244 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+01-02 10:28:19.043  1720  2244 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+01-02 10:28:19.043  1720  2244 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+01-02 10:28:19.043  1720  2244 I A       : onDisabled. Registered: false
+01-02 10:28:19.044  1720  2244 I A       : State changed: IDLE => IDLE by NGA_STATE_CHANGED and N/A with Optional.empty
+01-02 10:28:19.044  1720  2244 I A       : Recognizer choice: (recognizer_type: 1, recognizer_mode: 1, choice_reason: 4)
+01-02 10:28:19.044  1720  2244 I A       : onActiveStateChangeEvent: IDLE => IDLE
+01-02 10:28:19.044   520   520 E IPCThreadState: Binder transaction failure: 1161597/29201/-28
+01-02 10:28:19.044   520   520 E JavaBinder: !!! FAILED BINDER TRANSACTION !!!  (parcel size = 136)
+01-02 10:28:19.044   520   520 E IPCThreadState: Binder transaction failure: 1161598/29201/-28
+01-02 10:28:19.044   520   520 E JavaBinder: !!! FAILED BINDER TRANSACTION !!!  (parcel size = 136)
+01-02 10:28:19.044   520   520 E IPCThreadState: Binder transaction failure: 1161608/29201/-28
+01-02 10:28:19.044   520   520 E JavaBinder: !!! FAILED BINDER TRANSACTION !!!  (parcel size = 136)
+01-02 10:28:19.044   520   520 D BatterySaverPolicy: accessibility changed to false, updating policy.
+01-02 10:28:19.044  1720  2244 I A       : #onActiveStateChangeEvent, newState: IDLE, previousState: IDLE.
+01-02 10:28:19.045  1720  2225 I A       : Initialize
+01-02 10:28:19.045  1720  2225 I A       : stopListening(NGA_PAUSED_UNKNOWN_REASON, NGA_CREATE), idleOverride=NOT_LISTENING
+01-02 10:28:19.045  1720  2225 I A       : on opa visibility changed false
+01-02 10:28:19.045  1720  2225 I A       : on opa visibility changed false
+01-02 10:28:19.233     0     0 I binder_alloc: 830: pid 520 spamming oneway? 1888 buffers allocated for a total size of 453120
+01-02 10:28:19.048  1720  2244 I NgaEntryPointEventSendr: setupConnection
+01-02 10:28:19.049   520  1584 W ProcessStats: Tracking association SourceState{e717002 com.google.android.googlequicksearchbox:interactor/10131 BFgs #18108} whose proc state 4 is better than process ProcessState{6c9a3e3 com.google.android.googlequicksearchbox:search/10131 pkg=com.google.android.googlequicksearchbox} proc state 14 (27 skipped)
+01-02 10:28:19.051  1720  2225 I A       : Successfully initialized all components
+01-02 10:28:19.051  1720  2244 I NgaEntryPointEventSendr: State changed: Disconnected => Connecting
+01-02 10:28:19.052  1770  1770 I A       : Creating pss binder().
+01-02 10:28:19.053  1720  2225 I NgaEntryPointEventSendr: onServiceConnected
+01-02 10:28:19.053  1770  1883 I A       : Calling beginBinderSession().
+01-02 10:28:19.053  1770  1883 I A       : beginBinderSession(): calling binder
+01-02 10:28:19.054  1720  2225 I NgaEntryPointEventSendr: State changed: Connecting => Ready
+01-02 10:28:19.056   520  1599 W WindowManager: Cannot find window which accessibility connection is added to
+01-02 10:28:19.060  1770  2455 W CorpusConfigHelper: Invalid input from icing corpus JSON flag.
+01-02 10:28:19.060  1770  2455 W CorpusConfigHelper: android.util.MalformedJsonException: Use JsonReader.setLenient(true) to accept malformed JSON at line 123 column 2
+01-02 10:28:19.060  1770  2455 W CorpusConfigHelper: 	at android.util.JsonReader.syntaxError(JsonReader.java:1162)
+01-02 10:28:19.060  1770  2455 W CorpusConfigHelper: 	at android.util.JsonReader.checkLenient(JsonReader.java:840)
+01-02 10:28:19.060  1770  2455 W CorpusConfigHelper: 	at android.util.JsonReader.nextInArray(JsonReader.java:615)
+01-02 10:28:19.060  1770  2455 W CorpusConfigHelper: 	at android.util.JsonReader.peek(JsonReader.java:345)
+01-02 10:28:19.060  1770  2455 W CorpusConfigHelper: 	at android.util.JsonReader.hasNext(JsonReader.java:321)
+01-02 10:28:19.060  1770  2455 W CorpusConfigHelper: 	at com.google.android.apps.gsa.searchbox.c.b.b.k.c(PG:7)
+01-02 10:28:19.060  1770  2455 W CorpusConfigHelper: 	at com.google.android.apps.gsa.searchbox.c.b.b.k.<init>(PG:5)
+01-02 10:28:19.060  1770  2455 W CorpusConfigHelper: 	at com.google.android.apps.gsa.staticplugins.searchboxroot.features.n.a.c.<init>(PG:16)
+01-02 10:28:19.060  1770  2455 W CorpusConfigHelper: 	at com.google.android.apps.gsa.staticplugins.searchboxroot.b.a(PG:14)
+01-02 10:28:19.060  1770  2455 W CorpusConfigHelper: 	at com.google.android.apps.gsa.staticplugins.searchboxroot.x.<init>(PG:7)
+01-02 10:28:19.060  1770  2455 W CorpusConfigHelper: 	at com.google.android.apps.gsa.binaries.velvet.app.akd.b(PG:15)
+01-02 10:28:19.060  1770  2455 W CorpusConfigHelper: 	at dagger.a.e.b(PG:1)
+01-02 10:28:19.060  1770  2455 W CorpusConfigHelper: 	at com.google.android.apps.gsa.staticplugins.searchboxroot.a.a.a(PG:3)
+01-02 10:28:19.060  1770  2455 W CorpusConfigHelper: 	at com.google.android.apps.gsa.binaries.velvet.app.ok.f(Unknown Source:2541)
+01-02 10:28:19.060  1770  2455 W CorpusConfigHelper: 	at com.google.android.apps.gsa.binaries.velvet.app.ok.b(PG:1)
+01-02 10:28:19.060  1770  2455 W CorpusConfigHelper: 	at com.google.android.apps.gsa.search.core.service.g.a.c.a(PG:2)
+01-02 10:28:19.060  1770  2455 W CorpusConfigHelper: 	at com.google.android.libraries.gsa.k.a.f.a(PG:2)
+01-02 10:28:19.060  1770  2455 W CorpusConfigHelper: 	at com.google.common.util.concurrent.dx.a(PG:1)
+01-02 10:28:19.060  1770  2455 W CorpusConfigHelper: 	at com.google.common.util.concurrent.cv.run(PG:4)
+01-02 10:28:19.060  1770  2455 W CorpusConfigHelper: 	at com.google.common.util.concurrent.dz.run(PG:1)
+01-02 10:28:19.060  1770  2455 W CorpusConfigHelper: 	at com.google.android.libraries.i.ae.run(PG:1)
+01-02 10:28:19.060  1770  2455 W CorpusConfigHelper: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+01-02 10:28:19.060  1770  2455 W CorpusConfigHelper: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+01-02 10:28:19.060  1770  2455 W CorpusConfigHelper: 	at com.google.android.libraries.i.k.run(PG:2)
+01-02 10:28:19.060  1770  2455 W CorpusConfigHelper: 	at com.google.android.libraries.i.p.run(PG:4)
+01-02 10:28:19.060  1770  2455 W CorpusConfigHelper: 	at java.lang.Thread.run(Thread.java:1012)
+01-02 10:28:19.060  1770  2455 W A       : Queue length for executor EventBus is now 11. Perhaps some tasks are too long, or the pool is too small.
+01-02 10:28:19.082   520  1599 D ActivityManager: sync unfroze 12793 com.google.android.gms for 6
+01-02 10:28:19.085  1770  2484 I A       : Using proto config with mendel
+01-02 10:28:19.085  1770  2484 I A       : Using proto config with mendel
+01-02 10:28:19.086  1770  2484 I A       : Using proto config with mendel
+01-02 10:28:19.086  1770  2484 I A       : Merging legacy hotword config map with new proto.
+01-02 10:28:19.086  1770  2484 I A       : Adding from config to map. Locale: cmn-Hant-TW modelPrefix: x_google Location:4e7cae00daee30ec565c34e3aa67a51f isSpeakerIdSupported: true
+01-02 10:28:19.086  1770  2484 I A       : Adding from config to map. Locale: id-ID modelPrefix: x_google Location:cfffcc1a4c1c084c003c8eb27f73d770 isSpeakerIdSupported: true
+01-02 10:28:19.086  1770  2484 I A       : Adding from config to map. Locale: ko-KR modelPrefix: x_google Location:0b132163a2eb2c1194b202067475724b isSpeakerIdSupported: true
+01-02 10:28:19.086  1770  2484 I A       : Skipping. Expected model: 2 Found: 1
+01-02 10:28:19.086  1770  2484 I A       : Adding from config to map. Locale: zh-TW modelPrefix: x_google Location:4e7cae00daee30ec565c34e3aa67a51f isSpeakerIdSupported: true
+01-02 10:28:19.086  1770  2484 I A       : Using proto config with mendel
+01-02 10:28:19.086  1770  2484 I A       : Using proto config with mendel
+01-02 10:28:19.086  1770  2484 I A       : Using proto config with mendel
+01-02 10:28:19.088  1720  2244 I NgaEntryPointEventSendr: State changed: Ready => Disconnected (onOpaDisconnected)
+01-02 10:28:19.090   520  1986 W ActivityManager: Unable to start service Intent { cmp=com.google.android.apps.tachyon/.clientapi.ClientApiService } U=0: not found
+01-02 10:28:19.091  1770  2484 W A       : UiCallbackStub-onGenericEvent[ServiceEvent = 111] task was not run. Callback from Service received after client was disposed.
+01-02 10:28:19.091  1770  2484 W A       : UiCallbackStub-onGenericEvent[ServiceEvent = 60] task was not run. Callback from Service received after client was disposed.
+01-02 10:28:19.091  1770  2484 W A       : UiCallbackStub-onGenericEvent[ServiceEvent = 60] task was not run. Callback from Service received after client was disposed.
+01-02 10:28:19.091  1770  2484 W A       : UiCallbackStub-onGenericEvent[ServiceEvent = 105] task was not run. Callback from Service received after client was disposed.
+01-02 10:28:19.091  1770  2484 W A       : UiCallbackStub-onGenericEvent[ServiceEvent = 107] task was not run. Callback from Service received after client was disposed.
+01-02 10:28:19.091  1770  2484 W A       : UiCallbackStub-onGenericEvent[ServiceEvent = 107] task was not run. Callback from Service received after client was disposed.
+01-02 10:28:19.091  1770  2484 W A       : UiCallbackStub-onGenericEvent[ServiceEvent = 42] task was not run. Callback from Service received after client was disposed.
+01-02 10:28:19.091 12793 12836 I Icing   : IndexChimeraService.getServiceInterface callingPackage=com.google.android.googlequicksearchbox componentName=null serviceId=36
+01-02 10:28:19.093  1770  2484 W A       : UiCallbackStub-onGenericEvent[ServiceEvent = 67] task was not run. Callback from Service received after client was disposed.
+01-02 10:28:19.094  1770  2484 I MicroDetectionState: Should stop hotword detection immediately - true
+01-02 10:28:19.094  1770  2484 W A       : UiCallbackStub-onGenericEvent[ServiceEvent = 241] task was not run. Callback from Service received after client was disposed.
+01-02 10:28:19.094  1770  2484 W A       : UiCallbackStub-onGenericEvent[ServiceEvent = 241] task was not run. Callback from Service received after client was disposed.
+01-02 10:28:19.094  1770  2484 W A       : UiCallbackStub-onGenericEvent[ServiceEvent = 60] task was not run. Callback from Service received after client was disposed.
+01-02 10:28:19.095  1770  2484 W SearchServiceCore: Abort, client detached.
+01-02 10:28:19.095  1770  2484 I MicroDetectionState: Should stop hotword detection immediately - true
+01-02 10:28:19.095  1770  2484 I A       : Using proto config with mendel
+01-02 10:28:19.095  1770  2484 I A       : Using proto config with mendel
+01-02 10:28:19.096 12793 12793 D BoundBrokerSvc: onBind: Intent { act=com.google.android.gms.feedback.internal.IFeedbackService dat=chimera-action:/... cmp=com.google.android.gms/.chimera.GmsBoundBrokerService }
+01-02 10:28:19.096 12793 12793 D BoundBrokerSvc: Loading bound service for intent: Intent { act=com.google.android.gms.feedback.internal.IFeedbackService dat=chimera-action:/... cmp=com.google.android.gms/.chimera.GmsBoundBrokerService }
+01-02 10:28:19.096  1770  2483 I PBSessionCacheImpl: Deleted sessionId[7786341208312016] from persistence.
+01-02 10:28:19.102 12793 12836 I Icing   : IndexChimeraService.getServiceInterface callingPackage=com.google.android.gms componentName=null serviceId=30
+01-02 10:28:19.103 12793 12825 I Icing   : Usage reports ok 0, Failed Usage reports 0, indexed 0, rejected 0
+01-02 10:28:19.105 12793 12825 I Icing   : Usage reports ok 0, Failed Usage reports 0, indexed 0, rejected 0
+01-02 10:28:19.918 16802 16802 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-02 10:28:19.920 16802 16802 I AndroidRuntime: Using default boot image
+01-02 10:28:19.920 16802 16802 I AndroidRuntime: Leaving lock profiling enabled
+01-02 10:28:19.921 16802 16802 I app_process: Core platform API reporting enabled, enforcing=false
+01-02 10:28:19.921 16802 16802 I app_process: Using CollectorTypeCC GC.
+01-02 10:28:19.963 16802 16802 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+01-02 10:28:19.969 16802 16802 D app_process: Time zone APEX ICU file found: /apex/com.android.tzdata/etc/icu/icu_tzdata.dat
+01-02 10:28:19.969 16802 16802 D app_process: I18n APEX ICU file found: /apex/com.android.i18n/etc/icu/icudt72l.dat
+01-02 10:28:19.973 16802 16802 W app_process: Unexpected CPU variant for x86: x86_64.
+01-02 10:28:19.973 16802 16802 W app_process: Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, tremont, kabylake, default
+01-02 10:28:19.974 16802 16802 W app_process: ClassLoaderContext shared library size mismatch. Expected=2, found=0 (PCL[]{PCL[/system/framework/android.test.base.jar*836642756]#PCL[/system/framework/android.test.mock.jar*3186112116]} | PCL[])
+01-02 10:28:19.975 16802 16802 W app_process: ClassLoaderContext classpath size mismatch. expected=0, found=1 (PCL[]{PCL[/system/framework/android.test.runner.jar*4168958247]{PCL[/system/framework/android.test.base.jar*836642756]#PCL[/system/framework/android.test.mock.jar*3186112116]}#PCL[/system/framework/android.test.base.jar*836642756]} | PCL[/system/framework/android.test.runner.jar*4168958247])
+01-02 10:28:19.985 16802 16802 W libc    : Access denied finding property "ro.product.name_for_attestation"
+01-02 10:28:19.985 16802 16802 W libc    : Access denied finding property "ro.product.brand_for_attestation"
+01-02 10:28:19.985 16802 16802 W libc    : Access denied finding property "ro.product.model_for_attestation"
+01-02 10:28:19.986 16802 16802 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+01-02 10:28:19.988 16802 16802 D UiAutomationConnection: Created on user UserHandle{0}
+01-02 10:28:19.988 16802 16802 I UiAutomation: Initialized for user 0 on display 0
+01-02 10:28:19.988 16802 16802 W UiAutomation: Created with deprecatead constructor, assumes DEFAULT_DISPLAY
+01-02 10:28:19.981 16802 16802 W main    : type=1400 audit(0.0:983): avc:  denied  { read } for  name="u:object_r:build_attestation_prop:s0" dev="tmpfs" ino=86 scontext=u:r:shell:s0 tcontext=u:object_r:build_attestation_prop:s0 tclass=file permissive=0
+01-02 10:28:19.989   520  1984 D AccessibilityManagerService: changeCurrentUserForTestAutomationIfNeededLocked(0): ignoring because device doesn't support visible background users
+01-02 10:28:19.989   520  1984 I UiAutomationManager: Registering UiTestAutomationService (id=com.android.server.accessibility/UiAutomation) when called by user 0
+01-02 10:28:20.182     0     0 I binder_alloc: 830: pid 520 spamming oneway? 1889 buffers allocated for a total size of 453360
+01-02 10:28:19.981 16802 16802 W main    : type=1400 audit(0.0:984): avc:  denied  { read } for  name="u:object_r:build_attestation_prop:s0" dev="tmpfs" ino=86 scontext=u:r:shell:s0 tcontext=u:object_r:build_attestation_prop:s0 tclass=file permissive=0
+01-02 10:28:19.990   520  1984 W WindowMagnificationMgr: requestConnection duplicated request: connect=false, mConnectionState=DISCONNECTED
+01-02 10:28:19.992  1699  7205 I AiAiEcho: Settings changed for uri: content://settings/secure/accessibility_enabled
+01-02 10:28:19.993  1699  1813 I AiAiEcho: Predicting[0]: 
+01-02 10:28:19.993  1699  1813 I AiAiEcho: EchoTargets: 
+01-02 10:28:19.993  1699  1813 I AiAiEcho: Filtered by AiAi flag check: 
+01-02 10:28:19.993  1699  1813 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+01-02 10:28:19.993  1699  1813 I AiAiEcho: Predicting[0]: 
+01-02 10:28:19.993  1699  1813 I AiAiEcho: EchoTargets: 
+01-02 10:28:19.993  1699  1813 I AiAiEcho: Filtered by AiAi flag check: 
+01-02 10:28:19.993  1699  1813 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+01-02 10:28:19.993  1699  1813 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0 (types=[])
+01-02 10:28:19.993  1699  1813 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0 (types=[])
+01-02 10:28:19.995   520   520 E IPCThreadState: Binder transaction failure: 1162176/29201/-28
+01-02 10:28:19.995   520   520 E JavaBinder: !!! FAILED BINDER TRANSACTION !!!  (parcel size = 132)
+01-02 10:28:19.995   520   520 E IPCThreadState: Binder transaction failure: 1162177/29201/-28
+01-02 10:28:19.995   520   520 E JavaBinder: !!! FAILED BINDER TRANSACTION !!!  (parcel size = 132)
+01-02 10:28:19.995   520   520 E IPCThreadState: Binder transaction failure: 1162185/29201/-28
+01-02 10:28:19.995   520   520 E JavaBinder: !!! FAILED BINDER TRANSACTION !!!  (parcel size = 132)
+01-02 10:28:20.186     0     0 I binder_alloc: 830: pid 520 spamming oneway? 1890 buffers allocated for a total size of 453600
+01-02 10:28:19.981 16802 16802 W main    : type=1400 audit(0.0:985): avc:  denied  { read } for  name="u:object_r:build_attestation_prop:s0" dev="tmpfs" ino=86 scontext=u:r:shell:s0 tcontext=u:object_r:build_attestation_prop:s0 tclass=file permissive=0
+01-02 10:28:19.998 16802 16816 V UiAutomation: Init UiAutomation@a7a392[id=308, displayId=0, flags=0]
+01-02 10:28:19.999   520  1984 W WindowMagnificationMgr: requestConnection duplicated request: connect=false, mConnectionState=DISCONNECTED
+01-02 10:28:19.999   520   520 E IPCThreadState: Binder transaction failure: 1162200/29201/-28
+01-02 10:28:19.999   520   520 E JavaBinder: !!! FAILED BINDER TRANSACTION !!!  (parcel size = 132)
+01-02 10:28:19.999   520   520 E IPCThreadState: Binder transaction failure: 1162203/29201/-28
+01-02 10:28:19.999   520   520 E JavaBinder: !!! FAILED BINDER TRANSACTION !!!  (parcel size = 132)
+01-02 10:28:20.000   520   520 E IPCThreadState: Binder transaction failure: 1162226/29201/-28
+01-02 10:28:20.000   520   520 E JavaBinder: !!! FAILED BINDER TRANSACTION !!!  (parcel size = 132)
+01-02 10:28:20.001   520   520 E IPCThreadState: Binder transaction failure: 1162235/29201/-28
+01-02 10:28:20.001   520   520 E JavaBinder: !!! FAILED BINDER TRANSACTION !!!  (parcel size = 136)
+01-02 10:28:20.001   520   520 E IPCThreadState: Binder transaction failure: 1162236/29201/-28
+01-02 10:28:20.001   520   520 E JavaBinder: !!! FAILED BINDER TRANSACTION !!!  (parcel size = 136)
+01-02 10:28:20.001   520   520 E IPCThreadState: Binder transaction failure: 1162244/29201/-28
+01-02 10:28:20.001   520   520 E JavaBinder: !!! FAILED BINDER TRANSACTION !!!  (parcel size = 136)
+01-02 10:28:20.001   520   520 E IPCThreadState: Binder transaction failure: 1162254/29201/-28
+01-02 10:28:20.001   520   520 E JavaBinder: !!! FAILED BINDER TRANSACTION !!!  (parcel size = 136)
+01-02 10:28:20.001   520   520 E IPCThreadState: Binder transaction failure: 1162255/29201/-28
+01-02 10:28:20.001   520   520 E JavaBinder: !!! FAILED BINDER TRANSACTION !!!  (parcel size = 136)
+01-02 10:28:20.001   520   520 E IPCThreadState: Binder transaction failure: 1162263/29201/-28
+01-02 10:28:20.001   520   520 E JavaBinder: !!! FAILED BINDER TRANSACTION !!!  (parcel size = 136)
+01-02 10:28:20.002   520   520 E IPCThreadState: Binder transaction failure: 1162272/29201/-28
+01-02 10:28:20.002   520   520 E JavaBinder: !!! FAILED BINDER TRANSACTION !!!  (parcel size = 136)
+01-02 10:28:20.002   520   520 E IPCThreadState: Binder transaction failure: 1162273/29201/-28
+01-02 10:28:20.002   520   520 E JavaBinder: !!! FAILED BINDER TRANSACTION !!!  (parcel size = 136)
+01-02 10:28:20.002   520   520 E IPCThreadState: Binder transaction failure: 1162281/29201/-28
+01-02 10:28:20.002   520   520 E JavaBinder: !!! FAILED BINDER TRANSACTION !!!  (parcel size = 136)
+01-02 10:28:20.002   520   520 D BatterySaverPolicy: accessibility changed to true, updating policy.
+01-02 10:28:20.003  1699  2533 I AiAiEcho: Settings changed for uri: content://settings/secure/accessibility_enabled
+01-02 10:28:20.003  1770  2390 I A       : NGA disabled since it's running Panthera and at least one a11y feature is on.
+01-02 10:28:20.003  1770  2390 I A       : Nga state changed to NgaStateDetails{state=DISABLED, isSpecialExperience=false}
+01-02 10:28:20.004  1720  6677 I A       : APA or Classic session decision: SessionDecision(sessionVariance=CLASSIC, platformVariance=CLASSIC, justification=CURRENT_PLATFORM_VARIANCE).
+01-02 10:28:20.004  1720  6677 I A       : [Memory] eligibility: StashEligibility{4}
+01-02 10:28:20.004   829   829 W PageIndicator: Total number of pages invalid: 0. Assuming 1 page.
+01-02 10:28:20.004  1720  2244 I A       : Unsubscribed to apa or classic variant change.
+01-02 10:28:20.005  1699  1813 I AiAiEcho: Predicting[0]: 
+01-02 10:28:20.005  1699  1813 I AiAiEcho: EchoTargets: 
+01-02 10:28:20.005  1699  1813 I AiAiEcho: Filtered by AiAi flag check: 
+01-02 10:28:20.005  1699  1813 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+01-02 10:28:20.005  1699  1813 I AiAiEcho: Predicting[0]: 
+01-02 10:28:20.005  1699  1813 I AiAiEcho: EchoTargets: 
+01-02 10:28:20.005  1699  1813 I AiAiEcho: Filtered by AiAi flag check: 
+01-02 10:28:20.005  1699  1813 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+01-02 10:28:20.005  1699  1813 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0 (types=[])
+01-02 10:28:20.005  1699  1813 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0 (types=[])
+01-02 10:28:20.019   520  1984 W WindowManager: Cannot find window which accessibility connection is added to
+01-02 10:28:20.019   829   829 W PageIndicator: Total number of pages invalid: 0. Assuming 1 page.
+01-02 10:28:21.004 16802 16802 W AccessibilityNodeInfoDumper: Fetch time: 2ms
+01-02 10:28:21.004   520  1984 W WindowMagnificationMgr: requestConnection duplicated request: connect=false, mConnectionState=DISCONNECTED
+01-02 10:28:21.004   520  1984 D AccessibilityManagerService: restoreCurrentUserForTestAutomationIfNeededLocked(): ignoring because device doesn't support visible background users
+01-02 10:28:21.005 16802 16802 D AndroidRuntime: Shutting down VM
+01-02 10:28:21.005   520   520 E IPCThreadState: Binder transaction failure: 1162520/29201/-28
+01-02 10:28:21.006   520   520 E JavaBinder: !!! FAILED BINDER TRANSACTION !!!  (parcel size = 132)
+01-02 10:28:21.006   520   520 E IPCThreadState: Binder transaction failure: 1162521/29201/-28
+01-02 10:28:21.006   520   520 E JavaBinder: !!! FAILED BINDER TRANSACTION !!!  (parcel size = 132)
+01-02 10:28:21.006   520   520 E IPCThreadState: Binder transaction failure: 1162529/29201/-28
+01-02 10:28:21.006   520   520 E JavaBinder: !!! FAILED BINDER TRANSACTION !!!  (parcel size = 132)
+01-02 10:28:21.007   520   520 E IPCThreadState: Binder transaction failure: 1162544/29201/-28
+01-02 10:28:21.007   520   520 E JavaBinder: !!! FAILED BINDER TRANSACTION !!!  (parcel size = 132)
+01-02 10:28:21.007   520   520 E IPCThreadState: Binder transaction failure: 1162545/29201/-28
+01-02 10:28:21.007   520   520 E JavaBinder: !!! FAILED BINDER TRANSACTION !!!  (parcel size = 132)
+01-02 10:28:21.007  1770  2390 I A       : NGA enabled in interactor.
+01-02 10:28:21.008  1770  2390 I A       : Nga state changed to NgaStateDetails{state=ENABLED, isSpecialExperience=false}
+01-02 10:28:21.010  1699  2533 I AiAiEcho: Settings changed for uri: content://settings/secure/accessibility_enabled
+01-02 10:28:21.010  1699  1813 I AiAiEcho: Predicting[0]: 
+01-02 10:28:21.010  1699  1813 I AiAiEcho: EchoTargets: 
+01-02 10:28:21.010  1699  1813 I AiAiEcho: Filtered by AiAi flag check: 
+01-02 10:28:21.010  1699  1813 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+01-02 10:28:21.010  1699  1813 I AiAiEcho: Predicting[0]: 
+01-02 10:28:21.010  1699  1813 I AiAiEcho: EchoTargets: 
+01-02 10:28:21.010  1699  1813 I AiAiEcho: Filtered by AiAi flag check: 
+01-02 10:28:21.010  1699  1813 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+01-02 10:28:21.010  1699  1813 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0 (types=[])
+01-02 10:28:21.010  1699  1813 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0 (types=[])
+01-02 10:28:21.011   520   520 E IPCThreadState: Binder transaction failure: 1162569/29201/-28
+01-02 10:28:21.011   520   520 E JavaBinder: !!! FAILED BINDER TRANSACTION !!!  (parcel size = 132)
+01-02 10:28:21.011  1720  6677 I A       : Initializing all components
+01-02 10:28:21.011  1720  6677 I A       : APA or Classic session decision: SessionDecision(sessionVariance=CLASSIC, platformVariance=CLASSIC, justification=CURRENT_PLATFORM_VARIANCE).
+01-02 10:28:21.011  1720  6677 I A       : [Memory] eligibility: StashEligibility{6}
+01-02 10:28:21.012  1720  2244 I A       : onIsEnabledChanged, isEnabled: false
+01-02 10:28:21.012  1720  2244 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+01-02 10:28:21.012  1720  2244 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+01-02 10:28:21.012  1720  2225 I A       : on opa visibility changed false
+01-02 10:28:21.012  1720  2244 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+01-02 10:28:21.012  1720  2244 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+01-02 10:28:21.012  1720  2244 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+01-02 10:28:21.012  1720  2244 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+01-02 10:28:21.012  1720  2244 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+01-02 10:28:21.012  1720  2244 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+01-02 10:28:21.012  1720  2244 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+01-02 10:28:21.012  1720  2244 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+01-02 10:28:21.012  1720  2244 I A       : onOpaVisibilityChanged: false
+01-02 10:28:21.013  1720  2244 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+01-02 10:28:21.013  1720  2244 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+01-02 10:28:21.013  1720  2244 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+01-02 10:28:21.013  1720  2244 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+01-02 10:28:21.013  1720  2244 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+01-02 10:28:21.013  1720  2244 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+01-02 10:28:21.013  1720  2225 I A       : State changed: IDLE => IDLE by NGA_STATE_CHANGED and N/A with Optional.empty
+01-02 10:28:21.013  1720  2244 I A       : Setting session to type: NO_SESSION
+01-02 10:28:21.013  1720  2244 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+01-02 10:28:21.013  1720  2244 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+01-02 10:28:21.013  1720  2244 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+01-02 10:28:21.013  1720  2244 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+01-02 10:28:21.013  1720  2244 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+01-02 10:28:21.013  1720  2244 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+01-02 10:28:21.013  1720  2244 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+01-02 10:28:21.013   520   520 E IPCThreadState: Binder transaction failure: 1162591/29201/-28
+01-02 10:28:21.013   520   520 E JavaBinder: !!! FAILED BINDER TRANSACTION !!!  (parcel size = 136)
+01-02 10:28:21.013  1720  2244 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+01-02 10:28:21.013   520   520 E IPCThreadState: Binder transaction failure: 1162592/29201/-28
+01-02 10:28:21.013  1720  2244 I A       : setNavBarVisible: GestureNavBarVisible{navbarVisible=true}
+01-02 10:28:21.013   520   520 E JavaBinder: !!! FAILED BINDER TRANSACTION !!!  (parcel size = 136)
+01-02 10:28:21.013  1720  2244 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+01-02 10:28:21.013  1720  2244 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+01-02 10:28:21.013  1720  2244 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+01-02 10:28:21.013  1720  2244 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+01-02 10:28:21.013   520   520 E IPCThreadState: Binder transaction failure: 1162600/29201/-28
+01-02 10:28:21.013   520   520 E JavaBinder: !!! FAILED BINDER TRANSACTION !!!  (parcel size = 136)
+01-02 10:28:21.013   520   520 D BatterySaverPolicy: accessibility changed to false, updating policy.
+01-02 10:28:21.013  1720  2244 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+01-02 10:28:21.013  1720  2244 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+01-02 10:28:21.013  1720  2244 I A       : onDisabled. Registered: false
+01-02 10:28:21.013  1720  2225 I A       : Recognizer choice: (recognizer_type: 1, recognizer_mode: 1, choice_reason: 4)
+01-02 10:28:21.014  1720  2225 I A       : onActiveStateChangeEvent: IDLE => IDLE
+01-02 10:28:21.014  1720  2225 I A       : #onActiveStateChangeEvent, newState: IDLE, previousState: IDLE.
+01-02 10:28:21.014  1720  2225 I A       : on opa visibility changed false
+01-02 10:28:21.014  1720  2225 I NgaEntryPointEventSendr: setupConnection
+01-02 10:28:21.016  1770  1770 I A       : Creating pss binder().
+01-02 10:28:21.017  1720  2225 I NgaEntryPointEventSendr: State changed: Disconnected => Connecting
+01-02 10:28:21.018  1720  2225 I NgaEntryPointEventSendr: onServiceConnected
+01-02 10:28:21.018  1770  8315 I A       : Calling beginBinderSession().
+01-02 10:28:21.018  1770  8315 I A       : beginBinderSession(): calling binder
+01-02 10:28:21.018  1720  2244 I A       : Initialize
+01-02 10:28:21.018  1720  2225 I NgaEntryPointEventSendr: State changed: Connecting => Ready
+01-02 10:28:21.020   520  1599 W ActivityManager: Unable to start service Intent { cmp=com.google.android.apps.tachyon/.clientapi.ClientApiService } U=0: not found
+01-02 10:28:21.020   829   829 W PageIndicator: Total number of pages invalid: 0. Assuming 1 page.
+01-02 10:28:21.022  1720  2225 I NgaEntryPointEventSendr: State changed: Ready => Disconnected (onOpaDisconnected)
+01-02 10:28:21.023  1770  2484 W A       : UiCallbackStub-onGenericEvent[ServiceEvent = 60] task was not run. Callback from Service received after client was disposed.
+01-02 10:28:21.023  1770  2483 I PBSessionCacheImpl: Deleted sessionId[7786341208312019] from persistence.
+01-02 10:28:21.023  1720  2244 I A       : stopListening(NGA_PAUSED_UNKNOWN_REASON, NGA_CREATE), idleOverride=NOT_LISTENING
+01-02 10:28:21.023  1770  2484 W SearchServiceCore: Abort, client detached.
+01-02 10:28:21.024  1720  2244 I A       : Successfully initialized all components
+01-02 10:28:21.035   520  2852 W WindowManager: Cannot find window which accessibility connection is added to
