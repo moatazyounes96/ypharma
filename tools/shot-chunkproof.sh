@@ -32,11 +32,23 @@ APK_URL="${APK_URL:-https://cdn.pharmadex.workers.dev/releases/pharmadex-${VER}.
 mkdir -p "$OUT"
 echo "pinned='$PIN' head='$HEAD_VER' filming='$VER' url='$APK_URL'" | tee "$OUT/versions.txt"
 
+# A system ANR or crash dialog owns the screen and hides the app's own fields: run 53277241731 read
+# "no email field on the first screen" while the sign-in page was drawn underneath a "Pixel Launcher
+# isn't responding" box. Press Wait (or back) and read the page again instead of reporting a miss.
 dump() {
   n=0
-  while [ "$n" -lt 4 ]; do
+  while [ "$n" -lt 6 ]; do
     if adb shell uiautomator dump /sdcard/ui.xml 2>&1 | grep -q "dumped to"; then
-      adb shell cat /sdcard/ui.xml 2>/dev/null | tr '>' '\n'
+      XML=$(adb shell cat /sdcard/ui.xml 2>/dev/null)
+      if printf '%s' "$XML" | grep -qE "isn't responding|has stopped|Close app"; then
+        W=$(printf '%s\n' "$XML" | tr '>' '\n' | grep -F 'text="Wait"' \
+          | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' \
+          | awk '{print int(($1+$3)/2) " " int(($2+$4)/2); exit}')
+        echo "system dialog dismissed: $(printf '%s' "$XML" | tr '>' '\n' | grep -oE 'text="[^"]*(responding|stopped)[^"]*"' | head -1)" >> "$OUT/dialogs.txt"
+        if [ -n "$W" ]; then adb shell input tap $W >/dev/null 2>&1; else adb shell input keyevent 4 >/dev/null 2>&1; fi
+        sleep 3; n=$((n + 1)); continue
+      fi
+      printf '%s\n' "$XML" | tr '>' '\n'
       return 0
     fi
     sleep 2; n=$((n + 1))
@@ -259,6 +271,11 @@ print('manifest head', d.get('version_name'), d.get('version_code'), d.get('sha2
 adb install -r /tmp/pharmadex.apk > "$OUT/install.txt" 2>&1
 grep -q Success "$OUT/install.txt" || { echo "INSTALL FAILED"; cat "$OUT/install.txt"; exit 1; }
 adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
+# Keep the system's own error boxes off the screen: an ANR dialog from the launcher sat over the
+# sign-in page for the whole of run 53277241731 and every dump then read the dialog, not the app.
+adb shell settings put global hide_error_dialogs 1 >/dev/null 2>&1 || true
+adb shell settings put secure anr_show_background 0 >/dev/null 2>&1 || true
+adb shell settings put global anr_show_background 0 >/dev/null 2>&1 || true
 
 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
 sleep 20
