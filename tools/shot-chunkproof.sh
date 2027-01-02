@@ -339,14 +339,21 @@ build_fixture() {
   # The planted database is the served one, unchanged, labelled one version behind: the point of
   # stage 2 is the update path, not new photo bytes. The first version of this fixture appended a
   # byte to ten photos, which only muddied what the trace was supposed to show.
+  # The meta has to carry every field the app reads: run 53287131930 planted only version, file,
+  # codec and the two hashes, the app treated it as no meta at all, kept its own version and never
+  # offered the update - so stage 2 filmed a phone re-securing its own database instead of an update.
+  # The pack's own size and hash come from the served version file, exactly as a real install left them.
+  curl -sS -o /tmp/fx/served.version.txt "$BASE/images.version.txt" || return 1
   python3 - <<'FX'
 import hashlib, json
 h = hashlib.sha256(open('/tmp/fx/images.v1.db','rb').read()).hexdigest()
 size = len(open('/tmp/fx/images.v1.db','rb').read())
-meta = {"version": 2027010201, "file": "pd_images.db.xz.pdenc", "codec": "xz",
+served = json.load(open('/tmp/fx/served.version.txt'))
+meta = {"version": 2027010201, "file": served["file"], "codec": served["codec"],
+        "bytes": served["bytes"], "sha256": served["sha256"],
         "db_bytes": size, "db_sha256": h}
 open('/tmp/fx/images.meta','w').write(json.dumps(meta))
-print("fixture db", size, "bytes, sha", h)
+print("fixture db", size, "bytes, sha", h, "labelled 2027010201 against served", served["version"])
 FX
   cd "$repo" || true
   FIXTURE=/tmp/fx/images.v1.db

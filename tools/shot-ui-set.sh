@@ -934,11 +934,41 @@ ensure_leaflets() {  # $1 tag
   return 0
 }
 
+
+# The alternatives screen, opened the way a person opens it: the drug page's own Alternatives tile,
+# which carries the product with it. The frame that matters is a row with two comparison chips - how
+# much cheaper, and the reference price - because that is what 1.0.293 changed: the row is the shared
+# search card now, and the percentage is gone (main, 2 Jan 2027).
+alternatives_frame() {  # $1 tag, $2 query
+  tag="$1"; q="$2"
+  drug_page "$tag-drug" "$q" || return 1
+  i=0; A=""
+  while [ "$i" -lt 6 ]; do
+    A=$(by_text "Alternatives"); [ -z "$A" ] && A=$(by_text "البدائل")
+    [ -n "$A" ] && break
+    adb shell input swipe 540 1500 540 800 300; sleep 3; i=$((i+1))
+  done
+  if [ -z "$A" ]; then miss "ALTERNATIVES MISS: no Alternatives tile on the drug page ($tag)"; return 1; fi
+  tap $A; sleep 12
+  shot "$tag-01-alternatives"
+  dump > "$OUT/$tag-01-alternatives.xml"
+  grep -o 'text="[^"]*"' "$OUT/$tag-01-alternatives.xml" | grep -v 'text=""' > "$OUT/$tag-01-alternatives-texts.txt"
+  if grep -qiE 'cheaper|أرخص' "$OUT/$tag-01-alternatives-texts.txt"; then
+    echo "alternatives: a row carries the cheaper chip ($tag)" >> "$OUT/steps.txt"
+  else
+    miss "ALTERNATIVES MISS: no row with a cheaper chip on screen ($tag)"
+  fi
+  adb shell input swipe 540 1400 540 900 300; sleep 3
+  shot "$tag-02-alternatives-scrolled"
+  dump > "$OUT/$tag-02-alternatives-scrolled.xml"
+}
+
 drug_page en-drug-augmentin "Augmentin"
 drug_page en-drug-panadol "Panadol"
 directory en-directory
 companies en-companies
 drug_page en-cosmetic-nivea "Nivea"
+alternatives_frame en-alt "Augmentin"
 search_letter en-letter-k "k" 0
 search_letter en-letter-none "ڤ" 1
 ensure_leaflets leaflets
@@ -980,6 +1010,7 @@ drug_page ar-drug-panadol "Panadol"
 directory ar-directory
 companies ar-companies
 drug_page ar-cosmetic-nivea "Nivea"
+alternatives_frame ar-alt "Augmentin"
 search_letter ar-letter-k "ك" 1
 search_letter ar-letter-none "ڤ" 1
 search_letter ar-letter-x "x" 0
