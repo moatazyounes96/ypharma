@@ -1,5 +1,7 @@
-version_code=1600
-version_name=1.0.292
+version_code=1601
+version_name=1.0.293
 commit=HEAD
-publish=false
+publish=true
 abis=arm
+notes_en=The alternatives row is now the same card as a search result, with the two comparison chips he approved. The images pack reports its own row count instead of none.
+notes_ar=صف البدائل بقى نفس كارت نتيجة البحث، بشريحتي المقارنة اللي اتوافق عليهم. وباكدج الصور بقى بيعرض عدد صفوفه بدل ما يقول مفيش جداول.

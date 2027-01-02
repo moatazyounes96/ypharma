@@ -516,7 +516,7 @@ fun AlternativesScreen(
                     }
                 }
                 val cat = picked?.category?.ifBlank { "drugs" } ?: "drugs"
-                peers.forEach { a -> AltPeerCard(a, refPrice, tokens, arabic, onClick = if (a.rowNo > 0L || !a.productId.isNullOrBlank()) ({ onOpenDetailWithId?.invoke(a.rowNo, cat, a.productId) ?: onOpenDetail(a.rowNo, cat) }) else null) }
+                peers.forEach { a -> AltPeerCard(a, refPrice, cat, tokens, arabic, onClick = if (a.rowNo > 0L || !a.productId.isNullOrBlank()) ({ onOpenDetailWithId?.invoke(a.rowNo, cat, a.productId) ?: onOpenDetail(a.rowNo, cat) }) else null) }
             }
         }
     }
@@ -547,81 +547,50 @@ private fun localizedStrength(raw: String?, arabic: Boolean): String? {
 
 /** One row of either list: name, strength and form, price, and how much cheaper than the reference. */
 @Composable
-private fun AltPeerCard(a: CloudCatalogRepository.AltRow, refPrice: Double?, tokens: DdTokens, arabic: Boolean, onClick: (() -> Unit)? = null) {
-    // The result card at his approved numbers (29 Dec 2026): shell 17, padding 9/10, the name at
-    // 15.5 with the strength as a badge beside it instead of folded into the description line.
-    DdCard(
-        tokens = tokens,
-        modifier = if (onClick != null) Modifier.clip(RoundedCornerShape(17.dp)).clickable(onClick = onClick) else Modifier,
-        radius = 17.dp,
-        padding = 0.dp,
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp)) {
-            Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        (if (arabic) a.nameAr ?: a.nameEn else a.nameEn ?: a.nameAr) ?: "—",
-                        style = ddSt(15.5f, FontWeight.ExtraBold, tokens.textPrimary),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    localizedStrength(totalStrength(if (arabic) a.strengthAr ?: a.strengthEn else a.strengthEn ?: a.strengthAr), arabic)
-                        ?.takeIf { it.isNotBlank() }?.let { st ->
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                st,
-                                style = ddSt(10.5f, FontWeight.ExtraBold, tokens.textSecondary),
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(7.dp))
-                                    .background(tokens.recessed)
-                                    .padding(horizontal = 6.dp, vertical = 2.dp),
-                                maxLines = 1,
-                            )
-                        }
-                }
-                // The strength moved into the badge beside the name, so this line carries the form.
-                // The peer row does not carry the active ingredient: every row here shares it with
-                // the reference medicine by definition, so printing it on each one would repeat the
-                // same sentence down the list.
-                val line = listOfNotNull(
-                    if (arabic) a.formAr ?: a.formEn else a.formEn ?: a.formAr,
-                ).filter { it.isNotBlank() }.joinToString(" · ")
-                if (line.isNotBlank()) {
-                    Spacer(Modifier.height(3.dp))
-                    Text(
-                        line,
-                        style = ddSt(11f, FontWeight.Medium, tokens.textSecondary),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-            Spacer(Modifier.width(10.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                a.price?.let { price ->
-                    DdPrice(priceLabel(price, arabic), tokens, size = 13f)
-                    // The badge is a price claim about THIS medicine, so it needs the peer to be the
-                    // same strength, form and route from a different maker (main, 2026-12-11). A
-                    // cheaper different strength is not a discount on this one.
-                    val ref = refPrice
-                    if (a.badge && ref != null && ref > 0 && price < ref) {
-                        val pct = Math.round((1.0 - price / ref) * 100.0).toInt()
-                        if (pct > 0) {
-                            Spacer(Modifier.width(6.dp))
-                            DdPill(
-                                text = if (arabic) ArNum.digits("$pct%", true) else "-$pct%",
-                                background = tokens.emeraldSurface,
-                                foreground = tokens.emerald,
-                                modifier = Modifier.testTag("alt-badge"),
-                                border = tokens.emeraldBorder,
-                            )
-                        }
-                    }
-                }
-            }
+private fun AltPeerCard(
+    a: CloudCatalogRepository.AltRow,
+    refPrice: Double?,
+    category: String,
+    tokens: DdTokens,
+    arabic: Boolean,
+    onClick: (() -> Unit)? = null,
+) {
+    // His yes, 2 Jan 2027, on the frame he approved: the alternatives row is the app's search result
+    // card and nothing else, so one card shape runs through the whole app. The comparison that used
+    // to be a pill beside the price is two chips in the card's own chip row - how much cheaper, and
+    // what the reference price is - which leaves the price cell exactly as it was and keeps the
+    // card's fixed width honest. The percentage is gone: the chips carry the comparison.
+    val ref = refPrice
+    val price = a.price
+    val chips = buildList {
+        if (a.badge && ref != null && ref > 0 && price != null && price < ref) {
+            add((if (arabic) "أرخص " else "") + priceLabel(ref - price, arabic) + (if (arabic) "" else " cheaper"))
+            add((if (arabic) "المرجع " else "Reference ") + priceLabel(ref, arabic))
         }
     }
+    // The card reads a catalogue row, and the peer carries the same facts under its own names: the
+    // category comes from the reference product's screen, everything else from the peer itself.
+    val row = com.younes.pharmadex.data.SearchIdxRow(
+        category = category,
+        rowNo = a.rowNo,
+        productId = a.productId,
+        tradeNameEn = a.nameEn ?: a.nameAr ?: "\u2014",
+        tradeNameAr = a.nameAr,
+        sEn = a.strengthEn,
+        sAr = a.strengthAr,
+        shortFormEn = a.formEn,
+        shortFormAr = a.formAr,
+        price = price?.let { String.format(Locale.US, "%.2f", it) },
+        availStatus = a.availability,
+    )
+    com.younes.pharmadex.ui.screens2.CatalogResultCard(
+        item = row,
+        isArabicView = arabic,
+        showCategory = false,
+        first = true,
+        extraChips = chips,
+        onClick = { onClick?.invoke() },
+    )
 }
 
 /** A price as the app writes it: the number in the screen's own digits with the currency beside it. */

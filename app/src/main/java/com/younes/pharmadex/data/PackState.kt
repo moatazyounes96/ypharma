@@ -53,6 +53,10 @@ object PackStates {
         DeviceDb.Part.Interactions to listOf("interaction_pair", "interaction_text"),
         DeviceDb.Part.Doses to listOf("dose_rule_engine"),
         DeviceDb.Part.Leaflets to listOf("leaflet"),
+        // The images pack has a table of its own and it was missing here, so the self-check judged the
+        // pack by no tables at all and always reported that none were present - while product_image sat
+        // in it with 46,165 rows (device trace, 2 Jan 2027). The pack's reason to exist is its rows.
+        DeviceDb.Part.Images to listOf("product_image"),
     )
 
     /** Every live pack, in the order the app lists them. */
