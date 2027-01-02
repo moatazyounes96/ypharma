@@ -1,8 +1,0 @@
-Performing Streamed Install
-Success
-Broadcasting: Intent { act=ADB_INPUT_TEXT flg=0x400000 (has extras) }
-Broadcast completed: result=0
-Broadcasting: Intent { act=ADB_INPUT_TEXT flg=0x400000 (has extras) }
-Broadcast completed: result=0
-Broadcasting: Intent { act=ADB_INPUT_TEXT flg=0x400000 (has extras) }
-Broadcast completed: result=0
