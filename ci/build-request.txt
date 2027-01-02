@@ -1,7 +1,5 @@
 version_code=1602
 version_name=1.0.294
 commit=HEAD
-publish=true
+publish=false
 abis=arm
-notes_en=The reference chip reads "Ref. 137.00 EGP" and the comparison chips wrap instead of clipping when the pair is long.
-notes_ar=شريحة المرجع بقت "مرجع 137.00 ج.م"، وشريحتي المقارنة بيلفّوا بدل ما يتقطعوا لما الاتنين يبقوا طوال.
