@@ -1,29 +1,6 @@
 --------- beginning of main
-01-01 23:29:57.494 14451 14487 I PdTrace : db.audit search open-before db=142655488 mtime=1798844719971 journal=0,wal=0,shm=0
-01-01 23:29:58.909 14451 14487 I PdTrace : db.audit search open-before db=142655488 mtime=1798844719971 journal=0,wal=0,shm=0
-01-01 23:30:48.032 14451 14499 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798844909455 journal=0,wal=0,shm=0
-01-01 23:30:56.697 14451 14487 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
-01-01 23:30:56.698 14451 14487 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
-01-01 23:30:56.698 14451 14487 I PdTrace : db.open done 1ms logos ok=false
-01-01 23:30:56.702 14451 14487 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798844909455 journal=0,wal=0,shm=0
-01-01 23:30:56.703 14451 14484 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
-01-01 23:30:56.704 14451 14484 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
-01-01 23:30:56.704 14451 14484 I PdTrace : db.open done 1ms logos ok=false
-01-01 23:30:56.704 14451 14484 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798844909455 journal=0,wal=0,shm=0
-01-01 23:30:56.720 14451 14896 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
-01-01 23:30:56.721 14451 14896 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
-01-01 23:30:56.726 14451 14896 I PdTrace : db.open done 6ms logos ok=false
-01-01 23:30:56.729 14451 14896 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798844909455 journal=0,wal=0,shm=0
-01-01 23:30:56.730 14451 14893 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
-01-01 23:30:56.730 14451 14893 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
-01-01 23:30:56.730 14451 14893 I PdTrace : db.open done 0ms logos ok=false
-01-01 23:30:56.730 14451 14893 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798844909455 journal=0,wal=0,shm=0
-01-01 23:30:56.735 14451 14897 I PdTrace : db.audit logos open-before db=-1 mtime=0 journal=0,wal=0,shm=0
-01-01 23:30:56.735 14451 14897 I PdTrace : db.audit logos open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
-01-01 23:30:56.737 14451 14897 I PdTrace : db.open done 6ms logos ok=false
-01-01 23:30:56.738 14451 14897 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798844909455 journal=0,wal=0,shm=0
-01-01 23:30:56.754 14451 14487 I PdTrace : card.logo key=avon column=png bytes=9885 decoded=229x59
-01-01 23:30:56.770 14451 14484 I PdTrace : card.logo key=eipico column=png bytes=7024 decoded=84x75
-01-01 23:30:56.774 14451 14896 I PdTrace : card.logo key=egyptian company for cosmetics e c c column=png bytes=9334 decoded=181x77
-01-01 23:30:56.795 14451 14893 I PdTrace : card.logo key=hikma pharma column=png bytes=7666 decoded=256x70
-01-01 23:30:56.818 14451 14897 I PdTrace : card.logo key=oriflame egypt column=png bytes=18226 decoded=800x223
+01-02 00:38:12.769 14909 14943 I PdTrace : db.audit search open-before db=142655488 mtime=1798848705311 journal=0,wal=0,shm=0
+01-02 00:38:14.087 14909 14943 I PdTrace : db.audit search open-before db=142655488 mtime=1798848705311 journal=0,wal=0,shm=0
+01-02 00:38:15.761 14909 14943 I PdTrace : db.audit search open-before db=142655488 mtime=1798848705311 journal=0,wal=0,shm=0
+01-02 00:38:17.466 14909 14943 I PdTrace : db.audit search open-before db=142655488 mtime=1798848705311 journal=0,wal=0,shm=0
+01-02 00:38:58.939 14909 15003 I PdTrace : db.audit medicines open-before db=239820800 mtime=1798848847039 journal=0,wal=0,shm=0

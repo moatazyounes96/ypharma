@@ -1,5 +1,5 @@
 --------- beginning of main
-01-01 23:12:20.146  8205  8255 I PdTrace : db.audit search open-before db=142655488 mtime=1798844719971 journal=0,wal=0,shm=0
-01-01 23:12:21.403  8205  8255 I PdTrace : db.audit search open-before db=142655488 mtime=1798844719971 journal=0,wal=0,shm=0
-01-01 23:12:23.384  8205  8255 I PdTrace : db.audit search open-before db=142655488 mtime=1798844719971 journal=0,wal=0,shm=0
-01-01 23:12:24.497  8205  8255 I PdTrace : db.audit search open-before db=142655488 mtime=1798844719971 journal=0,wal=0,shm=0
+01-02 00:17:54.422  7901  7951 I PdTrace : db.audit search open-before db=142655488 mtime=1798848705311 journal=0,wal=0,shm=0
+01-02 00:17:56.157  7901  7951 I PdTrace : db.audit search open-before db=142655488 mtime=1798848705311 journal=0,wal=0,shm=0
+01-02 00:17:57.639  7901  7951 I PdTrace : db.audit search open-before db=142655488 mtime=1798848705311 journal=0,wal=0,shm=0
+01-02 00:18:00.739  7901  7951 I PdTrace : db.audit search open-before db=142655488 mtime=1798848705311 journal=0,wal=0,shm=0
