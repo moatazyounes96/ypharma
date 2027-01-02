@@ -1,0 +1,3 @@
+total 224120
+-rw-rw-rw- 1 u0_a192 u0_a192 229486592 2027-01-02 05:51 medicines.v1.db
+-rw-rw-rw- 1 u0_a192 u0_a192        11 2027-01-02 05:51 medicines.v1.version

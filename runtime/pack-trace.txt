@@ -1,0 +1,10 @@
+01-02 06:13:02.583  6970  7028 I PdTrace : db.audit medicines open-before db=234340352 mtime=1798869153743 journal=0,wal=0,shm=0
+01-02 06:13:02.686  6970  7028 I PdTrace : db.open medicines try 3 keys sealed=true
+01-02 06:13:02.807  6970  7028 I PdTrace : db.open medicines opened with key 1 of 3 in 120ms
+01-02 06:13:02.878  6970  7028 I PdTrace : db.audit medicines open-after ok=true db=234340352 mtime=1798869153743 journal=0,wal=0,shm=0
+01-02 06:13:02.879  6970  7028 I PdTrace : db.open done 296ms medicines ok=true
+01-02 06:13:03.645  6970  7028 I PdTrace : db.audit medicines open-before db=234340352 mtime=1798869153743 journal=0,wal=0,shm=0
+01-02 06:13:03.668  6970  7031 I PdTrace : db.audit medicines open-before db=234340352 mtime=1798869153743 journal=0,wal=0,shm=0
+01-02 06:13:03.677  6970  7073 I PdTrace : db.audit medicines open-before db=234340352 mtime=1798869153743 journal=0,wal=0,shm=0
+01-02 06:13:05.343  6970  7073 I PdTrace : selfcheck.pack medicines v2027010107 installed=true bytes=234340352 encrypted=true opened=true rows=product=105081,search_row=105081,product_pack_price=30118,logo=660,dosage_form=111 tables=18
+01-02 06:13:09.635  6970  7028 I PdTrace : db.audit medicines open-before db=234340352 mtime=1798869153743 journal=0,wal=0,shm=0

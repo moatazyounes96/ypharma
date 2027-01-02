@@ -1,0 +1,10 @@
+Physical size: 320x640
+Override size: 1080x1920
+Physical density: 160
+Override density: 440
+device 1080x1920 at 440 dpi
+Physical size: 320x640
+Override size: 1080x1920
+Physical density: 160
+Override density: 440
+device 1080x1920 at 440 dpi

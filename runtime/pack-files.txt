@@ -1,0 +1,6 @@
+total 228884
+-rw------- 1 u0_a192 u0_a192       573 2027-01-02 05:51 PersistedInstallation.W0RFRkFVTFRd+MTo3ODQ5NTU2MjQ3NzY6YW5kcm9pZDpjZTYyOTk4MzA0NmE2MWMyZjU3Nzdk.json
+-rw------- 1 u0_a192 u0_a192         0 2027-01-02 05:51 generatefid.lock
+-rw------- 1 u0_a192 u0_a192 234340352 2027-01-02 05:52 medicines.v1.db
+-rw-rw-rw- 1 u0_a192 u0_a192        11 2027-01-02 05:51 medicines.v1.version
+-rw------- 1 u0_a192 u0_a192        24 2027-01-02 06:13 profileInstalled

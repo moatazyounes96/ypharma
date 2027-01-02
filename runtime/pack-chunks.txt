@@ -1,0 +1,30 @@
++ adb shell run-as com.pharmadex.app sh -c ls files/chunks 2>/dev/null | wc -l
++ echo chunks: 6
+chunks: 6
++ adb shell run-as com.pharmadex.app sh -c du -sk files/chunks 2>/dev/null
++ echo chunks bytes: 12	./cache/data/user/0/com.pharmadex.app/no_backup
+20	./cache/data/user/0/com.pharmadex.app
+28	./cache/data/user/0
+36	./cache/data/user
+44	./cache/data
+20	./cache/diagnostics
+72	./cache
+8	./code_cache
+228892	./files
+104	./shared_prefs
+272	./no_backup
+8	./databases
+229364	.
+chunks bytes: 12	./cache/data/user/0/com.pharmadex.app/no_backup
+20	./cache/data/user/0/com.pharmadex.app
+28	./cache/data/user/0
+36	./cache/data/user
+44	./cache/data
+20	./cache/diagnostics
+72	./cache
+8	./code_cache
+228892	./files
+104	./shared_prefs
+272	./no_backup
+8	./databases
+229364	.

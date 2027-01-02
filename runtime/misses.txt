@@ -1,0 +1,28 @@
+PACK MISS: no pack trace line after 1200s
+MISS تخطي
+MISS Skip
+MISS متابعة
+MISS Continue
+MISS لاحقًا
+MISS Later
+MISS حسنًا
+MISS OK
+MISS شركات الأدوية
+MISS الأشكال الصيدلانية
+MISS المثائل والبدائل
+MISS التداخلات الدوائية
+MISS حاسبة الجرعات
+PACK MISS: no pack trace line after 1200s
+MISS تخطي
+MISS Skip
+MISS متابعة
+MISS Continue
+MISS لاحقًا
+MISS Later
+MISS حسنًا
+MISS OK
+MISS Pharma companies
+MISS Dosage forms
+MISS Equivalents
+MISS Drug interactions
+MISS Dose calculator

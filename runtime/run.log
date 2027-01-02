@@ -1,0 +1,1811 @@
++ PKG=com.pharmadex.app
++ OUT=capture-out
++ mkdir -p capture-out
++ adb wait-for-device
++ adb shell wm size 1080x2400
++ adb shell wm density 440
++ adb shell wm size
++ adb shell wm density
++ sleep 3
++ adb shell input keyevent 82
++ echo installing
+installing
++ adb install -r app/build/outputs/apk/debug/app-debug.apk
++ grep -q Success capture-out/install.txt
++ echo seeding the pack
+seeding the pack
++ adb push medicines.v1.db /data/local/tmp/medicines.v1.db
+medicines.v1.db: 1 file pushed, 0 skipped. 336.2 MB/s (229486592 bytes in 0.651s)
++ adb push medicines.v1.version /data/local/tmp/medicines.v1.version
+medicines.v1.version: 1 file pushed, 0 skipped. 0.2 MB/s (11 bytes in 0.000s)
++ adb shell chmod 644 /data/local/tmp/medicines.v1.db /data/local/tmp/medicines.v1.version
++ adb shell run-as com.pharmadex.app mkdir -p files
++ adb shell run-as com.pharmadex.app sh -c 'cat > files/medicines.v1.db'
++ adb shell run-as com.pharmadex.app sh -c 'cat > files/medicines.v1.version'
++ adb shell run-as com.pharmadex.app ls -l files
++ cat capture-out/seeded.txt
+total 224120
+-rw-rw-rw- 1 u0_a192 u0_a192 229486592 2027-01-02 05:51 medicines.v1.db
+-rw-rw-rw- 1 u0_a192 u0_a192        11 2027-01-02 05:51 medicines.v1.version
++ adb shell run-as com.pharmadex.app sh -c 'test -s files/medicines.v1.db'
++ :
++ walk ar شركات الأدوية الأشكال الصيدلانية المثائل والبدائل التداخلات الدوائية حاسبة الجرعات
++ LANG_TAG=ar
++ COMPANIES=شركات الأدوية
++ FORMS=الأشكال الصيدلانية
++ ALTERNATIVES=المثائل والبدائل
++ INTERACTIONS=التداخلات الدوائية
++ DOSE=حاسبة الجرعات
++ launch
++ adb shell am force-stop com.pharmadex.app
++ adb shell monkey -p com.pharmadex.app -c android.intent.category.LAUNCHER 1
++ sleep 6
++ wait_for_pack
++ i=0
++ [ 0 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 0 -eq 0 ]
++ shot ar-prep-0
++ adb exec-out screencap -p
++ echo shot ar-prep-0
+shot ar-prep-0
++ sleep 15
++ i=1
++ [ 1 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 1 -eq 0 ]
++ sleep 15
++ i=2
++ [ 2 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 2 -eq 0 ]
++ sleep 15
++ i=3
++ [ 3 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 3 -eq 0 ]
++ sleep 15
++ i=4
++ [ 4 -lt 80 ]
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ adb logcat -d -s PdTrace -t 800
++ [ 0 -eq 0 ]
++ shot ar-prep-4
++ adb exec-out screencap -p
++ echo shot ar-prep-4
+shot ar-prep-4
++ sleep 15
++ i=5
++ [ 5 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 1 -eq 0 ]
++ sleep 15
++ i=6
++ [ 6 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 2 -eq 0 ]
++ sleep 15
++ i=7
++ [ 7 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 3 -eq 0 ]
++ sleep 15
++ i=8
++ [ 8 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 0 -eq 0 ]
++ shot ar-prep-8
++ adb exec-out screencap -p
++ echo shot ar-prep-8
+shot ar-prep-8
++ sleep 15
++ i=9
++ [ 9 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 1 -eq 0 ]
++ sleep 15
++ i=10
++ [ 10 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 2 -eq 0 ]
++ sleep 15
++ i=11
++ [ 11 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 3 -eq 0 ]
++ sleep 15
++ i=12
++ [ 12 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 0 -eq 0 ]
++ shot ar-prep-12
++ adb exec-out screencap -p
++ echo shot ar-prep-12
+shot ar-prep-12
++ sleep 15
++ i=13
++ [ 13 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 1 -eq 0 ]
++ sleep 15
++ i=14
++ [ 14 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 2 -eq 0 ]
++ sleep 15
++ i=15
++ [ 15 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 3 -eq 0 ]
++ sleep 15
++ i=16
++ [ 16 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 0 -eq 0 ]
++ shot ar-prep-16
++ adb exec-out screencap -p
++ echo shot ar-prep-16
+shot ar-prep-16
++ sleep 15
++ i=17
++ [ 17 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 1 -eq 0 ]
++ sleep 15
++ i=18
++ [ 18 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 2 -eq 0 ]
++ sleep 15
++ i=19
++ [ 19 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 3 -eq 0 ]
++ sleep 15
++ i=20
++ [ 20 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 0 -eq 0 ]
++ shot ar-prep-20
++ adb exec-out screencap -p
++ echo shot ar-prep-20
+shot ar-prep-20
++ sleep 15
++ i=21
++ [ 21 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 1 -eq 0 ]
++ sleep 15
++ i=22
++ [ 22 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 2 -eq 0 ]
++ sleep 15
++ i=23
++ [ 23 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 3 -eq 0 ]
++ sleep 15
++ i=24
++ [ 24 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 0 -eq 0 ]
++ shot ar-prep-24
++ adb exec-out screencap -p
++ echo shot ar-prep-24
+shot ar-prep-24
++ sleep 15
++ i=25
++ [ 25 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 1 -eq 0 ]
++ sleep 15
++ i=26
++ [ 26 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 2 -eq 0 ]
++ sleep 15
++ i=27
++ [ 27 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 3 -eq 0 ]
++ sleep 15
++ i=28
++ [ 28 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 0 -eq 0 ]
++ shot ar-prep-28
++ adb exec-out screencap -p
++ echo shot ar-prep-28
+shot ar-prep-28
++ sleep 15
++ i=29
++ [ 29 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 1 -eq 0 ]
++ sleep 15
++ i=30
++ [ 30 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 2 -eq 0 ]
++ sleep 15
++ i=31
++ [ 31 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 3 -eq 0 ]
++ sleep 15
++ i=32
++ [ 32 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 0 -eq 0 ]
++ shot ar-prep-32
++ adb exec-out screencap -p
++ echo shot ar-prep-32
+shot ar-prep-32
++ sleep 15
++ i=33
++ [ 33 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 1 -eq 0 ]
++ sleep 15
++ i=34
++ [ 34 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 2 -eq 0 ]
++ sleep 15
++ i=35
++ [ 35 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 3 -eq 0 ]
++ sleep 15
++ i=36
++ [ 36 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 0 -eq 0 ]
++ shot ar-prep-36
++ adb exec-out screencap -p
++ echo shot ar-prep-36
+shot ar-prep-36
++ sleep 15
++ i=37
++ [ 37 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 1 -eq 0 ]
++ sleep 15
++ i=38
++ [ 38 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 2 -eq 0 ]
++ sleep 15
++ i=39
++ [ 39 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 3 -eq 0 ]
++ sleep 15
++ i=40
++ [ 40 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 0 -eq 0 ]
++ shot ar-prep-40
++ adb exec-out screencap -p
++ echo shot ar-prep-40
+shot ar-prep-40
++ sleep 15
++ i=41
++ [ 41 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 1 -eq 0 ]
++ sleep 15
++ i=42
++ [ 42 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 2 -eq 0 ]
++ sleep 15
++ i=43
++ [ 43 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 3 -eq 0 ]
++ sleep 15
++ i=44
++ [ 44 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 0 -eq 0 ]
++ shot ar-prep-44
++ adb exec-out screencap -p
++ echo shot ar-prep-44
+shot ar-prep-44
++ sleep 15
++ i=45
++ [ 45 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 1 -eq 0 ]
++ sleep 15
++ i=46
++ [ 46 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 2 -eq 0 ]
++ sleep 15
++ i=47
++ [ 47 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 3 -eq 0 ]
++ sleep 15
++ i=48
++ [ 48 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 0 -eq 0 ]
++ shot ar-prep-48
++ adb exec-out screencap -p
++ echo shot ar-prep-48
+shot ar-prep-48
++ sleep 15
++ i=49
++ [ 49 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 1 -eq 0 ]
++ sleep 15
++ i=50
++ [ 50 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 2 -eq 0 ]
++ sleep 15
++ i=51
++ [ 51 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 3 -eq 0 ]
++ sleep 15
++ i=52
++ [ 52 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 0 -eq 0 ]
++ shot ar-prep-52
++ adb exec-out screencap -p
++ echo shot ar-prep-52
+shot ar-prep-52
++ sleep 15
++ i=53
++ [ 53 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 1 -eq 0 ]
++ sleep 15
++ i=54
++ [ 54 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 2 -eq 0 ]
++ sleep 15
++ i=55
++ [ 55 -lt 80 ]
++ grep -qE+  db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
+adb logcat -d -s PdTrace -t 800
++ [ 3 -eq 0 ]
++ sleep 15
++ i=56
++ [ 56 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 0 -eq 0 ]
++ shot ar-prep-56
++ adb exec-out screencap -p
++ echo shot ar-prep-56
+shot ar-prep-56
++ sleep 15
++ i=57
++ [ 57 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 1 -eq 0 ]
++ sleep 15
++ i=58
++ [ 58 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 2 -eq 0 ]
++ sleep 15
++ i=59
++ [ 59 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 3 -eq 0 ]
++ sleep 15
++ i=60
++ [ 60 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 0 -eq 0 ]
++ shot ar-prep-60
++ adb exec-out screencap -p
++ echo shot ar-prep-60
+shot ar-prep-60
++ sleep 15
++ i=61
++ [ 61 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 1 -eq 0 ]
++ sleep 15
++ i=62
++ [ 62 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 2 -eq 0 ]
++ sleep 15
++ i=63
++ [ 63 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 3 -eq 0 ]
++ sleep 15
++ i=64
++ [ 64 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 0 -eq 0 ]
++ shot ar-prep-64
++ adb exec-out screencap -p
++ echo shot ar-prep-64
+shot ar-prep-64
++ sleep 15
++ i=65
++ [ 65 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 1 -eq 0 ]
++ sleep 15
++ i=66
++ [ 66 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 2 -eq 0 ]
++ sleep 15
++ i=67
++ [ 67 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 3 -eq 0 ]
++ sleep 15
++ i=68
++ [ 68 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 0 -eq 0 ]
++ shot ar-prep-68
++ adb exec-out screencap -p
++ echo shot ar-prep-68
+shot ar-prep-68
++ sleep 15
++ i=69
++ [ 69 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 1 -eq 0 ]
++ sleep 15
++ i=70
++ [ 70 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 2 -eq 0 ]
++ sleep 15
++ i=71
++ [ 71 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 3 -eq 0 ]
++ sleep 15
++ i=72
++ [ 72 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 0 -eq 0 ]
++ shot ar-prep-72
++ adb exec-out screencap -p
++ echo shot ar-prep-72
+shot ar-prep-72
++ sleep 15
++ i=73
++ [ 73 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 1 -eq 0 ]
++ sleep 15
++ i=74
++ [ 74 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 2 -eq 0 ]
++ sleep 15
++ i=75
++ [ 75 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 3 -eq 0 ]
++ sleep 15
++ i=76
++ [ 76 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 0 -eq 0 ]
++ shot ar-prep-76
++ adb exec-out screencap -p
++ echo shot ar-prep-76
+shot ar-prep-76
++ sleep 15
++ i=77
++ [ 77 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 1 -eq 0 ]
++ sleep 15
++ i=78
++ [ 78 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 2 -eq 0 ]
++ sleep 15
++ i=79
++ [ 79 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 3 -eq 0 ]
++ sleep 15
++ i=80
++ [ 80 -lt 80 ]
++ echo PACK MISS: no pack trace line after 1200s
++ return 1
++ true
++ pack_probe
++ adb logcat -d -s PdTrace -t 4000
++ grep -i medicines
++ true
++ adb shell run-as com.pharmadex.app ls -l files
++ cat capture-out/pack-trace.txt capture-out/pack-chunks.txt
++ adb shell run-as com.pharmadex.app sh -c ls files/chunks 2>/dev/null | wc -l
++ echo chunks: 6
+chunks: 6
++ adb shell run-as com.pharmadex.app sh -c du -sk files/chunks 2>/dev/null
++ echo chunks bytes: 12	./cache/data/user/0/com.pharmadex.app/no_backup
+20	./cache/data/user/0/com.pharmadex.app
+28	./cache/data/user/0
+36	./cache/data/user
+44	./cache/data
+16	./cache/diagnostics
+68	./cache
+8	./code_cache
+228892	./files
+96	./shared_prefs
+244	./no_backup
+8	./databases
+229324	.
+chunks bytes: 12	./cache/data/user/0/com.pharmadex.app/no_backup
+20	./cache/data/user/0/com.pharmadex.app
+28	./cache/data/user/0
+36	./cache/data/user
+44	./cache/data
+16	./cache/diagnostics
+68	./cache
+8	./code_cache
+228892	./files
+96	./shared_prefs
+244	./no_backup
+8	./databases
+229324	.
++ signin_by_coordinates
++ adb shell wm size
++ adb shell wm density
++ screen_size
++ adb shell wm size
++ + trtail -d -1 \r
+
++ grep -oE [0-9]+x[0-9]+
++ SIZE=1080x1920
++ W=1080
++ H=1920
++ screen_dpi
++ grep -oE [0-9]+
++ adb shell wm density+ 
+tail -1
++ tr -d \r
++ DPI=440
++ [ -n 1080 ]
++ [ -n 1920 ]
++ [ -n 440 ]
++ echo device 1080x1920 at 440 dpi
++ MID=540
++ EMAIL_Y=1050
++ PASS_Y=1299
++ SIGNIN_Y=1620
++ adb shell input tap 540 1050
++ sleep 2
++ adb shell input text test@pharmadex.app
++ sleep 2
++ shot ar-signin-email
++ adb exec-out screencap -p
++ echo shot ar-signin-email
+shot ar-signin-email
++ adb shell input tap 540 1299
++ sleep 2
++ adb shell input text 123456
++ sleep 2
++ adb shell input keyevent 4
++ sleep 2
++ shot ar-signin-filled
++ adb exec-out screencap -p
++ echo shot ar-signin-filled
+shot ar-signin-filled
++ adb shell input tap 540 1620
++ sleep 10
++ shot ar-after-signin
++ adb exec-out screencap -p
++ echo shot ar-after-signin
+shot ar-after-signin
++ tap_label تخطي
++ dump
++ adb shell uiautomator dump /sdcard/ui.xml
++ adb pull /sdcard/ui.xml /tmp/ui.xml
++ python3 - تخطي
++ COORDS=
++ [ -z  ]
++ echo MISS تخطي
++ return 1
++ true
++ tap_label Skip
++ dump
++ adb shell uiautomator dump /sdcard/ui.xml
++ adb pull /sdcard/ui.xml /tmp/ui.xml
++ python3 - Skip
++ COORDS=
++ [ -z  ]
++ echo MISS Skip
++ return 1
++ true
++ tap_label متابعة
++ dump
++ adb shell uiautomator dump /sdcard/ui.xml
++ adb pull /sdcard/ui.xml /tmp/ui.xml
++ python3 - متابعة
++ COORDS=
++ [ -z  ]
++ echo MISS متابعة
++ return 1
++ true
++ tap_label Continue
++ dump
++ adb shell uiautomator dump /sdcard/ui.xml
++ adb pull /sdcard/ui.xml /tmp/ui.xml
++ python3 - Continue
++ COORDS=
++ [ -z  ]
++ echo MISS Continue
++ return 1
++ true
++ tap_label لاحقًا
++ dump
++ adb shell uiautomator dump /sdcard/ui.xml
++ adb pull /sdcard/ui.xml /tmp/ui.xml
++ python3 - لاحقًا
++ COORDS=
++ [ -z  ]
++ echo MISS لاحقًا
++ return 1
++ true
++ tap_label Later
++ dump
++ adb shell uiautomator dump /sdcard/ui.xml
++ adb pull /sdcard/ui.xml /tmp/ui.xml
++ python3 - Later
++ COORDS=
++ [ -z  ]
++ echo MISS Later
++ return 1
++ true
++ tap_label حسنًا
++ dump
++ adb shell uiautomator dump /sdcard/ui.xml
++ adb pull /sdcard/ui.xml /tmp/ui.xml
++ python3 - حسنًا
++ COORDS=
++ [ -z  ]
++ echo MISS حسنًا
++ return 1
++ true
++ tap_label OK
++ dump
++ adb shell uiautomator dump /sdcard/ui.xml
++ adb pull /sdcard/ui.xml /tmp/ui.xml
++ python3 - OK
++ COORDS=
++ [ -z  ]
++ echo MISS OK
++ return 1
++ true
++ shot ar-home
++ adb exec-out screencap -p
++ echo shot ar-home
+shot ar-home
++ screen_size
++ tr -d \r
++ adb shell wm size
++ grep -oE [0-9]+x[0-9]+
++ tail -1
++ DSIZE=1080x1920
++ DW=1080
++ DH=1920
++ [ ar = ar ]
++ TOOLS_X=324
++ adb shell input tap 324 1799
++ sleep 5
++ shot ar-tools
++ adb exec-out screencap -p
++ echo shot ar-tools
+shot ar-tools
++ back
++ adb shell input keyevent 4
++ sleep 3
++ swipe_up
++ screen_size
++ tr -d \r
++ grep -oE [0-9]+x[0-9]+
++ adb shell wm size
++ tail -1
++ SSIZE=1080x1920
++ SW=1080
++ SH=1920
++ adb shell input swipe 540 1804 540 691 400
++ sleep 2
++ tap_label شركات الأدوية
++ dump
++ adb shell uiautomator dump /sdcard/ui.xml
++ adb pull /sdcard/ui.xml /tmp/ui.xml
++ python3 - شركات الأدوية
++ COORDS=
++ [ -z  ]
++ echo MISS شركات الأدوية
++ return 1
++ tap_label الأشكال الصيدلانية
++ dump
++ adb shell uiautomator dump /sdcard/ui.xml
++ adb pull /sdcard/ui.xml /tmp/ui.xml
++ python3 - الأشكال الصيدلانية
++ COORDS=
++ [ -z  ]
++ echo MISS الأشكال الصيدلانية
++ return 1
++ tap_label المثائل والبدائل
++ dump
++ adb shell uiautomator dump /sdcard/ui.xml
++ adb pull /sdcard/ui.xml /tmp/ui.xml
++ python3 - المثائل والبدائل
++ COORDS=
++ [ -z  ]
++ echo MISS المثائل والبدائل
++ return 1
++ tap_label التداخلات الدوائية
++ dump
++ adb shell uiautomator dump /sdcard/ui.xml
++ adb pull /sdcard/ui.xml /tmp/ui.xml
++ python3 - التداخلات الدوائية
++ COORDS=
++ [ -z  ]
++ echo MISS التداخلات الدوائية
++ return 1
++ tap_label حاسبة الجرعات
++ dump
++ adb shell uiautomator dump /sdcard/ui.xml
++ adb pull /sdcard/ui.xml /tmp/ui.xml
++ python3 - حاسبة الجرعات
++ COORDS=
++ [ -z  ]
++ echo MISS حاسبة الجرعات
++ return 1
++ walk en Pharma companies Dosage forms Equivalents Drug interactions Dose calculator
++ LANG_TAG=en
++ COMPANIES=Pharma companies
++ FORMS=Dosage forms
++ ALTERNATIVES=Equivalents
++ INTERACTIONS=Drug interactions
++ DOSE=Dose calculator
++ launch
++ adb shell am force-stop com.pharmadex.app
++ adb shell monkey -p com.pharmadex.app -c android.intent.category.LAUNCHER 1
++ sleep 6
++ wait_for_pack
++ i=0
++ [ 0 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 0 -eq 0 ]
++ shot en-prep-0
++ adb exec-out screencap -p
++ echo shot en-prep-0
+shot en-prep-0
++ sleep 15
++ i=1
++ [ 1 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 1 -eq 0 ]
++ sleep 15
++ i=2
++ [ 2 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 2 -eq 0 ]
++ sleep 15
++ i=3
++ [ 3 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 3 -eq 0 ]
++ sleep 15
++ i=4
++ [ 4 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 0 -eq 0 ]
++ shot en-prep-4
++ adb exec-out screencap -p
++ echo shot en-prep-4
+shot en-prep-4
++ sleep 15
++ i=5
++ [ 5 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 1 -eq 0 ]
++ sleep 15
++ i=6
++ [ 6 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 2 -eq 0 ]
++ sleep 15
++ i=7
++ [ 7 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 3 -eq 0 ]
++ sleep 15
++ i=8
++ [ 8 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 0 -eq 0 ]
++ shot en-prep-8
++ adb exec-out screencap -p
++ echo shot en-prep-8
+shot en-prep-8
++ sleep 15
++ i=9
++ [ 9 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 1 -eq 0 ]
++ sleep 15
++ i=10
++ [ 10 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 2 -eq 0 ]
++ sleep 15
++ i=11
++ [ 11 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 3 -eq 0 ]
++ sleep 15
++ i=12
++ [ 12 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 0 -eq 0 ]
++ shot en-prep-12
++ adb exec-out screencap -p
++ echo shot en-prep-12
+shot en-prep-12
++ sleep 15
++ i=13
++ [ 13 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 1 -eq 0 ]
++ sleep 15
++ i=14
++ [ 14 -lt 80 ]
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ adb logcat -d -s PdTrace -t 800
++ [ 2 -eq 0 ]
++ sleep 15
++ i=15
++ [ 15 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 3 -eq 0 ]
++ sleep 15
++ i=16
++ [ 16 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 0 -eq 0 ]
++ shot en-prep-16
++ adb exec-out screencap -p
++ echo shot en-prep-16
+shot en-prep-16
++ sleep 15
++ i=17
++ [ 17 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 1 -eq 0 ]
++ sleep 15
++ i=18
++ [ 18 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 2 -eq 0 ]
++ sleep 15
++ i=19
++ [ 19 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 3 -eq 0 ]
++ sleep 15
++ i=20
++ [ 20 -lt 80 ]
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ adb logcat -d -s PdTrace -t 800
++ [ 0 -eq 0 ]
++ shot en-prep-20
++ adb exec-out screencap -p
++ echo shot en-prep-20
+shot en-prep-20
++ sleep 15
++ i=21
++ [ 21 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 1 -eq 0 ]
++ sleep 15
++ i=22
++ [ 22 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 2 -eq 0 ]
++ sleep 15
++ i=23
++ [ 23 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 3 -eq 0 ]
++ sleep 15
++ i=24
++ [ 24 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 0 -eq 0 ]
++ shot en-prep-24
++ adb exec-out screencap -p
++ echo shot en-prep-24
+shot en-prep-24
++ sleep 15
++ i=25
++ [ 25 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 1 -eq 0 ]
++ sleep 15
++ i=26
++ [ 26 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 2 -eq 0 ]
++ sleep 15
++ i=27
++ [ 27 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 3 -eq 0 ]
++ sleep 15
++ i=28
++ [ 28 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 0 -eq 0 ]
++ shot en-prep-28
++ adb exec-out screencap -p
++ echo shot en-prep-28
+shot en-prep-28
++ sleep 15
++ i=29
++ [ 29 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 1 -eq 0 ]
++ sleep 15
++ i=30
++ [ 30 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 2 -eq 0 ]
++ sleep 15
++ i=31
++ [ 31 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 3 -eq 0 ]
++ sleep 15
++ i=32
++ [ 32 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 0 -eq 0 ]
++ shot en-prep-32
++ adb exec-out screencap -p
++ echo shot en-prep-32
+shot en-prep-32
++ sleep 15
++ i=33
++ [ 33 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 1 -eq 0 ]
++ sleep 15
++ i=34
++ [ 34 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 2 -eq 0 ]
++ sleep 15
++ i=35
++ [ 35 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 3 -eq 0 ]
++ sleep 15
++ i=36
++ [ 36 -lt 80 ]
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ adb logcat -d -s PdTrace -t 800
++ [ 0 -eq 0 ]
++ shot en-prep-36
++ adb exec-out screencap -p
++ echo shot en-prep-36
+shot en-prep-36
++ sleep 15
++ i=37
++ [ 37 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 1 -eq 0 ]
++ sleep 15
++ i=38
++ [ 38 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 2 -eq 0 ]
++ sleep 15
++ i=39
++ [ 39 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 3 -eq 0 ]
++ sleep 15
++ i=40
++ [ 40 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 0 -eq 0 ]
++ shot en-prep-40
++ adb exec-out screencap -p
++ echo shot en-prep-40
+shot en-prep-40
++ sleep 15
++ i=41
++ [ 41 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 1 -eq 0 ]
++ sleep 15
++ i=42
++ [ 42 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 2 -eq 0 ]
++ sleep 15
++ i=43
++ [ 43 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 3 -eq 0 ]
++ sleep 15
++ i=44
++ [ 44 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 0 -eq 0 ]
++ shot en-prep-44
++ adb exec-out screencap -p
++ echo shot en-prep-44
+shot en-prep-44
++ sleep 15
++ i=45
++ [ 45 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 1 -eq 0 ]
++ sleep 15
++ i=46
++ [ 46 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 2 -eq 0 ]
++ sleep 15
++ i=47
++ [ 47 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 3 -eq 0 ]
++ sleep 15
++ i=48
++ [ 48 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 0 -eq 0 ]
++ shot en-prep-48
++ adb exec-out screencap -p
++ echo shot en-prep-48
+shot en-prep-48
++ sleep 15
++ i=49
++ [ 49 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 1 -eq 0 ]
++ sleep 15
++ i=50
++ [ 50 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 2 -eq 0 ]
++ sleep 15
++ i=51
++ [ 51 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 3 -eq 0 ]
++ sleep 15
++ i=52
++ [ 52 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 0 -eq 0 ]
++ shot en-prep-52
++ adb exec-out screencap -p
++ echo shot en-prep-52
+shot en-prep-52
++ sleep 15
++ i=53
++ [ 53 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 1 -eq 0 ]
++ sleep 15
++ i=54
++ [ 54 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 2 -eq 0 ]
++ sleep 15
++ i=55
++ [ 55 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 3 -eq 0 ]
++ sleep 15
++ i=56
++ [ 56 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 0 -eq 0 ]
++ shot en-prep-56
++ adb exec-out screencap -p
++ echo shot en-prep-56
+shot en-prep-56
++ sleep 15
++ i=57
++ [ 57 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 1 -eq 0 ]
++ sleep 15
++ i=58
++ [ 58 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 2 -eq 0 ]
++ sleep 15
++ i=59
++ [ 59 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 3 -eq 0 ]
++ sleep 15
++ i=60
++ [ 60 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 0 -eq 0 ]
++ shot en-prep-60
++ adb exec-out screencap -p
++ echo shot en-prep-60
+shot en-prep-60
++ sleep 15
++ i=61
++ [ 61 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 1 -eq 0 ]
++ sleep 15
++ i=62
++ [ 62 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 2 -eq 0 ]
++ sleep 15
++ i=63
++ [ 63 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 3 -eq 0 ]
++ sleep 15
++ i=64
++ [ 64 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 0 -eq 0 ]
++ shot en-prep-64
++ adb exec-out screencap -p
++ echo shot en-prep-64
+shot en-prep-64
++ sleep 15
++ i=65
++ [ 65 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 1 -eq 0 ]
++ sleep 15
++ i=66
++ [ 66 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 2 -eq 0 ]
++ sleep 15
++ i=67
++ [ 67 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 3 -eq 0 ]
++ sleep 15
++ i=68
++ [ 68 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 0 -eq 0 ]
++ shot en-prep-68
++ adb exec-out screencap -p
++ echo shot en-prep-68
+shot en-prep-68
++ sleep 15
++ i=69
++ [ 69 -lt 80 ]
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ adb logcat -d -s PdTrace -t 800
++ [ 1 -eq 0 ]
++ sleep 15
++ i=70
++ [ 70 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 2 -eq 0 ]
++ sleep 15
++ i=71
++ [ 71 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 3 -eq 0 ]
++ sleep 15
++ i=72
++ [ 72 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 0 -eq 0 ]
++ shot en-prep-72
++ adb exec-out screencap -p
++ echo shot en-prep-72
+shot en-prep-72
++ sleep 15
++ i=73
++ [ 73 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 1 -eq 0 ]
++ sleep 15
++ i=74
++ [ 74 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 2 -eq 0 ]
++ sleep 15
++ i=75
++ [ 75 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 3 -eq 0 ]
++ sleep 15
++ i=76
++ [ 76 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 0 -eq 0 ]
++ shot en-prep-76
++ adb exec-out screencap -p
++ echo shot en-prep-76
+shot en-prep-76
++ sleep 15
++ i=77
++ [ 77 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 1 -eq 0 ]
++ sleep 15
++ i=78
++ [ 78 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 2 -eq 0 ]
++ sleep 15
++ i=79
++ [ 79 -lt 80 ]
++ adb logcat -d -s PdTrace -t 800
++ grep -qE db.secure medicines installed (encrypted|plaintext)|medicines (proved, installing|seeded)
++ [ 3 -eq 0 ]
++ sleep 15
++ i=80
++ [ 80 -lt 80 ]
++ echo PACK MISS: no pack trace line after 1200s
++ return 1
++ true
++ pack_probe
++ adb logcat -d -s PdTrace -t 4000
++ grep -i medicines
++ adb shell run-as com.pharmadex.app ls -l files
++ cat capture-out/pack-trace.txt capture-out/pack-chunks.txt
+01-02 06:13:02.583  6970  7028 I PdTrace : db.audit medicines open-before db=234340352 mtime=1798869153743 journal=0,wal=0,shm=0
+01-02 06:13:02.686  6970  7028 I PdTrace : db.open medicines try 3 keys sealed=true
+01-02 06:13:02.807  6970  7028 I PdTrace : db.open medicines opened with key 1 of 3 in 120ms
+01-02 06:13:02.878  6970  7028 I PdTrace : db.audit medicines open-after ok=true db=234340352 mtime=1798869153743 journal=0,wal=0,shm=0
+01-02 06:13:02.879  6970  7028 I PdTrace : db.open done 296ms medicines ok=true
+01-02 06:13:03.645  6970  7028 I PdTrace : db.audit medicines open-before db=234340352 mtime=1798869153743 journal=0,wal=0,shm=0
+01-02 06:13:03.668  6970  7031 I PdTrace : db.audit medicines open-before db=234340352 mtime=1798869153743 journal=0,wal=0,shm=0
+01-02 06:13:03.677  6970  7073 I PdTrace : db.audit medicines open-before db=234340352 mtime=1798869153743 journal=0,wal=0,shm=0
+01-02 06:13:05.343  6970  7073 I PdTrace : selfcheck.pack medicines v2027010107 installed=true bytes=234340352 encrypted=true opened=true rows=product=105081,search_row=105081,product_pack_price=30118,logo=660,dosage_form=111 tables=18
+01-02 06:13:09.635  6970  7028 I PdTrace : db.audit medicines open-before db=234340352 mtime=1798869153743 journal=0,wal=0,shm=0
++ adb shell run-as com.pharmadex.app sh -c ls files/chunks 2>/dev/null | wc -l
++ echo chunks: 6
+chunks: 6
++ adb shell run-as com.pharmadex.app sh -c du -sk files/chunks 2>/dev/null
++ echo chunks bytes: 12	./cache/data/user/0/com.pharmadex.app/no_backup
+20	./cache/data/user/0/com.pharmadex.app
+28	./cache/data/user/0
+36	./cache/data/user
+44	./cache/data
+20	./cache/diagnostics
+72	./cache
+8	./code_cache
+228892	./files
+104	./shared_prefs
+272	./no_backup
+8	./databases
+229364	.
+chunks bytes: 12	./cache/data/user/0/com.pharmadex.app/no_backup
+20	./cache/data/user/0/com.pharmadex.app
+28	./cache/data/user/0
+36	./cache/data/user
+44	./cache/data
+20	./cache/diagnostics
+72	./cache
+8	./code_cache
+228892	./files
+104	./shared_prefs
+272	./no_backup
+8	./databases
+229364	.
++ signin_by_coordinates
++ adb shell wm size
++ adb shell wm density
++ screen_size
++ adb shell wm size
++ tr -d \r
++ grep -oE [0-9]+x[0-9]+
++ tail -1
++ SIZE=1080x1920
++ W=1080
++ H=1920
++ screen_dpi
++ adb shell wm density
++ tr -d \r
++ grep -oE [0-9]+
++ tail -1
++ DPI=440
++ [ -n 1080 ]
++ [ -n 1920 ]
++ [ -n 440 ]
++ echo device 1080x1920 at 440 dpi
++ MID=540
++ EMAIL_Y=1050
++ PASS_Y=1299
++ SIGNIN_Y=1620
++ adb shell input tap 540 1050
++ sleep 2
++ adb shell input text test@pharmadex.app
++ sleep 2
++ shot en-signin-email
++ adb exec-out screencap -p
++ echo shot en-signin-email
+shot en-signin-email
++ adb shell input tap 540 1299
++ sleep 2
++ adb shell input text 123456
++ sleep 2
++ adb shell input keyevent 4
++ sleep 2
++ shot en-signin-filled
++ adb exec-out screencap -p
++ echo shot en-signin-filled
+shot en-signin-filled
++ adb shell input tap 540 1620
++ sleep 10
++ shot en-after-signin
++ adb exec-out screencap -p
++ echo shot en-after-signin
+shot en-after-signin
++ tap_label تخطي
++ dump
++ adb shell uiautomator dump /sdcard/ui.xml
++ adb pull /sdcard/ui.xml /tmp/ui.xml
++ python3 - تخطي
++ COORDS=
++ [ -z  ]
++ echo MISS تخطي
++ return 1
++ true
++ tap_label Skip
++ dump
++ adb shell uiautomator dump /sdcard/ui.xml
++ adb pull /sdcard/ui.xml /tmp/ui.xml
++ python3 - Skip
++ COORDS=
++ [ -z  ]
++ echo MISS Skip
++ return 1
++ true
++ tap_label متابعة
++ dump
++ adb shell uiautomator dump /sdcard/ui.xml
++ adb pull /sdcard/ui.xml /tmp/ui.xml
++ python3 - متابعة
++ COORDS=
++ [ -z  ]
++ echo MISS متابعة
++ return 1
++ true
++ tap_label Continue
++ dump
++ adb shell uiautomator dump /sdcard/ui.xml
++ adb pull /sdcard/ui.xml /tmp/ui.xml
++ python3 - Continue
++ COORDS=
++ [ -z  ]
++ echo MISS Continue
++ return 1
++ true
++ tap_label لاحقًا
++ dump
++ adb shell uiautomator dump /sdcard/ui.xml
++ adb pull /sdcard/ui.xml /tmp/ui.xml
++ python3 - لاحقًا
++ COORDS=
++ [ -z  ]
++ echo MISS لاحقًا
++ return 1
++ true
++ tap_label Later
++ dump
++ adb shell uiautomator dump /sdcard/ui.xml
++ adb pull /sdcard/ui.xml /tmp/ui.xml
++ python3 - Later
++ COORDS=
++ [ -z  ]
++ echo MISS Later
++ return 1
++ true
++ tap_label حسنًا
++ dump
++ adb shell uiautomator dump /sdcard/ui.xml
++ adb pull /sdcard/ui.xml /tmp/ui.xml
++ python3 - حسنًا
++ COORDS=
++ [ -z  ]
++ echo MISS حسنًا
++ return 1
++ true
++ tap_label OK
++ dump
++ adb shell uiautomator dump /sdcard/ui.xml
++ adb pull /sdcard/ui.xml /tmp/ui.xml
++ python3 - OK
++ COORDS=
++ [ -z  ]
++ echo MISS OK
++ return 1
++ true
++ shot en-home
++ adb exec-out screencap -p
++ echo shot en-home
+shot en-home
++ screen_size
++ adb shell wm size
++ tail -1
++ tr -d \r
++ grep -oE [0-9]+x[0-9]+
++ DSIZE=1080x1920
++ DW=1080
++ DH=1920
++ [ en = ar ]
++ TOOLS_X=756
++ adb shell input tap 756 1799
++ sleep 5
++ shot en-tools
++ adb exec-out screencap -p
++ echo shot en-tools
+shot en-tools
++ back
++ adb shell input keyevent 4
++ sleep 3
++ swipe_up
++ screen_size
++ tr -d \r
++ + tail -1
+adb shell wm size
++ grep -oE [0-9]+x[0-9]+
++ SSIZE=1080x1920
++ SW=1080
++ SH=1920
++ adb shell input swipe 540 1804 540 691 400
++ sleep 2
++ tap_label Pharma companies
++ dump
++ adb shell uiautomator dump /sdcard/ui.xml
++ adb pull /sdcard/ui.xml /tmp/ui.xml
++ python3 - Pharma companies
++ COORDS=
++ [ -z  ]
++ echo MISS Pharma companies
++ return 1
++ tap_label Dosage forms
++ dump
++ adb shell uiautomator dump /sdcard/ui.xml
++ adb pull /sdcard/ui.xml /tmp/ui.xml
++ python3 - Dosage forms
++ COORDS=
++ [ -z  ]
++ echo MISS Dosage forms
++ return 1
++ tap_label Equivalents
++ dump
++ adb shell uiautomator dump /sdcard/ui.xml
++ adb pull /sdcard/ui.xml /tmp/ui.xml
++ python3 - Equivalents
++ COORDS=
++ [ -z  ]
++ echo MISS Equivalents
++ return 1
++ tap_label Drug interactions
++ dump
++ adb shell uiautomator dump /sdcard/ui.xml
++ adb pull /sdcard/ui.xml /tmp/ui.xml
++ python3 - Drug interactions
++ COORDS=
++ [ -z  ]
++ echo MISS Drug interactions
++ return 1
++ tap_label Dose calculator
++ dump
++ adb shell uiautomator dump /sdcard/ui.xml
++ adb pull /sdcard/ui.xml /tmp/ui.xml
++ python3 - Dose calculator
++ COORDS=
++ [ -z  ]
++ echo MISS Dose calculator
++ return 1
++ adb shell am force-stop com.pharmadex.app
++ ls -l capture-out
++ cat capture-out/index.txt
+total 28416
+-rw-r--r-- 1 runner runner  616385 Jan  2 06:12 ar-after-signin.png
+-rw-r--r-- 1 runner runner  616385 Jan  2 06:12 ar-home.png
+-rw-r--r-- 1 runner runner   59149 Jan  2 05:51 ar-prep-0.png
+-rw-r--r-- 1 runner runner  600561 Jan  2 05:54 ar-prep-12.png
+-rw-r--r-- 1 runner runner  600260 Jan  2 05:55 ar-prep-16.png
+-rw-r--r-- 1 runner runner  600887 Jan  2 05:56 ar-prep-20.png
+-rw-r--r-- 1 runner runner  600585 Jan  2 05:57 ar-prep-24.png
+-rw-r--r-- 1 runner runner  601062 Jan  2 05:58 ar-prep-28.png
+-rw-r--r-- 1 runner runner  600912 Jan  2 05:59 ar-prep-32.png
+-rw-r--r-- 1 runner runner  600861 Jan  2 06:00 ar-prep-36.png
+-rw-r--r-- 1 runner runner  600779 Jan  2 05:52 ar-prep-4.png
+-rw-r--r-- 1 runner runner  601028 Jan  2 06:01 ar-prep-40.png
+-rw-r--r-- 1 runner runner  601461 Jan  2 06:02 ar-prep-44.png
+-rw-r--r-- 1 runner runner  601550 Jan  2 06:03 ar-prep-48.png
+-rw-r--r-- 1 runner runner  601253 Jan  2 06:04 ar-prep-52.png
+-rw-r--r-- 1 runner runner  601447 Jan  2 06:05 ar-prep-56.png
+-rw-r--r-- 1 runner runner  600850 Jan  2 06:06 ar-prep-60.png
+-rw-r--r-- 1 runner runner  601232 Jan  2 06:07 ar-prep-64.png
+-rw-r--r-- 1 runner runner  601669 Jan  2 06:08 ar-prep-68.png
+-rw-r--r-- 1 runner runner  601584 Jan  2 06:09 ar-prep-72.png
+-rw-r--r-- 1 runner runner  601042 Jan  2 06:11 ar-prep-76.png
+-rw-r--r-- 1 runner runner  600925 Jan  2 05:53 ar-prep-8.png
+-rw-r--r-- 1 runner runner  277230 Jan  2 06:12 ar-signin-email.png
+-rw-r--r-- 1 runner runner  608194 Jan  2 06:12 ar-signin-filled.png
+-rw-r--r-- 1 runner runner  616535 Jan  2 06:12 ar-tools.png
+-rw-r--r-- 1 runner runner      92 Jan  2 05:51 display.txt
+-rw-r--r-- 1 runner runner  569410 Jan  2 06:33 en-after-signin.png
+-rw-r--r-- 1 runner runner  569377 Jan  2 06:33 en-home.png
+-rw-r--r-- 1 runner runner 1625667 Jan  2 06:13 en-prep-0.png
+-rw-r--r-- 1 runner runner  553532 Jan  2 06:16 en-prep-12.png
+-rw-r--r-- 1 runner runner  553872 Jan  2 06:17 en-prep-16.png
+-rw-r--r-- 1 runner runner  554369 Jan  2 06:18 en-prep-20.png
+-rw-r--r-- 1 runner runner  554218 Jan  2 06:19 en-prep-24.png
+-rw-r--r-- 1 runner runner  554500 Jan  2 06:20 en-prep-28.png
+-rw-r--r-- 1 runner runner  554053 Jan  2 06:21 en-prep-32.png
+-rw-r--r-- 1 runner runner  553904 Jan  2 06:22 en-prep-36.png
+-rw-r--r-- 1 runner runner  553886 Jan  2 06:14 en-prep-4.png
+-rw-r--r-- 1 runner runner  554638 Jan  2 06:23 en-prep-40.png
+-rw-r--r-- 1 runner runner  554295 Jan  2 06:24 en-prep-44.png
+-rw-r--r-- 1 runner runner  554515 Jan  2 06:25 en-prep-48.png
+-rw-r--r-- 1 runner runner  553951 Jan  2 06:26 en-prep-52.png
+-rw-r--r-- 1 runner runner  554333 Jan  2 06:27 en-prep-56.png
+-rw-r--r-- 1 runner runner  554716 Jan  2 06:28 en-prep-60.png
+-rw-r--r-- 1 runner runner  554644 Jan  2 06:29 en-prep-64.png
+-rw-r--r-- 1 runner runner  554605 Jan  2 06:30 en-prep-68.png
+-rw-r--r-- 1 runner runner  554248 Jan  2 06:31 en-prep-72.png
+-rw-r--r-- 1 runner runner  554644 Jan  2 06:32 en-prep-76.png
+-rw-r--r-- 1 runner runner  554076 Jan  2 06:15 en-prep-8.png
+-rw-r--r-- 1 runner runner  262354 Jan  2 06:33 en-signin-email.png
+-rw-r--r-- 1 runner runner  561175 Jan  2 06:33 en-signin-filled.png
+-rw-r--r-- 1 runner runner  569751 Jan  2 06:34 en-tools.png
+-rw-r--r-- 1 runner runner       0 Jan  2 06:34 index.txt
+-rw-r--r-- 1 runner runner      36 Jan  2 05:51 install.txt
+-rw-r--r-- 1 runner runner     584 Jan  2 06:34 misses.txt
+-rw-r--r-- 1 runner runner     764 Jan  2 06:33 pack-chunks.txt
+-rw-r--r-- 1 runner runner     465 Jan  2 06:33 pack-files.txt
+-rw-r--r-- 1 runner runner    1274 Jan  2 06:33 pack-trace.txt
+-rw-r--r-- 1 runner runner   46602 Jan  2 06:34 run.log
+-rw-r--r-- 1 runner runner     240 Jan  2 06:33 screen.txt
+-rw-r--r-- 1 runner runner       0 Jan  2 05:51 seed-mkdir.txt
+-rw-r--r-- 1 runner runner     696 Jan  2 05:51 seed-probe.txt
+-rw-r--r-- 1 runner runner     162 Jan  2 05:51 seeded.txt
+total 28424
+-rw-r--r-- 1 runner runner  616385 Jan  2 06:12 ar-after-signin.png
+-rw-r--r-- 1 runner runner  616385 Jan  2 06:12 ar-home.png
+-rw-r--r-- 1 runner runner   59149 Jan  2 05:51 ar-prep-0.png
+-rw-r--r-- 1 runner runner  600561 Jan  2 05:54 ar-prep-12.png
+-rw-r--r-- 1 runner runner  600260 Jan  2 05:55 ar-prep-16.png
+-rw-r--r-- 1 runner runner  600887 Jan  2 05:56 ar-prep-20.png
+-rw-r--r-- 1 runner runner  600585 Jan  2 05:57 ar-prep-24.png
+-rw-r--r-- 1 runner runner  601062 Jan  2 05:58 ar-prep-28.png
+-rw-r--r-- 1 runner runner  600912 Jan  2 05:59 ar-prep-32.png
+-rw-r--r-- 1 runner runner  600861 Jan  2 06:00 ar-prep-36.png
+-rw-r--r-- 1 runner runner  600779 Jan  2 05:52 ar-prep-4.png
+-rw-r--r-- 1 runner runner  601028 Jan  2 06:01 ar-prep-40.png
+-rw-r--r-- 1 runner runner  601461 Jan  2 06:02 ar-prep-44.png
+-rw-r--r-- 1 runner runner  601550 Jan  2 06:03 ar-prep-48.png
+-rw-r--r-- 1 runner runner  601253 Jan  2 06:04 ar-prep-52.png
+-rw-r--r-- 1 runner runner  601447 Jan  2 06:05 ar-prep-56.png
+-rw-r--r-- 1 runner runner  600850 Jan  2 06:06 ar-prep-60.png
+-rw-r--r-- 1 runner runner  601232 Jan  2 06:07 ar-prep-64.png
+-rw-r--r-- 1 runner runner  601669 Jan  2 06:08 ar-prep-68.png
+-rw-r--r-- 1 runner runner  601584 Jan  2 06:09 ar-prep-72.png
+-rw-r--r-- 1 runner runner  601042 Jan  2 06:11 ar-prep-76.png
+-rw-r--r-- 1 runner runner  600925 Jan  2 05:53 ar-prep-8.png
+-rw-r--r-- 1 runner runner  277230 Jan  2 06:12 ar-signin-email.png
+-rw-r--r-- 1 runner runner  608194 Jan  2 06:12 ar-signin-filled.png
+-rw-r--r-- 1 runner runner  616535 Jan  2 06:12 ar-tools.png
+-rw-r--r-- 1 runner runner      92 Jan  2 05:51 display.txt
+-rw-r--r-- 1 runner runner  569410 Jan  2 06:33 en-after-signin.png
+-rw-r--r-- 1 runner runner  569377 Jan  2 06:33 en-home.png
+-rw-r--r-- 1 runner runner 1625667 Jan  2 06:13 en-prep-0.png
+-rw-r--r-- 1 runner runner  553532 Jan  2 06:16 en-prep-12.png
+-rw-r--r-- 1 runner runner  553872 Jan  2 06:17 en-prep-16.png
+-rw-r--r-- 1 runner runner  554369 Jan  2 06:18 en-prep-20.png
+-rw-r--r-- 1 runner runner  554218 Jan  2 06:19 en-prep-24.png
+-rw-r--r-- 1 runner runner  554500 Jan  2 06:20 en-prep-28.png
+-rw-r--r-- 1 runner runner  554053 Jan  2 06:21 en-prep-32.png
+-rw-r--r-- 1 runner runner  553904 Jan  2 06:22 en-prep-36.png
+-rw-r--r-- 1 runner runner  553886 Jan  2 06:14 en-prep-4.png
+-rw-r--r-- 1 runner runner  554638 Jan  2 06:23 en-prep-40.png
+-rw-r--r-- 1 runner runner  554295 Jan  2 06:24 en-prep-44.png
+-rw-r--r-- 1 runner runner  554515 Jan  2 06:25 en-prep-48.png
+-rw-r--r-- 1 runner runner  553951 Jan  2 06:26 en-prep-52.png
+-rw-r--r-- 1 runner runner  554333 Jan  2 06:27 en-prep-56.png
+-rw-r--r-- 1 runner runner  554716 Jan  2 06:28 en-prep-60.png
+-rw-r--r-- 1 runner runner  554644 Jan  2 06:29 en-prep-64.png
+-rw-r--r-- 1 runner runner  554605 Jan  2 06:30 en-prep-68.png
+-rw-r--r-- 1 runner runner  554248 Jan  2 06:31 en-prep-72.png
+-rw-r--r-- 1 runner runner  554644 Jan  2 06:32 en-prep-76.png
+-rw-r--r-- 1 runner runner  554076 Jan  2 06:15 en-prep-8.png
+-rw-r--r-- 1 runner runner  262354 Jan  2 06:33 en-signin-email.png
+-rw-r--r-- 1 runner runner  561175 Jan  2 06:33 en-signin-filled.png
+-rw-r--r-- 1 runner runner  569751 Jan  2 06:34 en-tools.png
+-rw-r--r-- 1 runner runner    3905 Jan  2 06:34 index.txt
+-rw-r--r-- 1 runner runner      36 Jan  2 05:51 install.txt
+-rw-r--r-- 1 runner runner     584 Jan  2 06:34 misses.txt
+-rw-r--r-- 1 runner runner     764 Jan  2 06:33 pack-chunks.txt
+-rw-r--r-- 1 runner runner     465 Jan  2 06:33 pack-files.txt
+-rw-r--r-- 1 runner runner    1274 Jan  2 06:33 pack-trace.txt
+-rw-r--r-- 1 runner runner   50535 Jan  2 06:34 run.log
+-rw-r--r-- 1 runner runner     240 Jan  2 06:33 screen.txt
+-rw-r--r-- 1 runner runner       0 Jan  2 05:51 seed-mkdir.txt
+-rw-r--r-- 1 runner runner     696 Jan  2 05:51 seed-probe.txt
+-rw-r--r-- 1 runner runner     162 Jan  2 05:51 seeded.txt

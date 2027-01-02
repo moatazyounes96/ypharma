@@ -1,0 +1,13 @@
++ adb shell pm path com.pharmadex.app
++ echo package: package:/data/app/~~b2ClNqkJ9TuwIPwD6t2T3Q==/com.pharmadex.app-zhgR_zZ6C52va3__0B4_5A==/base.apk
+package: package:/data/app/~~b2ClNqkJ9TuwIPwD6t2T3Q==/com.pharmadex.app-zhgR_zZ6C52va3__0B4_5A==/base.apk
++ + grep -i -m1 debuggable
+adb shell dumpsys package com.pharmadex.app
++ echo debuggable:     flags=[ DEBUGGABLE HAS_CODE ALLOW_CLEAR_USER_DATA ]
+debuggable:     flags=[ DEBUGGABLE HAS_CODE ALLOW_CLEAR_USER_DATA ]
++ adb shell run-as com.pharmadex.app pwd
++ echo run-as pwd: /data/user/0/com.pharmadex.app
+run-as pwd: /data/user/0/com.pharmadex.app
++ adb shell run-as com.pharmadex.app sh -c echo \$PWD/files
++ echo files dir: 
+files dir: 
