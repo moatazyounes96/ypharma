@@ -1,0 +1,6 @@
+SIGN-IN MISS: no email field on the first screen
+SETUP MISS: no download button on the setup page
+HOME MISS: home never came up after the setup
+SIGN-IN MISS: no email field on the first screen
+SETUP MISS: no download button on the setup page
+HOME MISS: home never came up after the setup

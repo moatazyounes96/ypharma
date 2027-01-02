@@ -1,0 +1,24 @@
+app=1.0.292
+pinned='1.0.291' head='1.0.292' filming='1.0.291' url='https://cdn.pharmadex.workers.dev/releases/pharmadex-1.0.291.apk'
+--- the APK this phone installed, against the manifest head
+manifest head 1.0.292 1600 446ab01dafc35e6dbd44cfbd3f0aaa854bf1c4090a35a72aecfeab62a7b6c83a 30547542
+downloaded 9c456d062c21d187bc31e38a0ae395f79fddeda51d92bc9a62b89bdabd907f97 30531158 bytes
+shot 01-first-screen
+shot 02-after-signin
+shot 03-home-en
+downloaded 9c456d062c21d187bc31e38a0ae395f79fddeda51d92bc9a62b89bdabd907f97
+shot 02-after-signin
+shot 03-home-en
+== stage 1: the app's own first install of the images pack
+trace images-first: 96 lines, images lines:
+09:20:13.213  selfcheck.pack  images v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
+09:20:13.969  selfcheck.pack  images v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
+09:24:33.376  selfcheck.pack  images v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
+09:29:03.237  selfcheck.pack  images v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
+09:37:35.480  selfcheck.pack  images v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
+09:42:05.270  selfcheck.pack  images v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
+== stage 2: plant an older images database and let it update
+python3: can't open file '/tmp/fx/ci/pack_file.py': [Errno 2] No such file or directory
+proof-out-ui/steps.txt: No such file or directory (os error 2)
+FIXTURE FAILED
+tools/shot-chunkproof.sh: 395: FIXTURE: parameter not set

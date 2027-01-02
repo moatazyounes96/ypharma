@@ -1,0 +1,96 @@
+09:20:11.600  app  start 1.0.291 (1599) android=34 device=Google sdk_gphone64_x86_64
+09:20:11.615  selfcheck  begin
+09:20:11.620  db.audit  medicines open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+09:20:11.621  db.audit  medicines open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+09:20:11.622  db.open  done 4ms medicines ok=false
+09:20:11.622  db.open  medicines is not on the phone, so nothing was opened
+09:20:11.623  selfcheck.open  done 6ms ok=false
+09:20:11.624  selfcheck  done 9ms STOPPED: the medicines pack did not open
+09:20:12.254  update.notice  posted for 1.0.292 (1600)
+09:20:13.191  db.retire  left alone: the medicines pack cannot answer for prices and logos yet
+09:20:13.200  db.secure  queue: nothing to secure
+09:20:13.211  selfcheck.pack  medicines v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
+09:20:13.212  selfcheck.pack  search v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
+09:20:13.213  selfcheck.pack  images v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
+09:20:13.213  selfcheck.pack  interactions v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
+09:20:13.213  selfcheck.pack  doses v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
+09:20:13.235  selfcheck.pack  leaflets v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
+09:20:13.554  app  start 1.0.291 (1599) android=34 device=Google sdk_gphone64_x86_64
+09:20:13.555  selfcheck  begin
+09:20:13.555  db.audit  medicines open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+09:20:13.555  db.audit  medicines open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+09:20:13.556  db.open  done 1ms medicines ok=false
+09:20:13.556  selfcheck.open  done 1ms ok=false
+09:20:13.556  selfcheck  done 1ms STOPPED: the medicines pack did not open
+09:20:13.945  db.retire  left alone: the medicines pack cannot answer for prices and logos yet
+09:20:13.960  db.secure  queue: nothing to secure
+09:20:13.968  selfcheck.pack  medicines v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
+09:20:13.968  selfcheck.pack  search v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
+09:20:13.969  selfcheck.pack  images v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
+09:20:13.969  selfcheck.pack  interactions v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
+09:20:13.970  selfcheck.pack  doses v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
+09:20:13.970  selfcheck.pack  leaflets v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
+09:24:32.623  app  start 1.0.291 (1599) android=34 device=Google sdk_gphone64_x86_64
+09:24:32.627  selfcheck  begin
+09:24:32.627  db.audit  medicines open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+09:24:32.627  db.audit  medicines open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+09:24:32.627  db.open  done 0ms medicines ok=false
+09:24:32.627  db.open  medicines is not on the phone, so nothing was opened
+09:24:32.627  selfcheck.open  done 0ms ok=false
+09:24:32.627  selfcheck  done 0ms STOPPED: the medicines pack did not open
+09:24:33.343  db.retire  left alone: the medicines pack cannot answer for prices and logos yet
+09:24:33.357  selfcheck.pack  medicines v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
+09:24:33.357  selfcheck.pack  search v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
+09:24:33.373  db.secure  queue: nothing to secure
+09:24:33.376  selfcheck.pack  images v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
+09:24:33.376  selfcheck.pack  interactions v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
+09:24:33.376  selfcheck.pack  doses v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
+09:24:33.376  selfcheck.pack  leaflets v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
+09:29:02.459  app  start 1.0.291 (1599) android=34 device=Google sdk_gphone64_x86_64
+09:29:02.464  selfcheck  begin
+09:29:02.465  db.audit  medicines open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+09:29:02.465  db.audit  medicines open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+09:29:02.466  db.open  done 1ms medicines ok=false
+09:29:02.466  db.open  medicines is not on the phone, so nothing was opened
+09:29:02.466  selfcheck.open  done 2ms ok=false
+09:29:02.466  selfcheck  done 2ms STOPPED: the medicines pack did not open
+09:29:03.211  db.retire  left alone: the medicines pack cannot answer for prices and logos yet
+09:29:03.214  db.secure  queue: nothing to secure
+09:29:03.218  selfcheck.pack  medicines v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
+09:29:03.236  selfcheck.pack  search v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
+09:29:03.237  selfcheck.pack  images v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
+09:29:03.237  selfcheck.pack  interactions v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
+09:29:03.237  selfcheck.pack  doses v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
+09:29:03.237  selfcheck.pack  leaflets v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
+09:37:34.694  app  start 1.0.291 (1599) android=34 device=Google sdk_gphone64_x86_64
+09:37:34.697  selfcheck  begin
+09:37:34.698  db.audit  medicines open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+09:37:34.699  db.audit  medicines open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+09:37:34.703  db.open  done 4ms medicines ok=false
+09:37:34.704  db.open  medicines is not on the phone, so nothing was opened
+09:37:34.704  selfcheck.open  done 6ms ok=false
+09:37:34.704  selfcheck  done 7ms STOPPED: the medicines pack did not open
+09:37:35.440  db.retire  left alone: the medicines pack cannot answer for prices and logos yet
+09:37:35.449  selfcheck.pack  medicines v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
+09:37:35.450  db.secure  queue: nothing to secure
+09:37:35.465  selfcheck.pack  search v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
+09:37:35.480  selfcheck.pack  images v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
+09:37:35.481  selfcheck.pack  interactions v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
+09:37:35.499  selfcheck.pack  doses v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
+09:37:35.499  selfcheck.pack  leaflets v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
+09:42:04.475  app  start 1.0.291 (1599) android=34 device=Google sdk_gphone64_x86_64
+09:42:04.480  selfcheck  begin
+09:42:04.482  db.audit  medicines open-before db=-1 mtime=0 journal=0,wal=0,shm=0
+09:42:04.482  db.audit  medicines open-after ok=false db=-1 mtime=0 journal=0,wal=0,shm=0
+09:42:04.482  db.open  done 1ms medicines ok=false
+09:42:04.482  db.open  medicines is not on the phone, so nothing was opened
+09:42:04.483  selfcheck.open  done 2ms ok=false
+09:42:04.483  selfcheck  done 3ms STOPPED: the medicines pack did not open
+09:42:05.264  db.retire  left alone: the medicines pack cannot answer for prices and logos yet
+09:42:05.269  db.secure  queue: nothing to secure
+09:42:05.270  selfcheck.pack  medicines v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
+09:42:05.270  selfcheck.pack  search v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
+09:42:05.270  selfcheck.pack  images v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
+09:42:05.270  selfcheck.pack  interactions v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
+09:42:05.270  selfcheck.pack  doses v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
+09:42:05.270  selfcheck.pack  leaflets v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed

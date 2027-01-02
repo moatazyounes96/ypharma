@@ -1,0 +1,9 @@
+== stage 1: the app's own first install of the images pack
+trace images-first: 96 lines, images lines:
+09:20:13.213  selfcheck.pack  images v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
+09:20:13.969  selfcheck.pack  images v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
+09:24:33.376  selfcheck.pack  images v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
+09:29:03.237  selfcheck.pack  images v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
+09:37:35.480  selfcheck.pack  images v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
+09:42:05.270  selfcheck.pack  images v0 installed=false bytes=0 encrypted=false opened=false rows= tables=0 problem=not installed
+== stage 2: plant an older images database and let it update
