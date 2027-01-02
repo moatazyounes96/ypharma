@@ -1,0 +1,21 @@
+Primperan
+Calculated from the values entered
+THE MEDICINE
+Primperan
+Tablet · 10 mg · Sanofi
+Change
+THE PATIENT
+Years
+Months
+60
+Weight
+kg
+80
+Show doses
+WARNINGS
+Dose warnings
+1
+Kidney impairment
+The leaflet mentions an adjustment in kidney impairment, see the source.
+Hepatic adjustment
+THE DOSE

@@ -1,7 +1,5 @@
-DRUG MISS: no search field on home (en-drug-augmentin)
 TYPING MISS: the letter ڤ never reached the search field (en-letter-none)
 SEARCH MISS: no name starts with ڤ and no empty state either (en-letter-none)
 LEAFLETS MISS: no leaflet row in the packs list (leaflets)
-DOSE MISS: no search field on the dose screen (en-dose)
-SEARCH MISS: no name starts with ڤ and no empty state either (ar-letter-none)
+CREATININE PROBE: no creatinine field found (en-dose)
 CREATININE PROBE: no creatinine field found (ar-dose)

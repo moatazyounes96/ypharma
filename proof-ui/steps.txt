@@ -1,4 +1,5 @@
 home after 165s
+DOSE NOTE: this build's form has no sex segment ('Male', en-dose)
 filters form count filmed from a 'Panadol' search (en-forms)
 filters empty state found at the foot of the page (en-filters)
 nothing pending on the Updates screen; no notice to film (en-updates)
