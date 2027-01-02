@@ -1,0 +1,62 @@
+name: Chunk path proof
+
+# What the app does for the images pack: the whole file or the blocks. Reads the app's own trace out
+# of the device after a first install and after a planted older database. Nothing is built or published.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/chunkproof-frames.yml'
+      - 'tools/shot-chunkproof.sh'
+
+permissions:
+  contents: write
+
+jobs:
+  frames:
+    name: Images pack, whole file or blocks
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Install the app and record which path it takes
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          disable-animations: true
+          script: |
+            sh tools/shot-chunkproof.sh 2>&1 | tee /tmp/chunkproof.log || true
+            cp /tmp/chunkproof.log proof-out-ui/run.log 2>/dev/null || true
+            ls -l proof-out-ui 2>/dev/null || true
+
+      - name: Upload
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: chunkproof
+          path: proof-out-ui/
+          if-no-files-found: warn
+
+      - name: Commit the trace to ci/ui-frames
+        if: always()
+        run: |
+          set -uo pipefail
+          git config user.name "proof"
+          git config user.email "proof@pharmadex"
+          rm -rf proof-chunk && mkdir -p proof-chunk
+          cp -a proof-out-ui/. proof-chunk/ 2>/dev/null || true
+          git add -A proof-chunk
+          git commit -q -m "proof: images pack chunk path (run $GITHUB_RUN_ID)" || echo "nothing to commit"
+          git push origin HEAD:ci/ui-frames || echo "push failed"
