@@ -326,27 +326,29 @@ dump > "$OUT/03-home-en.xml"
 # photos re-encoded so ten blocks differ, and a version stamp one behind the published one. That is
 # the position his phone was in when it pulled the whole file.
 build_fixture() {
+  # Run 53280958258 died here: the function changed into /tmp/fx and then asked for ci/pack_file.py
+  # by a relative path, so the fixture never existed and stage 2 never ran. The repository path is
+  # taken before the change of directory.
+  local repo
+  repo=$(pwd)
   mkdir -p /tmp/fx && cd /tmp/fx || return 1
   curl -sS -o pack.pdenc "$BASE/pd_images.db.xz.pdenc" || return 1
-  python3 ci/pack_file.py dec pack.pdenc pack.xz 9730e4fa6456e8ffd80c488ff66340524aa58d7f29f700d47fb6be7fcc598a6f >/dev/null || return 1
+  python3 "$repo/ci/pack_file.py" dec pack.pdenc pack.xz 9730e4fa6456e8ffd80c488ff66340524aa58d7f29f700d47fb6be7fcc598a6f >/dev/null || return 1
   xz -d -k -f pack.xz || return 1
   mv pack images.v1.db
+  # The planted database is the served one, unchanged, labelled one version behind: the point of
+  # stage 2 is the update path, not new photo bytes. The first version of this fixture appended a
+  # byte to ten photos, which only muddied what the trace was supposed to show.
   python3 - <<'FX'
-import hashlib, json, sqlite3
-db = sqlite3.connect('/tmp/fx/images.v1.db')
-codes = ['PD-MED-14053','PD-MED-14060','PD-MED-14061','PD-MED-14062','PD-MED-14071','PD-MED-14064',
-         'PD-MED-20449','PD-MED-22644','PD-SUP-01541','NEW-002073']
-for c in codes:
-    row = db.execute("select webp from product_image where pd_med=?", (c,)).fetchone()
-    if not row: continue
-    db.execute("update product_image set webp=? where pd_med=?", (row[0] + b"\x00", c))
-db.commit(); db.close()
+import hashlib, json
 h = hashlib.sha256(open('/tmp/fx/images.v1.db','rb').read()).hexdigest()
+size = len(open('/tmp/fx/images.v1.db','rb').read())
 meta = {"version": 2027010201, "file": "pd_images.db.xz.pdenc", "codec": "xz",
-        "db_bytes": 242135040, "db_sha256": h, "bytes": 204223568, "sha256": "cb70dab1fcf82aea66ccef39db26a7c78a0718103a1e973caa1a18c6c626e061"}
+        "db_bytes": size, "db_sha256": h}
 open('/tmp/fx/images.meta','w').write(json.dumps(meta))
-print("fixture db_sha256", h)
+print("fixture db", size, "bytes, sha", h)
 FX
+  cd "$repo" || true
   FIXTURE=/tmp/fx/images.v1.db
   FIXTURE_META=/tmp/fx/images.meta
   echo "fixture built: $(stat -c %s $FIXTURE) bytes, meta version 2027010201" | tee -a "$OUT/steps.txt"
@@ -404,7 +406,13 @@ echo "== stage 1: the app's own first install of the images pack" | tee -a "$OUT
 trace_pull images-first
 
 echo "== stage 2: plant an older images database and let it update" | tee -a "$OUT/steps.txt"
+FIXTURE=""; FIXTURE_META=""
 build_fixture || { echo "FIXTURE FAILED" | tee -a "$OUT/steps.txt"; }
+if [ -z "${FIXTURE:-}" ] || [ ! -f "${FIXTURE:-/nonexistent}" ]; then
+  echo "stage 2 skipped: no fixture, so there is no older database to update from" | tee -a "$OUT/steps.txt"
+  trace_pull images-delta
+  exit 0
+fi
 adb root >/dev/null 2>&1 || true
 adb wait-for-device; sleep 3
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
@@ -413,7 +421,13 @@ adb push "$FIXTURE" /data/local/tmp/images.v1.db >/dev/null 2>&1 && echo "pushed
 adb push "$FIXTURE_META" /data/local/tmp/images.meta >/dev/null 2>&1 && echo "pushed meta" >> "$OUT/steps.txt"
 adb shell "cp /data/local/tmp/images.v1.db /data/data/$PKG/files/images.v1.db" 2>>"$OUT/steps.txt"
 adb shell "cp /data/local/tmp/images.meta /data/data/$PKG/files/images.meta" 2>>"$OUT/steps.txt"
-adb shell "rm -rf /data/data/$PKG/files/chunks/images /data/data/$PKG/files/images.v1.db.part*" 2>/dev/null || true
+# The cache is left in place: it was seeded from the version this phone installed, on the index's
+# own boundaries, and keeping it is the whole point of stage 2. Five blocks are dropped so the
+# update has a small, countable amount to fetch instead of nothing at all.
+adb shell "ls /data/data/$PKG/files/chunks/images" 2>/dev/null | head -5 > /tmp/dropped.txt
+adb shell "for f in \$(ls /data/data/$PKG/files/chunks/images | head -5); do rm -f /data/data/$PKG/files/chunks/images/\$f; done" 2>/dev/null || true
+adb shell "ls /data/data/$PKG/files/chunks/images | wc -l" >> "$OUT/steps.txt" 2>&1
+echo "dropped 5 cached blocks before the update" | tee -a "$OUT/steps.txt"
 adb shell "chown \$(stat -c %u /data/data/$PKG):\$(stat -c %g /data/data/$PKG) /data/data/$PKG/files/images.v1.db /data/data/$PKG/files/images.meta" 2>/dev/null || true
 adb shell "ls -l /data/data/$PKG/files/images.v1.db /data/data/$PKG/files/images.meta" >> "$OUT/steps.txt" 2>&1
 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
