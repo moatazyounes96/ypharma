@@ -1854,10 +1854,9 @@ private fun MedicineCard(arabic: Boolean, picked: SimplePicked, onChange: () -> 
                 Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(Concept.SurfaceAlt),
                 contentAlignment = Alignment.Center,
             ) {
-                androidx.compose.foundation.Image(
-                    bitmap = packShot.asImageBitmap(),
+                com.younes.pharmadex.ui.components.PdProductImage(
+                    bitmap = packShot,
                     contentDescription = null,
-                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
                     modifier = Modifier.fillMaxSize().padding(3.dp),
                 )
             }

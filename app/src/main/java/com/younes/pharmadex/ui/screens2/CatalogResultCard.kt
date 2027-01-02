@@ -1382,10 +1382,12 @@ internal fun CatalogResultCard(
                 ) {
                     val shot = productImage
                     if (shot != null) {
-                        Image(
-                            bitmap = shot.asImageBitmap(),
+                        // The product fills the tile: a cut-out whose file carries a wide transparent
+                        // frame is fitted by its alpha box, and an ordinary photo draws exactly as it
+                        // did before (his note, 2 Jan 2027).
+                        com.younes.pharmadex.ui.components.PdProductImage(
+                            bitmap = shot,
                             contentDescription = form,
-                            contentScale = ContentScale.Fit,
                             modifier = Modifier.fillMaxSize(),
                         )
                     } else {
