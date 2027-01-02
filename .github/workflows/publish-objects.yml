@@ -69,6 +69,10 @@ jobs:
           CHUNK2 = ("pd-chunk-index-v2", CHUNK1[1] + ["chunk_sizes"])
           CHUNK3 = ("pd-chunk-index-v3", CHUNK2[1] + ["plain_sizes"])
 
+          import re
+          # Pack objects keep their published names at the bucket root; everything else lives under
+          # a folder or carries a suffix this workflow knows.
+          PACK_OBJECT = re.compile(r"^[A-Za-z0-9_.-]+\.xz\.pdenc$")
           ALLOWED = (
               "chunks/", "img/",
           )
@@ -77,6 +81,7 @@ jobs:
           ALLOWED_EXACT_PREFIX = ("images.index",)
 
           def key_allowed(key):
+              if PACK_OBJECT.match(key): return True
               if key.startswith(ALLOWED): return True
               if key.endswith(ALLOWED_SUFFIX) and "/" not in key: return True
               if any(t in key for t in ALLOWED_CONTAINS) and "/" not in key: return True
